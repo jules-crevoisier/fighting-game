@@ -3,7 +3,7 @@
 import * as T from 'three'
 import type { Rig, Capsule } from './rig.ts'
 import type { Solved } from './pose.ts'
-import { FPS, type Baked } from './motion.ts'
+import { FPS, type Baked, type Move } from './motion.ts'
 
 export type Result = { id: string, label: string, ok: boolean, value: number, limit: number, unit: string, frame?: number, detail?: string }
 export type Report = { name: string, ok: boolean, results: Result[], frames: number, contact?: number }
@@ -37,7 +37,7 @@ export function segClosest(p1: T.Vector3, q1: T.Vector3, p2: T.Vector3, q2: T.Ve
 function segDist(p1: T.Vector3, q1: T.Vector3, p2: T.Vector3, q2: T.Vector3) { const [a, b] = segClosest(p1, q1, p2, q2); return a.distanceTo(b) }
 // Parties voisines : contact normal, pas un défaut.
 const NEAR: [RegExp, RegExp][] = [
-  [/^Hips/, /^(Spine|UpLeg)/], [/^Spine/, /^(Spine|Neck|Shoulder|Arm)/], [/^Neck/, /^(Head|Spine2|Shoulder)/], [/^Shoulder/, /./],
+  [/^Hips/, /^(Spine|UpLeg)/], [/^Spine/, /^(Spine|Neck|Shoulder|Arm)/], [/^Neck/, /^(Head|Spine2|Shoulder)/], [/^Spine2/, /^Head/], [/^Shoulder/, /./],
   [/^Arm/, /^ForeArm/], [/^ForeArm/, /^hand/], [/^UpLeg/, /^Leg/], [/^Leg/, /^(Foot|ToeBase)/], [/^Foot/, /^ToeBase/],
 ]
 const sideOf = (p: string) => p.slice(-1)
@@ -136,7 +136,31 @@ export function inside(h: [number, number][], x: number, z: number) {
 }
 export function support(rig: Rig, sv: Solved) {
   const L = footContacts(rig, sv, 'Left'), R = footContacts(rig, sv, 'Right')
-  return { L, R, hull: hull([...L.pts, ...R.pts].map(p => [p.x, p.z] as [number, number])) }
+  // Autres appuis : toute partie du corps posée au sol (main, genou, hanche, dos, tête).
+  const other: T.Vector3[] = []
+  for (const c of capsulesAt(rig, sv)) {
+    if (/^(Foot|ToeBase)/.test(c.part)) continue
+    for (const e of [c.a, c.b]) if (e.y - c.r - rig.floor < .02 * rig.scale) other.push(e)
+  }
+  return { L, R, other, hull: hull([...L.pts, ...R.pts, ...other].map(p => [p.x, p.z] as [number, number])) }
+}
+/** Appuis de chaque image. Un pied en l'air qui va se reposer compte comme appui à venir : pendant un pas
+ * ou un coup de pied, le corps n'a pas à tenir sur un pied, il doit seulement pouvoir se rattraper sur le pied qui arrive. */
+export function supports(rig: Rig, move: Move, F: Solved[]) {
+  const n = F.length, s = rig.scale
+  const inAir = (t: number) => move.air === true || (Array.isArray(move.air) && t >= move.air[0] && t <= move.air[1])
+  const travel = (t: number) => (typeof move.travel === 'function' ? move.travel(t) : (move.travel ?? 0) * t / FPS) * s
+  const sup = F.map(f => support(rig, f))
+  sup.forEach((sp, t) => {
+    if (inAir(t)) return
+    const extra: [number, number][] = []
+    for (const k of ['L', 'R'] as const) {
+      if (sp[k].down) continue
+      for (let d = 1; d < n; d++) { const u = move.loop ? (t + d) % n : t + d; if (u >= n) break; if (sup[u][k].down) { extra.push(...sup[u][k].pts.map(p => [p.x, p.z + travel(u) - travel(t) + (u < t ? travel(n) : 0)] as [number, number])); break } }
+    }
+    if (extra.length) sp.hull = hull([...sp.hull, ...extra])
+  })
+  return sup
 }
 const angleBetween = (a: T.Vector3, b: T.Vector3) => Math.acos(Math.max(-1, Math.min(1, a.clone().normalize().dot(b.clone().normalize())))) * 180 / Math.PI
 const qAngle = (a: T.Quaternion, b: T.Quaternion) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 180 / Math.PI
@@ -148,6 +172,8 @@ export function check(rig: Rig, bk: Baked): Report {
   const add = (id: string, label: string, value: number, limit: number, unit: string, ok: boolean, frame?: number, detail?: string) => res.push({ id, label, ok, value: +value.toFixed(2), limit, unit, frame, detail })
   const worst = <A>(arr: A[], f: (a: A, i: number) => number) => { let v = -Infinity, at = 0; arr.forEach((a, i) => { const x = f(a, i); if (x > v) { v = x; at = i } }); return { v, at } }
   const data = move.data, contact = data?.startup
+  const inAir = (t: number) => move.air === true || (Array.isArray(move.air) && t >= move.air[0] && t <= move.air[1])
+  const travel = (t: number) => (typeof move.travel === 'function' ? move.travel(t) : (move.travel ?? 0) * t / FPS) * s
   const limbSide = data ? (data.limb.endsWith('L') ? 'Left' : 'Right') : null
 
   // 1. Portée : aucune main ni aucun pied demandé hors d'atteinte
@@ -192,10 +218,11 @@ export function check(rig: Rig, bk: Baked): Report {
 
   // 4. Poignets : dans l'axe de l'avant-bras (strict à l'impact)
   for (const side of ['Left', 'Right'] as const) {
-    const w = worst(F, f => angleBetween(f.P[I(side + 'HandMiddle1')].clone().sub(f.P[I(side + 'Hand')]), f.P[I(side + 'Hand')].clone().sub(f.P[I(side + 'ForeArm')])))
+    const bend = (f: Solved) => angleBetween(f.P[I(side + 'HandMiddle1')].clone().sub(f.P[I(side + 'Hand')]), f.P[I(side + 'Hand')].clone().sub(f.P[I(side + 'ForeArm')]))
+    const w = worst(F, bend)
     add(`poignet-${side[0]}`, `Poignet ${side === 'Left' ? 'gauche' : 'droit'} non cassé`, w.v, 42, '°', w.v <= 42, w.at)
     if (data && limbSide === side && data.limb.startsWith('arm')) {
-      const f = F[contact!], a = angleBetween(f.P[I(side + 'HandMiddle1')].clone().sub(f.P[I(side + 'Hand')]), f.P[I(side + 'Hand')].clone().sub(f.P[I(side + 'ForeArm')]))
+      const a = bend(F[contact!])
       add('poignet-impact', 'Poignet droit dans l\'axe à l\'impact', a, 16, '°', a <= 16, contact)
     }
   }
@@ -216,11 +243,11 @@ export function check(rig: Rig, bk: Baked): Report {
     const fc = F.map(f => footContacts(rig, f, side))
     for (let t = 0; t < n; t++) {
       const lowest = Math.min(fc[t].ballY, fc[t].heelY, fc[t].toeY)
-      if (-lowest > sink) { sink = -lowest; sinkAt = t }
+      if (!inAir(t) && -lowest > sink) { sink = -lowest; sinkAt = t }
       const u = m(t + 1)
       if (u == null) continue
-      if (fc[t].down && fc[u].down) {
-        const d = Math.hypot(fc[u].ball.x - fc[t].ball.x, fc[u].ball.z - fc[t].ball.z)
+      if (fc[t].down && fc[u].down && !inAir(t) && !inAir(u) && !move.free?.includes(key)) {
+        const d = Math.hypot(fc[u].ball.x - fc[t].ball.x, fc[u].ball.z + travel(u) - fc[t].ball.z - travel(t) + (u < t ? travel(n) : 0))
         if (d > slide) { slide = d; slideAt = t }
         if (fc[t].heelDown && fc[u].heelDown && !move.pivots?.includes(key)) {
           const yaw = Math.abs(bk.poses[u][key].yaw - bk.poses[t][key].yaw) * Math.PI / 180 * .19 * s
@@ -230,12 +257,15 @@ export function check(rig: Rig, bk: Baked): Report {
     }
   }
   function m(t: number) { return t < n ? t : move.loop ? t - n : null }
-  add('glisse', 'Pieds d\'appui plantés (aucune glisse)', cm(slide) * 10, 1.5, 'mm/image', slide * 1000 <= 1.5, slideAt)
-  add('sol', 'Pieds jamais enfoncés dans le sol', cm(sink) * 10, 6, 'mm', sink * 1000 <= 6, sinkAt)
+  add('glisse', 'Pieds d\'appui plantés (aucune glisse)', cm(slide / s) * 10, 1.5, 'mm/image', slide / s * 1000 <= 1.5, slideAt)
+  add('sol', 'Pieds jamais enfoncés dans le sol', cm(sink / s) * 10, 6, 'mm', sink / s * 1000 <= 6, sinkAt)
+  // Reste du corps : rien ne passe sous le sol (mains, genoux, dos, tête)
+  const under = worst(F, (f, t) => inAir(t) ? 0 : capsulesAt(rig, f).reduce((m, c) => /^(Foot|ToeBase)/.test(c.part) ? m : Math.max(m, rig.floor - (Math.min(c.a.y, c.b.y) - c.r)), 0))
+  add('corps-sol', 'Aucune partie du corps sous le sol', cm(under.v / s), 3, 'cm', under.v / s <= .03, under.at)
 
   // 7. Équilibre : centre de masse au-dessus des appuis, y compris en dynamique (ZMP)
   const com = F.map(f => centerOfMass(rig, f))
-  const sup = F.map(f => support(rig, f))
+  const sup = supports(rig, move, F)
   const dt = 1 / FPS
   // Vitesse et accélération du centre de masse, lissées sur 3 images.
   const at = (t: number) => move.loop ? com[(t % n + n) % n] : com[Math.max(0, Math.min(n - 1, t))]
@@ -244,7 +274,7 @@ export function check(rig: Rig, bk: Baked): Report {
   for (let t = 0; t < n; t++) {
     const acc = at(t + 2).clone().add(at(t - 2)).addScaledVector(com[t], -2).multiplyScalar(FPS * FPS / 4).setY(0).length()
     if (acc > accMax) { accMax = acc; accAt = t }
-    if (!sup[t].hull.length) continue          // en l'air : pas d'appui à vérifier
+    if (!sup[t].hull.length || inAir(t)) continue          // en l'air : pas d'appui à vérifier
     const st = inside(sup[t].hull, com[t].x, com[t].z)
     if (st < bal) { bal = st; balAt = t }
     // Centre de masse extrapolé (XcoM) : où le corps s'arrêterait avec son élan. Il doit rester sur les appuis.

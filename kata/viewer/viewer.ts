@@ -39,6 +39,9 @@ W.init = async (glbB64: string, names: string[], w: number, h: number) => {
       if (!o.material.map) o.material = new T.MeshStandardMaterial({ color: joints ? 0x23262e : 0xd9d2c4, roughness: joints ? .55 : .62, metalness: joints ? .3 : .02 })
     }
   })
+  // un personnage texturé sombre a besoin de plus de lumière que le mannequin clair
+  let textured = false; model.traverse((o: any) => { if (o.isMesh && o.material.map) textured = true })
+  if (textured) renderer.toneMappingExposure = 2.1
   bones = names.map(n => by.get(n)!); hips = by.get('Hips')!
   dbg = new T.Group(); scene.add(dbg)
   return bones.filter(Boolean).length

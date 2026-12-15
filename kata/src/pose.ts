@@ -24,6 +24,7 @@ export type Arm = {
   fwd?: V3            // direction des phalanges (par défaut : l'avant-bras)
   clav?: [number, number]  // épaule : montée, avancée (degrés)
   fingers: Fingers
+  raw?: boolean       // déjà en coordonnées monde du squelette cible (pas de reciblage)
 }
 export type Leg = {
   ball: V3            // plante du pied (articulation des orteils) ; y = hauteur au-dessus du sol
@@ -117,16 +118,29 @@ export function solve(rig: Rig, f: FramePose): Solved {
   const spaceOf = (sp: Space): [T.Vector3, T.Quaternion] => sp === 'world' ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] : sp === 'chest' ? [pos('Spine2'), chestQ] : sp === 'pelvis' ? [P[hips], D[hips]] : [pos('Head'), headQ]
   const reach = { armL: 0, armR: 0, legL: 0, legR: 0 }
   const arms: any = {}
+  const R = rig.ref && !(f.armL.every(m => m.v.raw) && f.armR.every(m => m.v.raw)) ? solve(rig.ref, f) : null
 
   for (const [side, sg] of [['Left', 1], ['Right', -1]] as const) {
     // ---- Bras
     const mix = side === 'Left' ? f.armL : f.armR
+    const A = side + 'Arm', F = side + 'ForeArm', H = side + 'Hand'
+    const l1 = p0(F).distanceTo(p0(A)), l2 = p0(H).distanceTo(p0(F))
     const hand = new T.Vector3(), elbow = new T.Vector3(), palm = new T.Vector3(), fwd = new T.Vector3()
     let fwdW = 0, cu = 0, cf = 0
-    const fingers = new Array(18).fill(0)
-    for (const { w, v } of mix) {
+    let fingers = new Array(18).fill(0)
+    const viaRef = R && !mix.every(m => m.v.raw)
+    if (viaRef) {
+      // Reciblage : la pose est écrite pour le corps de référence. On reprend la position de la main
+      // par rapport à l'épaule, à l'échelle de la longueur du bras ; coude, paume et doigts sont repris tels quels.
+      const ref = rig.ref!, ra = R!.arms![side[0] as 'L' | 'R'], ri = (n: string) => ref.idx.get(n)!
+      const rl = ref.joints[ri(F)].p0.distanceTo(ref.joints[ri(A)].p0) + ref.joints[ri(H)].p0.distanceTo(ref.joints[ri(F)].p0)
+      hand.set(ra.hand[0] * ref.scale, ra.hand[1] * ref.scale + ref.floor, ra.hand[2] * ref.scale).sub(R!.P[ri(A)]).multiplyScalar((l1 + l2) / rl)
+      cu = ra.clav?.[0] ?? 0; cf = ra.clav?.[1] ?? 0
+      elbow.copy(v3(ra.elbow)); palm.copy(v3(ra.palm)); if (ra.fwd) { fwd.copy(v3(ra.fwd)); fwdW = 1 }
+      fingers = [...ra.fingers]
+    } else for (const { w, v } of mix) {
       if (w <= 0) continue
-      const [o, r] = spaceOf(v.space)
+      const [o, r] = v.raw ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] as [T.Vector3, T.Quaternion] : spaceOf(v.space)
       hand.addScaledVector(v3(v.hand).multiplyScalar(s).applyQuaternion(r).add(o), w)
       elbow.addScaledVector(v3(v.elbow).applyQuaternion(r), w)
       palm.addScaledVector(v3(v.palm).normalize().applyQuaternion(r), w)
@@ -134,11 +148,10 @@ export function solve(rig: Rig, f: FramePose): Solved {
       cu += w * (v.clav?.[0] ?? 0); cf += w * (v.clav?.[1] ?? 0)
       v.fingers.forEach((x, k) => fingers[k] += w * x)
     }
-    arms[side[0]] = { space: 'world', hand: [hand.x / s, (hand.y - rig.floor) / s, hand.z / s], elbow: elbow.toArray(), palm: palm.toArray(), fwd: fwdW > .5 ? fwd.toArray() : undefined, clav: [cu, cf], fingers: [...fingers] }
     set(side + 'Shoulder', chestQ.clone().multiply(rot(AZ, sg * cu)).multiply(rot(AY, -sg * cf)))
-    const A = side + 'Arm', F = side + 'ForeArm', H = side + 'Hand'
-    const l1 = p0(F).distanceTo(p0(A)), l2 = p0(H).distanceTo(p0(F))
     const sh = pos(A)
+    if (viaRef) hand.add(sh)     // la main reciblée se place par rapport à l'épaule du personnage
+    arms[side[0]] = { space: 'world', raw: true, hand: [hand.x / s, (hand.y - rig.floor) / s, hand.z / s], elbow: elbow.toArray(), palm: palm.toArray(), fwd: fwdW > .5 ? fwd.toArray() : undefined, clav: [cu, cf], fingers: [...fingers] }
     const k = ik2(sh, hand, l1, l2, elbow)
     reach[side === 'Left' ? 'armL' : 'armR'] = k.ext
     if (k.miss > .01 * s) issues.push(`main ${side === 'Left' ? 'gauche' : 'droite'} hors de portée de ${(k.miss * 100).toFixed(1)} cm`)
@@ -147,16 +160,20 @@ export function solve(rig: Rig, f: FramePose): Solved {
     const fore = k.end.clone().sub(k.mid).normalize()
     const f0 = delta(fore, k.n, aim0, n0)
     // Main : phalanges dans l'axe de l'avant-bras sauf indication contraire
-    const hf0 = p0(side + 'HandMiddle1').clone().sub(p0(H)).normalize(), palm0 = new T.Vector3(0, -1, 0)
+    const hf0 = p0(side + 'HandMiddle1').clone().sub(p0(H)).normalize()
+    // paume au repos : perpendiculaire au plan index–auriculaire (vaut pour une pose en T comme en A)
+    const palm0 = p0(side + 'HandIndex1').clone().sub(p0(H)).cross(p0(side + 'HandPinky1').clone().sub(p0(H))).normalize().multiplyScalar(-sg)
+    palm0.addScaledVector(hf0, -palm0.dot(hf0)).normalize()
     const hfwd = fore.clone().multiplyScalar(1 - fwdW).add(fwd).normalize()
     const hq = delta(hfwd, palm, hf0, palm0)
     const tw = twistAbout(f0.clone().invert().multiply(hq), aim0)
     set(F, f0.clone().multiply(new T.Quaternion().slerp(tw, .7)))
     set(H, hq)
     // Doigts
-    const curlAxis = hf0.clone().cross(palm0).normalize()
     const names = ['Index', 'Middle', 'Ring', 'Pinky']
     names.forEach((nm, fi) => {
+      const fd = p0(`${side}Hand${nm}2`).clone().sub(p0(`${side}Hand${nm}1`)).normalize()
+      const curlAxis = fd.cross(palm0).normalize()
       const spread = fingers[12] * (fi - 1.2) * -1
       let fq = hq.clone().multiply(rot(palm0, sg * spread))
       for (let seg = 0; seg < 3; seg++) { fq = fq.clone().multiply(rot(curlAxis, fingers[fi * 3 + seg])); set(`${side}Hand${nm}${seg + 1}`, fq) }

@@ -3,18 +3,19 @@
 // partir en avance ou en retard : c'est ce qui donne la chaîne hanche → buste → bras.
 import type { Rig } from './rig.ts'
 import * as T from 'three'
-import { collisions, restBase, centerOfMass } from './check.ts'
+import { collisions, restBase, centerOfMass, support, supports, inside } from './check.ts'
 import { solve, type Pose, type FramePose, type Arm, type Leg, type Solved, type Mix } from './pose.ts'
 
 export const FPS = 60
 export const GROUPS = ['pelvis', 'chest', 'head', 'armL', 'armR', 'legL', 'legR'] as const
 export type Group = typeof GROUPS[number]
-export type EaseName = 'linear' | 'in' | 'out' | 'inOut' | 'snap' | 'settle' | 'flow' | 'hold' | 'whip'
+export type EaseName = 'sine' | 'linear' | 'in' | 'out' | 'inOut' | 'snap' | 'settle' | 'flow' | 'hold' | 'whip'
 export type Ease = EaseName | ((u: number) => number)
 export type Key = {
   f: number                                   // image (60 par seconde)
   pose: Pose
   label?: string
+  offBalance?: boolean                        // pose volontairement hors d'équilibre (chute, élan) : pas de rééquilibrage
   ease?: Ease | Partial<Record<Group, Ease>>  // courbe d'arrivée sur cette pose
   shift?: Partial<Record<Group, number>>      // avance (-) ou retard (+) en images, par groupe
 }
@@ -25,11 +26,15 @@ export type Move = {
   keys: Key[]
   data?: FrameData                            // coup : images de départ, actives, de retour
   pivots?: ('legL' | 'legR')[]                // pieds autorisés à pivoter sur la plante
+  air?: boolean | [number, number]            // en l'air (tout le clip, ou de telle image à telle image) : le moteur porte le corps
+  travel?: number | ((t: number) => number)   // déplacement appliqué par le moteur : vitesse (m/s) ou distance (m) à l'image t, vers l'avant
+  free?: ('legL' | 'legR')[]                  // pieds qui glissent volontairement au sol (balayage, glissade)
   note?: string
 }
 
 const EASES: Record<Exclude<EaseName, 'flow'>, (u: number) => number> = {
   linear: u => u,
+  sine: u => .5 - .5 * Math.cos(Math.PI * u),               // le plus doux : aucune secousse au milieu
   in: u => u * u,
   out: u => 1 - (1 - u) ** 3,
   inOut: u => u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2,
@@ -40,6 +45,8 @@ const EASES: Record<Exclude<EaseName, 'flow'>, (u: number) => number> = {
 }
 /** Courbe en avance : le groupe finit son trajet avant la pose (les hanches mènent le coup). */
 export const early = (k: number): Ease => u => EASES.inOut(Math.min(1, u * k))
+/** Comme `early`, en plus doux (sinus) : pour le tronc, qui est lourd. */
+export const lead = (k: number): Ease => u => EASES.sine(Math.min(1, u * k))
 /** Fouetté retardé : le membre attend que le corps soit lancé, puis part d'un coup. */
 export const late = (k: number): Ease => u => EASES.whip(u ** k)
 const easeOf = (k: Key, g: Group): Ease => typeof k.ease === 'object' ? (k.ease[g] ?? 'inOut') : (k.ease ?? 'inOut')
@@ -96,10 +103,10 @@ export type Baked = { move: Move, frames: Solved[], poses: FramePose[], adapted:
 
 /** Adapte une pose clé à la morphologie du squelette : une main ou un avant-bras qui entrerait
  * dans le buste, la tête ou une jambe est écarté juste assez. Renvoie la pose et l'écart appliqué. */
-export function fit(rig: Rig, pose: Pose): { pose: Pose, moved: number } {
+export function fit(rig: Rig, pose: Pose, balance = true): { pose: Pose, moved: number } {
   const base = restBase(rig), margin = .005 * rig.scale
   const armOf = (part: string) => /^(ForeArm|hand)[LR]$/.test(part) ? part.slice(-1) as 'L' | 'R' : null
-  let p = pose, moved = 0
+  let p = pose, moved = 0, balanced = false
   for (let it = 0; it < 24; it++) {
     const sv = solve(rig, { ...p, armL: [{ w: 1, v: p.armL }], armR: [{ w: 1, v: p.armR }] })
     const push: Partial<Record<'L' | 'R', { d: number, v: T.Vector3 }>> = {}
@@ -111,7 +118,27 @@ export function fit(rig: Rig, pose: Pose): { pose: Pose, moved: number } {
         if (!push[sd] || h.depth > push[sd]!.d) push[sd] = { d: h.depth, v: h.push.clone().multiplyScalar(sg * k * (h.depth + margin) * .8) }
       }
     }
-    if (!push.L && !push.R) break
+    // Équilibre : sur deux appuis, le centre de masse doit garder une marge au-dessus des pieds.
+    // Sur un seul pied (coup de pied), il doit rester au-dessus de ce pied.
+    const sp = support(rig, sv), both = sp.L.down && sp.R.down, need = (both ? .045 : .02) * rig.scale
+    let lean: T.Vector3 | null = null
+    if (balance && (sp.L.down || sp.R.down) && sp.hull.length > 2) {
+      const c = centerOfMass(rig, sv), mg = inside(sp.hull, c.x, c.z)
+      if (mg < need) {
+        const cx = sp.hull.reduce((a, h) => a + h[0], 0) / sp.hull.length, cz = sp.hull.reduce((a, h) => a + h[1], 0) / sp.hull.length
+        const d = new T.Vector3(cx - c.x, 0, cz - c.z)
+        if (d.length() > 1e-4) lean = d.normalize().multiplyScalar(Math.min(.02 * rig.scale, (need - mg) * .8 + .002 * rig.scale))
+      }
+    }
+    if (!push.L && !push.R && !lean) break
+    if (lean) {
+      // tout le haut du corps se déplace d'un bloc : une main visée dans l'espace suit le bassin
+      const dx = lean.x / rig.scale, dz = lean.z / rig.scale
+      const follow = (a: Arm): Arm => a.space === 'world' ? { ...a, hand: [a.hand[0] + dx, a.hand[1], a.hand[2] + dz] } : a
+      p = { ...p, pelvis: { ...p.pelvis, pos: [p.pelvis.pos[0] + dx, p.pelvis.pos[1], p.pelvis.pos[2] + dz] }, armL: follow(p.armL), armR: follow(p.armR) }
+      balanced = true
+    }
+    void balanced
     const next: Pose = { ...p }
     for (const sd of ['L', 'R'] as const) {
       const u = push[sd]; if (!u) continue
@@ -154,19 +181,34 @@ function smoothPath(c: number[], lambda: number, loop: boolean) {
 }
 /** Physique : si le centre de masse accélère plus qu'un corps ne le peut sur ses appuis, le bassin
  * compense (il recule quand un bras part, il se laisse emporter ensuite). Pieds et poing d'impact inchangés. */
-function steady(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], limit = 24) {
-  const com = () => frames.map(f => { const c = centerOfMass(rig, f); return [c.x, c.z] as [number, number] })
+function steady(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], limit = 24, xlimit = -.03) {
+  const loop = !!m.loop, n = frames.length
+  const inAir = (t: number) => m.air === true || (Array.isArray(m.air) && t >= m.air[0] && t <= m.air[1])
+  const com = () => frames.map(f => centerOfMass(rig, f))
   for (let pass = 0; pass < 4; pass++) {
-    const c = com()
-    if (peakAccel(c, !!m.loop, rig.scale) <= limit) break
-    let lo = 1e-3, hi = 50, best = c
-    for (let k = 0; k < 18; k++) {
-      const lam = Math.sqrt(lo * hi)
-      const xs = smoothPath(c.map(p => p[0]), lam, !!m.loop), zs = smoothPath(c.map(p => p[1]), lam, !!m.loop)
-      const cand = xs.map((x, t) => [x, zs[t]] as [number, number])
-      if (peakAccel(cand, !!m.loop, rig.scale) <= limit * .92) { best = cand; lo = lam } else hi = lam
+    const c3 = com(), c = c3.map(p => [p.x, p.z] as [number, number]), sup = supports(rig, m, frames)
+    // Élan : le centre de masse extrapolé (où le corps s'arrêterait) doit rester sur les appuis.
+    const xcom = (q: [number, number][]) => {
+      let worst = Infinity
+      const at = (t: number) => loop ? q[(t % n + n) % n] : q[Math.max(0, Math.min(n - 1, t))]
+      for (let t = 0; t < n; t++) {
+        if (inAir(t) || sup[t].hull.length < 3) continue
+        const w = Math.sqrt(9.81 / Math.max(.3, c3[t].y - rig.floor)), a = at(t - 1), b = at(t + 1)
+        worst = Math.min(worst, inside(sup[t].hull, q[t][0] + (b[0] - a[0]) * FPS / 2 / w, q[t][1] + (b[1] - a[1]) * FPS / 2 / w))
+      }
+      return worst / rig.scale
     }
-    poses.forEach((p, t) => { p.pelvis = { ...p.pelvis, pos: [p.pelvis.pos[0] + (best[t][0] - c[t][0]) / rig.scale, p.pelvis.pos[1], p.pelvis.pos[2] + (best[t][1] - c[t][1]) / rig.scale] } })
+    const ok = (q: [number, number][]) => peakAccel(q, loop, rig.scale) <= limit * .92 && xcom(q) >= xlimit
+    if (peakAccel(c, loop, rig.scale) <= limit && xcom(c) >= xlimit - .01) break
+    let lo = 1e-4, hi = 50, best: [number, number][] | null = null
+    for (let k = 0; k < 20; k++) {
+      const lam = Math.sqrt(lo * hi)
+      const xs = smoothPath(c.map(p => p[0]), lam, loop), zs = smoothPath(c.map(p => p[1]), lam, loop)
+      const cand = xs.map((x, t) => [x, zs[t]] as [number, number])
+      if (ok(cand)) { best = cand; lo = lam } else hi = lam
+    }
+    if (!best) break          // rien à faire par le seul bassin : le contrôle le signalera
+    poses.forEach((p, t) => { p.pelvis = { ...p.pelvis, pos: [p.pelvis.pos[0] + (best![t][0] - c[t][0]) / rig.scale, p.pelvis.pos[1], p.pelvis.pos[2] + (best![t][1] - c[t][1]) / rig.scale] } })
     frames = poses.map(p => solve(rig, p))
   }
   return frames
@@ -178,7 +220,7 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
   let adapted = 0
   if (adapt) {
     const seen = new Map<Pose, Pose>()
-    m = { ...m, keys: m.keys.map(k => { if (!seen.has(k.pose)) { const r = fit(rig, k.pose); seen.set(k.pose, r.pose); adapted = Math.max(adapted, r.moved) } return { ...k, pose: seen.get(k.pose)! } }) }
+    m = { ...m, keys: m.keys.map(k => { if (!seen.has(k.pose)) { const r = fit(rig, k.pose, m.air !== true && !k.offBalance); seen.set(k.pose, r.pose); adapted = Math.max(adapted, r.moved) } return { ...k, pose: seen.get(k.pose)! } }) }
   }
   const n = length(m) + (m.loop ? 0 : 1)
   const poses = Array.from({ length: n }, (_, t) => evaluate(m, t))

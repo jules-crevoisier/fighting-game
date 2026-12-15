@@ -24,6 +24,7 @@ export type Rig = {
   capsules: Capsule[]     // volumes de collision, exprimés au repos (monde)
   mass: Map<number, number>
   floor: number           // hauteur de la semelle au repos
+  ref?: Rig               // corps de référence sur lequel les poses sont écrites (reciblage automatique)
 }
 
 const canon = (s: string) => s.replace(/^mixamorig:?/i, '')
@@ -137,6 +138,7 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
     const side = /^Left/.test(n) ? 'L' : /^Right/.test(n) ? 'R' : 'C'
     const base = n.replace(/^(Left|Right)/, '')
     const torso = /^(Hips|Spine\d?)$/.test(n)
+    const part = /Hand(Thumb|Index|Middle|Ring|Pinky)/.test(n) ? `hand${side}` : base === 'Hand' ? `hand${side}` : `${base}${side}`
     let axis: T.Vector3, origin: T.Vector3
     if (torso) { axis = X.clone(); origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) }
     else if (n === 'Head') { axis = new T.Vector3(0, 1, 0); origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) }
@@ -148,14 +150,25 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
     }
     const t = P.map(p => p.clone().sub(origin).dot(axis))
     const d = P.map((p, k) => p.clone().sub(origin).addScaledVector(axis, -t[k]).length())
-    let r = pct(d, torso ? .5 : n === 'Head' ? .6 : .62)
     if (torso) {
-      // section en « stade » : rayon = demi-épaisseur avant/arrière
-      r = pct(P.map(p => Math.abs(p.z - origin.z)), .8)
+      // Buste : une pile de sections en « stade » (large de gauche à droite, rayon = demi-épaisseur),
+      // une par tranche de hauteur, pour couvrir tout le volume, vêtements compris.
+      const ys = P.map(p => p.y), y0 = pct(ys, .02), y1 = pct(ys, .98), step = .085 * rig.scale
+      const nb = Math.max(1, Math.round((y1 - y0) / step))
+      for (let k = 0; k < nb; k++) {
+        const a = y0 + (y1 - y0) * k / nb, b = y0 + (y1 - y0) * (k + 1) / nb
+        const S = P.filter(p => p.y >= a && p.y <= b)
+        if (S.length < 8) continue
+        const cx = S.reduce((m, p) => m + p.x, 0) / S.length, cz = S.reduce((m, p) => m + p.z, 0) / S.length
+        const rr = Math.max(pct(S.map(p => Math.abs(p.z - cz)), .85), (b - a) / 2)
+        const half = Math.max(0, pct(S.map(p => Math.abs(p.x - cx)), .92) - rr)
+        out.push({ joint: i, a: new T.Vector3(cx - half, (a + b) / 2, cz), b: new T.Vector3(cx + half, (a + b) / 2, cz), r: rr, part })
+      }
+      return
     }
+    const r = pct(d, n === 'Head' ? .6 : .62)
     let lo = pct(t, .03) + r, hi = pct(t, .97) - r
     if (hi < lo) lo = hi = (lo + hi) / 2
-    const part = /Hand(Thumb|Index|Middle|Ring|Pinky)/.test(n) ? `hand${side}` : base === 'Hand' ? `hand${side}` : `${base}${side}`
     out.push({ joint: i, a: origin.clone().addScaledVector(axis, lo), b: origin.clone().addScaledVector(axis, hi), r, part })
   })
   return out

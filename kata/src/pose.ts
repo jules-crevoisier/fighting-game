@@ -1,0 +1,240 @@
+// Kata : description d'une pose en termes de combat, puis résolution sur un squelette.
+// Une pose se décrit par le bassin, le buste, la tête, la cible de chaque main
+// (IK), l'appui de chaque pied (IK) et la forme des mains (doigts complets).
+import * as T from 'three'
+import type { Rig } from './rig.ts'
+
+export type V3 = [number, number, number]
+export type Space = 'world' | 'chest' | 'pelvis' | 'head'
+/** Doigts : index, majeur, annulaire, auriculaire × (base, milieu, bout), écartement, puis pouce (opposition, écart, base, milieu, bout). Degrés. */
+export type Fingers = number[]
+export const HAND = {
+  fist: [84, 102, 62, 86, 104, 62, 88, 104, 62, 90, 104, 62, 0, 44, -6, 12, 34, 58],
+  open: [4, 6, 4, 2, 5, 4, 4, 6, 4, 8, 8, 6, 8, 0, 14, 0, 4, 4],
+  relaxed: [22, 30, 18, 28, 36, 22, 34, 40, 24, 40, 44, 26, 3, 14, 6, 4, 14, 18],
+  knife: [0, 2, 2, 0, 2, 2, 0, 2, 2, 2, 4, 2, -3, 30, -14, 6, 22, 26],
+  claw: [28, 72, 50, 26, 74, 52, 28, 74, 52, 34, 72, 50, 12, 6, 22, 4, 30, 42],
+} satisfies Record<string, Fingers>
+
+export type Arm = {
+  space: Space
+  hand: V3            // position du poignet
+  elbow: V3           // direction vers laquelle pointe le coude
+  palm: V3            // direction de la paume
+  fwd?: V3            // direction des phalanges (par défaut : l'avant-bras)
+  clav?: [number, number]  // épaule : montée, avancée (degrés)
+  fingers: Fingers
+  raw?: boolean       // déjà en coordonnées monde du squelette cible (pas de reciblage)
+}
+export type Leg = {
+  ball: V3            // plante du pied (articulation des orteils) ; y = hauteur au-dessus du sol
+  yaw: number         // orientation du pied (0 = vers l'adversaire, + = vers la gauche du personnage)
+  heel: number        // talon levé (degrés) ; pied pointé pour un coup de pied
+  roll?: number
+  toe?: number        // flexion des orteils ; par défaut ils restent à plat au sol
+  knee?: V3           // direction du genou ; par défaut au-dessus des orteils
+}
+export type Pose = {
+  pelvis: { pos: V3, yaw: number, pitch: number, roll: number }
+  chest: { twist: number, bend: number, lean: number }   // par rapport au bassin
+  head: { yaw: number, pitch: number, roll: number }      // absolu (repère du personnage)
+  armL: Arm, armR: Arm
+  legL: Leg, legR: Leg
+}
+export type Mix<A> = { w: number, v: A }[]
+export type FramePose = Omit<Pose, 'armL' | 'armR'> & { armL: Mix<Arm>, armR: Mix<Arm> }
+
+export type Solved = {
+  D: T.Quaternion[]      // rotation monde de chaque os par rapport au repos
+  P: T.Vector3[]         // position monde de chaque articulation
+  issues: string[]
+  reach: { armL: number, armR: number, legL: number, legR: number }   // extension (1 = tendu)
+  arms?: { L: Arm, R: Arm }   // bras réellement résolus, en repère monde (pour les corrections automatiques)
+}
+
+const DEG = Math.PI / 180
+const AX = new T.Vector3(1, 0, 0), AY = new T.Vector3(0, 1, 0), AZ = new T.Vector3(0, 0, 1)
+const v3 = (a: V3 | T.Vector3) => Array.isArray(a) ? new T.Vector3(a[0], a[1], a[2]) : a.clone()
+const rot = (axis: T.Vector3, deg: number) => new T.Quaternion().setFromAxisAngle(axis, deg * DEG)
+export const ypr = (yaw: number, pitch: number, roll: number) => rot(AY, yaw).multiply(rot(AX, pitch)).multiply(rot(AZ, roll))
+/** Repère orthonormé : x = visée, y = seconde direction rendue perpendiculaire. */
+function frame(aim: T.Vector3, up: T.Vector3) {
+  const x = aim.clone().normalize()
+  let y = up.clone().addScaledVector(x, -up.dot(x))
+  if (y.lengthSq() < 1e-10) { y = Math.abs(x.y) < .9 ? AY.clone() : AX.clone(); y.addScaledVector(x, -y.dot(x)) }
+  y.normalize()
+  const z = x.clone().cross(y)
+  return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z))
+}
+const delta = (aim: T.Vector3, up: T.Vector3, aim0: T.Vector3, up0: T.Vector3) => frame(aim, up).multiply(frame(aim0, up0).invert())
+
+/** IK à deux os : renvoie l'articulation médiane. `pole` = direction vers laquelle elle pointe. */
+function ik2(a: T.Vector3, c: T.Vector3, l1: number, l2: number, pole: T.Vector3) {
+  const ac = c.clone().sub(a)
+  const raw = ac.length(), max = (l1 + l2) * .9985, min = Math.abs(l1 - l2) * 1.02 + 1e-4
+  const d = Math.min(max, Math.max(min, raw))
+  const axis = raw > 1e-6 ? ac.multiplyScalar(1 / raw) : AZ.clone()
+  const end = a.clone().addScaledVector(axis, d)
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+  const h = Math.sqrt(Math.max(0, l1 * l1 - x * x))
+  let pp = pole.clone().addScaledVector(axis, -pole.dot(axis))
+  if (pp.lengthSq() < 1e-8) pp = (Math.abs(axis.y) < .9 ? AY : AZ).clone().addScaledVector(axis, -(Math.abs(axis.y) < .9 ? axis.y : axis.z))
+  pp.normalize()
+  const mid = a.clone().addScaledVector(axis, x).addScaledVector(pp, h)
+  return { mid, end, n: pp.clone().cross(axis).normalize(), ext: raw / (l1 + l2), miss: Math.abs(raw - d) }
+}
+function twistAbout(q: T.Quaternion, axis: T.Vector3) {
+  const d = axis.x * q.x + axis.y * q.y + axis.z * q.z
+  const t = new T.Quaternion(axis.x * d, axis.y * d, axis.z * d, q.w)
+  if (t.lengthSq() < 1e-12) return new T.Quaternion()
+  t.normalize()
+  if (t.w < 0) t.set(-t.x, -t.y, -t.z, -t.w)
+  return t
+}
+
+export function solve(rig: Rig, f: FramePose): Solved {
+  const { joints, idx } = rig, s = rig.scale
+  const D = joints.map(() => new T.Quaternion()), P = joints.map(() => new T.Vector3())
+  const done = joints.map(() => false)
+  const issues: string[] = []
+  const I = (n: string) => { const i = idx.get(n); if (i == null) throw new Error('os manquant : ' + n); return i }
+  const p0 = (n: string) => joints[I(n)].p0
+  const set = (n: string, q: T.Quaternion) => { const i = I(n); D[i].copy(q); done[i] = true; place(i) }
+  const place = (i: number) => { const j = joints[i]; if (j.parent >= 0) P[i].copy(P[j.parent]).add(j.p0.clone().sub(joints[j.parent].p0).applyQuaternion(D[j.parent])) }
+  const pos = (n: string) => { const i = I(n); place(i); return P[i] }
+
+  // Bassin, colonne, tête
+  const hips = I('Hips')
+  P[hips].set(f.pelvis.pos[0] * s, rig.floor + f.pelvis.pos[1] * s, f.pelvis.pos[2] * s)
+  D[hips].copy(ypr(f.pelvis.yaw, f.pelvis.pitch, f.pelvis.roll)); done[hips] = true
+  const share = [.22, .33, .45]
+  let q = D[hips].clone()
+  ;['Spine', 'Spine1', 'Spine2'].forEach((n, k) => { q = q.clone().multiply(ypr(f.chest.twist * share[k], f.chest.bend * share[k], f.chest.lean * share[k])); set(n, q) })
+  const chestQ = D[I('Spine2')].clone()
+  const headQ = ypr(f.head.yaw, f.head.pitch, f.head.roll)
+  set('Neck', chestQ.clone().slerp(headQ, .45))
+  set('Head', headQ)
+
+  const spaceOf = (sp: Space): [T.Vector3, T.Quaternion] => sp === 'world' ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] : sp === 'chest' ? [pos('Spine2'), chestQ] : sp === 'pelvis' ? [P[hips], D[hips]] : [pos('Head'), headQ]
+  const reach = { armL: 0, armR: 0, legL: 0, legR: 0 }
+  const arms: any = {}
+  const R = rig.ref && !(f.armL.every(m => m.v.raw) && f.armR.every(m => m.v.raw)) ? solve(rig.ref, f) : null
+
+  for (const [side, sg] of [['Left', 1], ['Right', -1]] as const) {
+    // ---- Bras
+    const mix = side === 'Left' ? f.armL : f.armR
+    const A = side + 'Arm', F = side + 'ForeArm', H = side + 'Hand'
+    const l1 = p0(F).distanceTo(p0(A)), l2 = p0(H).distanceTo(p0(F))
+    const hand = new T.Vector3(), elbow = new T.Vector3(), palm = new T.Vector3(), fwd = new T.Vector3()
+    let fwdW = 0, cu = 0, cf = 0
+    let fingers = new Array(18).fill(0)
+    const viaRef = R && !mix.every(m => m.v.raw)
+    if (viaRef) {
+      // Reciblage : la pose est écrite pour le corps de référence. On reprend la position de la main
+      // par rapport à l'épaule, à l'échelle de la longueur du bras ; coude, paume et doigts sont repris tels quels.
+      const ref = rig.ref!, ra = R!.arms![side[0] as 'L' | 'R'], ri = (n: string) => ref.idx.get(n)!
+      const rl = ref.joints[ri(F)].p0.distanceTo(ref.joints[ri(A)].p0) + ref.joints[ri(H)].p0.distanceTo(ref.joints[ri(F)].p0)
+      hand.set(ra.hand[0] * ref.scale, ra.hand[1] * ref.scale + ref.floor, ra.hand[2] * ref.scale).sub(R!.P[ri(A)]).multiplyScalar((l1 + l2) / rl)
+      cu = ra.clav?.[0] ?? 0; cf = ra.clav?.[1] ?? 0
+      elbow.copy(v3(ra.elbow)); palm.copy(v3(ra.palm)); if (ra.fwd) { fwd.copy(v3(ra.fwd)); fwdW = 1 }
+      fingers = [...ra.fingers]
+    } else for (const { w, v } of mix) {
+      if (w <= 0) continue
+      const [o, r] = v.raw ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] as [T.Vector3, T.Quaternion] : spaceOf(v.space)
+      hand.addScaledVector(v3(v.hand).multiplyScalar(s).applyQuaternion(r).add(o), w)
+      elbow.addScaledVector(v3(v.elbow).applyQuaternion(r), w)
+      palm.addScaledVector(v3(v.palm).normalize().applyQuaternion(r), w)
+      if (v.fwd) { fwd.addScaledVector(v3(v.fwd).normalize().applyQuaternion(r), w); fwdW += w }
+      cu += w * (v.clav?.[0] ?? 0); cf += w * (v.clav?.[1] ?? 0)
+      v.fingers.forEach((x, k) => fingers[k] += w * x)
+    }
+    set(side + 'Shoulder', chestQ.clone().multiply(rot(AZ, sg * cu)).multiply(rot(AY, -sg * cf)))
+    const sh = pos(A)
+    if (viaRef) hand.add(sh)     // la main reciblée se place par rapport à l'épaule du personnage
+    arms[side[0]] = { space: 'world', raw: true, hand: [hand.x / s, (hand.y - rig.floor) / s, hand.z / s], elbow: elbow.toArray(), palm: palm.toArray(), fwd: fwdW > .5 ? fwd.toArray() : undefined, clav: [cu, cf], fingers: [...fingers] }
+    const k = ik2(sh, hand, l1, l2, elbow)
+    reach[side === 'Left' ? 'armL' : 'armR'] = k.ext
+    if (k.miss > .01 * s) issues.push(`main ${side === 'Left' ? 'gauche' : 'droite'} hors de portée de ${(k.miss * 100).toFixed(1)} cm`)
+    const aim0 = p0(F).clone().sub(p0(A)).normalize(), n0 = new T.Vector3(0, 0, -1).cross(aim0).normalize()
+    set(A, delta(k.mid.clone().sub(sh), k.n, aim0, n0))
+    const fore = k.end.clone().sub(k.mid).normalize()
+    const f0 = delta(fore, k.n, aim0, n0)
+    // Main : phalanges dans l'axe de l'avant-bras sauf indication contraire
+    const hf0 = p0(side + 'HandMiddle1').clone().sub(p0(H)).normalize()
+    // paume au repos : perpendiculaire au plan index–auriculaire (vaut pour une pose en T comme en A)
+    const palm0 = p0(side + 'HandIndex1').clone().sub(p0(H)).cross(p0(side + 'HandPinky1').clone().sub(p0(H))).normalize().multiplyScalar(-sg)
+    palm0.addScaledVector(hf0, -palm0.dot(hf0)).normalize()
+    const hfwd = fore.clone().multiplyScalar(1 - fwdW).add(fwd).normalize()
+    const hq = delta(hfwd, palm, hf0, palm0)
+    const tw = twistAbout(f0.clone().invert().multiply(hq), aim0)
+    set(F, f0.clone().multiply(new T.Quaternion().slerp(tw, .7)))
+    set(H, hq)
+    // Doigts
+    const names = ['Index', 'Middle', 'Ring', 'Pinky']
+    names.forEach((nm, fi) => {
+      const fd = p0(`${side}Hand${nm}2`).clone().sub(p0(`${side}Hand${nm}1`)).normalize()
+      const curlAxis = fd.cross(palm0).normalize()
+      const spread = fingers[12] * (fi - 1.2) * -1
+      let fq = hq.clone().multiply(rot(palm0, sg * spread))
+      for (let seg = 0; seg < 3; seg++) { fq = fq.clone().multiply(rot(curlAxis, fingers[fi * 3 + seg])); set(`${side}Hand${nm}${seg + 1}`, fq) }
+    })
+    const t0 = p0(side + 'HandThumb2').clone().sub(p0(side + 'HandThumb1')).normalize()
+    const sideDir = t0.clone().addScaledVector(hf0, -t0.dot(hf0)).addScaledVector(palm0, -t0.dot(palm0)).normalize()
+    const oppAxis = sideDir.clone().cross(palm0).normalize()
+    const pad0 = palm0.clone().multiplyScalar(.55).addScaledVector(sideDir, -.83)
+    pad0.addScaledVector(t0, -pad0.dot(t0)).normalize()
+    const flexAxis = t0.clone().cross(pad0).normalize()
+    let tq = hq.clone().multiply(rot(oppAxis, fingers[13])).multiply(rot(palm0, sg * fingers[14]))
+    for (let seg = 0; seg < 3; seg++) { tq = tq.clone().multiply(rot(flexAxis, fingers[15 + seg])); set(`${side}HandThumb${seg + 1}`, tq) }
+
+    // ---- Jambe
+    const leg = side === 'Left' ? f.legL : f.legR
+    const U = side + 'UpLeg', Lg = side + 'Leg', Ft = side + 'Foot', Tb = side + 'ToeBase'
+    const footQ = ypr(leg.yaw, leg.heel, leg.roll ?? 0)
+    const ball = new T.Vector3(leg.ball[0] * s, p0(Tb).y + leg.ball[1] * s, leg.ball[2] * s)
+    const ankle = ball.clone().sub(p0(Tb).clone().sub(p0(Ft)).applyQuaternion(footQ))
+    const hip = pos(U)
+    const t1 = p0(Lg).distanceTo(p0(U)), t2 = p0(Ft).distanceTo(p0(Lg))
+    const kneeDir = leg.knee ? v3(leg.knee) : new T.Vector3(0, 0, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)).add(new T.Vector3(0, .15, 0))
+    const kk = ik2(hip, ankle, t1, t2, kneeDir)
+    reach[side === 'Left' ? 'legL' : 'legR'] = kk.ext
+    if (kk.miss > .008 * s) issues.push(`pied ${side === 'Left' ? 'gauche' : 'droit'} hors de portée de ${(kk.miss * 100).toFixed(1)} cm`)
+    const la0 = p0(Lg).clone().sub(p0(U)).normalize(), ln0 = new T.Vector3(0, 0, 1).cross(la0).normalize()
+    const sa0 = p0(Ft).clone().sub(p0(Lg)).normalize()
+    set(U, delta(kk.mid.clone().sub(hip), kk.n, la0, ln0))
+    set(Lg, delta(kk.end.clone().sub(kk.mid), kk.n, sa0, new T.Vector3(0, 0, 1).cross(sa0).normalize()))
+    set(Ft, footQ)
+    const te = rig.idx.get(side + 'Toe_End'), toeLen = te != null ? rig.joints[te].p0.distanceTo(p0(Tb)) / s * 1.25 : .1
+    // orteils : à plat tant que le pied est au sol ; quand il se lève, ils se détendent sans jamais passer sous le sol
+    const flat = -Math.max(0, leg.heel - Math.asin(Math.min(1, Math.max(0, leg.ball[1]) / toeLen)) / DEG)
+    set(Tb, footQ.clone().multiply(rot(AX, leg.toe ?? flat)))
+  }
+  // Os restants : suivent leur parent
+  joints.forEach((j, i) => { if (!done[i] && j.parent >= 0) { D[i].copy(D[j.parent]); place(i) } })
+  return { D, P, issues, reach, arms }
+}
+
+/** Rotations locales et translation du bassin, dans les unités du fichier d'origine. */
+export function locals(rig: Rig, sv: Solved) {
+  const { joints } = rig
+  const W = joints.map((j, i) => sv.D[i].clone().multiply(j.r0))
+  const q = joints.map((j, i) => (j.parent >= 0 ? W[j.parent].clone().invert() : rig.rootQ.clone().invert()).multiply(W[i]).normalize())
+  const hips = sv.P[0].clone().applyMatrix4(rig.rootM.clone().invert())
+  return { q, hips }
+}
+
+export const poseToFrame = (p: Pose): FramePose => ({ ...p, armL: [{ w: 1, v: p.armL }], armR: [{ w: 1, v: p.armR }] })
+
+/** Réexprime les bras d'une pose dans un autre repère (buste, tête…) sans changer la pose. */
+export function rebase(rig: Rig, p: Pose, space: Space, which: 'L' | 'R' | 'LR' = 'LR'): Pose {
+  const sv = solve(rig, poseToFrame(p)), s = rig.scale
+  const I = (n: string) => rig.idx.get(n)!
+  const frameOf = (sp: Space): [T.Vector3, T.Quaternion] => sp === 'world' ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] : sp === 'chest' ? [sv.P[I('Spine2')], sv.D[I('Spine2')]] : sp === 'pelvis' ? [sv.P[0], sv.D[0]] : [sv.P[I('Head')], sv.D[I('Head')]]
+  const conv = (a: Arm): Arm => {
+    const [o1, r1] = frameOf(a.space), [o2, r2] = frameOf(space), inv = r2.clone().invert()
+    const pt = (v: V3) => v3(v).multiplyScalar(s).applyQuaternion(r1).add(o1).sub(o2).applyQuaternion(inv).multiplyScalar(1 / s).toArray() as V3
+    const dir = (v: V3) => v3(v).applyQuaternion(r1).applyQuaternion(inv).toArray() as V3
+    return { ...a, space, hand: pt(a.hand), elbow: dir(a.elbow), palm: dir(a.palm), fwd: a.fwd && dir(a.fwd) }
+  }
+  return { ...p, armL: which.includes('L') ? conv(p.armL) : p.armL, armR: which.includes('R') ? conv(p.armR) : p.armR }
+}

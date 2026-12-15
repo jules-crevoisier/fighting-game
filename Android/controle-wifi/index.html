@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Contrôle du salon Android</title>
+<style>
+*{box-sizing:border-box}
+body{background:#121219;color:#fff;font:15px/1.26 monospace;margin:0;padding:13px}
+input,button{font:600 16px/1 monospace;padding:8px;color:#121219;background:#c8f246;border:none;height:42px}
+input{width:154px;background:white}
+#statut{font-size:21px;color:#b9fa33;margin:14px 0}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<button id="creer">Créer</button>
+<input id="code" inputmode="none" maxlength="12" placeholder="Invitation">
+<button id="lier">Entrer</button>
+<button id="accepter">Confirmer</button>
+<button id="envoi">Test</button>
+<button id="fin">Quitter</button>
+<div id="statut">Vérification en cours</div>
+<pre id="resultats"></pre>
+<script src="game.js"></script>
+</html>

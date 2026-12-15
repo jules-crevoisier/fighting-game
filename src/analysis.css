@@ -1,0 +1,38 @@
+.review-duel svg {color:var(--acid,#edfa18)}
+.window.review-window {width:1120rem;padding:29rem 42rem 36rem;overflow:visible}
+.review-window header {margin-bottom:20rem}
+.review-window header small {font:600 23rem Body;color:var(--dim)}
+.review-pair {display:grid;grid-template-columns:1.04fr 1fr;gap:46rem}
+.review-masks,.review-mask,.review-bars li,.review-bars li span,.advice footer,.lesson-cue,.tip-hero {display:flex;align-items:center}
+.review-masks {gap:8rem;margin-bottom:12rem}
+.review-mask {flex:1;background:#373648;height:85rem;gap:16rem;padding-right:24rem;font:400 35rem/1 Drive;text-transform:uppercase;transform:skewX(-6deg)}
+.review-mask.focus {background:var(--acid,#eafa1a);color:#14141e}
+.review-mask>* {transform:skewX(6deg)}
+.review-mask em {display:block;font:400 19rem/1.1 Print;opacity:.81}
+.review-mask .portrait {width:80rem;height:85rem}
+.review-mask b {font:400 46rem Cut;margin-left:auto}
+.review-bars {margin:0;padding:0}
+.review-bars li {height:39rem;gap:10rem}
+.review-bars li label {text-align:center;flex:0 0 124rem;font:400 21rem/1 Print;text-transform:uppercase;color:#b5b4c4}
+.review-bars li span {flex:1;gap:11rem}
+.review-bars li b {flex:0 0 67rem;text-align:right;font:400 26rem/1 Drive}
+.review-bars li span:last-child {flex-direction:row-reverse}
+.review-bars li span:last-child b {text-align:left}
+.review-bars li i {flex:1;background:#393848;transform:skewX(-13deg);height:13rem}
+.review-bars li i:before {content:"";display:block;width:var(--score);height:100%;margin-left:auto;background:#55e3eb;opacity:.56}
+.review-bars li span:last-child i:before {background:#fc4781;margin-left:0}
+.review-bars li span.better i:before {opacity:1}
+.advice {position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:0 0 0 32rem;border-left:2rem solid #424151;gap:12rem}
+.tip-hero {gap:22rem;text-transform:uppercase;font:400 22rem/1 Print;letter-spacing:1rem}
+.tip-hero .portrait {width:90rem;height:85rem;transform:skewX(-7deg);border-bottom:7rem solid var(--dye)}
+.tip-hero b {display:block;font:400 42rem/1.12 Drive;color:#eafa1a}
+.advice h3 {font:400 36rem/1.08 Drive;text-transform:uppercase}
+.advice p {font:600 27rem/1.18 Body;color:#eeedf2}
+.lesson-cue {background:#31303f;gap:14rem;padding:12rem 16rem;clip-path:polygon(0 0,100% 0,96% 100%,0 100%)}
+.lesson-cue svg {width:39rem;height:39rem;color:#eafa1a}
+.lesson-cue small {display:block;color:var(--dim);font:400 19rem/1.12 Print;text-transform:uppercase;letter-spacing:1.9rem}
+.lesson-cue b {display:block;font:400 27rem/1.11 Print;text-transform:uppercase}
+.advice footer {gap:11rem;margin:10rem 0 0;justify-content:flex-end}
+.advice footer button {height:64rem;padding:0 18rem;font-size:26rem;flex-shrink:0}
+.advice footer .primary {flex:1}
+.advice footer svg {width:30rem;height:30rem}

@@ -1,0 +1,177 @@
+#ui.match {pointer-events:auto;touch-action:none;--c0:#36eee9;--c1:#ff3575;--meter:#fdb837}
+#ui.match>* {pointer-events:none}
+#ui.match button,#ui.match .joy,#ui.match .arena-drag {pointer-events:auto}
+.match-top {position:absolute;z-index:3;top:max(15rem,var(--safeT));left:max(3cqw,var(--safeL));right:max(3cqw,var(--safeR));height:115rem;filter:drop-shadow(3rem 3rem 0 #070711aa)}
+.meter {--color:var(--c0);position:absolute;left:0;top:3rem;width:calc(50% - 49rem);height:89rem;display:flex;align-items:flex-start}
+.meter.m1 {--color:var(--c1);left:auto;right:0;transform:scaleX(-1)}
+.meter.m1 .health-label>* {transform:scaleX(-1) skewX(0deg)}
+.meter.m1 .health-label>i {transform:skew(23deg)}
+.meter .vignette {width:111rem;height:93rem;flex:none;background:#d3d4d7;clip-path:polygon(0 0,83% 0,100% 100%,17% 100%);padding:3rem;z-index:3}
+.vignette .portrait {width:100%;height:100%;clip-path:inherit;background-color:var(--color)}
+.vignette .portrait img {height:118%;width:112%;left:-6%}
+.vitals {position:relative;margin-left:-20rem;flex:1}
+.health-label {display:flex;align-items:center;justify-content:space-between;gap:12rem;color:#fff;height:33rem;background:#11111ced;padding:0 27rem 3rem 32rem;width:96%;clip-path:polygon(0 0,96% 0,100% 100%,0 100%)}
+.health-label strong {font:400 27rem/1 Drive;letter-spacing:.02em}
+.health-label b,.health-label em {font:400 20rem/1 Print;font-style:normal;white-space:nowrap}
+.health-label b {color:var(--color)}
+.health-label>i {margin-right:auto;display:inline-block;width:52rem;height:16rem;transform:skew(23deg);background:repeating-linear-gradient(90deg,#565868 0 8rem,transparent 8rem 12rem)}
+.health {position:relative;height:34rem;transform:skew(20deg);background:#201f2b;border:4rem solid #111019;outline:3rem solid #c8c8cf;isolation:isolate}
+.health i,.health ins,.shield i,.gauge i {position:absolute;inset:0;display:block;transform-origin:100% 50%;background:var(--color)}
+.health i {box-shadow:inset 0 -7rem #10181f29,inset 0 4rem #fff5}
+.health ins {background:#fff186}
+.health:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1rem),#12101b4a calc(10% - 1rem) 10%)}
+.shield {position:absolute;top:73rem;left:19rem;width:46%;height:13rem;border:3rem solid #100f17;transform:skew(20deg);background:#373341}
+.shield i {background:linear-gradient(to right,#a7a5aa,white);transform-origin:left}
+.shield:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(7.1428% - 3rem),#14141c calc(7.1428% - 3rem) 7.1428%)}
+.gauge {position:absolute;top:73rem;right:-10rem;width:44%;height:19rem;border:4rem solid #11101a;transform:skew(22deg);background:#494650}
+.gauge i {background:var(--color);opacity:.86}
+.gauge:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 4rem),#0e0e16 calc(25% - 4rem) 25%)}
+.gauge strong {position:absolute;left:-18rem;top:-9rem;display:grid;place-items:center;background:var(--black);width:32rem;height:27rem;color:#9da1a7;z-index:1}
+.gauge strong .ic {transform:skew(-22deg);width:21rem;height:21rem}
+.gauge.full i {background:var(--acid);box-shadow:0 0 12rem var(--acid)}
+.gauge.full strong {color:var(--acid)}
+.pips {display:flex;gap:7rem}
+.meter.m1 .health-label .pips {transform:none}
+.gem {width:19rem;height:19rem;background:#363340;transform:rotate(45deg) scale(.8);border:4rem solid #0d0e18;outline:2rem solid #e6e5ec}
+.gem.won {background:var(--acid)}
+.match-top .pause-btn {position:absolute;left:50%;top:-2rem;transform:translateX(-50%);width:max(146rem,48px);height:max(101rem,44px);color:var(--fg)}
+.timer {position:absolute;left:50%;top:0;transform:translateX(-50%);width:146rem;height:101rem;display:grid;place-items:center;background:#c9cbd0;clip-path:polygon(20% 0,80% 0,100% 46%,79% 100%,21% 100%,0 46%)}
+.timer:before {content:'';position:absolute;inset:4rem;background:linear-gradient(#292935,#0e0d16 52%);clip-path:inherit}
+.timer b {position:relative;top:-9rem;font:400 61rem/1 Cut;letter-spacing:.027em;color:#ffcc62;filter:drop-shadow(0 0 6rem #ffa52073)}
+.timer b.urgent {color:#ff494f}
+.pause-btn .ic {position:absolute;top:69rem;width:26rem;height:26rem}
+.match-top .pause-btn:is(:hover,:focus-visible,.focus) {color:var(--acid)}
+.match-top .pause-btn:is(:hover,:focus-visible,.focus) .timer {background:var(--acid)}
+.touch :is(.dojo-tools,.video-tools,.shot-tools) .iconbtn {min-width:36px}
+.touch :is(.dojo-tools,.video-tools,.shot-tools) button:after {content:'';position:absolute;left:0;right:0;min-height:44px;height:100%}
+.buttons,.joy {--u:calc(1rem * var(--pad));position:absolute;bottom:max(4cqh,var(--safeB));z-index:6;touch-action:none;opacity:var(--opacity)}
+.buttons {right:max(var(--safeR),3cqw);width:calc(343 * var(--u));height:calc(224 * var(--u))}
+.joy {left:max(var(--safeL),4.6cqw);width:calc(224 * var(--u));height:calc(224 * var(--u));display:grid;place-items:center}
+.southpaw .buttons {left:max(var(--safeL),3cqw);right:auto;transform:scaleX(-1)}
+.southpaw .pad>* {transform:scaleX(-1)}
+.southpaw .joy {left:auto;right:max(var(--safeR),4.6cqw)}
+/* Seul le panneau solo est placé par le joueur. Les deux panneaux locaux,
+   contenus chacun dans une .dual-zone, gardent leurs propres aires de jeu. */
+:is(#game.pad-placed #ui.match,.pad-edit)>.joy {inset:var(--solo-stick)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons {inset:var(--solo-bank)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons>.light {inset:var(--solo-light)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons>.heavy {inset:var(--solo-heavy)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons>.skill {inset:var(--solo-skill)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons>.guard {inset:var(--solo-guard)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons>.dash {inset:var(--solo-dash)}
+:is(#game.pad-placed #ui.match,.pad-edit)>.buttons>.super {inset:var(--solo-super)}
+#game.pad-placed #ui.match>.dojo-tools {
+  left:max(var(--center-edge,0px),var(--solo-left));right:max(var(--center-edge,0px),var(--solo-right));
+  transform:none;justify-content:center
+}
+.plate {position:absolute;inset:0;border-radius:50%;background:radial-gradient(closest-side,#0b0b1373 0 58%,#0b0a15a6 59% 90%,#fff5 91% 92%,#0909129e 93%);display:grid;place-items:center;box-shadow:inset 0 0 0 3rem #fff4}
+.plate i {position:absolute;border:calc(11 * var(--u)) solid transparent;top:0;border-bottom-color:#fff9;transform-origin:center calc(112 * var(--u))}
+.plate i:nth-child(2) {transform:rotate(90deg)}
+.plate i:nth-child(3) {transform:rotate(180deg)}
+.plate i:nth-child(4) {transform:rotate(270deg)}
+.knob {width:43%;height:43%;border:5rem solid #ececf4a6;border-radius:50%;background:radial-gradient(ellipse at 42% 34%,#69667b,#302d3b 73%);box-shadow:0 7rem 12rem #090815ad}
+.held .knob {border-color:var(--acid);opacity:1}
+.joy>b {font:400 17rem Print;position:absolute;bottom:15%;letter-spacing:.19em}
+.pad {position:absolute;touch-action:none;isolation:isolate;width:calc(95 * var(--u));height:calc(95 * var(--u));font-size:calc(41 * var(--u));display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3rem;color:#fff;filter:drop-shadow(2rem 5rem #08091399)}
+.pad:before,.pad:after {content:'';position:absolute;clip-path:polygon(25% 0,78% 3%,100% 40%,88% 85%,38% 100%,0 76%,1% 27%)}
+.pad:before {background:#ebedfcba;inset:0;z-index:-2}
+.pad:after {background:linear-gradient(154deg,#353447e3,#0e0c18f5);inset:4rem;z-index:-1}
+.pad:active:not(:disabled) {translate:none}
+.pad.held {scale:.9;color:#11111b;opacity:1}
+.pad.held:after {background:white}
+.pad.held:before {background:var(--acid)}
+.pad span {position:absolute;right:-1rem;bottom:-1rem;background:#080913;border:2rem solid #fff9;border-radius:50%;height:calc(31 * var(--u));width:calc(31 * var(--u));font:400 calc(21 * var(--u))/1.18 Print}
+.pad b {font:400 calc(16 * var(--u))/1 Print;text-transform:uppercase;letter-spacing:.02em}
+.pad.skill {right:0;bottom:11%;color:var(--cyan)}
+.pad.heavy {right:34%;bottom:0}
+.pad.light {left:4%;bottom:4%;width:calc(101 * var(--u));height:calc(102 * var(--u))}
+.pad.super {right:6%;top:-2%;color:#9794a5}
+.pad.super.ready {color:var(--black)}
+.pad.super.ready:before {background:#f7ffd0}
+.pad.super.ready:after {background:var(--acid)}
+.pad.dash,.pad.guard {top:7%;width:calc(84 * var(--u));height:calc(84 * var(--u));font-size:calc(34 * var(--u))}
+.pad.guard {left:4%}
+.pad.dash {left:35%}
+.pad.skill strong {display:none;font:400 29rem Cut}
+.pad.loading .ic {display:none}
+.pad.loading strong {display:block}
+.pad.skill.held {color:var(--black)}
+.touch .pad span,.touch .joy>b,.silent .pad b,.silent .pad span,.silent .joy>b {display:none}
+#game:not(.touch) .buttons,#game:not(.touch) .joy {--u:calc(.81rem * var(--pad));opacity:calc(var(--opacity) * .81)}
+#game:not(.touch) .silent .buttons,#game:not(.touch) .silent .joy {display:none}
+#banner {position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
+.message {position:relative;display:grid;place-items:center;transform:rotate(-5deg);animation:declare 1.18s cubic-bezier(.15,.83,.26,1) both;text-transform:uppercase;filter:drop-shadow(7rem 8rem 0 #070711)}
+.message b {font:400 132rem/1 Drive;text-shadow:4rem 5rem 0 #11111b;-webkit-text-stroke:2rem #11111b;letter-spacing:-.043em}
+.message:before {content:'';position:absolute;z-index:-1;inset:7% -17% -8%;background:#15141cf2;transform:skew(-17deg);clip-path:polygon(1% 6%,99% 0,85% 13%,99% 12%,93% 48%,100% 47%,96% 87%,83% 89%,92% 93%,4% 100%,8% 87%,0 94%,4% 51%,1% 53%,7% 9%)}
+.message.round {top:18%;animation-duration:1.04s}
+.message.round b {font-size:92rem;line-height:1.09}
+.message.fight {top:25%;animation-name:engage;animation-duration:.47s}
+@keyframes engage {0%{scale:1.55;opacity:0}18% {scale:.93;opacity:1}28%,58% {scale:1;opacity:1;translate:0}100% {scale:.57;opacity:0;translate:0 12cqh}}
+.message.fight b,.message.ko b {font:400 154rem/1.26 Brush;letter-spacing:-.066em;padding-right:24rem;color:var(--acid)}
+.message.fight b {font-size:97rem}
+/* La manche continue aussitôt. L'annonce reste sous le chrono et libère
+   les deux rangées de touches en face-à-face sur un seul appareil. */
+.message.fight.decider {top:-19%;animation-name:respond;animation-duration:.83s}
+.message.fight.decider:before {inset:7% -5% -8%}
+.message.fight.decider b {font-size:48rem;padding-right:10rem}
+.message.ko {animation-duration:1.75s}
+.message.ko b {font-size:209rem;color:#fbf9ed}
+.message.ko:before {background:#ff2648}
+.message.ko small {position:absolute;top:-12%;font:400 60rem Drive;color:var(--acid)}
+@keyframes declare {0%{scale:2.1;opacity:0}12% {scale:.9;opacity:1}22%,75% {scale:1;opacity:1;translate:0}100% {scale:1.07;opacity:0;translate:45cqw -6cqh}}
+.counter {position:absolute;top:26%;left:5%;display:flex;align-items:flex-start;flex-direction:column;gap:6rem;text-transform:uppercase;transform:rotate(-5deg);filter:drop-shadow(4rem 5rem #0d0c14);color:var(--fg)}
+.counter.slot1 {left:auto;right:5%;align-items:flex-end}
+.combo {display:none;align-items:center;gap:12rem;margin-left:12rem}
+.combo.on {display:flex;animation:thud .25s ease-out both}
+@keyframes thud {0%{scale:1.45}55%{scale:.86}100%{scale:1}}
+.combo b {font:400 109rem/.95 Drive;letter-spacing:-.07em}
+.combo small {display:grid;font:400 38rem/.87 Drive}
+.combo em {font:400 24rem/1 Drive;color:var(--acid)}
+.shout {font:400 39rem/1 Drive;color:var(--acid);opacity:0}
+.shout.show {animation:respond .79s ease-out both}
+@keyframes respond {0%{opacity:0;scale:1.4}15%,70%{opacity:1;scale:1}100%{opacity:0;translate:0 -35rem}}
+.art {position:absolute;top:22%;text-transform:uppercase;font:400 35rem/1 Drive;transform:rotate(-6deg);color:var(--ink);background:linear-gradient(90deg,#090811 74%,transparent);padding:9rem 69rem 10rem 38rem;animation:respond .97s both}
+.art.a1 {right:0;transform:rotate(5deg);padding:9rem 38rem 10rem 69rem;background:linear-gradient(-90deg,#090811 74%,transparent)}
+.dojo-tools,.video-tools,.ping,.shot-tools {position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);display:flex;gap:7rem;align-items:center;font:400 23rem Print}
+.dojo-tools .iconbtn,.video-tools .iconbtn {width:53rem;height:52rem;background:#11101bdd;font-size:24rem}
+.dojo-tools .action {height:52rem;font-size:22rem}
+.dojo-tools .action:before {background:#151520dd}
+.instruction {height:auto;min-height:60rem;font:400 20rem/1.14 Body;letter-spacing:0;text-transform:none;white-space:normal;flex-direction:column;gap:3rem;max-width:460rem;text-align:center;padding:9rem 19rem;background:#12101dea;transform:skew(-4deg)}
+.instruction b,.lesson-done {font:400 23rem Print;text-transform:uppercase;color:var(--acid);letter-spacing:.02em}
+.lesson-done,.video-tools span,.ping {display:flex;align-items:center;gap:13rem;padding:10rem 21rem;background:#0b0b14}
+.video-tools span {text-transform:uppercase;height:52rem}
+#track {position:absolute;left:0;top:-8rem;width:100%;height:6rem;background:var(--acid);transform-origin:left}
+#camera-mode {position:absolute;inset:0;z-index:10}
+.arena-drag {position:absolute;inset:0;cursor:grab}
+.shot-tools {gap:14rem}
+.free-camera>:not(#camera-mode){display:none}
+#game.reduce .message,#game.reduce .shout.show,#game.reduce .art {animation:fade-text .77s ease-in both!important;animation-duration:.78s!important}
+#game.reduce .message.fight {animation-duration:.4s!important}
+@keyframes fade-text {0%,74% {opacity:1}100% {opacity:0}}
+/* La célébration dégage la silhouette. Le bouton de pause reste accessible. */
+.match .match-top .meter,.match .match-top .timer {transition:opacity 115ms,translate 150ms ease-in}
+.match.finish .match-top .meter,.match.finish .match-top .timer {translate:0 -120%;opacity:0}
+.match.finish .buttons,.match.finish .joy,.match.finish .counter {opacity:0;pointer-events:none;transition:opacity 145ms}
+.match.finish .pause-btn {opacity:.55}
+@media (prefers-reduced-motion:reduce) {
+  .match.finish .match-top .meter,.match.finish .match-top .timer {translate:none}
+}
+.match.arrival .buttons,.match.arrival .joy{opacity:0}
+.match:not(.arrival):not(.finish) .buttons,.match:not(.arrival):not(.finish) .joy{transition:opacity .21s ease-out}
+.message.ko{animation-name:knock-fall;animation-duration:1.77s;animation-delay:95ms;--side:1}
+.message.ko.west{--side:-1}
+@keyframes knock-fall{
+  0%{transform:rotate(-9deg) scale(2.2);opacity:0}
+  4%{transform:rotate(-6deg) scale(.93);opacity:1}
+  12%{transform:rotate(-6deg)}
+  26%,78%{transform:translate(calc(var(--side)*442rem),195rem) rotate(-8deg) scale(.57);opacity:1}
+  90%,100%{transform:translate(calc(var(--side)*540rem),197rem) rotate(-8deg) scale(.52);opacity:0}
+}
+/* L'affiche de première manche dégage les capuches dès le premier dessin.
+   La pause garde sa cible et les boutons restent armés sous les pouces. */
+.match.salute:not(.manual-shot):not(.free-camera) .match-top :is(.meter,.timer),
+.match.salute:not(.manual-shot):not(.free-camera) #banner {opacity:0;transition:none}
+/* Les plans sans chrono conservent une commande autonome et sa cible tactile. */
+.match:is(.manual-shot,.finish,.salute:not(.free-camera)) .pause-btn {width:max(74rem,48px);height:max(48rem,44px)}
+.match:is(.manual-shot,.finish,.salute:not(.free-camera)) .pause-btn:before {content:'';position:absolute;z-index:-1;background:#0c0b16e8;width:70rem;height:46rem;clip-path:polygon(0 0,100% 0,88% 100%,12% 100%)}
+.match:is(.manual-shot,.finish,.salute:not(.free-camera)) .pause-btn .ic {top:auto;width:27rem;height:27rem}

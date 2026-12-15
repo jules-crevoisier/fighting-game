@@ -1,0 +1,186 @@
+.ledger {position:absolute;inset:calc(var(--t) + 99rem) var(--r) var(--b) var(--l);display:flex;flex-direction:column;gap:25rem}
+.ledger .slat {padding-left:6rem}
+.ledger .option {min-width:170rem}
+.ledger .save-state {text-align:right;color:#c1c1ce;font-size:19rem}
+.list-scroll {overflow-y:auto;scrollbar-color:#71707b #22212e;scrollbar-width:thin;padding:6rem 16rem 6rem 7rem;outline-offset:-2px;touch-action:pan-y}
+.rotated .list-scroll {touch-action:pan-x pan-y}
+.records {flex:1;display:grid;grid-template-columns: .88fr 1.12fr;gap:6cqw;min-height:0}
+.passport,.ranks {display:flex;flex-direction:column;justify-content:space-evenly;gap:8rem}
+.passport .row {gap:23rem}
+.passport .portrait {height:133rem;width:142rem;flex:none;transform:skew(-6deg)}
+.passport .portrait img {height:107%;transform:skew(6deg)}
+.passport h2 {max-width:243rem;overflow:hidden;text-overflow:ellipsis;font-size:41rem;white-space:nowrap}
+.passport .iconbtn {width:48rem;height:46rem;font-size:22rem}
+.passport .micro {font-size:22rem}
+.passport .figures {margin-top:19rem}
+.passport .spread {margin-top:15rem}
+.passport .bar {height:11rem}
+.rank-line {display:grid;grid-template-columns:1.55fr 1fr .73fr .85fr;align-items:center;text-align:center;gap:17rem}
+.rank-line>:first-child {text-align:left}
+button.rank-line {background:linear-gradient(to right,#353440,#21212dd9);font:400 27rem Print;padding-right:10rem}
+.rank-line .portrait {height:81rem;width:86rem;clip-path:polygon(0 0,100% 0,87% 100%,0 100%)}
+.rank-line strong {font:400 30rem Drive}
+.rank-line .levels {display:grid;gap:9rem}
+.rank-line .levels>span {font-size:22rem}
+button.rank-line:hover {background:#494955}
+.blank {display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:20rem;flex:1}
+.blank>.ic {width:74rem;height:74rem;color:var(--acid)}
+.blank p {max-width:625rem}
+.rec {display:grid;grid-template-columns: 150rem 1.2fr 1fr .6fr 91rem .6fr;align-items:center;gap:20rem;height:99rem;background:#34334099;margin-bottom:9rem;padding:0 10rem}
+.duel-faces {display:flex}
+.rec .portrait {height:78rem;width:74rem;transform:skew(-7deg);border-right:4rem solid #16161f}
+.rec .portrait img {transform:skew(7deg)}
+.rec .portrait:nth-child(2) img {transform:skew(7deg) scaleX(-1)}
+.rec h3 {font-size:28rem}
+.rec h3 i {color:var(--dim);font-size:.73em}
+.rec-mode p,.rec-date {font-size:20rem;color:var(--dim)}
+.rec b {font:400 27rem Drive}
+.rec .action {height:62rem;padding:0 18rem;font-size:25rem}
+.fights {flex:1}
+.objectives {flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:10rem}
+.objectives.all {justify-content:flex-start}
+.objective {display:grid;grid-template-columns:74rem 1.7fr .82fr .58fr 205rem;align-items:center;gap:30rem;padding:17rem 27rem;flex:none;min-height:108rem;background:linear-gradient(108deg,#383742ed,#21202ed6);border-left:6rem solid #595963}
+.objective.valid {border-color:var(--acid)}
+.objective.done {background:#252531a6;opacity:.72}
+.seal {display:grid;place-items:center;height:67rem;width:70rem;color:var(--fg);background:var(--bg);clip-path:polygon(20% 0,80% 0,100% 50%,80% 100%,20% 100%,0 50%)}
+.seal .ic {height:40rem;width:40rem}
+.valid .seal {color:var(--bg);background:var(--acid)}
+.desc h3 {font-size:32rem;margin-bottom:5rem}
+.desc p {font-size:21rem}
+.prize,.goal-track {display:flex;flex-direction:column;gap:8rem;font:400 24rem/1.1 Print;color:var(--dim)}
+.goal-track {text-align:center}
+.goal-track b,.prize b {font-weight:400}
+.prize {align-items:center}
+.prize .cash {font-size:26rem}
+.prize b {font-size:19rem}
+.objective .primary {min-width:0;font-size:29rem;height:62rem}
+.claim-text {font:400 26rem Print;text-align:center;text-transform:uppercase;opacity:.8}
+.veil {position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,7,14,.77);z-index:10}
+.window {position:relative;display:flex;flex-direction:column;gap:28rem;width:680rem;max-width:95%;padding:32rem 41rem 37rem;background:linear-gradient(140deg,#282734,#15151f);border-top:6rem solid var(--acid);box-shadow:14rem 16rem #07070b88;isolation:isolate;animation:open .18s ease-out both}
+.window:before {content:'';position:absolute;top:0;right:75rem;width:34%;height:119rem;z-index:-1;background:repeating-linear-gradient(124deg,transparent 0 11rem,#ffffff0e 11rem 12rem);mask-image:linear-gradient(black,transparent)}
+.window:after {content:'';position:absolute;top:-6rem;left:36rem;width:27rem;height:18rem;transform:skew(-16deg);background:repeating-linear-gradient(90deg, var(--acid) 0 6rem, transparent 6rem 10rem)}
+.window>header {margin-bottom:4rem}
+.window p,.window ol {color:#dcdae2;line-height:1.4;margin:0;font-size:24rem}
+.window ol li {margin-bottom:12rem}
+.window .end,.window footer {gap:19rem}
+.window .primary {height:70rem;font-size:32rem}
+.window .action {height:65rem;font-size:27rem}
+/* Le clavier alphabétique prend jusqu'à 70 % de la hauteur en paysage.
+   Une même ligne pour le champ et les deux boutons évite de les déplacer
+   au moment où le téléphone retire le focus du champ. */
+.touch .window:has(#nickname) {
+  align-self:start;margin-top:var(--t);display:grid;align-items:center;
+  grid-template-columns:minmax(0,1fr) max-content max-content;
+  width:min(896rem,92cqw);padding:24rem 30rem 18rem;gap:14rem 25rem;
+}
+.touch .window:has(#nickname)>header {grid-area:1/3;margin:0}
+.touch .window:has(#nickname)>header h2 {display:none}
+.touch .window:has(#nickname)>.stack {grid-area:1/1;flex-direction:row;align-items:center;min-width:0}
+.touch .window:has(#nickname)>.stack b {font:400 27rem/1 Print;text-transform:uppercase}
+.touch .window:has(#nickname) .end {grid-area:1/2}
+.touch .window:has(#nickname) .primary {min-width:0;padding-inline:30rem}
+.touch .window:has(#nickname)>p {grid-area:2/1/3/4;font-size:22rem}
+.touch #nickname {font-size:max(30rem,16px);min-height:70rem}
+.touch.rotated .window:has(#nickname) {justify-self:start;margin-left:var(--l);width:min(836rem,55cqw)}
+.window.large {width:990rem}
+.window .columns {display:grid;grid-template-columns:1fr 1fr;gap:45rem}
+.settings h3 {color:var(--acid);font-size:27rem;margin-bottom:10rem}
+.field {display:flex;align-items:center;justify-content:space-between;gap:13rem;min-height:62rem;border-bottom:1px solid #ffffff15}
+.field b {font:400 24rem Print;text-transform:uppercase}
+.field .slat {width:100%;margin-left:2rem}
+.field .option {flex:1;font-size:23rem;height:44rem}
+.field output {font:400 22rem Print;color:var(--dim);min-width:50rem;text-align:right}
+.field input {appearance:auto;accent-color:var(--acid);height:45rem;width:42%;margin:0 0 0 auto;cursor:pointer;background:transparent;touch-action:none}
+.switch {display:flex;min-width:93rem;justify-content:space-between;height:43rem;background:#14141e;transform:skew(-8deg);padding:4rem 10rem;gap:16rem;font:400 23rem Print;color:#babac7}
+.switch:after {content:'';width:14rem;height:26rem;background:currentColor}
+.switch.active {color:var(--acid);flex-direction:row-reverse}
+.pause-window {width:535rem;gap:15rem;padding:25rem 42rem}
+.pause-menu {display:flex;flex-direction:column;gap:9rem}
+.pause-menu .action {height:57rem}
+.pause-menu button {justify-content:flex-start;padding:0 38rem;gap:20rem}
+.dojo-window {width:815rem}
+.dummy-choices {display:grid;grid-template-columns:repeat(3,1fr);gap:10rem}
+.dummy-choices .option {font-size:24rem;padding:0 8rem}
+.lesson-list {display:grid;grid-template-columns:repeat(2,1fr);gap:10rem 18rem}
+.lesson-list .action {justify-content:flex-start}
+.lesson-list .action em {width:32rem;color:var(--acid);font:400 29rem Drive}
+.lesson-list .ic {margin-left:auto;color:var(--acid)}
+.lesson-list .current:before {border-left:6rem solid var(--acid)}
+.manual.window {gap:16rem;padding:24rem 40rem 26rem}
+.guide {height:405rem;display:flex;flex-direction:column;justify-content:space-evenly}
+.guide p {font-size:22rem;line-height:1.25}
+.pad-row,.recipe {min-height:42rem;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;border-bottom:1px solid #ffffff1a;gap:18rem;font-size:22rem}
+.pad-row b,.recipe b {display:flex;align-items:center;gap:14rem;font:400 24rem Print;text-transform:uppercase}
+.pad-row b .ic {color:var(--acid);font-size:22rem}
+.pad-row.head b {color:var(--acid);font-size:21rem}
+.recipe {grid-template-columns:220rem 1fr}
+.recipe b {color:var(--acid)}
+.specials {display:grid;gap:15rem}
+.specials h2 {display:flex;align-items:center;gap:16rem;font-size:36rem}
+.specials h2 .ic {color:var(--acid);font-size:26rem}
+.credits {width:875rem}
+/* La Tour, archives et reprise par format */
+.archive {display:grid;grid-template-columns:min(24%,279rem) minmax(0,1fr);gap:19rem;flex:1;min-height:0}
+.archive-list {display:grid;grid-template-rows:repeat(4,1fr);gap:9rem}
+.archive-mask {display:flex;justify-content:flex-start;gap:14rem;background:#272730cc;padding-left:9rem;border-right:6rem solid transparent;text-align:left;overflow:hidden}
+.archive-mask[aria-pressed=true] {border-right-color:var(--tone);background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 54%,var(--black)),#282936 76%)}
+.archive-mask .portrait {width:75rem;height:74rem;transform:skewX(-6deg)}
+.archive-mask b {font:400 33rem Drive;line-height:1}
+.archive-mask .ic {margin-left:auto;margin-right:22rem;color:var(--tone);font-size:28rem}
+.archive-mask .ic-lock {color:#b4b1b8;font-size:23rem}
+.rank-stamps {display:flex;gap:6rem;transform:skewX(-12deg);margin:9rem 0 0 2rem}
+.rank-stamps i {width:24rem;height:8rem;background:#101117}
+.rank-stamps .lit {background:var(--tone)}
+.dispatch {
+  display:flex;flex-direction:column;justify-content:center;gap:14rem;
+  padding:18rem 28rem 20rem;border-left:7rem solid var(--tone);
+  background:linear-gradient(116deg,#191a23ff,#21212df6)
+}
+.dispatch h2 {font:400 48rem/1.1 Drive}
+.ledger.albums {right:37.5%}
+.ledger.albums .save-state {text-align:left}
+.archive-turn {position:absolute;inset:0 0 0 61%;touch-action:none;cursor:grab}
+.archive-grid .micro {font-size:19rem}
+.climb {justify-content:center;text-align:left}
+.climb .rank-stamps {gap:4rem;margin-top:3rem}
+.climb .rank-stamps i {width:20rem;height:6rem}
+.climb .ic {font-size:15rem}
+.climb .ic-next {color:var(--dim)}
+.dispatch p {font:400 24rem/1.24 Body;max-width:49em;color:#d6d5e0}
+.archive-grid {display:grid;gap:12rem;margin-top:8rem}
+.archive-line {display:grid;grid-template-columns:.78fr repeat(3,minmax(0,1fr));align-items:center;gap:12rem;text-transform:uppercase;text-align:center}
+.archive-line>:first-child {text-align:left;font:400 23rem Print}
+.archive-line.micro {color:var(--dim);font-size:21rem}
+.archive-line.micro>:first-child {font-size:20rem}
+.archive-line .option {min-width:0;padding-inline:0;gap:9rem;font:400 22rem Print;height:58rem}
+.archive-line .ic {color:var(--tone)}
+.archive-line .started {color:var(--acid)}
+.archive-line .started:before {background:#0b0b13}
+.ledger .slat .option {padding-inline:23rem}
+.roster-pane .config .option:has(.ic-check) {gap:5rem;padding-inline:16rem}
+.roster-pane .config .ic-check {width:20rem}
+.roster-pane .checkpoint .primary {min-width:0;padding-inline:32rem}
+.roster-pane .checkpoint .action {padding-inline:23rem}
+@container(max-aspect-ratio:3/2){
+  .archive {grid-template-columns:24% 1fr;gap:19rem;max-height:616rem;align-self:stretch}
+  .archive-mask .portrait {width:79rem;height:77rem}
+  .dispatch {gap:22rem;padding-inline:24rem}
+  .archive-mask .ic {display:none}
+  .archive-mask .portrait {width:65rem;height:72rem}
+  .archive-mask {gap:11rem}
+  .ledger.albums {right:35%}
+}
+@media(hover:hover) {
+  .archive-mask:hover {background:#3b3b48}
+  .archive-line .started:hover:before {background:#20222c}
+  .archive-line .started:hover {color:white}
+}
+@container(max-height:332px) {
+  .archive-line .option {font-size:25rem;height:64rem}
+  .dispatch p {font-size:26rem}
+  .dispatch {padding-inline:23rem;gap:9rem}
+}
+.window.settings footer {gap:14rem}
+.window.settings footer button {padding-inline:19rem;min-width:0;font-size:27rem}
+.window.settings footer .primary {flex:1}
+.window.settings footer .ic-pan {color:var(--acid)}

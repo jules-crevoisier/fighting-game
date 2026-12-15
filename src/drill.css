@@ -1,0 +1,66 @@
+/* Le panneau est ajouté au Dojo libre. Les exercices gardent leur fenêtre. */
+.window.dojo-window.with-drill {
+  width:1180rem;display:grid;grid-template-columns:1fr .95fr;
+  gap:20rem 35rem;align-items:center
+}
+.with-drill>header,.with-drill>footer {grid-column:1/-1}
+.with-drill>.dummy-choices .option {height:63rem}
+.with-drill .drill-help {margin-right:auto;font:400 22rem Print;color:#dedbe7}
+.drill-help :is(.tip-pad,.tip-hand),.touch .drill-help .tip-key {display:none}
+.touch .drill-help .tip-hand {display:inline}
+.with-drill:has([data-menu-focus]) .drill-help :is(.tip-key,.tip-hand) {display:none}
+.with-drill:has([data-menu-focus]) .drill-help .tip-pad {display:inline}
+.drill-panel {
+  background:#10101ae6;border-top:4rem solid var(--acid);grid-area:2/2/6/3;
+  display:flex;flex-direction:column;justify-content:center;gap:12rem;
+  padding:15rem 23rem 12rem;align-self:stretch
+}
+.drill-panel h3 {display:flex;align-items:center;justify-content:space-between;font-size:26rem;color:var(--acid)}
+.drill-panel h3 span {font:400 21rem Print;color:var(--fg);text-transform:none}
+.window .drill-panel p {margin:0;font:400 21rem/1.1 Body;min-height:48rem}
+.drill-main,.drill-speed,.drill-bottom {display:flex;gap:12rem}
+.drill-panel .option {flex:1;padding:0 6rem 3rem;font-size:24rem;gap:9rem}
+.drill-main .option {height:65rem;font-size:26rem}
+.drill-bottom:empty {display:none}
+.drill-bottom .option {height:48rem;font-size:22rem}
+.drill-bottom .option:before {background:#232230}
+.drill-panel :is([data-cmd="tape:confirm"],[data-cmd="tape:erase"]){color:#ff9cb5}
+.drill-panel .option:hover:not(:disabled) {color:var(--fg);filter:brightness(1.19)}
+.drill-panel .option:hover:not(:disabled):before {background:#454355}
+.drill-panel .option.active:hover {color:var(--black)}
+.drill-panel .option.active:hover:before {background:var(--acid)}
+/* Le rail reste dans la zone libre entre les commandes, même lorsque
+   le joueur modifie leur taille, leur côté ou leur disposition. */
+.dojo-tools.in-drill {
+  --marker:var(--c0);display:grid;grid-template-columns:minmax(0,440rem);
+  gap:max(1px,4rem);justify-items:stretch;align-items:stretch;bottom:max(15rem,var(--safeB))
+}
+.dojo-tools.in-drill:is([data-tape="record"],[data-tape="armed"]) {--marker:#ff749f}
+.dojo-tools.in-drill:is([data-held="true"],[data-tape="review"]) {--marker:var(--acid)}
+.in-drill .drill-label {
+  display:flex;align-items:center;justify-content:space-between;gap:6rem;width:100%;
+  height:max(23px,43rem);font:400 max(10px,23rem) Print;
+  padding:0 max(6px,13rem) 2rem;color:var(--marker);
+  background:linear-gradient(to right,var(--marker) var(--progress),#514f62 var(--progress)) 0 100%/100% max(2px,4rem) no-repeat,#10101bee
+}
+.drill-label b {color:#fff;font:400 max(10px,22rem) Print;letter-spacing:.025em;text-transform:none}
+.in-drill .drill-actions {display:flex;gap:max(1px,4rem);min-width:0;container:rail / inline-size}
+.in-drill .drill-actions :is(.iconbtn,.drill-text) {
+  font:400 max(12px,24rem) Print;min-width:0;width:auto;height:max(31px,62rem);
+  flex:1;background:#151420ec;transform:none;border:0;border-bottom:3rem solid #474558
+}
+.in-drill .drill-actions .ic {transform:none}
+.in-drill .drill-actions .drill-text {flex-grow:1.32}
+.in-drill .drill-actions .hot {background:var(--acid);color:var(--black)}
+.in-drill .drill-actions [data-cmd="tape:finish"] {background:var(--marker);color:var(--black)}
+.touch .dojo-tools.in-drill button:after {content:none}
+.touch .dojo-tools.in-drill .iconbtn {min-width:0}
+.in-drill .drill-actions button:hover,.in-drill .drill-label:hover {filter:brightness(1.35)}
+/* Si les poignées de l'éditeur sont toutes deux vers le centre, « Mode
+   libre » reste accessible en touchant le bandeau au-dessus du rail. */
+@container rail (width < 174px) {
+  .in-drill .drill-actions:has([data-cmd="tape:play"]) [data-cmd="tape:close"] {display:none}
+}
+@container rail (width < 132px) {
+  .in-drill .drill-actions [data-cmd="tape:speed"] {display:none}
+}

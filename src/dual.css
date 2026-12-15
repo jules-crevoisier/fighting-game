@@ -1,0 +1,86 @@
+/* Face-à-face sur un seul écran. Chaque moitié réserve la plus grande
+   encoche. Le stick fait normalement 2,1 touches. Il peut descendre
+   jusqu'à 1,72 pour conserver les boutons de 44 px sur les petits écrans.
+   La gouttière et les trois colonnes occupent ensemble 3,52 touches. */
+.dual-zone {
+  --team:var(--c0);
+  --halo:#34e8ec60;
+  --field:#0b373c;
+  --outside:max(2.4cqw,var(--safeL),var(--safeR));
+  --room:calc(50cqw - var(--outside) - 7px);
+  --scale:min(calc(92rem * var(--pad)),14.7cqh,calc(var(--room) / 5.62));
+  --key:min(max(44px,var(--scale)),calc(var(--room) / 5.24));
+  --disc:min(calc(2.1 * var(--key)),calc(var(--room) - 3.52 * var(--key)));
+  --bank:calc(3.2 * var(--key));
+  --gap:calc(.1 * var(--key));
+  position:absolute;bottom:max(3.4cqh,var(--safeB));z-index:6;
+  display:grid;grid-template-rows:calc(2.1 * var(--key));column-gap:calc(.32 * var(--key));
+}
+.dual-zone[data-player="0"] {left:var(--outside)}
+.dual-zone[data-player="1"] {right:var(--outside);--team:var(--c1);--field:#45162d;--halo:#ff397963}
+.dual-zone[data-player="0"],.southpaw .dual-zone[data-player="1"] {
+  grid-template-areas:"stick attacks";grid-template-columns:var(--disc) var(--bank);
+  --buttons-grid:"guard dash super" "light heavy skill"
+}
+.dual-zone[data-player="1"],.southpaw .dual-zone[data-player="0"] {
+  grid-template-areas:"attacks stick";grid-template-columns:var(--bank) var(--disc);
+  --buttons-grid:"super dash guard" "skill heavy light"
+}
+.dual-zone .buttons,.dual-zone .joy {
+  position:relative;inset:auto;transform:none;
+  width:100%;height:100%;
+}
+.dual-zone .buttons {
+  grid-area:attacks;display:grid;grid-template-areas:var(--buttons-grid);
+  grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(2,var(--key));gap:var(--gap)
+}
+.dual-zone .joy {grid-area:stick;align-self:center;height:var(--disc)}
+.dual-zone .plate {
+  background:radial-gradient(closest-side,#0f1621a1 0 52%,#0d0e18b8 54% 85%,var(--halo) 86% 89%,#09091290 91%);
+  box-shadow:inset 0 0 0 max(1px,2rem) var(--team),0 2rem 8rem #08090cb3
+}
+.dual-zone .plate i {
+  border-width:calc(.1 * var(--key));border-bottom-color:var(--team);
+  transform-origin:center calc(.5 * var(--disc))
+}
+.dual-zone .knob {
+  display:grid;place-items:center;
+  font:400 calc(.325 * var(--key))/1 Drive;color:var(--team);
+  background:linear-gradient(160deg,var(--field),#10101b);
+  border:calc(.035 * var(--key)) solid var(--team);
+  box-shadow:0 calc(.035 * var(--key)) 0 #070813b8,0 0 calc(.18 * var(--key)) var(--halo)
+}
+.dual-zone .held .knob {background:var(--team);color:#0a0a13}
+.dual-zone .joy>b {bottom:13%;font-size:calc(.14 * var(--key))}
+.dual-zone .pad.light {grid-area:light}
+.dual-zone .pad.heavy {grid-area:heavy}
+.dual-zone .pad.skill {grid-area:skill}
+.dual-zone .pad.guard {grid-area:guard}
+.dual-zone .pad.dash {grid-area:dash}
+.dual-zone .pad.super {grid-area:super}
+.dual-zone .pad {
+  position:relative;inset:auto;width:100%;height:100%;transform:none;
+  font-size:calc(.405 * var(--key));gap:calc(.04 * var(--key));
+  color:#f7f7ff;filter:drop-shadow(0 calc(.04 * var(--key)) #070712b8)
+}
+.dual-zone .pad>* {transform:none}
+.dual-zone .pad b {font-size:calc(.175 * var(--key));letter-spacing:.015em}
+.dual-zone .pad span {font-size:calc(.201 * var(--key));width:calc(.31 * var(--key));height:calc(.31 * var(--key))}
+.dual-zone .pad:before {background:var(--team)}
+.dual-zone .pad:after {
+  inset:max(1.5px,calc(.034 * var(--key)));
+  background:linear-gradient(145deg,var(--field),#11111cef 78%)
+}
+.dual-zone .pad.skill {color:var(--team)}
+.dual-zone .pad.skill strong {font-size:calc(.31 * var(--key))}
+.dual-zone .pad.super:not(.ready) {color:#b4b1c7}
+.dual-zone .pad.super:not(.ready):before {background:#9e9ab2}
+.dual-zone .pad.super.ready:before {background:#ffffde}
+.dual-zone .pad.super.ready:after {background:var(--acid)}
+/* Seul le dessin se contracte. Un pouce posé près du bord conserve
+   exactement la surface capturée, même durant un glissement lent. */
+.dual-zone .pad.held,.dual-zone .pad.super.held {color:#0d0c16;scale:1}
+.dual-zone .pad.held:before,.dual-zone .pad.held:after,.dual-zone .pad.held>* {scale:.92}
+.dual-zone .pad.held:before,.dual-zone .pad.super.held:before {background:#fff}
+.dual-zone .pad.held:after,.dual-zone .pad.super.held:after {background:var(--team)}
+#ui.match.finish .dual-zone :is(.joy,button) {pointer-events:none}

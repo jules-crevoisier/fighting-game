@@ -1,0 +1,87 @@
+import {activeMove} from './combat-moves'
+import {aerial,neutral,axis,type Body,type Input,type Command} from './circuit'
+
+/** Fenêtre en pas actifs. Le gel d'impact n'en consomme aucun. */
+export const BUFFER=9
+export const dashCost=25
+const floorButtons=['up','dash','super','skill','heavy','light'] as const
+const airButtons=['dash','super','skill','heavy','light'] as const
+export const sweepable=(b:Body)=>neutral(b.action)||aerial(b.action)
+export const guardable=(b:Body)=>sweepable(b)||b.action==='dash'||
+  b.action==='backdash'&&b.age>=5||b.action==='parry'
+export const atImpact=(b:Body)=>b.connected&&b.age>(activeMove(b)?.hits[0].from??Infinity)
+export const extendable=(b:Body)=>b.onGround&&!b.extension&&b.contact==='hit'&&atImpact(b)&&
+  b.action!=='throw'&&b.action!=='super'&&b.meter>=dashCost
+
+// Pendant l'alternance de deux touches, la dernière direction l'emporte.
+// Relâcher celle-ci rétablit l'autre sans attendre un nouvel appui.
+function horizontal(input:Input,b:Body){
+  if(!input.left||!input.right)return axis(input)
+  if(!b.last.right)return 1
+  if(!b.last.left)return -1
+  return b.movement
+}
+
+export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
+  const prev=b.last,dir=horizontal(input,b)
+  b.movement=dir
+  const queue=(key:Command['key'],tap=false)=>{
+    // On garde deux frappes successives distinctes, même si les deux
+    // transitions tombent dans le même arrêt d'image.
+    const hold=key==='light'&&!input.down
+    const front=b.queue.findIndex(c=>c.key===key)
+    if(front!==-1&&(!hold||b.queue.filter(c=>c.key===key).length>=2))
+      b.queue.splice(front,1)
+    if(b.queue.length>=5)b.queue.shift()
+    b.queue.push({key,dir,low:!!input.down,remaining:BUFFER+1,stamp:frame,tap})
+  }
+
+  b.freshGuard=!!input.guard&&!prev.guard
+  if(b.freshGuard){
+    b.guardIntent=4
+    if(!input.dash)b.queue=b.queue.filter(c=>c.key==='dash'&&!c.tap&&frame-c.stamp!<2)
+    if(!b.parryDelay&&canParry&&guardable(b)){
+      b.parryTime=4
+      b.parryDelay=21
+    }
+  }
+  if(input.heavy&&!prev.heavy&&(dir===b.facing||input.light)&&!input.down)
+    b.grabIntent=7
+
+  // Les commandes de déplacement sont lues avant l'attaque qu'elles
+  // modifient. Saut + Poing peut donc bien donner un poing aérien.
+  const grounded=b.onGround||b.action==='launch'
+  for(const key of grounded?floorButtons:airButtons){
+    if(!input[key]||prev[key])continue
+    if(key==='super'&&b.meter<100&&!b.connected&&!activeMove(b))continue
+    if(key==='up'&&input.down&&!prev.down)continue
+    if(key==='super'||key==='skill'||key==='heavy'){
+      // Une commande volontaire remplace un poing mis en attente en rafale.
+      if(key!=='heavy'||!input.light)b.queue=b.queue.filter(c=>c.key!=='light')
+    }
+    queue(key)
+  }
+  const automatic=!input.dash&&!input.down&&!input.guard&&!input.up&&neutral(b.action)
+  if(input.left&&!prev.left){
+    const elapsed=frame-b.lastLeft
+    b.lastRight=-99
+    if(automatic&&elapsed>0&&elapsed<=10){queue('dash',true);b.lastLeft=-99}
+    else b.lastLeft=frame
+  }
+  if(input.right&&!prev.right){
+    const elapsed=frame-b.lastRight
+    b.lastLeft=-99
+    if(automatic&&elapsed>0&&elapsed<=10){queue('dash',true);b.lastRight=-99}
+    else b.lastRight=frame
+  }
+  if(input.dash&&!prev.dash)b.lastLeft=b.lastRight=-99
+  if((b.action==='down'||b.action==='launch')&&dir)b.wakeDirection=dir
+  b.last={...input}
+}
+
+/** Évite qu'un appui trop anticipé sur J pendant une ruée déclenche
+ * tout de suite la frappe à vide. Aucune téléportation vers la cible. */
+export function runIn(b:Body,foe:Body,c:Command){
+  if(b.action!=='dash'||b.age>=5||c.low||c.key!=='light'||b.airborneDash)return false
+  return (foe.x-b.x)*b.facing>1.91
+}

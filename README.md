@@ -1,0 +1,40 @@
+# FANGSHIFT
+
+Jeu de combat 3D en duel, jouable hors ligne sur PC et sous Android. Les menus, la progression, les défis et les relectures sont en français.
+
+## Jouer
+
+Télécharge [Fangshift.html](release/Fangshift.html) avec le bouton de téléchargement de GitHub puis ouvre le fichier avec un navigateur compatible WebGL 2. Le fichier contient le jeu et ses ressources. Le navigateur conserve les sauvegardes localement. Pour changer de machine, utilise **Carrière → Transférer**.
+
+Dans le Dojo, choisis le mannequin immobile pour prendre les commandes en main. Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
+
+| Action | Joueur 1 | Joueur 2 local |
+| --- | --- | --- |
+| Déplacer, sauter, s’accroupir | ZQSD ou WASD | Flèches |
+| Poing, pied, spécial | J, K, L | Pavé 1, 2, 3 |
+| Garde, dash, super | U, I, O | Pavé 4, 5, 6 |
+| Raccourcis garde et dash | Maj gauche, Espace | |
+| Pause | Échap | Échap |
+
+## Reprendre le développement
+
+Utilise Node.js 24 et npm. Les modèles et textures du jeu sont déjà compilés dans `assets/`. Les versions de dépendances sont verrouillées dans `package-lock.json`.
+
+```sh
+npm ci
+npm run dev
+```
+
+Ouvre l’adresse locale affichée dans le terminal. `npm test` lance les tests de simulation. `npm run build` vérifie le TypeScript et reconstruit `dist/` ainsi que le fichier autonome. `npm run lan` lance le salon Wi-Fi depuis le PC. Les scripts de vérification graphique utilisent Chrome et Playwright.
+
+- [Combat et simulation](docs/COMBAT.md)
+- [Commandes et tactile](docs/COMMANDES.md)
+- [Progression et relecture](docs/CARRIERE.md)
+- [Android](docs/ANDROID.md) et [réseau local](docs/LAN.md)
+- [Atelier Blender](docs/BLENDER.md), [arènes](docs/ARENES.md), [audio](docs/AUDIO.md) et [film](docs/FILM.md)
+
+## Organisation
+
+`src/` contient le code du jeu et ses shaders. `tests/` contient les tests automatiques. `tools/` regroupe construction, export et contrôles. `Android/` contient les hôtes WebView et le transport Wi-Fi local. Les captures de test, caches et clés de signature restent sur le poste de développement.
+
+Les licences des bibliothèques et polices sont dans [release/Licences.txt](release/Licences.txt).

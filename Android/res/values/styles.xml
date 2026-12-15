@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="encre">#121119</color>
+    <color name="acide">#EDFF29</color>
+    <style name="FondJeu" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/encre</item>
+        <item name="android:colorAccent">@color/acide</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:navigationBarColor">@color/encre</item>
+        <item name="android:statusBarColor">@color/encre</item>
+    </style>
+    <style name="Fangshift" parent="FondJeu"/>
+</resources>

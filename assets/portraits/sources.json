@@ -1,0 +1,85 @@
+{
+  "cle": "cdfc954aec206f2628e588c0f44183bf3e9dfd0f73d297702d36045f59880333",
+  "images": {
+    "kiba": {
+      "sha256": "3807061b369eaddad8d6dc12e750db2e0b6b745cf6cadd1df4ff0577ac227972",
+      "octets": 57302,
+      "pixels": 117370
+    },
+    "kiba1": {
+      "sha256": "8cd23c45140853647b671669aed2d043dfa723756b5228bc345f972cb728e7b5",
+      "octets": 21868,
+      "pixels": 38296
+    },
+    "kiba2": {
+      "sha256": "5b600e07e7ee1e1f9cae9ba194337ecf20359d30144c06ebb8541a31fa3e6b0b",
+      "octets": 23046,
+      "pixels": 38296
+    },
+    "kiba3": {
+      "sha256": "8324ce33f21c976ccb245fdfcdafe31a90a1c482222e7240fa2a75c3a71956e6",
+      "octets": 22186,
+      "pixels": 38296
+    },
+    "smog": {
+      "sha256": "2175a65df834e238b6b396e0450a4c4509c6c8d35d17265e2e03edd0b98067c7",
+      "octets": 57434,
+      "pixels": 123733
+    },
+    "smog1": {
+      "sha256": "7ede82878410ef0cda19d03bef6b859b9107b45d178a15c57760a70953eca6d1",
+      "octets": 23914,
+      "pixels": 40386
+    },
+    "smog2": {
+      "sha256": "1427dc07fe6d518d143da7c9761e67d42ec70096a5b1f76815835f02f4655bad",
+      "octets": 24138,
+      "pixels": 40386
+    },
+    "smog3": {
+      "sha256": "4e006f662258fd820ba24dcaa3d06e8c6ffdd14da9e344714e9b9d32e8c83700",
+      "octets": 22848,
+      "pixels": 40386
+    },
+    "echo": {
+      "sha256": "ae7524a838f52df70c6b5f765d3617a64b34561fe5155e184f46ddc363d0a0cb",
+      "octets": 58134,
+      "pixels": 134073
+    },
+    "echo1": {
+      "sha256": "142b3ef0721fe9ea1031ff983f6141ef54305fb6e178972b5669540df1c9b085",
+      "octets": 23934,
+      "pixels": 43768
+    },
+    "echo2": {
+      "sha256": "d5394995cd132d0fb9f24ccde5ecd87c9d69bee323249afd2a647fe7dcaf15e7",
+      "octets": 25002,
+      "pixels": 43768
+    },
+    "echo3": {
+      "sha256": "cb9825f683b8bf8938e749d888c5859692d1e1546aeda8c815f941ec20688aa0",
+      "octets": 22916,
+      "pixels": 43768
+    },
+    "oni": {
+      "sha256": "4bec51061bdad6f299916f04a6ca1cae37951edbe663efc6bc0973af10819c60",
+      "octets": 72892,
+      "pixels": 139183
+    },
+    "oni1": {
+      "sha256": "2dd8a0dd43a8c26a8018d1f987677a8a5e6c8caebe6875dfbf770d285ebee59d",
+      "octets": 26840,
+      "pixels": 45451
+    },
+    "oni2": {
+      "sha256": "946a080899769ba87f5e25074cd44190fe8b7d4aecbb5a321754f79ecd27a0ed",
+      "octets": 26532,
+      "pixels": 45451
+    },
+    "oni3": {
+      "sha256": "11c91fc4eb3e1ae6af8f16dff17dba6736d9ed89494d5dd10da657ca069e3e08",
+      "octets": 25418,
+      "pixels": 45451
+    }
+  }
+}

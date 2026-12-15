@@ -1,0 +1,16 @@
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.html text eol=lf
+*.blend binary
+*.drape binary
+*.form binary
+*.mesh binary
+*.sleeve binary
+*.fold binary
+*.lod binary
+*.npz binary
+*.webp binary
+*.png binary
+*.apk binary
+*.mp4 binary

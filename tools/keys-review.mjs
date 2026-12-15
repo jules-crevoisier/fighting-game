@@ -1,0 +1,109 @@
+/** Navigation, vrais événements clavier Playwright, changements sans instrumentation du jeu. */
+import {chromium} from 'playwright'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {pathToFileURL} from 'node:url'
+import {resolve} from 'node:path'
+import assert from 'node:assert/strict'
+const dev=process.argv.includes('--dev'),full=process.argv.includes('--all')
+const url=dev?'http://127.0.0.1:5174/':pathToFileURL(resolve('release/Fangshift.html')).href
+const out='output/jouabilite/clavier'+(dev?'-dev':'')
+await mkdir(out,{recursive:true})
+const results=[],errors=[]
+const browser=await chromium.launch({channel:'chrome',headless:true})
+async function run(w,h,locale){
+  const p=await browser.newPage({viewport:{width:w,height:h},locale})
+  const id=w+'-'+h+'-'+locale
+  const c=k=>p.locator('[data-cmd="'+k+'"]').first()
+  const shot=name=>p.screenshot({path:out+'/'+id+'-'+name+'.png'})
+  const click=async(...args)=>{for(const k of args)await c(k).click({timeout:5000})}
+  const key=p.keyboard
+  const directions=['q','d','z','s','a','w','ArrowLeft','ArrowUp','ArrowRight','ArrowDown']
+  const order=[0,1,2,3,0,2,0,2,1,3]
+  const caps=p.locator('.key-grid .dir-key')
+  const down=async k=>key.down(k)
+  const up=async k=>key.up(k)
+  const release=async(...a)=>{for(const k of a)await up(k)}
+  let completed=false
+  try{
+    p.on('pageerror',e=>errors.push(id+' '+e.message))
+    p.on('console',m=>{if(m.type()==='error')errors.push(id+' '+m.text().slice(0,140))})
+    await p.goto(url)
+    await click('dojo','accept','go')
+    await c('pause').waitFor()
+    await p.waitForFunction(()=>document.querySelector('#hp1')?.textContent==='100 %')
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+    assert.equal(await caps.count(),4)
+    // On change de direction avec recouvrement des deux touches.
+    for(let i=0;i<directions.length;i++){
+      const k=directions[i]
+      await down(k)
+      assert.equal(await p.locator('.key-grid .d'+order[i]+'.held').count(),1,k)
+      await up(k)
+      assert.equal(await p.locator('.key-grid .held').count(),0)
+    }
+    for(const k of ['j','k','l','u','i','o','ShiftLeft','Space']){
+      await down(k)
+      assert.equal(await p.locator('.buttons>.held').count(),1,k)
+      await up(k)
+      assert.equal(await p.locator('.buttons>.held').count(),0)
+    }
+    await click('reset')
+    const start=await p.evaluate(()=>performance.now())
+    await down('Space');await down('j')
+    await p.waitForFunction(()=>document.querySelector('#hp1').textContent!=='100 %',null,{timeout:2600})
+    const first=await p.evaluate(()=>performance.now())
+    await p.waitForFunction(()=>document.querySelector('#combo0 b')?.textContent==='3',null,{timeout:2600})
+    const last=await p.evaluate(()=>performance.now())
+    const hp=await p.locator('#hp1').textContent()
+    assert.ok(parseInt(hp)<90,hp)
+    await shot('serie')
+    await release('j','Space')
+    await key.press('Escape')
+    await click('moves','guide:3','bind:2')
+    await key.press('Escape')
+    assert.equal(await p.locator('.bind-keys .listening').count(),0)
+    await click('bind:2')
+    await key.press('Space')
+    assert.match(await c('bind:2').innerText(),/espace/i)
+    assert.doesNotMatch(await c('bind:8').innerText(),/espace/i)
+    await click('pilot:1','bind:14')
+    await key.press('j')
+    await click('pilot:0')
+    assert.match(await c('bind:4').innerText(),/pavé 1/i)
+    await click('bindDefault','bind:2')
+    await key.press('Space')
+    await shot('clavier')
+    await click('bindDone','back','resume')
+    await down('Space')
+    assert.equal(await p.locator('.key-grid .d2.held').count(),1)
+    assert.equal(await p.locator('.pad.dash.held').count(),0)
+    await up('Space')
+    await p.reload()
+    await click('dojo','accept','go')
+    await c('pause').waitFor()
+    await down('Space');await down('d')
+    assert.equal(await p.locator('.key-grid .held').count(),2)
+    await shot('saut')
+    await release('d','Space')
+    await key.press('Escape')
+    await click('moves','guide:3','bindDefault','bindDone','back','resume')
+    await down('Space')
+    assert.equal(await p.locator('.pad.dash.held').count(),1)
+    await up('Space')
+    results.push({id,firstHitMs:Math.round(first-start),thirdHitMs:Math.round(last-start),hp})
+    completed=true
+  }finally{
+    if(!completed)await shot('echec')
+    await p.close()
+  }
+}
+try{
+  const viewports=[[1280,720,'fr-FR'],[892,412,'en-US']]
+  if(full)viewports.push([1000,800,'fr-FR'],[711,432,'fr-BE'],[568,320,'en-US'])
+  for(const v of viewports)await run(...v)
+  assert.deepEqual(errors,[])
+  console.log(results)
+}finally{
+  await writeFile(out+'/bilan.json',JSON.stringify({results,errors},null,2))
+  await browser.close()
+}

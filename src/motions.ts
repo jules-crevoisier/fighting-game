@@ -984,7 +984,7 @@ const windups=[
   [-.084,-.116,.138,-.076],
   [-.091,.055,-.192,.076],
   [-.107,-.144,.169,-.079]
-]
+].map(w=>w.map(v=>v*1.35))
 function signature(f:FighterState,p:Pose,duration:number){
   const pose=countermoves[f.id][f.action]
   if(!pose&&f.action!=='throw')return p
@@ -1007,8 +1007,24 @@ function signature(f:FighterState,p:Pose,duration:number){
   }
   return p
 }
+// Privilégier les poses clés (principe des « favour keys ») : la charge
+// s'attarde sur l'anticipation puis fouette jusqu'au contact, la pose de
+// contact reste tenue pendant les images actives, et le retour reprend
+// ensuite la courbe d'origine. L'image de contact reste celle du moteur.
+const favoured=new Set(['jab','cross','hook','kick','sweep'])
+function favour(f:FighterState,age:number){
+  const data=move(f.id,f.action)
+  if(!data||data.hits.length!==1||!f.onGround||!favoured.has(f.action))return age
+  const {from,to}=data.hits[0]
+  if(from<3)return age
+  if(age<=from)return from*Math.pow(age/from,1.45)
+  const held=from+(to-from)*.4
+  if(age<=to)return from+(age-from)*.4
+  const end=f.duration||data.duration
+  return held+(age-to)*(end-held)/Math.max(1,end-to)
+}
 function normal(f:FighterState,b:Pose,keys:Key[]){
-  const p=play(b,f.age,keys)
+  const p=play(b,favour(f,f.age),keys)
   const last=keys[keys.length-1][0]
   const duration=f.duration||move(f.id,f.action)?.duration||last+2
   const pose=f.age<=last?p:blend(p,b,smooth(span(f.age,last,duration-1)))

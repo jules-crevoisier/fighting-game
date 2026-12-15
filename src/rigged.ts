@@ -131,6 +131,7 @@ export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=
 // Copie les matrices du rig du jeu sur le squelette Mixamo. Les matrices du jeu
 // sont dans le repère du combattant ; le maillage skinné « attaché » attend des
 // os dans le repère du monde, d'où la matrice monde du groupe du Performer.
+const faceX=new T.Matrix4().makeRotationY(Math.PI/2)
 export const curlAxis=new T.Vector3(1,0,0)
 const rigid:T.Matrix4[]=Array.from({length:80},()=>new T.Matrix4())
 const posed=new T.Matrix4(),local=new T.Matrix4(),curl=new T.Quaternion(),pivot=new T.Vector3()
@@ -139,7 +140,8 @@ export function drive(r:Rig,game:T.Matrix4[],grip:number[],world:T.Matrix4){
     // Clip Mixamo : les os gardent leurs matrices locales (AnimationMixer sur
     // r.root), le groupe reçoit seulement l'échelle et le recentrage du jeu.
     r.root.matrixAutoUpdate=false
-    r.root.matrix.copy(r.fit)
+    // Les clips Mixamo regardent vers +Z, le combattant vers +X.
+    r.root.matrix.copy(r.fit).multiply(faceX)
     r.root.updateMatrixWorld(true)
     r.skeleton.update()
     return

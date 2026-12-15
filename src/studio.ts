@@ -29,6 +29,8 @@ export function studio(){
     if(p.has('elbow'))f.sleeveGain=n('elbow',1)
     if(p.has('tailor'))f.tailoring(n('tailor',1))
     f.mat.uniforms.printIn.value=n('printIn')
+    if(p.has('graphic'))f.mat.uniforms.graphic.value=n('graphic')
+    if(p.has('inkWeight'))f.mat.uniforms.inkWeight.value=n('inkWeight')
     scene.add(f.root)
     const state=new Combat({p1:f.index,p2:1,mode:'training'}).fighters[0]
     state.age=age?Number(age):n('frame')

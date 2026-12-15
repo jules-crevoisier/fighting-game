@@ -42,14 +42,20 @@ Au début de la première manche, chaque combattant donne son salut puis reprend
 | `music(theme, stage)` | Fondu vers `menu`, `dojo`, `fight`, `result` ou `off`. Les lieux suivent l’ordre du tableau, de 0 à 3. |
 | `volume(musique, effets)` | Deux curseurs de 0 à 1. Le silence musical arrête la minuterie. Mettre les deux à zéro arrête aussi la préparation des instruments. |
 | `intensity(v)` | Pression du combat de 0 à 1, lissée sur plusieurs pas musicaux. |
-| `sfx(nom, pan, personnage, direction)` | L’un des 53 événements de `src/audio-fx.ts`. Panoramique de −1 à 1 et combattant de 0 à 3. Le dernier argument vaut 1 pour un personnage tourné vers la droite, −1 vers la gauche ou 0 en l’absence de direction. |
+| `sfx(nom, pan, personnage, direction, geste)` | L’un des 53 événements de `src/audio-fx.ts`. Panoramique de −1 à 1 et combattant de 0 à 3. La direction vaut 1 pour un personnage tourné vers la droite, −1 vers la gauche ou 0 en l’absence de direction. Le geste facultatif précise la nature du coup, le combo et la variante du mouvement. |
 | `sfx('arena', 0, stage)` | Court aperçu sonore du lieu choisi. |
 | `pause(true)`, `pause(false)` | Suspension et reprise du contexte et des minuteries lors d’un changement d’activité. |
 | `dispose()` | Libération des minuteries et fermeture du contexte. |
 
 La partition dans `src/audio-score.ts` avance de 190 ms sur l’horloge audio. Les frappes partent à l’événement. Le mixeur réserve jusqu’à 32 voix pour la musique, 7 pour le lieu et 28 pour les effets. Les nouvelles attaques ont priorité sur les résonances faibles. Les impacts forts atténuent brièvement la musique. Le lieu suit le curseur musical et conserve son niveau pendant les coups. Une réverbération stéréo courte, un compresseur et un limiteur protègent la sortie commune.
 
-`src/audio-dsp.ts`, `src/audio-organic.ts` et `src/audio-samples.ts` fabriquent les 69 timbres à 24 kHz en mono. Les échantillons de la banque complète représentent 7 173 504 octets, soit 6,84 Mio. La synthèse se répartit en blocs de 1 024 échantillons pendant les moments libres. Un timbre nécessaire immédiatement est terminé à la demande. Les filtres et le mixage travaillent à la fréquence du périphérique.
+`src/audio-dsp.ts`, `src/audio-organic.ts` et `src/audio-samples.ts` fabriquent les 79 timbres à 24 kHz en mono. Les échantillons de la banque complète représentent 7 385 856 octets, soit 7,04 Mio. La synthèse se répartit en blocs de 1 024 échantillons pendant les moments libres. Un timbre nécessaire immédiatement est terminé à la demande. Les filtres et le mixage travaillent à la fréquence du périphérique.
+
+## Réactivité du duel
+
+La marche, le recul, la garde et l’accroupissement ont un appui discret au départ du geste. Leur maintien reste silencieux. Le rush, la prolongation de combo, le déplacement aérien, le relevé et le dégagement défensif emploient des matières différentes. La nature du geste détermine le poids de la frappe, même quand les dégâts diminuent en série. La garde amortit le choc, la parade laisse résonner la plaque, le contre et la punition ont des doubles accents distincts.
+
+Depuis la racine, `node tools/audio-duel.mjs --wav` simule 192 manches à partir des commandes et du moteur de jeu, puis rend quatre matchs et une série de gestes isolés dans `output/audio/duels-v3-48000/`. Avec `--v2`, le même parcours utilise les règles historiques. Le rapport contrôle les sons prioritaires aux vitesses ×0,25, ×1 et ×2, dont un passage accéléré à 20 images/s. Les temps d’attaque sont mesurés après le limiteur, en mono sur la bande de 310 à 6 450 Hz. Ils excluent la latence du périphérique.
 
 ## Reproduire les mesures
 
@@ -67,7 +73,7 @@ La partition dans `src/audio-score.ts` avance de 190 ms sur l’horloge audio. L
 
 Le bouton **Tester le contexte muet** vérifie le déverrouillage, huit cycles de pause et de reprise, la réutilisation d’un seul contexte, le silence et l’arrêt des minuteries. Il teste ensuite la préparation différée des timbres sans diffuser de son. Attendre **CONTEXTE OK** dans la page. Pour un second essai à 44,1 kHz, définir `$env:AUDIO_HZ = '44100'` avant la commande `--rapport`. Les résultats apparaissent alors dans `output/audio/mesures-44100/`.
 
-Le banc compare chaque échantillon de la préparation par blocs à la synthèse continue et vérifie que chaque arène conserve son identité en duel et au dojo. Sur le PC de contrôle avec Chrome 159 à 48 kHz, les 1 792 blocs sont identiques au calcul continu. Le 99e centile du temps de calcul d’un bloc est de 0,5 ms. Le champ `panorama` du rapport mesure la différence de niveau droite moins gauche de deux frappes au même point, d’abord au bord gauche du terrain, puis au centre et au bord droit. Au centre, les deux directions donnent respectivement −4,17 et +4,16 dB.
+Le banc compare chaque échantillon de la préparation par blocs à la synthèse continue et vérifie que chaque arène conserve son identité en duel et au dojo. Sur le PC de contrôle avec Chrome 159 à 48 kHz, les 1 849 blocs sont identiques au calcul continu. Le 99e centile du temps de calcul d’un bloc est de 0,5 ms. Le champ `panorama` du rapport mesure la différence de niveau droite moins gauche de deux frappes au même point, d’abord au bord gauche du terrain, puis au centre et au bord droit. Au centre, les deux directions donnent respectivement −4,25 et +4,14 dB.
 
 Pour relever le niveau intégré et la crête vraie à partir d’un WAV, exécuter `ffmpeg -hide_banner -nostats -i output/audio/combat0.wav -filter_complex ebur128=peak=true -f null NUL`.
 
@@ -80,13 +86,13 @@ Pour relever le niveau intégré et la crête vraie à partir d’un WAV, exécu
 | Quai 93 | −19,4 LUFS | −5,0 dBTP |
 | Mât 88 | −18,9 LUFS | −4,2 dBTP |
 | Résultat | −22,0 LUFS | −6,5 dBTP |
-| Signatures et arènes | −16,1 LUFS | −1,5 dBTP |
-| 53 événements séparés | −19,0 LUFS | −1,4 dBTP |
-| Combat scénarisé de 24 s | −17,0 LUFS | −2,0 dBTP |
+
+
+
 
 Les écoutes utilisent les volumes de jeu de 56 % pour la musique et 81 % pour les effets. À 48 kHz, la réduction du combat en mono fait perdre 0,19 dB de niveau. À 44,1 kHz, la perte atteint 0,27 dB. Le test de surcharge déclenche 720 événements en neuf secondes, les deux curseurs au maximum. La crête d’échantillon atteint −0,9 dBFS aux deux fréquences.
 
-Quatre duels contrôlés dans les arènes ont servi à régler la direction des frappes. Les niveaux des sorties stéréo avant encodage vont de −15,9 à −14,8 LUFS, avec des crêtes vraies de −1,8 à −1,1 dBTP. Sur les 74 contacts qui enlèvent au moins 2,2 % de la barre de vie, les 77 ms de l’impact dépassent en moyenne de 4,89 dB les 69 ms qui le précèdent. Une fois les deux canaux réunis, le niveau de ces contacts baisse de 0,26 dB en moyenne. Sur les 4 999 fenêtres de 50 ms mesurées tous les 10 ms entre l’entrée en scène et le résultat, aucune ne descend sous −55 dBFS.
+Avant la révision des commandes, quatre duels contrôlés dans les arènes ont servi à régler la direction des frappes. Les niveaux des sorties stéréo avant encodage vont de −15,9 à −14,8 LUFS, avec des crêtes vraies de −1,8 à −1,1 dBTP. Sur les 74 contacts qui enlèvent au moins 2,2 % de la barre de vie, les 77 ms de l’impact dépassent en moyenne de 4,89 dB les 69 ms qui le précèdent. Une fois les deux canaux réunis, le niveau de ces contacts baisse de 0,26 dB en moyenne. Sur les 4 999 fenêtres de 50 ms mesurées tous les 10 ms entre l’entrée en scène et le résultat, aucune ne descend sous −55 dBFS.
 
 ## Écouter à faible volume
 

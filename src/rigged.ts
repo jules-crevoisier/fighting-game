@@ -1,3 +1,4 @@
+import {kataFor} from './kata-pose'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import kibaGlb from '../assets/kiba.glb'
@@ -17,7 +18,8 @@ const sources:(Uint8Array|undefined)[]=[kibaGlb,smogGlb,echoGlb,oniGlb]
 // ?legacy=1 en développement garde les anciens modèles sculptés.
 const legacy=typeof __DEV__!=='undefined'&&__DEV__&&typeof location!=='undefined'&&new URLSearchParams(location.search).has('legacy')
 // Hors navigateur (tests Node), pas de chargement GLB : le rig du jeu suffit.
-export const hasRig=(id:number)=>!legacy&&typeof self!=='undefined'&&!!sources[id]
+// Echo revient à son modèle d'origine animé par Kata (src/kata-pose.ts).
+export const hasRig=(id:number)=>!legacy&&typeof self!=='undefined'&&!!sources[id]&&!kataFor(id)
 
 type Group={joint:number,start:string,end?:string,align?:number}
 // Os Mixamo → articulation du jeu. 0 bassin, 1 thorax, 2 tête,

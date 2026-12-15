@@ -52,7 +52,7 @@ const clips:Record<string,Clip>={
   skill:skill as unknown as Clip,super:superMove as unknown as Clip
 }
 /** Echo seulement pour l'instant ; ?ik dans l'adresse revient à l'ancien rig. */
-export const kataFor=(id:number)=>id===2&&!(typeof location!=='undefined'&&new URLSearchParams(location.search).has('ik'))
+export const kataFor=(id:number)=>id===2&&!(globalThis as any).NOKATA&&!(typeof location!=='undefined'&&new URLSearchParams(location.search).has('ik'))
 
 const SCALE=1.335,ANKLE=.147
 const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)

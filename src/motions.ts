@@ -1100,8 +1100,8 @@ function reactionBase(f:FighterState,b:Pose):Pose{
   if(f.action==='hit'){
     const force=clamp((f.duration-10)/11)
     const p=play(b,f.age,[
-      [0,{...recoil,body:[.04,.985,.148+.18*force],head:[-.099,.803,.287+.295*force],hip:[-.025,.969,.014]}],
-      [2,{hip:[-.14,.945,.034],body:[.087,1.239,.202+.253*force],head:[.028,.899,.341+.258*force],far:[.432,.735,-.392],near:[.157,.531,.535],fl:[.594,.231+.101*force,-.23],ft:[-.019,1.358,.333]},'brake'],
+      [0,{...recoil,body:[.04,.985,.19+.24*force],head:[-.099,.803,.36+.38*force],hip:[-.045,.955,.014]}],
+      [2,{hip:[-.18,.93,.034],body:[.087,1.239,.25+.32*force],head:[.028,.899,.42+.33*force],far:[.432,.735,-.392],near:[.157,.531,.535],fl:[.594,.231+.101*force,-.23],ft:[-.019,1.358,.333]},'brake'],
       [Math.max(5,f.duration*.49),{hip:[-.158,.856,.021],body:[.231,.907,-.177],head:[.128,1.036,-.236],near:[.329,.318,.476],far:[.492,.47,-.227],fl:[.542,.141,-.195],ft:[0,1.326,0],tilt:0,waist:.916}],
       [f.duration-1,null,'brake']
     ])

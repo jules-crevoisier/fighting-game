@@ -236,9 +236,9 @@ export class Match {
     this.zoomKick = Math.max(0, this.zoomKick - dt * 3.2)
     const k = 1 - Math.exp(-dt * (fight.freeze > 0 ? 9 : 5))
     this.camLook.x += (tx - this.camLook.x) * k
-    this.camLook.y += (ty - .15 - this.camLook.y) * k
+    this.camLook.y += (ty - .05 - this.camLook.y) * k
     this.camPos.x += (tx - this.camPos.x) * k
-    this.camPos.y += (ty + .28 - this.camPos.y) * k
+    this.camPos.y += (ty + .05 - this.camPos.y) * k
     this.camPos.z += (dist - this.camPos.z) * k
     const c = this.camera
     c.position.copy(this.camPos)

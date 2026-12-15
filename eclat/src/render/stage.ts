@@ -76,11 +76,13 @@ const cityFrag = /* glsl */`
 uniform vec3 col, win, fog; uniform float depth, time; varying vec3 vW; varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
-  vec2 cell = floor(vW.xy * vec2(3.2, 4.));
-  float lit = step(.62, hash(cell + floor(vW.z)));
-  vec2 f = fract(vW.xy * vec2(3.2, 4.));
+  vec2 cell = floor(vW.xy * vec2(2.2, 2.6));
+  float lit = step(.78, hash(cell + floor(vW.z)));
+  vec2 f = fract(vW.xy * vec2(2.2, 2.6));
   float w = step(.25, f.x) * step(f.x, .75) * step(.3, f.y) * step(f.y, .7);
-  vec3 c = mix(col, win, w * lit * (.7 + .3 * sin(time * .5 + cell.x)));
+  vec3 c = mix(col, win, w * lit * (.6 + .3 * sin(time * .5 + cell.x)));
+  // haut des toits éclairé par le ciel
+  c += fog * .25 * smoothstep(.0, 1., fract(vW.y * .1));
   c = mix(c, fog, depth);
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
@@ -109,15 +111,15 @@ export class Stage {
     let seed = def.id.length * 977
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     for (let layer = 0; layer < 3; layer++) {
-      const z = -9 - layer * 7
-      const depth = .35 + layer * .22
+      const z = -18 - layer * 12
+      const depth = .3 + layer * .22
       const mat = new T.ShaderMaterial({
         vertexShader: cityVert, fragmentShader: cityFrag,
-        uniforms: { col: { value: c(def.floor[0]).multiplyScalar(.6) }, win: { value: c(layer % 2 ? def.accent : def.accent2) }, fog: { value: c(def.sky[1]).lerp(c(def.fog), .5) }, depth: { value: depth }, time },
+        uniforms: { col: { value: c(def.floor[0]).multiplyScalar(.45) }, win: { value: c(layer % 2 ? def.accent : def.accent2).multiplyScalar(.8) }, fog: { value: c(def.sky[2]).lerp(c(def.fog), .45) }, depth: { value: depth }, time },
       })
       const geos: T.BufferGeometry[] = []
-      for (let x = -30; x < 30;) {
-        const w = 1.2 + rnd() * 2.8, h = 2 + rnd() * (6 + layer * 5)
+      for (let x = -60 - layer * 20; x < 60 + layer * 20;) {
+        const w = 2 + rnd() * 4, h = 1.5 + rnd() * (3 + layer * 5) + (rnd() < .12 ? 8 : 0)
         const g = new T.BoxGeometry(w, h, 1.5)
         g.translate(x + w / 2, h / 2 - .1, z - rnd() * 2)
         geos.push(g)

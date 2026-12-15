@@ -6,11 +6,15 @@ Jeu de combat 3D en duel, jouable hors ligne sur PC et sous Android. Les menus, 
 
 ## Jouer
 
+[Voir les huit gestes au clavier en 26 secondes](release/Fangshift-Clavier.mp4?raw=true) · Les touches s’allument en jaune quand il faut appuyer et passent au turquoise au relâchement.
+
 Télécharge [Fangshift.html](release/Fangshift.html) avec le bouton de téléchargement de GitHub puis ouvre le fichier avec un navigateur compatible WebGL 2. Le fichier contient le jeu et ses ressources. Le navigateur conserve les sauvegardes localement. Pour changer de machine, utilise **Carrière → Transférer**.
 
 Sur Android, choisis [Fangshift hors ligne](release/Fangshift.apk) ou [Fangshift Wi-Fi](release/Fangshift-Wifi.apk) pour affronter un autre téléphone du même réseau. Ces deux APK sont signés avec une clé de développement locale. Chaque application possède ses propres sauvegardes. Lis les [instructions Android](docs/ANDROID.md) avant de changer d’édition.
 
-Pour jouer au clavier, presse **S** puis **Entrée** à l’accueil. Les touches de déplacement font aussi naviguer dans les menus. Dans le Dojo, choisis le mannequin immobile pour prendre les commandes en main. Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Le suivi des coups indique la commande reçue, le geste en cours et ce que tu peux enchaîner. **R** replace les deux combattants en entraînement libre. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
+Pour aller directement au Dojo depuis l’accueil, presse **S** puis **Entrée trois fois**. Tu démarres face à un mannequin immobile avec les choix par défaut. Les touches de déplacement permettent aussi de naviguer dans les menus.
+
+Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Pour varier, relâche **J** pendant la ruée et appuie sur **K**. Le suivi à gauche indique la commande reçue, le geste en cours et ce que tu peux enchaîner. **R** replace les deux combattants en entraînement libre. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
 
 | Action | Joueur 1 | Joueur 2 local |
 | --- | --- | --- |

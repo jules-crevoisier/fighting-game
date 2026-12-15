@@ -12,6 +12,7 @@ import { chromium } from 'playwright'
 import { build } from 'esbuild'
 import { config } from './config.mjs'
 import { trial,samplePlugins } from './essayage.mjs'
+import { guideClavier,installerGuide } from './guide-clavier.mjs'
 import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
@@ -22,6 +23,7 @@ import { join, resolve } from 'node:path'
 function exiger(expr,msg){if(!expr)throw Error(msg)}
 
 function scenario(nom,h,r,lieu){
+  if(nom==='clavier')return guideClavier()
   const actions=[]
   const tap=(t,c)=>actions.push([t,'tap',c])
   const touche=(t,c,n=4)=>actions.push([t,'touche',c,n])
@@ -171,7 +173,7 @@ function installer({graine,hz,fin}){
       origine=temps+1000/60
     },
     avant(i){avancer(origine+i*(1000/60+1e-8),false)},
-    image(i){avancer(origine+i*(1000/60+1e-8));return hud()},
+    image(i){avancer(origine+i*(1000/60+1e-8));window.__guideClavier?.(i);return hud()},
     async son(){
       if(!contexte)throw Error('Aucun contexte Web Audio')
       const audio=await contexte.startRendering()
@@ -216,7 +218,7 @@ async function filmer(commandes,versions){
   }
   if(options.has('aide')){
     console.log(`FANGSHIFT · Prises de jeu avec la bande son stéréo du moteur
-  --prise=duel|dojo|galerie|accueil|local|studio|portrait
+  --prise=duel|dojo|clavier|galerie|accueil|local|studio|portrait
                                                 Parcours d'interface et entrées de jeu
   --hero=0 --rival=3 --arene=0                 Valeurs de 0 à 3
   --hauteur=720|1080 --fps=30|60               Dimensions de l'image 16/9 et cadence
@@ -268,7 +270,7 @@ async function filmer(commandes,versions){
   const fichierSon=join(dossier,'son.wav'), fichierFinal=join(dossier,'Fangshift.mp4')
   const ecrire=(chemin,contenu)=>writeFile(chemin,JSON.stringify(contenu,null,2))
   await mkdir(join(dossier,'photos'),{recursive:true})
-  const plan={nom,graine,mobile,debut:debut/60,duree:duree/60,actions:base.actions}
+  const plan={nom,graine,mobile,debut:debut/60,duree:duree/60,actions:base.actions,guide:base.guide}
   const ordre=new Map(), images=new Map()
   function placer(n,action){
     if(!ordre.has(n))ordre.set(n,[])
@@ -332,8 +334,13 @@ async function filmer(commandes,versions){
     // à la cadence de sortie, y compris si Chromium travaille sous cette cadence.
     const codec=options.has('png')?'png':'mjpeg'
     const filtre='scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p'
+    // Pour le guide téléchargeable, encoder directement depuis les images
+    // du navigateur. Les prises à remonter gardent leur réglage de travail.
+    const profil=plan.guide&&hauteur===720
+      ?['-preset','medium','-crf','20','-maxrate','5M','-bufsize','8M']
+      :['-preset','fast','-crf','15']
     const proc=spawn('ffmpeg',['-hide_banner','-v','error','-y','-f','image2pipe','-framerate',String(fps),'-c:v',codec,'-i','pipe:0',
-      '-an','-vf',filtre,'-c:v','libx264','-threads','5','-preset','fast','-crf','15','-g',String(fps),'-pix_fmt','yuv420p',
+      '-an','-vf',filtre,'-c:v','libx264','-threads','5',...profil,'-g',String(fps),'-pix_fmt','yuv420p',
       '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',fichierVideo],
       {windowsHide:true,stdio:['pipe','ignore','pipe']})
     let erreur=''
@@ -357,8 +364,9 @@ async function filmer(commandes,versions){
   }
 
   function muxer(){
+    const sonGuide=plan.guide?['-af','afade=t=out:st='+(duree/60-.6)+':d=0.6','-b:a','192k']:['-b:a','288k']
     execFileSync('ffmpeg',['-hide_banner','-v','error','-y','-i',fichierVideo,'-i',fichierSon,
-      '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','288k','-movflags','+faststart',
+      '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac',...sonGuide,'-movflags','+faststart',
       '-metadata','title=FANGSHIFT · '+nom,'-metadata','language=fra',fichierFinal],{windowsHide:true})
     const {streams}=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_type,codec_name,width,height,sample_rate,channels,nb_frames,duration,r_frame_rate',
       '-of','json',fichierFinal],{windowsHide:true,encoding:'utf8'}))
@@ -401,6 +409,9 @@ async function filmer(commandes,versions){
     page.on('pageerror',err=>erreurs.push('Page '+err.message))
     page.on('console',ev=>{if(ev.type()==='error')erreurs.push(ev.text())})
     await page.addInitScript(installer,{graine,hz,fin})
+    if(plan.guide)await page.addInitScript(h=>{
+      Object.defineProperty(window,'innerHeight',{value:h})
+    },hauteur*5/6)
     await page.goto(origine)
     const attendre=ms=>new Promise(r=>setTimeout(r,ms))
     let charge=false
@@ -416,6 +427,7 @@ async function filmer(commandes,versions){
     })
     log(journal.pilote.gpu)
     await page.evaluate(()=>document.fonts.ready.then(()=>true))
+    if(plan.guide)await page.evaluate(installerGuide,plan.guide)
     for(let n=0;n<40;n++)await page.evaluate(()=>window.__prise.preparer())
     await page.evaluate(()=>window.__prise.avant(0))
     // La première interaction déverrouille le son sans modifier le menu.

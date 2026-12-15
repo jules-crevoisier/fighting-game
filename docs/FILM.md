@@ -1,5 +1,31 @@
 # FANGSHIFT · Les quatre masques
 
+## Guide clavier
+
+Le [guide du Dojo](../release/Fangshift-Clavier.mp4?raw=true) suit une partie au clavier depuis l’accueil. Les touches jaunes sont enfoncées, les touches turquoise ont été relâchées. À partir de la quatrième étape, le raccourci **R** replace les combattants entre les séquences.
+
+| Début | Geste |
+| --- | --- |
+| 0 s | Ouvrir le Dojo avec les choix par défaut |
+| 4 s | Avancer, reculer et s’accroupir |
+| 7,5 s | Frapper en saut diagonal |
+| 10,4 s | Maintenir le poing après la ruée |
+| 13,5 s | Enchaîner du poing au pied |
+| 16,5 s | Poursuivre après un uppercut |
+| 20,3 s | Placer le Super |
+| 23,3 s | Replacer les combattants |
+
+Après `npm ci` et `npm run build`, lancer ces commandes avec Chrome, FFmpeg et FFprobe.
+
+```powershell
+node tools/trailer.mjs --dist --prise=clavier --fps=60 --hauteur=720 --nom=guide-clavier
+Copy-Item -LiteralPath output/trailer/guide-clavier/Fangshift.mp4 -Destination release/Fangshift-Clavier.mp4
+```
+
+Le film dure 25,5 secondes. Le bandeau occupe les 120 lignes sous le jeu. Le fichier `tools/guide-clavier.mjs` définit les temps en pas de 1/60 s. Le tournage vérifie les appuis, les dégâts du premier pied sauté, les quatre compteurs de série et le retour à pleine vie. Avec `--photos`, il enregistre uniquement les vues de contrôle. Pour reprendre exactement les mêmes gestes, remplacer `--prise=clavier` par `--plan=output/trailer/guide-clavier/plan.json`.
+
+## Présentation des quatre combattants
+
 Le montage de **34 secondes** présente l’accueil, quatre portraits et les quatre ultimes en duel. Il suit neuf plans issus de huit prises du jeu. L’image avance à 60 images par seconde, le mix stéréo à 48 kHz. Les rencontres sont pilotées par une séquence de commandes reproductible, avec le niveau d’IA le plus accessible et une seule manche. Les dégâts, les réactions et les effets proviennent du moteur.
 
 ## Tourner et contrôler les deux versions

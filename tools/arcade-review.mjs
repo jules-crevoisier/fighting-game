@@ -370,22 +370,68 @@ async function fight(difficulty,attempt){
   const timeout=Date.now()+135000
   const result=page.locator('.score-final')
   await page.locator('#banner .message.fight').waitFor()
-  await keys.press('Space',{delay:83})
-  await wait(55)
-  await keys.down('u')
+  // Vérifier aussi la ruée suivie d'une série contre un adversaire mobile.
+  // Changer de stratégie après une défaite, sans modifier l'adversaire.
+  const rush=difficulty===2?attempt%4!==1:attempt%2===1
+  if(!rush){
+    await keys.press('Space',{delay:83})
+    await wait(55)
+    await keys.down('u')
+  }
   try{
     for(let i=0;!await result.count();i++){
       assert.ok(Date.now()<timeout,'Manche trop longue')
       if(errors.length)throw Error(errors.join(' · '))
       const start=Date.now()
+      if(rush){
+        await keys.down('Space')
+        await keys.down('j')
+        await wait(90)
+        await keys.up('Space')
+        await wait(508)
+        await keys.up('j')
+        await wait(Math.max(66,700+attempt%3*12-(Date.now()-start)))
+        continue
+      }
       const superReady=await page.locator('.pad.super.ready').count()
       const key=superReady?'o':plan[i%plan.length]
       await keys.press(key,{delay:68})
       await wait(Math.max(32,beat-(Date.now()-start)))
     }
-  }finally{await keys.up('u')}
+  }finally{
+    if(rush){
+      await keys.up('Space')
+      await keys.up('j')
+    }else await keys.up('u')
+  }
   await result.waitFor()
   await page.locator('.payout').waitFor()
+  await checkArcadeReplay(rush)
+}
+
+// Le compteur de série disparaît rapidement. Rejouer le dernier duel depuis
+// les entrées réellement reçues, y compris les défaites et les revanches.
+async function checkArcadeReplay(rush){
+  const tape=await page.evaluate(()=>JSON.parse(localStorage.getItem('fangshift.career.replays'))[0])
+  assert.equal(tape.mode,'arcade')
+  const c=new Combat(playbackOptions(tape)),next=playback(tape)
+  let together=false
+  for(let n=0;n<tape.frames;n++){
+    const pair=next()
+    if(pair[0].dash&&pair[0].light)together=true
+    c.step(...pair)
+  }
+  assert.equal(c.phase,'end')
+  assert.deepEqual(c.wins,tape.score)
+  const s=c.stats[0]
+  assert.deepEqual(s,tape.stats)
+  const values=await page.locator('.result-pane .figures b').allTextContents()
+  assert.deepEqual(values.map(v=>Number(v.replace(/\s/g,''))),[s.damage,s.maxCombo,s.hits,s.parries])
+  if(rush){
+    assert.ok(together,'Espace et J doivent parvenir ensemble à la simulation')
+    assert.ok(s.dashes>0,'La ruée doit avoir démarré')
+    log('Espace + J · '+s.dashes+' ruées · série max. '+s.maxCombo+' · film conforme au bilan')
+  }
 }
 
 const savedCareer=()=>page.evaluate(()=>{

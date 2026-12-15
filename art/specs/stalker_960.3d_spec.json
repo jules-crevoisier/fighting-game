@@ -1,0 +1,1259 @@
+{
+  "meta": {
+    "character_id": "stalker_960",
+    "display_name": "Hazmat Stalker « 960 »",
+    "units": "meters",
+    "coordinate_system": {
+      "primary_blender_z_up": {
+        "units": "meters",
+        "handedness": "right_handed",
+        "plus_x": "character_left (viewer_right_in_front_view)",
+        "minus_x": "character_right (viewer_left_in_front_view)",
+        "minus_y": "forward (character_faces_-Y)",
+        "plus_y": "backward (toward_back_and_backpack)",
+        "plus_z": "up (Z=0.000m_ground_plane_under_soles)"
+      },
+      "gltf_threejs_y_up_conversion": {
+        "formula": "(x_gltf, y_gltf, z_gltf) = (x_blender, z_blender, -y_blender)",
+        "determinant": 1,
+        "plus_x": "character_left",
+        "plus_y": "up (Y=0.000m_ground_plane)",
+        "plus_z": "forward (character_faces_+Z)"
+      }
+    },
+    "reference_images": {
+      "cad_blueprint": "images/stalker_cad_blueprint.png",
+      "clay_and_blockout": "images/stalker_clay_blockout_1797291766017.jpg",
+      "ortho_front_back": "images/stalker_front_back_1797291302156.jpg",
+      "ortho_left_right": "images/stalker_left_right_1797291342547.jpg",
+      "detail_sheet": "images/stalker_detail_sheet_1797291388442.jpg",
+      "concept_original": "images/orig_stalker.png"
+    }
+  },
+  "global_dimensions_m": {
+    "total_height": 1.82,
+    "skull_crown_height": 1.74,
+    "head_unit_height": 0.228,
+    "head_to_body_ratio": 7.98,
+    "apose_arm_span_x": 0.855,
+    "shoulder_width_x": 0.557,
+    "waist_width_x": 0.852,
+    "hip_width_x": 0.795,
+    "stance_outer_width_x": 0.588,
+    "foot_center_spacing_x": 0.454,
+    "foot_length_y": 0.307,
+    "foot_width_x": 0.134,
+    "torso_depth_y": 0.39,
+    "max_profile_depth_y": 0.612,
+    "apose_arm_angle_from_vertical_deg": 19.4
+  },
+  "vertical_landmarks_m": {
+    "ground_sole": {
+      "label": "Plan de sol (semelle verte)",
+      "z_m": 0.0,
+      "pct_of_total_height": 0.0,
+      "head_units": 0.0,
+      "front_span_x_m": 0.6267,
+      "side_span_y_m": 0.3213
+    },
+    "sneaker_strap_top": {
+      "label": "Haut bride grise chaussure",
+      "z_m": 0.095,
+      "pct_of_total_height": 5.2,
+      "head_units": 0.42,
+      "front_span_x_m": 0.4826,
+      "side_span_y_m": 0.1774
+    },
+    "ankle_pixel_band": {
+      "label": "Bande pixelisée cheville",
+      "z_m": 0.216,
+      "pct_of_total_height": 11.9,
+      "head_units": 0.95,
+      "front_span_x_m": 0.401,
+      "side_span_y_m": 0.0815
+    },
+    "lime_strap_tips": {
+      "label": "Extrémité sangles vertes",
+      "z_m": 0.243,
+      "pct_of_total_height": 13.4,
+      "head_units": 1.07,
+      "front_span_x_m": 0.509,
+      "side_span_y_m": 0.1007
+    },
+    "utility_skirt_hem": {
+      "label": "Bas jupe utilitaire grise",
+      "z_m": 0.365,
+      "pct_of_total_height": 20.1,
+      "head_units": 1.6,
+      "front_span_x_m": 0.5835,
+      "side_span_y_m": 0.3813
+    },
+    "coat_hem": {
+      "label": "Bas manteau oversize noir",
+      "z_m": 0.56,
+      "pct_of_total_height": 30.8,
+      "head_units": 2.46,
+      "front_span_x_m": 0.5883,
+      "side_span_y_m": 0.4412
+    },
+    "gloves_knuckles": {
+      "label": "Gants (points verts)",
+      "z_m": 0.792,
+      "pct_of_total_height": 43.5,
+      "head_units": 3.47,
+      "front_span_x_m": 0.7947,
+      "side_span_y_m": 0.6115
+    },
+    "hip_holster_mid": {
+      "label": "Holster hanche droite",
+      "z_m": 0.87,
+      "pct_of_total_height": 47.8,
+      "head_units": 3.82,
+      "front_span_x_m": 0.8548,
+      "side_span_y_m": 0.5995
+    },
+    "elbow_backpack_bot": {
+      "label": "Coude / bas sac à dos",
+      "z_m": 1.0,
+      "pct_of_total_height": 54.9,
+      "head_units": 4.39,
+      "front_span_x_m": 0.838,
+      "side_span_y_m": 0.5827
+    },
+    "hoses_chest_low": {
+      "label": "Point bas boucle tuyaux verts",
+      "z_m": 1.121,
+      "pct_of_total_height": 61.6,
+      "head_units": 4.92,
+      "front_span_x_m": 0.7875,
+      "side_span_y_m": 0.5635
+    },
+    "shoulder_backpack_top": {
+      "label": "Épaule / haut sac à dos",
+      "z_m": 1.4,
+      "pct_of_total_height": 76.9,
+      "head_units": 6.14,
+      "front_span_x_m": 0.557,
+      "side_span_y_m": 0.5179
+    },
+    "mask_filter_discs": {
+      "label": "Centre filtres masque gaz",
+      "z_m": 1.53,
+      "pct_of_total_height": 84.1,
+      "head_units": 6.71,
+      "front_span_x_m": 0.3554,
+      "side_span_y_m": 0.3501
+    },
+    "eye_line": {
+      "label": "Yeux vert fluo (ombre capuche)",
+      "z_m": 1.65,
+      "pct_of_total_height": 90.7,
+      "head_units": 7.24,
+      "front_span_x_m": 0.2833,
+      "side_span_y_m": 0.3525
+    },
+    "skull_crown": {
+      "label": "Sommet crâne interne",
+      "z_m": 1.74,
+      "pct_of_total_height": 95.6,
+      "head_units": 7.63,
+      "front_span_x_m": 0.2089,
+      "side_span_y_m": 0.3741
+    },
+    "hood_pointed_apex": {
+      "label": "Sommet capuche pointue",
+      "z_m": 1.82,
+      "pct_of_total_height": 100.0,
+      "head_units": 7.98,
+      "front_span_x_m": 0.0312,
+      "side_span_y_m": 0.0264
+    }
+  },
+  "skeleton_joints_m": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pelvis": [
+      0.0,
+      0.01,
+      0.91
+    ],
+    "spine_01": [
+      0.0,
+      0.015,
+      1.045
+    ],
+    "spine_02": [
+      0.0,
+      0.015,
+      1.195
+    ],
+    "chest": [
+      0.0,
+      0.01,
+      1.335
+    ],
+    "neck": [
+      0.0,
+      0.005,
+      1.465
+    ],
+    "head": [
+      0.0,
+      -0.015,
+      1.61
+    ],
+    "eye_level": [
+      0.0,
+      -0.095,
+      1.65
+    ],
+    "hood_apex": [
+      0.0,
+      0.035,
+      1.82
+    ],
+    "clavicle_L": [
+      0.072,
+      0.012,
+      1.425
+    ],
+    "clavicle_R": [
+      -0.072,
+      0.012,
+      1.425
+    ],
+    "shoulder_L": [
+      0.23,
+      0.015,
+      1.4
+    ],
+    "shoulder_R": [
+      -0.23,
+      0.015,
+      1.4
+    ],
+    "elbow_L": [
+      0.335,
+      0.015,
+      1.08
+    ],
+    "elbow_R": [
+      -0.335,
+      0.015,
+      1.08
+    ],
+    "wrist_L": [
+      0.39,
+      -0.015,
+      0.875
+    ],
+    "wrist_R": [
+      -0.39,
+      -0.015,
+      0.875
+    ],
+    "hand_tip_L": [
+      0.425,
+      -0.025,
+      0.74
+    ],
+    "hand_tip_R": [
+      -0.425,
+      -0.025,
+      0.74
+    ],
+    "hip_L": [
+      0.115,
+      0.01,
+      0.895
+    ],
+    "hip_R": [
+      -0.115,
+      0.01,
+      0.895
+    ],
+    "knee_L": [
+      0.175,
+      -0.01,
+      0.455
+    ],
+    "knee_R": [
+      -0.175,
+      -0.01,
+      0.455
+    ],
+    "ankle_L": [
+      0.215,
+      0.02,
+      0.11
+    ],
+    "ankle_R": [
+      -0.215,
+      0.02,
+      0.11
+    ],
+    "toe_L": [
+      0.227,
+      -0.165,
+      0.012
+    ],
+    "toe_R": [
+      -0.227,
+      -0.165,
+      0.012
+    ],
+    "heel_L": [
+      0.215,
+      0.142,
+      0.012
+    ],
+    "heel_R": [
+      -0.215,
+      0.142,
+      0.012
+    ]
+  },
+  "materials": {
+    "coat_hood_black": {
+      "hex": "#2F2F2F",
+      "srgb_0_1": [
+        0.1843,
+        0.1843,
+        0.1843
+      ],
+      "linear_rgb": [
+        0.02842,
+        0.02842,
+        0.02842
+      ],
+      "metallic": 0.0,
+      "roughness": 0.86,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Matte charcoal-black heavy techwear coat and pointed hood"
+    },
+    "utility_skirt_taupe": {
+      "hex": "#857B79",
+      "srgb_0_1": [
+        0.5216,
+        0.4824,
+        0.4745
+      ],
+      "linear_rgb": [
+        0.23458,
+        0.19811,
+        0.19119
+      ],
+      "metallic": 0.0,
+      "roughness": 0.84,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Matte warm-taupe/light-gray layered apron skirt"
+    },
+    "sleeve_print_gray": {
+      "hex": "#7B7273",
+      "srgb_0_1": [
+        0.4824,
+        0.4471,
+        0.451
+      ],
+      "linear_rgb": [
+        0.19811,
+        0.1683,
+        0.17146
+      ],
+      "metallic": 0.0,
+      "roughness": 0.75,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Muted cool-taupe screenprint for right sleeve '960 / OT' graphic and shoe cuff strap"
+    },
+    "leggings_deep_black": {
+      "hex": "#21211E",
+      "srgb_0_1": [
+        0.1294,
+        0.1294,
+        0.1176
+      ],
+      "linear_rgb": [
+        0.01521,
+        0.01521,
+        0.01297
+      ],
+      "metallic": 0.0,
+      "roughness": 0.72,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Form-fitting matte black stretch leggings and sneaker uppers"
+    },
+    "backpack_hardware_dark": {
+      "hex": "#272727",
+      "srgb_0_1": [
+        0.1529,
+        0.1529,
+        0.1529
+      ],
+      "linear_rgb": [
+        0.02028,
+        0.02028,
+        0.02028
+      ],
+      "metallic": 0.15,
+      "roughness": 0.68,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Tactical Cordura nylon backpack, harness, buckles, and gas mask shell"
+    },
+    "lime_green_emissive": {
+      "hex": "#C2E7A4",
+      "srgb_0_1": [
+        0.7608,
+        0.9059,
+        0.6431
+      ],
+      "linear_rgb": [
+        0.5395,
+        0.79914,
+        0.37119
+      ],
+      "metallic": 0.0,
+      "roughness": 0.22,
+      "emission_hex": "#AEF26B",
+      "emission_strength": 3.2,
+      "surface_notes": "Eyes, filter rings, corrugated hoses, glove dots, ankle bands, sneaker heels & outsoles"
+    },
+    "lime_green_straps": {
+      "hex": "#C2E7A4",
+      "srgb_0_1": [
+        0.7608,
+        0.9059,
+        0.6431
+      ],
+      "linear_rgb": [
+        0.5395,
+        0.79914,
+        0.37119
+      ],
+      "metallic": 0.0,
+      "roughness": 0.45,
+      "emission_hex": "#AEF26B",
+      "emission_strength": 1.2,
+      "surface_notes": "Long hanging neon lime-green webbing tabs below coat"
+    },
+    "weapon_gunmetal": {
+      "hex": "#4A4C4F",
+      "srgb_0_1": [
+        0.2902,
+        0.298,
+        0.3098
+      ],
+      "linear_rgb": [
+        0.06848,
+        0.07225,
+        0.07819
+      ],
+      "metallic": 0.65,
+      "roughness": 0.38,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Matte dark-gray polymer and gunmetal angular SMG body"
+    }
+  },
+  "sub_meshes": [
+    {
+      "id": "head_shadow_core",
+      "category": "head",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "leggings_deep_black",
+      "geometry_recipe": {
+        "type": "ellipsoid",
+        "center_m": [
+          0.0,
+          -0.015,
+          1.63
+        ],
+        "radii_xyz_m": [
+          0.092,
+          0.11,
+          0.12
+        ]
+      },
+      "description": "Deep shadowed matte-black inner head volume under the cowl."
+    },
+    {
+      "id": "eyes_green_pinpoint",
+      "category": "head_emissive",
+      "parent_joint": "head",
+      "symmetry": "mirror_x",
+      "material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "emissive_eye_node",
+        "center_m": [
+          0.036,
+          -0.11,
+          1.65
+        ],
+        "size_xyz_m": [
+          0.018,
+          0.008,
+          0.009
+        ]
+      },
+      "description": "Two small piercing lime-green pinpoint eyes glowing inside hood shadow."
+    },
+    {
+      "id": "gas_mask_dual_canister",
+      "category": "head_gear",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "dual_canister_respirator",
+        "center_m": [
+          0.0,
+          -0.115,
+          1.54
+        ],
+        "canister_offset_x_m": 0.072,
+        "canister_radius_m": 0.046,
+        "canister_depth_m": 0.052,
+        "mouth_port_m": [
+          0.0,
+          -0.165,
+          1.495
+        ]
+      },
+      "description": "Bulky dual-canister respirator mask body with central manifold and nose bridge."
+    },
+    {
+      "id": "respirator_filter_rings_emissive",
+      "category": "head_emissive",
+      "parent_joint": "head",
+      "symmetry": "mirror_x",
+      "material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "perforated_filter_disc",
+        "center_m": [
+          0.072,
+          -0.135,
+          1.53
+        ],
+        "radius_m": 0.042,
+        "thickness_m": 0.008
+      },
+      "description": "Glowing lime-green circular side filter faceplates mounted on both respirator canisters."
+    },
+    {
+      "id": "hood_pointed_cowl",
+      "category": "garment_head",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "coat_hood_black",
+      "geometry_recipe": {
+        "type": "swept_pointed_hood",
+        "front_arch_m": [
+          0.0,
+          -0.125,
+          1.78
+        ],
+        "rear_tip_m": [
+          0.0,
+          0.195,
+          1.755
+        ],
+        "width_x_m": 0.285,
+        "wall_thickness_m": 0.014
+      },
+      "description": "Wide matte-black pointed cowl hood sweeping aggressively backward with dramatic overhang."
+    },
+    {
+      "id": "hood_rear_cords",
+      "category": "garment_detail",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "hanging_cords_array",
+        "anchor_m": [
+          0.0,
+          0.195,
+          1.745
+        ],
+        "cord_count": 3,
+        "lengths_m": [
+          0.12,
+          0.18,
+          0.09
+        ],
+        "radius_m": 0.004
+      },
+      "description": "Drawstring toggles and hanging black cords trailing from the rear tip of the pointed hood."
+    },
+    {
+      "id": "hood_side_antenna_clip_R",
+      "category": "head_gear",
+      "parent_joint": "head",
+      "symmetry": "right_only",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "beveled_comm_unit",
+        "center_m": [
+          -0.118,
+          0.005,
+          1.635
+        ],
+        "size_xyz_m": [
+          0.032,
+          0.065,
+          0.048
+        ],
+        "antenna_length_m": 0.075
+      },
+      "description": "ASYMMETRIC RIGHT-ONLY: Technical buckle/comm-clip bracket near right ear side of hood."
+    },
+    {
+      "id": "breathing_hoses_corrugated",
+      "category": "gear_emissive",
+      "parent_joint": "chest",
+      "symmetry": "right_only",
+      "material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "corrugated_bezier_tubes",
+        "tube_count": 2,
+        "tube_radius_m": 0.022,
+        "rib_ring_count": 55,
+        "control_points_m": [
+          [
+            [
+              -0.01,
+              -0.165,
+              1.495
+            ],
+            [
+              -0.045,
+              -0.195,
+              1.24
+            ],
+            [
+              -0.145,
+              -0.165,
+              1.18
+            ],
+            [
+              -0.165,
+              -0.02,
+              1.445
+            ],
+            [
+              -0.115,
+              0.155,
+              1.455
+            ],
+            [
+              -0.085,
+              0.24,
+              1.38
+            ]
+          ],
+          [
+            [
+              0.01,
+              -0.165,
+              1.495
+            ],
+            [
+              0.055,
+              -0.185,
+              1.16
+            ],
+            [
+              -0.08,
+              -0.195,
+              1.121
+            ],
+            [
+              -0.15,
+              -0.055,
+              1.41
+            ],
+            [
+              -0.13,
+              0.145,
+              1.43
+            ],
+            [
+              -0.105,
+              0.24,
+              1.365
+            ]
+          ]
+        ]
+      },
+      "description": "ASYMMETRIC RIGHT-SHOULDER ROUTING: Two thick glowing lime-green corrugated breathing hoses looping from mask mouthpiece across chest and over RIGHT shoulder (-X) into top-right ports of backpack."
+    },
+    {
+      "id": "coat_oversized_body",
+      "category": "garment_outer",
+      "parent_joint": "chest",
+      "symmetry": "center",
+      "material_id": "coat_hood_black",
+      "geometry_recipe": {
+        "type": "asymmetric_oversized_coat",
+        "z_range_m": [
+          0.56,
+          1.44
+        ],
+        "shoulder_width_x_m": 0.557,
+        "hem_width_x_m": 0.675,
+        "depth_y_m": 0.39,
+        "lapel_slant": "diagonal_front_closure",
+        "wall_thickness_m": 0.014
+      },
+      "description": "Massive wide A-line matte-black techwear coat with diagonal front overlap and high-low slanted hem opening above the skirt."
+    },
+    {
+      "id": "coat_lapel_snap_plate",
+      "category": "garment_detail",
+      "parent_joint": "pelvis",
+      "symmetry": "center",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "beveled_box",
+        "center_m": [
+          0.065,
+          -0.175,
+          0.775
+        ],
+        "size_xyz_m": [
+          0.048,
+          0.014,
+          0.052
+        ],
+        "bevel_m": 0.003
+      },
+      "description": "Square lower lapel snap/pocket patch near slanted front coat hem."
+    },
+    {
+      "id": "coat_wide_sleeve_R",
+      "category": "garment_outer",
+      "parent_joint": "shoulder_R",
+      "symmetry": "right_only",
+      "material_id": "coat_hood_black",
+      "accent_material_id": "sleeve_print_gray",
+      "geometry_recipe": {
+        "type": "billowy_dropped_sleeve",
+        "start_m": [
+          -0.23,
+          0.015,
+          1.4
+        ],
+        "end_m": [
+          -0.385,
+          -0.015,
+          0.9
+        ],
+        "radius_top_m": 0.135,
+        "radius_mid_m": 0.155,
+        "radius_cuff_m": 0.105
+      },
+      "description": "ASYMMETRIC RIGHT: Very wide billowing black sleeve with large stylized cool-gray '960 / OT' graphic."
+    },
+    {
+      "id": "coat_wide_sleeve_L",
+      "category": "garment_outer",
+      "parent_joint": "shoulder_L",
+      "symmetry": "left_only",
+      "material_id": "coat_hood_black",
+      "geometry_recipe": {
+        "type": "billowy_dropped_sleeve",
+        "start_m": [
+          0.23,
+          0.015,
+          1.4
+        ],
+        "end_m": [
+          0.385,
+          -0.015,
+          0.9
+        ],
+        "radius_top_m": 0.135,
+        "radius_mid_m": 0.155,
+        "radius_cuff_m": 0.105
+      },
+      "description": "ASYMMETRIC LEFT: Equally wide billowing matte-black sleeve with plain utility pocket square (no 960 lettering)."
+    },
+    {
+      "id": "coat_wide_cuffs",
+      "category": "garment_detail",
+      "parent_joint": "wrist_L",
+      "symmetry": "mirror_x",
+      "material_id": "sleeve_print_gray",
+      "accent_material_id": "coat_hood_black",
+      "geometry_recipe": {
+        "type": "cylindrical_cuff_strap",
+        "center_m": [
+          0.385,
+          -0.015,
+          0.915
+        ],
+        "radius_m": 0.108,
+        "height_z_m": 0.055
+      },
+      "description": "Thick gray-bordered Velcro wrist cuff straps cinching the oversized coat sleeves above the gloves."
+    },
+    {
+      "id": "gloves_tactical_dots",
+      "category": "limb",
+      "parent_joint": "wrist_L",
+      "symmetry": "mirror_x",
+      "material_id": "leggings_deep_black",
+      "accent_material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "articulated_hand",
+        "wrist_m": [
+          0.39,
+          -0.015,
+          0.875
+        ],
+        "tip_m": [
+          0.425,
+          -0.025,
+          0.74
+        ],
+        "palm_width_m": 0.086,
+        "palm_thickness_m": 0.03,
+        "knuckle_dots_R": 4,
+        "knuckle_dots_L": 1
+      },
+      "description": "Matte-black tactical gloves; right glove (-X) features 4 glowing lime-green knuckle dots, left glove (+X) features 1 wrist/back dot."
+    },
+    {
+      "id": "chest_harness_diagonal",
+      "category": "gear",
+      "parent_joint": "chest",
+      "symmetry": "center",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "diagonal_body_strap",
+        "front_top_m": [
+          -0.145,
+          -0.175,
+          1.425
+        ],
+        "front_bot_m": [
+          0.215,
+          -0.195,
+          1.03
+        ],
+        "width_m": 0.058,
+        "thickness_m": 0.015
+      },
+      "description": "Heavy black tactical chest harness strap worn beneath the green corrugated hoses."
+    },
+    {
+      "id": "chest_harness_buckle_plate",
+      "category": "gear",
+      "parent_joint": "chest",
+      "symmetry": "center",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "beveled_box",
+        "center_m": [
+          -0.115,
+          -0.188,
+          1.31
+        ],
+        "size_xyz_m": [
+          0.068,
+          0.024,
+          0.082
+        ],
+        "bevel_m": 0.004
+      },
+      "description": "Rectangular heavy tactical release buckle on the upper-right chest harness."
+    },
+    {
+      "id": "backpack_shoulder_straps",
+      "category": "gear",
+      "parent_joint": "chest",
+      "symmetry": "mirror_x",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "curved_shoulder_strap",
+        "front_m": [
+          0.145,
+          -0.14,
+          1.39
+        ],
+        "back_m": [
+          0.145,
+          0.21,
+          1.38
+        ],
+        "width_m": 0.065,
+        "thickness_m": 0.018
+      },
+      "description": "Padded tactical backpack shoulder straps hugging the coat collar."
+    },
+    {
+      "id": "holster_pouch_hip_R",
+      "category": "gear",
+      "parent_joint": "pelvis",
+      "symmetry": "right_only",
+      "material_id": "backpack_hardware_dark",
+      "accent_material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "beveled_box",
+        "center_m": [
+          -0.265,
+          -0.065,
+          0.87
+        ],
+        "size_xyz_m": [
+          0.095,
+          0.115,
+          0.215
+        ],
+        "bevel_m": 0.008
+      },
+      "description": "ASYMMETRIC RIGHT-ONLY: Tall vertical rectangular tactical holster pouch hanging on right outer coat hip (-X) with tiny green bottom LEDs."
+    },
+    {
+      "id": "hanging_straps_lime",
+      "category": "garment_detail",
+      "parent_joint": "pelvis",
+      "symmetry": "mirror_x",
+      "material_id": "lime_green_straps",
+      "geometry_recipe": {
+        "type": "hanging_ribbon",
+        "anchor_m": [
+          0.245,
+          -0.035,
+          0.595
+        ],
+        "length_m": 0.352,
+        "width_x_m": 0.022,
+        "thickness_y_m": 0.005
+      },
+      "description": "Two long vertical neon lime-green webbing tabs hanging straight down below the left and right sides of the coat down to Z=0.243m."
+    },
+    {
+      "id": "coat_rear_hem_cords",
+      "category": "garment_detail",
+      "parent_joint": "pelvis",
+      "symmetry": "mirror_x",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "hanging_ribbon",
+        "anchor_m": [
+          0.315,
+          0.045,
+          0.575
+        ],
+        "length_m": 0.235,
+        "width_x_m": 0.008,
+        "thickness_y_m": 0.008
+      },
+      "description": "Thin vertical black drawstring cords hanging at the outer left and right hem corners."
+    },
+    {
+      "id": "utility_skirt_apron",
+      "category": "garment_lower",
+      "parent_joint": "pelvis",
+      "symmetry": "center",
+      "material_id": "utility_skirt_taupe",
+      "geometry_recipe": {
+        "type": "flared_wrap_skirt",
+        "z_range_m": [
+          0.365,
+          0.88
+        ],
+        "top_width_x_m": 0.44,
+        "hem_width_x_m": 0.588,
+        "depth_y_m": 0.44,
+        "wall_thickness_m": 0.008,
+        "front_slit_overlap": true
+      },
+      "description": "Wide knee-length warm-taupe/light-gray wrap utility skirt visible beneath the asymmetrical coat hem."
+    },
+    {
+      "id": "skirt_side_buckle_strap",
+      "category": "garment_detail",
+      "parent_joint": "pelvis",
+      "symmetry": "right_only",
+      "material_id": "backpack_hardware_dark",
+      "geometry_recipe": {
+        "type": "beveled_box",
+        "center_m": [
+          -0.145,
+          -0.195,
+          0.555
+        ],
+        "size_xyz_m": [
+          0.095,
+          0.016,
+          0.028
+        ],
+        "bevel_m": 0.003
+      },
+      "description": "Horizontal black fastener strap crossing the front-right overlap edge of the taupe utility skirt."
+    },
+    {
+      "id": "leggings_slim_black",
+      "category": "garment_lower",
+      "parent_joint": "hip_L",
+      "symmetry": "mirror_x",
+      "material_id": "leggings_deep_black",
+      "geometry_recipe": {
+        "type": "tapered_cylinder",
+        "start_m": [
+          0.135,
+          0.005,
+          0.88
+        ],
+        "end_m": [
+          0.215,
+          0.02,
+          0.11
+        ],
+        "radius_top_m": 0.075,
+        "radius_knee_m": 0.054,
+        "radius_ankle_m": 0.038
+      },
+      "description": "Slim matte-black leggings providing sharp silhouette contrast against the voluminous coat and skirt."
+    },
+    {
+      "id": "ankle_pixel_bands",
+      "category": "leg_emissive",
+      "parent_joint": "ankle_L",
+      "symmetry": "mirror_x",
+      "material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "grid_cuff_ring",
+        "center_m": [
+          0.212,
+          0.018,
+          0.216
+        ],
+        "radius_m": 0.043,
+        "height_z_m": 0.072,
+        "grid_cols": 8,
+        "grid_rows": 4
+      },
+      "description": "Glowing lime-green pixelated/checkerboard luminous bands wrapping both ankles above the sneakers."
+    },
+    {
+      "id": "sneakers_strapped_futuristic",
+      "category": "foot",
+      "parent_joint": "ankle_L",
+      "symmetry": "mirror_x",
+      "material_id": "leggings_deep_black",
+      "accent_material_id": "sleeve_print_gray",
+      "geometry_recipe": {
+        "type": "futuristic_sneaker",
+        "ankle_m": [
+          0.215,
+          0.02,
+          0.11
+        ],
+        "heel_m": [
+          0.215,
+          0.142,
+          0.0
+        ],
+        "toe_m": [
+          0.227,
+          -0.165,
+          0.0
+        ],
+        "width_x_m": 0.134,
+        "length_y_m": 0.307,
+        "cuff_strap_z_m": 0.095
+      },
+      "description": "Sleek matte-black low-top tech sneakers featuring wide taupe-gray wrap-around Velcro ankle cuff straps."
+    },
+    {
+      "id": "sneakers_lime_soles_heels",
+      "category": "foot_emissive",
+      "parent_joint": "ankle_L",
+      "symmetry": "mirror_x",
+      "material_id": "lime_green_emissive",
+      "geometry_recipe": {
+        "type": "outsole_and_fork_tab",
+        "sole_z_range_m": [
+          0.0,
+          0.028
+        ],
+        "heel_tab_z_range_m": [
+          0.095,
+          0.145
+        ],
+        "length_y_m": 0.307,
+        "width_x_m": 0.134
+      },
+      "description": "Chunky glowing lime-green tread outsole pads and small forked lime-green heel pull tabs."
+    }
+  ],
+  "weapons_and_props": [
+    {
+      "id": "modular_tactical_backpack",
+      "type": "backpack_assembly",
+      "parent_joint": "chest",
+      "mount_center_m": [
+        0.0,
+        0.285,
+        1.21
+      ],
+      "size_xyz_m": [
+        0.365,
+        0.215,
+        0.46
+      ],
+      "sub_components": [
+        {
+          "name": "main_pack_body",
+          "size_xyz_m": [
+            0.28,
+            0.165,
+            0.44
+          ]
+        },
+        {
+          "name": "upper_center_pouch",
+          "size_xyz_m": [
+            0.145,
+            0.065,
+            0.145
+          ]
+        },
+        {
+          "name": "lower_molle_pouch",
+          "size_xyz_m": [
+            0.245,
+            0.075,
+            0.155
+          ]
+        },
+        {
+          "name": "side_canister_bottle_L",
+          "center_local_m": [
+            0.165,
+            0.01,
+            0.09
+          ],
+          "radius_m": 0.042,
+          "height_m": 0.175
+        },
+        {
+          "name": "side_pouches_LR",
+          "size_xyz_m": [
+            0.065,
+            0.105,
+            0.135
+          ]
+        },
+        {
+          "name": "hose_intake_ports_R",
+          "center_local_m": [
+            -0.095,
+            0.065,
+            0.165
+          ],
+          "port_count": 2
+        },
+        {
+          "name": "hanging_rear_cable_loops",
+          "z_drop_m": 0.22,
+          "cable_count": 4,
+          "radius_m": 0.005
+        }
+      ],
+      "material_id": "backpack_hardware_dark",
+      "accent_material_id": "sleeve_print_gray",
+      "description": "Heavy modular tactical backpack (Z=0.98..1.44m) with dual top-right hose ports, side canteen bottle, MOLLE grid pouches, and looped black cables."
+    },
+    {
+      "id": "angular_futuristic_smg",
+      "type": "firearm_smg",
+      "parent_joint": "wrist_R",
+      "state_in_turnarounds": "isolated_callout_only_removed_from_hand",
+      "total_length_m": 0.465,
+      "height_m": 0.285,
+      "receiver_thickness_m": 0.052,
+      "holo_optic_size_xyz_m": [
+        0.088,
+        0.052,
+        0.062
+      ],
+      "angled_magwell_deg": 18.0,
+      "material_id": "weapon_gunmetal",
+      "accent_material_id": "lime_green_emissive",
+      "description": "Bulky angular Vector-style sci-fi SMG/PDW with top boxy holographic optic, angled lower magwell, and small green status LEDs."
+    }
+  ],
+  "decals_and_markings": [
+    {
+      "id": "sleeve_960_ot_R",
+      "side": "-X_right_outer_sleeve",
+      "z_range_m": [
+        1.03,
+        1.32
+      ],
+      "size_m": [
+        0.145,
+        0.29
+      ],
+      "color_hex": "#7B7273",
+      "description": "ASYMMETRIC RIGHT-ONLY: Large muted gray stylized '960 / OT' graphic wrapped on outer right wide sleeve."
+    },
+    {
+      "id": "skirt_stencil_R",
+      "side": "-X_front_right_lower_skirt",
+      "z_range_m": [
+        0.4,
+        0.5
+      ],
+      "size_m": [
+        0.11,
+        0.085
+      ],
+      "color_hex": "#21211E",
+      "description": "Bold dark technical stencil glyphs ('70' / slanted blocks) near right lower corner of light-gray utility skirt."
+    },
+    {
+      "id": "coat_hem_badge_L",
+      "side": "+X_front_left_coat_hem",
+      "z_range_m": [
+        0.74,
+        0.8
+      ],
+      "size_m": [
+        0.048,
+        0.052
+      ],
+      "color_hex": "#7B7273",
+      "description": "Small square gray woven technical label patch near lower-left coat hem."
+    }
+  ],
+  "code_generation_notes": {
+    "recommended_build_order": [
+      "1. Create armature from `skeleton_joints_m` (+X=Left, -X=Right, -Y=Front, +Z=Up, relaxed 19.4° arms).",
+      "2. Model slim leggings, luminous ankle pixel bands, and low-top gray-strapped sneakers with lime soles/heel tabs.",
+      "3. Loft wide flared taupe-gray utility skirt (`Z=0.365..0.880m`) underneath.",
+      "4. Build massive A-line matte-black coat (`Z=0.560..1.440m`) + wide sleeves + hanging lime strap tabs.",
+      "5. Build modular tactical backpack (`Z=0.98..1.44m`) on `+Y` back + diagonal chest harness + right hip holster (`-X`).",
+      "6. Build pointed swept cowl hood + rear cords, dual-filter respirator mask, and pinpoint lime-green eyes.",
+      "7. Sweep the 2 corrugated lime-green breathing hoses via `corrugated_bezier_tubes` over RIGHT shoulder (`-X`) into backpack.",
+      "8. Add right-sleeve `960 / OT` decal and build angular futuristic SMG as separate weapon asset."
+    ],
+    "common_pitfalls_to_avoid": [
+      "Route the breathing hoses over the character's RIGHT shoulder (`-X`) — never the left shoulder.",
+      "Keep the `960 / OT` sleeve graphic and hip holster on the RIGHT side (`-X`); left sleeve (`+X`) stays plain matte black.",
+      "Leave a generous hollow cavity between the wide coat (`0.39m` deep) and the utility skirt so hip bends do not intersect."
+    ]
+  }
+}

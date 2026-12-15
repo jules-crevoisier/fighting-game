@@ -1,0 +1,56 @@
+{
+  "Capuche • sergé": {
+    "moyenne_mm": 1.067,
+    "p95_mm": 2.429,
+    "max_mm": 25.2,
+    "points_couture": 35,
+    "ouverture_mm": 4.021,
+    "residu_mm": 0.712,
+    "residu_max_mm": 0.971
+  },
+  "Imperméable": {
+    "moyenne_mm": 5.17,
+    "p95_mm": 16.617,
+    "max_mm": 48.983,
+    "points_couture": 106,
+    "ouverture_mm": 4.546,
+    "residu_mm": 0.165,
+    "residu_max_mm": 0.874
+  },
+  "Sarouel • plis": {
+    "moyenne_mm": 9.547,
+    "p95_mm": 24.0,
+    "max_mm": 33.07,
+    "points_couture": 56,
+    "ouverture_mm": 4.453,
+    "residu_mm": 0.095,
+    "residu_max_mm": 0.622
+  },
+  "Manche • droite": {
+    "moyenne_mm": 15.736,
+    "p95_mm": 35.083,
+    "max_mm": 48.477,
+    "points_couture": 39,
+    "ouverture_mm": 4.5,
+    "residu_mm": 0.187,
+    "residu_max_mm": 0.756
+  },
+  "Sarouel • plis.001": {
+    "moyenne_mm": 10.355,
+    "p95_mm": 24.0,
+    "max_mm": 34.774,
+    "points_couture": 56,
+    "ouverture_mm": 4.453,
+    "residu_mm": 0.088,
+    "residu_max_mm": 0.522
+  },
+  "Manche • gauche": {
+    "moyenne_mm": 15.085,
+    "p95_mm": 31.445,
+    "max_mm": 39.327,
+    "points_couture": 39,
+    "ouverture_mm": 4.5,
+    "residu_mm": 0.194,
+    "residu_max_mm": 0.918
+  }
+}

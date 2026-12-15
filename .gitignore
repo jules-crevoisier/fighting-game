@@ -16,3 +16,5 @@ __pycache__/
 *.key
 *.bak
 *.blend[0-9]
+*.nbc
+*.nbi

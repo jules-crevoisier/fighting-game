@@ -1,0 +1,47 @@
+{
+  "Capuche • sergé": {
+    "moyenne_mm": 0.445,
+    "p95_mm": 0.947,
+    "max_mm": 21.057,
+    "points_couture": 35,
+    "ouverture_mm": 4.146,
+    "residu_mm": 0.717,
+    "residu_max_mm": 0.984
+  },
+  "Doublure • poncho": {
+    "moyenne_mm": 5.677,
+    "p95_mm": 11.488,
+    "max_mm": 16.92,
+    "points_couture": 54,
+    "ouverture_mm": 4.449,
+    "residu_mm": 0.067,
+    "residu_max_mm": 0.76
+  },
+  "Imperméable": {
+    "moyenne_mm": 5.506,
+    "p95_mm": 16.988,
+    "max_mm": 40.83,
+    "points_couture": 106,
+    "ouverture_mm": 4.546,
+    "residu_mm": 0.157,
+    "residu_max_mm": 1.142
+  },
+  "Manche • droite": {
+    "moyenne_mm": 14.993,
+    "p95_mm": 32.461,
+    "max_mm": 37.164,
+    "points_couture": 39,
+    "ouverture_mm": 4.509,
+    "residu_mm": 0.177,
+    "residu_max_mm": 1.113
+  },
+  "Manche • gauche": {
+    "moyenne_mm": 14.866,
+    "p95_mm": 32.824,
+    "max_mm": 39.256,
+    "points_couture": 39,
+    "ouverture_mm": 4.509,
+    "residu_mm": 0.185,
+    "residu_max_mm": 0.803
+  }
+}

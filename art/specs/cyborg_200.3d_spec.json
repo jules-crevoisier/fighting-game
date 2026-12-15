@@ -1,0 +1,1172 @@
+{
+  "meta": {
+    "character_id": "cyborg_200",
+    "display_name": "Tactical Cyborg « 200 »",
+    "units": "meters",
+    "coordinate_system": {
+      "primary_blender_z_up": {
+        "units": "meters",
+        "handedness": "right_handed",
+        "plus_x": "character_left (viewer_right_in_front_view)",
+        "minus_x": "character_right (viewer_left_in_front_view)",
+        "minus_y": "forward (character_faces_-Y)",
+        "plus_y": "backward (toward_back_and_backpack)",
+        "plus_z": "up (Z=0.000m_ground_plane_under_soles)"
+      },
+      "gltf_threejs_y_up_conversion": {
+        "formula": "(x_gltf, y_gltf, z_gltf) = (x_blender, z_blender, -y_blender)",
+        "determinant": 1,
+        "plus_x": "character_left",
+        "plus_y": "up (Y=0.000m_ground_plane)",
+        "plus_z": "forward (character_faces_+Z)"
+      }
+    },
+    "reference_images": {
+      "cad_blueprint": "images/cyborg_cad_blueprint.png",
+      "clay_and_blockout": "images/cyborg_clay_blockout_1797291764381.jpg",
+      "ortho_front_back": "images/cyborg_front_back_1797291300337.jpg",
+      "ortho_left_right": "images/cyborg_left_right_1797291342733.jpg",
+      "detail_sheet": "images/cyborg_detail_sheet_1797291390725.jpg",
+      "concept_original": "images/orig_cyborg.png"
+    }
+  },
+  "global_dimensions_m": {
+    "total_height": 1.85,
+    "skull_crown_height": 1.76,
+    "head_unit_height": 0.231,
+    "head_to_body_ratio": 8.01,
+    "apose_arm_span_x": 1.053,
+    "shoulder_width_x": 0.644,
+    "waist_width_x": 0.561,
+    "hip_width_x": 0.602,
+    "stance_outer_width_x": 0.575,
+    "foot_center_spacing_x": 0.436,
+    "foot_length_y": 0.277,
+    "foot_width_x": 0.14,
+    "torso_depth_y": 0.34,
+    "max_profile_depth_y": 0.497,
+    "apose_arm_angle_from_vertical_deg": 30.1
+  },
+  "vertical_landmarks_m": {
+    "ground_sole": {
+      "label": "Plan de sol (semelle)",
+      "z_m": 0.0,
+      "pct_of_total_height": 0.0,
+      "head_units": 0.0,
+      "front_span_x_m": 0.6684,
+      "side_span_y_m": 0.3275
+    },
+    "ankle_pivot": {
+      "label": "Pivot cheville / vérins",
+      "z_m": 0.11,
+      "pct_of_total_height": 5.9,
+      "head_units": 0.48,
+      "front_span_x_m": 0.4917,
+      "side_span_y_m": 0.1554
+    },
+    "knee_hinge": {
+      "label": "Pivot articulation genou",
+      "z_m": 0.465,
+      "pct_of_total_height": 25.1,
+      "head_units": 2.01,
+      "front_span_x_m": 0.4488,
+      "side_span_y_m": 0.239
+    },
+    "pink_ribbon_tips": {
+      "label": "Extrémité rubans roses bas",
+      "z_m": 0.477,
+      "pct_of_total_height": 25.8,
+      "head_units": 2.06,
+      "front_span_x_m": 0.4488,
+      "side_span_y_m": 0.239
+    },
+    "pants_hem": {
+      "label": "Bas pantalon bouffant / bout doigts",
+      "z_m": 0.72,
+      "pct_of_total_height": 38.9,
+      "head_units": 3.12,
+      "front_span_x_m": 1.036,
+      "side_span_y_m": 0.4804
+    },
+    "wrist_parka_hem": {
+      "label": "Poignet / bas parka",
+      "z_m": 0.88,
+      "pct_of_total_height": 47.6,
+      "head_units": 3.81,
+      "front_span_x_m": 1.0527,
+      "side_span_y_m": 0.4661
+    },
+    "hip_pouches": {
+      "label": "Poches tactiques hanches",
+      "z_m": 0.96,
+      "pct_of_total_height": 51.9,
+      "head_units": 4.16,
+      "front_span_x_m": 1.0527,
+      "side_span_y_m": 0.4661
+    },
+    "elbow_chest_pocket": {
+      "label": "Coude / poche poitrine",
+      "z_m": 1.11,
+      "pct_of_total_height": 60.0,
+      "head_units": 4.81,
+      "front_span_x_m": 0.8928,
+      "side_span_y_m": 0.3992
+    },
+    "sleeve_200_mid": {
+      "label": "Milieu marquage manche 200",
+      "z_m": 1.169,
+      "pct_of_total_height": 63.2,
+      "head_units": 5.06,
+      "front_span_x_m": 0.8045,
+      "side_span_y_m": 0.4183
+    },
+    "shoulder_collar_base": {
+      "label": "Épaule / base col rigide",
+      "z_m": 1.44,
+      "pct_of_total_height": 77.8,
+      "head_units": 6.23,
+      "front_span_x_m": 0.4846,
+      "side_span_y_m": 0.4422
+    },
+    "collar_top": {
+      "label": "Haut du col montant",
+      "z_m": 1.54,
+      "pct_of_total_height": 83.2,
+      "head_units": 6.67,
+      "front_span_x_m": 0.4392,
+      "side_span_y_m": 0.4541
+    },
+    "mask_filter_rings": {
+      "label": "Centre filtres roses masque",
+      "z_m": 1.59,
+      "pct_of_total_height": 85.9,
+      "head_units": 6.88,
+      "front_span_x_m": 0.4392,
+      "side_span_y_m": 0.4541
+    },
+    "hud_eye_spiral": {
+      "label": "HUD œil gauche spirale rose",
+      "z_m": 1.7,
+      "pct_of_total_height": 91.9,
+      "head_units": 7.36,
+      "front_span_x_m": 0.2745,
+      "side_span_y_m": 0.2892
+    },
+    "skull_crown": {
+      "label": "Sommet crâne interne",
+      "z_m": 1.76,
+      "pct_of_total_height": 95.1,
+      "head_units": 7.62,
+      "front_span_x_m": 0.2172,
+      "side_span_y_m": 0.2844
+    },
+    "hood_apex": {
+      "label": "Sommet capuche structurée",
+      "z_m": 1.85,
+      "pct_of_total_height": 100.0,
+      "head_units": 8.01,
+      "front_span_x_m": 0.0215,
+      "side_span_y_m": 0.043
+    }
+  },
+  "skeleton_joints_m": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pelvis": [
+      0.0,
+      0.01,
+      0.93
+    ],
+    "spine_01": [
+      0.0,
+      0.015,
+      1.055
+    ],
+    "spine_02": [
+      0.0,
+      0.015,
+      1.21
+    ],
+    "chest": [
+      0.0,
+      0.01,
+      1.36
+    ],
+    "neck": [
+      0.0,
+      0.005,
+      1.5
+    ],
+    "head": [
+      0.0,
+      -0.01,
+      1.64
+    ],
+    "eye_level": [
+      0.0,
+      -0.095,
+      1.7
+    ],
+    "hood_apex": [
+      0.0,
+      0.01,
+      1.85
+    ],
+    "clavicle_L": [
+      0.07,
+      0.012,
+      1.46
+    ],
+    "clavicle_R": [
+      -0.07,
+      0.012,
+      1.46
+    ],
+    "shoulder_L": [
+      0.225,
+      0.015,
+      1.44
+    ],
+    "shoulder_R": [
+      -0.225,
+      0.015,
+      1.44
+    ],
+    "elbow_L": [
+      0.375,
+      0.015,
+      1.16
+    ],
+    "elbow_R": [
+      -0.375,
+      0.015,
+      1.16
+    ],
+    "wrist_L": [
+      0.48,
+      -0.015,
+      0.9
+    ],
+    "wrist_R": [
+      -0.48,
+      -0.015,
+      0.9
+    ],
+    "hand_tip_L": [
+      0.525,
+      -0.025,
+      0.74
+    ],
+    "hand_tip_R": [
+      -0.525,
+      -0.025,
+      0.74
+    ],
+    "hip_L": [
+      0.115,
+      0.01,
+      0.91
+    ],
+    "hip_R": [
+      -0.115,
+      0.01,
+      0.91
+    ],
+    "knee_L": [
+      0.165,
+      -0.01,
+      0.465
+    ],
+    "knee_R": [
+      -0.165,
+      -0.01,
+      0.465
+    ],
+    "ankle_L": [
+      0.205,
+      0.03,
+      0.11
+    ],
+    "ankle_R": [
+      -0.205,
+      0.03,
+      0.11
+    ],
+    "toe_L": [
+      0.218,
+      -0.145,
+      0.012
+    ],
+    "toe_R": [
+      -0.218,
+      -0.145,
+      0.012
+    ],
+    "heel_L": [
+      0.205,
+      0.132,
+      0.012
+    ],
+    "heel_R": [
+      -0.205,
+      0.132,
+      0.012
+    ]
+  },
+  "materials": {
+    "parka_charcoal": {
+      "hex": "#4B4C47",
+      "srgb_0_1": [
+        0.2941,
+        0.298,
+        0.2784
+      ],
+      "linear_rgb": [
+        0.07035,
+        0.07225,
+        0.063
+      ],
+      "metallic": 0.0,
+      "roughness": 0.82,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Heavy matte technical charcoal-olive parka fabric"
+    },
+    "harness_armor_dark": {
+      "hex": "#2D2D2B",
+      "srgb_0_1": [
+        0.1765,
+        0.1765,
+        0.1686
+      ],
+      "linear_rgb": [
+        0.02625,
+        0.02625,
+        0.02415
+      ],
+      "metallic": 0.15,
+      "roughness": 0.62,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Matte black nylon MOLLE straps, pouches, hood rib-clips, gas mask body"
+    },
+    "pants_matte_black": {
+      "hex": "#222220",
+      "srgb_0_1": [
+        0.1333,
+        0.1333,
+        0.1255
+      ],
+      "linear_rgb": [
+        0.01599,
+        0.01599,
+        0.01445
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Deep matte black tactical cargo fabric and gloves"
+    },
+    "leg_gunmetal": {
+      "hex": "#464742",
+      "srgb_0_1": [
+        0.2745,
+        0.2784,
+        0.2588
+      ],
+      "linear_rgb": [
+        0.06124,
+        0.063,
+        0.05447
+      ],
+      "metallic": 0.8,
+      "roughness": 0.35,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Dark brushed gunmetal for stacked ribbed lower-leg plates and clawed feet"
+    },
+    "steel_actuator": {
+      "hex": "#7C807E",
+      "srgb_0_1": [
+        0.4863,
+        0.502,
+        0.4941
+      ],
+      "linear_rgb": [
+        0.20158,
+        0.2159,
+        0.20862
+      ],
+      "metallic": 0.9,
+      "roughness": 0.26,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Polished steel rear hydraulic pistons and hinge pins"
+    },
+    "salmon_pink_emissive": {
+      "hex": "#F7929B",
+      "srgb_0_1": [
+        0.9686,
+        0.5725,
+        0.6078
+      ],
+      "linear_rgb": [
+        0.93005,
+        0.28739,
+        0.32773
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission_hex": "#FF8A96",
+      "emission_strength": 2.8,
+      "surface_notes": "HUD spiral eye and gas mask cheek filter rings"
+    },
+    "salmon_pink_fabric": {
+      "hex": "#F7929B",
+      "srgb_0_1": [
+        0.9686,
+        0.5725,
+        0.6078
+      ],
+      "linear_rgb": [
+        0.93005,
+        0.28739,
+        0.32773
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Non-emissive salmon-pink zipper ribbons and sleeve '200' graphic print"
+    },
+    "blade_steel": {
+      "hex": "#9EA4AB",
+      "srgb_0_1": [
+        0.6196,
+        0.6431,
+        0.6706
+      ],
+      "linear_rgb": [
+        0.3419,
+        0.37119,
+        0.40726
+      ],
+      "metallic": 0.92,
+      "roughness": 0.24,
+      "emission_hex": "#000000",
+      "emission_strength": 0.0,
+      "surface_notes": "Brushed dark steel blade for back-mounted tactical katana"
+    }
+  },
+  "sub_meshes": [
+    {
+      "id": "head_dark_void",
+      "category": "head",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "pants_matte_black",
+      "geometry_recipe": {
+        "type": "ellipsoid",
+        "center_m": [
+          0.0,
+          -0.01,
+          1.655
+        ],
+        "radii_xyz_m": [
+          0.095,
+          0.115,
+          0.125
+        ]
+      },
+      "description": "Shadowed matte-black inner helmet face shield inside the hood opening."
+    },
+    {
+      "id": "hud_eye_spiral_L",
+      "category": "head_emissive",
+      "parent_joint": "head",
+      "symmetry": "left_only",
+      "material_id": "salmon_pink_emissive",
+      "geometry_recipe": {
+        "type": "concentric_hud_spiral",
+        "center_m": [
+          0.042,
+          -0.118,
+          1.7
+        ],
+        "outer_radius_m": 0.034,
+        "inner_radius_m": 0.014,
+        "tube_radius_m": 0.003
+      },
+      "description": "ASYMMETRIC LEFT-ONLY: Glowing salmon-pink concentric/spiral HUD eye reticle on character's left eye (+X)."
+    },
+    {
+      "id": "gas_mask_respirator",
+      "category": "head_gear",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "harness_armor_dark",
+      "accent_material_id": "salmon_pink_emissive",
+      "geometry_recipe": {
+        "type": "dual_filter_respirator",
+        "center_m": [
+          0.0,
+          -0.105,
+          1.595
+        ],
+        "nose_bridge_z_m": 1.645,
+        "filter_offset_x_m": 0.056,
+        "filter_radius_m": 0.03,
+        "center_valve_radius_m": 0.024
+      },
+      "description": "Tactical half-face gas mask with central intake valve and dual cheek filters ringed in glowing salmon-pink."
+    },
+    {
+      "id": "hood_structured",
+      "category": "garment_head",
+      "parent_joint": "head",
+      "symmetry": "center",
+      "material_id": "parka_charcoal",
+      "geometry_recipe": {
+        "type": "sculpted_hood_shell",
+        "center_m": [
+          0.0,
+          0.015,
+          1.685
+        ],
+        "size_xyz_m": [
+          0.275,
+          0.34,
+          0.32
+        ],
+        "wall_thickness_m": 0.014,
+        "open_front_width_m": 0.215
+      },
+      "description": "Deep structured charcoal hood casting strong overhang over the gas mask and HUD eye."
+    },
+    {
+      "id": "hood_rib_clips_R",
+      "category": "head_gear",
+      "parent_joint": "head",
+      "symmetry": "right_only",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "linear_rib_array",
+        "start_m": [
+          -0.105,
+          -0.115,
+          1.735
+        ],
+        "end_m": [
+          -0.108,
+          -0.115,
+          1.585
+        ],
+        "array_count": 6,
+        "rib_size_xyz_m": [
+          0.042,
+          0.016,
+          0.01
+        ]
+      },
+      "description": "ASYMMETRIC RIGHT-ONLY: 6 protruding horizontal black tactical rib-clips along the character's right (-X) hood rim."
+    },
+    {
+      "id": "collar_high_wrap",
+      "category": "garment_outer",
+      "parent_joint": "neck",
+      "symmetry": "center",
+      "material_id": "parka_charcoal",
+      "geometry_recipe": {
+        "type": "tall_collar_cylinder",
+        "z_range_m": [
+          1.43,
+          1.545
+        ],
+        "radius_bottom_m": 0.165,
+        "radius_top_m": 0.155,
+        "wall_thickness_m": 0.018
+      },
+      "description": "High structured wrap-around tactical collar surrounding chin and lower mask."
+    },
+    {
+      "id": "collar_pink_ribbon_R",
+      "category": "garment_detail",
+      "parent_joint": "neck",
+      "symmetry": "right_only",
+      "material_id": "salmon_pink_fabric",
+      "geometry_recipe": {
+        "type": "hanging_ribbon",
+        "anchor_m": [
+          -0.055,
+          -0.16,
+          1.495
+        ],
+        "length_m": 0.19,
+        "width_x_m": 0.018,
+        "thickness_y_m": 0.004
+      },
+      "description": "ASYMMETRIC RIGHT-ONLY: Vertical bright salmon-pink zipper pull ribbon hanging from front-right collar edge."
+    },
+    {
+      "id": "parka_oversized_shell",
+      "category": "garment_outer",
+      "parent_joint": "chest",
+      "symmetry": "center",
+      "material_id": "parka_charcoal",
+      "geometry_recipe": {
+        "type": "boxy_coat_loft",
+        "z_range_m": [
+          0.855,
+          1.445
+        ],
+        "shoulder_width_x_m": 0.54,
+        "hem_width_x_m": 0.61,
+        "depth_y_m": 0.34,
+        "wall_thickness_m": 0.014
+      },
+      "description": "Oversized boxy dark-charcoal technical parka ending just above upper thigh, with central storm flap."
+    },
+    {
+      "id": "parka_inner_skirt_hem",
+      "category": "garment_outer",
+      "parent_joint": "pelvis",
+      "symmetry": "center",
+      "material_id": "pants_matte_black",
+      "geometry_recipe": {
+        "type": "coat_hem_extension",
+        "z_range_m": [
+          0.785,
+          0.865
+        ],
+        "width_x_m": 0.585,
+        "depth_y_m": 0.32,
+        "wall_thickness_m": 0.008
+      },
+      "description": "Matte-black lower inner liner extending 7-8 cm below the charcoal parka outer hem."
+    },
+    {
+      "id": "shoulder_armor_flaps",
+      "category": "armor_torso",
+      "parent_joint": "chest",
+      "symmetry": "mirror_x",
+      "material_id": "parka_charcoal",
+      "accent_material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "angled_shoulder_cap",
+        "center_m": [
+          0.225,
+          0.015,
+          1.41
+        ],
+        "size_xyz_m": [
+          0.205,
+          0.255,
+          0.145
+        ],
+        "tilt_deg": 24.0
+      },
+      "description": "Layered tactical shoulder armor panels with slotted webbing notches."
+    },
+    {
+      "id": "parka_sleeve_L",
+      "category": "garment_outer",
+      "parent_joint": "shoulder_L",
+      "symmetry": "left_only",
+      "material_id": "parka_charcoal",
+      "accent_material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "baggy_sleeve_cylinder",
+        "start_m": [
+          0.225,
+          0.015,
+          1.44
+        ],
+        "end_m": [
+          0.47,
+          -0.015,
+          0.925
+        ],
+        "radius_top_m": 0.115,
+        "radius_bottom_m": 0.105,
+        "cuff_straps": 2
+      },
+      "description": "ASYMMETRIC LEFT: Wide parka sleeve bearing bold vertical '200' / '[01]' pink print and double black cuff straps."
+    },
+    {
+      "id": "parka_sleeve_R",
+      "category": "garment_outer",
+      "parent_joint": "shoulder_R",
+      "symmetry": "right_only",
+      "material_id": "parka_charcoal",
+      "accent_material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "baggy_sleeve_cylinder",
+        "start_m": [
+          -0.225,
+          0.015,
+          1.44
+        ],
+        "end_m": [
+          -0.47,
+          -0.015,
+          0.925
+        ],
+        "radius_top_m": 0.115,
+        "radius_bottom_m": 0.105,
+        "cuff_straps": 1
+      },
+      "description": "ASYMMETRIC RIGHT: Plain dark-charcoal wide sleeve with single upper-arm patch and single cuff strap."
+    },
+    {
+      "id": "gloves_tactical",
+      "category": "limb",
+      "parent_joint": "wrist_L",
+      "symmetry": "mirror_x",
+      "material_id": "pants_matte_black",
+      "geometry_recipe": {
+        "type": "articulated_hand",
+        "wrist_m": [
+          0.48,
+          -0.015,
+          0.9
+        ],
+        "tip_m": [
+          0.525,
+          -0.025,
+          0.74
+        ],
+        "palm_width_m": 0.084,
+        "palm_thickness_m": 0.03,
+        "finger_count": 5
+      },
+      "description": "Black segmented tactical gloved hands emerging from wide parka cuffs."
+    },
+    {
+      "id": "molle_chest_sling",
+      "category": "gear",
+      "parent_joint": "chest",
+      "symmetry": "center",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "diagonal_body_strap",
+        "front_top_m": [
+          0.165,
+          -0.145,
+          1.445
+        ],
+        "front_bot_m": [
+          -0.24,
+          -0.165,
+          1.05
+        ],
+        "back_top_m": [
+          0.165,
+          0.165,
+          1.445
+        ],
+        "back_bot_m": [
+          -0.24,
+          0.165,
+          1.05
+        ],
+        "width_m": 0.065,
+        "thickness_m": 0.016
+      },
+      "description": "Heavy black diagonal MOLLE chest strap running from character's left shoulder (+X) to right hip (-X) with buckle block."
+    },
+    {
+      "id": "back_molle_grid",
+      "category": "gear",
+      "parent_joint": "spine_02",
+      "symmetry": "center",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "molle_webbing_panel",
+        "center_m": [
+          0.0,
+          0.172,
+          1.24
+        ],
+        "size_xyz_m": [
+          0.28,
+          0.016,
+          0.24
+        ],
+        "row_count": 5
+      },
+      "description": "Horizontal MOLLE webbing ladder sewn across center upper back of parka."
+    },
+    {
+      "id": "hip_mag_pouch_L",
+      "category": "gear",
+      "parent_joint": "pelvis",
+      "symmetry": "left_only",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "double_beveled_pouch",
+        "center_m": [
+          0.19,
+          -0.185,
+          0.96
+        ],
+        "size_xyz_m": [
+          0.135,
+          0.075,
+          0.165
+        ],
+        "bevel_m": 0.008
+      },
+      "description": "ASYMMETRIC LEFT-ONLY: Bulky twin-cell magazine pouch mounted on front-left parka waist (+X)."
+    },
+    {
+      "id": "hip_utility_pouch_R",
+      "category": "gear",
+      "parent_joint": "pelvis",
+      "symmetry": "right_only",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "beveled_box",
+        "center_m": [
+          -0.2,
+          -0.18,
+          0.955
+        ],
+        "size_xyz_m": [
+          0.105,
+          0.07,
+          0.145
+        ],
+        "bevel_m": 0.008
+      },
+      "description": "ASYMMETRIC RIGHT-ONLY: Single rectangular utility pouch on front-right parka waist (-X)."
+    },
+    {
+      "id": "side_hip_pouch_L",
+      "category": "gear",
+      "parent_joint": "pelvis",
+      "symmetry": "left_only",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "beveled_box",
+        "center_m": [
+          0.305,
+          0.03,
+          0.89
+        ],
+        "size_xyz_m": [
+          0.075,
+          0.135,
+          0.13
+        ],
+        "bevel_m": 0.008
+      },
+      "description": "Side/rear left hip auxiliary pouch hanging below the sleeve cuff."
+    },
+    {
+      "id": "hem_pink_ribbons",
+      "category": "garment_detail",
+      "parent_joint": "pelvis",
+      "symmetry": "mirror_x",
+      "material_id": "salmon_pink_fabric",
+      "geometry_recipe": {
+        "type": "hanging_ribbon",
+        "anchor_m": [
+          0.135,
+          -0.162,
+          0.87
+        ],
+        "length_m": 0.215,
+        "width_x_m": 0.02,
+        "thickness_y_m": 0.004
+      },
+      "description": "Pair of front vertical salmon-pink hanging strap tabs (plus subtle side rear ribbons) extending below the parka hem."
+    },
+    {
+      "id": "pants_cropped_baggy",
+      "category": "garment_lower",
+      "parent_joint": "hip_L",
+      "symmetry": "mirror_x",
+      "material_id": "pants_matte_black",
+      "geometry_recipe": {
+        "type": "billowy_cylinder_tapered",
+        "start_m": [
+          0.12,
+          0.01,
+          0.91
+        ],
+        "end_m": [
+          0.165,
+          0.0,
+          0.56
+        ],
+        "radius_top_m": 0.125,
+        "radius_mid_m": 0.135,
+        "radius_bottom_m": 0.078
+      },
+      "description": "Baggy matte-black cropped tactical pants gathered tightly just above the robotic knees."
+    },
+    {
+      "id": "pants_hanging_cable_loop",
+      "category": "gear_cable",
+      "parent_joint": "pelvis",
+      "symmetry": "center",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "bezier_cable",
+        "control_points_m": [
+          [
+            0.14,
+            0.065,
+            0.81
+          ],
+          [
+            0.11,
+            0.095,
+            0.53
+          ],
+          [
+            0.0,
+            0.105,
+            0.495
+          ],
+          [
+            -0.11,
+            0.095,
+            0.53
+          ],
+          [
+            -0.14,
+            0.065,
+            0.81
+          ]
+        ],
+        "radius_m": 0.006
+      },
+      "description": "U-shaped slack black cable loop hanging behind the thighs down to knee height."
+    },
+    {
+      "id": "knee_hinge_joint",
+      "category": "leg_mech",
+      "parent_joint": "knee_L",
+      "symmetry": "mirror_x",
+      "material_id": "leg_gunmetal",
+      "geometry_recipe": {
+        "type": "cylindrical_hinge",
+        "center_m": [
+          0.165,
+          -0.01,
+          0.485
+        ],
+        "axis": "x",
+        "radius_m": 0.042,
+        "width_m": 0.088
+      },
+      "description": "Exposed mechanical rotary knee joint connecting cropped pants cuff to slender ribbed lower leg."
+    },
+    {
+      "id": "shin_ribbed_segments",
+      "category": "leg_armor",
+      "parent_joint": "knee_L",
+      "symmetry": "mirror_x",
+      "material_id": "leg_gunmetal",
+      "accent_material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "stacked_rib_stack",
+        "start_m": [
+          0.165,
+          -0.005,
+          0.455
+        ],
+        "end_m": [
+          0.205,
+          0.025,
+          0.145
+        ],
+        "array_count": 10,
+        "radius_top_m": 0.056,
+        "radius_bot_m": 0.036,
+        "rib_gap_m": 0.004
+      },
+      "description": "Distinctive ultra-slender gunmetal prosthetic lower leg constructed from 10 stacked horizontal curved armor rings."
+    },
+    {
+      "id": "ankle_hydraulic_actuator",
+      "category": "leg_mech",
+      "parent_joint": "knee_L",
+      "symmetry": "mirror_x",
+      "material_id": "steel_actuator",
+      "geometry_recipe": {
+        "type": "dual_piston_linkage",
+        "top_m": [
+          0.175,
+          0.048,
+          0.375
+        ],
+        "bot_m": [
+          0.205,
+          0.082,
+          0.065
+        ],
+        "outer_radius_m": 0.011,
+        "rod_radius_m": 0.006
+      },
+      "description": "Exposed rear vertical steel hydraulic cylinder and thin brake wiring running from mid-calf down to heel block."
+    },
+    {
+      "id": "foot_clawed_mechanical",
+      "category": "foot",
+      "parent_joint": "ankle_L",
+      "symmetry": "mirror_x",
+      "material_id": "leg_gunmetal",
+      "accent_material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "articulated_claw_foot",
+        "ankle_m": [
+          0.205,
+          0.03,
+          0.11
+        ],
+        "heel_m": [
+          0.205,
+          0.132,
+          0.0
+        ],
+        "toe_m": [
+          0.218,
+          -0.145,
+          0.0
+        ],
+        "width_x_m": 0.14,
+        "length_y_m": 0.277,
+        "claw_toe_count": 4
+      },
+      "description": "Mechanical dark prosthetic foot with rear heel block, arched instep bridge, and 4 articulated clawed toes."
+    },
+    {
+      "id": "parka_collar_drawcords",
+      "category": "garment_detail",
+      "parent_joint": "neck",
+      "symmetry": "center",
+      "material_id": "harness_armor_dark",
+      "geometry_recipe": {
+        "type": "cord_toggle_locks",
+        "center_m": [
+          0.0,
+          -0.125,
+          1.515
+        ],
+        "cord_count": 2,
+        "toggle_size_m": 0.016
+      },
+      "description": "Elastic cinch toggles and hardware loops around top rim of the stand-up tactical collar."
+    }
+  ],
+  "weapons_and_props": [
+    {
+      "id": "compact_smg_pdw",
+      "type": "firearm_smg",
+      "parent_joint": "wrist_L",
+      "state_in_turnarounds": "isolated_callout_only_removed_from_hand",
+      "total_length_m": 0.495,
+      "height_m": 0.245,
+      "receiver_thickness_m": 0.048,
+      "folding_stock_length_m": 0.175,
+      "barrel_protrusion_m": 0.055,
+      "vertical_foregrip_height_m": 0.095,
+      "magazine_length_m": 0.155,
+      "material_id": "harness_armor_dark",
+      "accent_material_id": "leg_gunmetal",
+      "description": "Boxy compact tactical SMG/PDW with skeletonized folding stock, top Picatinny rail, vertical foregrip, and angled straight magazine."
+    },
+    {
+      "id": "back_tactical_katana",
+      "type": "melee_sword_sheathed",
+      "parent_joint": "chest",
+      "mount_location": "diagonal_back_left_shoulder_to_right_hip",
+      "mount_top_handle_m": [
+        0.195,
+        0.185,
+        1.545
+      ],
+      "mount_bot_scabbard_m": [
+        -0.155,
+        0.185,
+        1.015
+      ],
+      "total_length_m": 0.96,
+      "handle_length_m": 0.26,
+      "scabbard_length_m": 0.7,
+      "scabbard_section_m": [
+        0.028,
+        0.044
+      ],
+      "material_id": "harness_armor_dark",
+      "accent_material_id": "blade_steel",
+      "description": "Tactical katana mounted diagonally on back (+X left shoulder hilt protruding up behind hood, -X right hip tip)."
+    }
+  ],
+  "decals_and_markings": [
+    {
+      "id": "sleeve_200_graphic_L",
+      "side": "+X_left_outer_sleeve",
+      "z_range_m": [
+        1.034,
+        1.334
+      ],
+      "size_m": [
+        0.115,
+        0.3
+      ],
+      "color_hex": "#F7929B",
+      "description": "ASYMMETRIC LEFT-ONLY: Bold vertical salmon-pink stylized '200' plus small '[01]' sub-mark."
+    },
+    {
+      "id": "chest_micro_stencil",
+      "side": "+X_front_left_chest_pocket",
+      "z_range_m": [
+        1.14,
+        1.22
+      ],
+      "size_m": [
+        0.085,
+        0.055
+      ],
+      "color_hex": "#D5D7D4",
+      "description": "Subtle light-gray technical stencil text/barcode on front-left chest pocket."
+    },
+    {
+      "id": "pants_thigh_stencil",
+      "side": "+X_left_outer_thigh",
+      "z_range_m": [
+        0.64,
+        0.72
+      ],
+      "size_m": [
+        0.075,
+        0.065
+      ],
+      "color_hex": "#A8ABA6",
+      "description": "Faint vertical barcode/stripe stencil near cropped pants hem."
+    }
+  ],
+  "code_generation_notes": {
+    "recommended_build_order": [
+      "1. Initialize armature from `skeleton_joints_m` (+X=Left, -X=Right, -Y=Front, +Z=Up).",
+      "2. Build ultra-slender gunmetal ribbed prosthetic shins (10 stacked segments), rear ankle hydraulic actuators, and 4-claw mechanical feet.",
+      "3. Loft baggy cropped pants above knees (`Z=0.56..0.91m`) + rear hanging cable loop.",
+      "4. Build oversized boxy parka (`Z=0.855..1.445m`) + inner black hem liner + wide sleeves (`30.1°` A-pose).",
+      "5. Add diagonal MOLLE sling (+X shoulder to -X hip), asymmetric hip pouches, hanging pink ribbons, and back MOLLE grid.",
+      "6. Build tall collar + right-side pink zipper ribbon, deep structured hood + right-side 6 rib-clips, gas mask + left-eye pink HUD spiral.",
+      "7. Attach diagonal back katana scabbard (+X shoulder handle) and generate compact SMG/PDW as separate weapon prop."
+    ],
+    "common_pitfalls_to_avoid": [
+      "Maintain the stark silhouette contrast: massive boxy parka (`0.64m` wide) over needle-thin ribbed robotic shins (`~0.08m` wide).",
+      "Do NOT put `200` on the right arm or hood rib-clips on the left hood edge — check `+X` vs `-X` strictly.",
+      "Keep the HUD spiral on the character's LEFT eye (`+X`) and pink collar ribbon on the front-RIGHT (`-X`)."
+    ]
+  }
+}

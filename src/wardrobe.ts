@@ -381,6 +381,11 @@ void main(){
     vec3 pure=clamp(mix(vec3(lum),c,1.3)/max(intensity,.001),0.,1.);
     g=mix(g,pure*mix(.62,1.,key),vivid);
     g=mix(g,mix(glow,vec3(1.),.1)*1.08,light);
+    // L'arène garde sa place : liseré franc de la source rasante et rebond
+    // coloré dans les ombres, pour ne pas découper les combattants du décor.
+    float rimCut=smoothstep(.4,.52,keyRim+.25*softRim*(1.-inStage));
+    g+=tint*amb*rimCut*(.5+.3*metal)*(1.-light);
+    g+=bounce*(.28+.5*max(0.,-face.y))*(1.-key)*(1.-light);
     g=mix(g,vec3(.04,.036,.05),stroke*(1.-light)*.95);
     finalColor=mix(finalColor,g,graphic);
   }
@@ -395,6 +400,8 @@ void main(){
   gl_FragColor=vec4(finalColor,1.);
 }
 `
+// Le style encré est actif par défaut ; ?graphic=0 rend l'ancien nuancier en développement.
+const graphicDefault=typeof __DEV__!=='undefined'&&__DEV__&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('graphic')==='0'?0:1
 export function shader(m:Model,skin:number,hue:string){
   const rgb=new T.Color(hue).convertLinearToSRGB()
   const uniforms={
@@ -406,7 +413,7 @@ export function shader(m:Model,skin:number,hue:string){
     shadeOpts:{value:new T.Vector4(0,0,0,0)},shadeTile:{value:new T.Vector2(0,1)},
     panels:{value:cuts[m.id]},keyLight:{value:new T.Vector3(-.44,.714,.563)},
     porcelain:{value:[.887,.804,.821,.854][m.id]},inspect:{value:-1},
-    printIn:{value:0},graphic:{value:1},inkWeight:{value:2.3},joints:{value:m.bind.map(()=>new T.Matrix4())},
+    printIn:{value:0},graphic:{value:graphicDefault},inkWeight:{value:graphicDefault?2.3:1},joints:{value:m.bind.map(()=>new T.Matrix4())},
     rightHip:{value:m.bind[6]},leftHip:{value:m.bind[12]},rightKnee:{value:m.bind[7]},leftKnee:{value:m.bind[13]},
     rightAnkle:{value:m.bind[8]},leftAnkle:{value:m.bind[14]},
     expression:{value:new T.Vector4(1,1,0,0)},

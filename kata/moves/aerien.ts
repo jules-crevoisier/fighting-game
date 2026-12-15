@@ -11,7 +11,7 @@ export const vol = vary(garde, {
   chest: { twist: -6, bend: 13, lean: 0 },
   head: { yaw: -8, pitch: 6, roll: 0 },
   legL: { ball: [.12, .46, .24], yaw: -4, heel: 42, knee: [.2, .35, 1] },
-  legR: { ball: [-.17, .5, -.2], yaw: -30, heel: 55, knee: [-.5, .25, .8] },
+  legR: { ball: [-.19, .4, -.3], yaw: -30, heel: 55, knee: [-.5, .25, .8] },
 })
 const appel = vary(garde, {
   pelvis: { pos: [-.03, .93, 0], yaw: -40, pitch: 3, roll: 0 },
@@ -62,7 +62,7 @@ const apMonde = extend(vary(vol, {
   armL: { space: 'world', hand: [.17, 1.42, .14], elbow: [.5, -1, -.3], palm: [-1, -.1, -.3], clav: [10, -4], fingers: HAND.fist },
   legL: { ball: [.12, .5, .3], yaw: 0, heel: 40, knee: [.2, .5, 1] },
   legR: { ball: [-.2, .42, -.5], yaw: -20, heel: 70, knee: [-.4, -.2, .9] },
-}), 'R', .975)
+}), 'R', .95)
 const apImpact = attach(apMonde, 'chest', 'L')
 const apTenue = vary(apImpact, { pelvis: { pos: [0, 1.0, .03], yaw: -2, pitch: 17, roll: 0 }, chest: { twist: 23.5, bend: 21, lean: 3 } })
 export const airPunch: Move = {
@@ -82,7 +82,7 @@ const akImpact = vary(vol, {
   chest: { twist: -24, bend: 16, lean: 6 },
   head: { yaw: 4, pitch: 8, roll: 0 },
   legR: { ball: [.0, .64, .8], yaw: 14, heel: 26, toe: 0, knee: [-.3, 1, .3] },
-  legL: { ball: [.14, .66, .08], yaw: 20, heel: 55, knee: [.6, .3, 1] },
+  legL: { ball: [.19, .5, .22], yaw: 20, heel: 55, knee: [.6, .3, 1] },
 })
 const akTenue = vary(akImpact, { pelvis: { pos: [0, 1.02, -.035], yaw: 29, pitch: -12, roll: -12 }, legR: { ...akImpact.legR, ball: [.015, .625, .805] } })
 export const airKick: Move = {

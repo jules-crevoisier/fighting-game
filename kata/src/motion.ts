@@ -142,7 +142,24 @@ export function fit(rig: Rig, pose: Pose, balance = true): { pose: Pose, moved: 
         if (d.length() > 1e-4) lean = d.normalize().multiplyScalar(Math.min(.02 * rig.scale, (need - mg) * .8 + .002 * rig.scale))
       }
     }
-    if (!push.L && !push.R && !lean) break
+    // Jambe libre (pied en l'air) qui entre dans le bassin, le buste ou l'autre jambe : on écarte son pied.
+    const legOf = (part: string) => /^(UpLeg|Leg|Foot|ToeBase)[LR]$/.test(part) ? part.slice(-1) as 'L' | 'R' : null
+    const kick: Partial<Record<'L' | 'R', { d: number, v: T.Vector3 }>> = {}
+    for (const h of collisions(rig, sv, base, margin)) {
+      const sa = legOf(h.pa), sb = legOf(h.pb)
+      if (armOf(h.pa) || armOf(h.pb)) continue
+      for (const [sd, sg] of [[sa, 1], [sb, -1]] as const) {
+        if (!sd || p[sd === 'L' ? 'legL' : 'legR'].ball[1] < .02) continue
+        if (!kick[sd] || h.depth > kick[sd]!.d) kick[sd] = { d: h.depth, v: h.push.clone().multiplyScalar(sg * (sa && sb ? .5 : 1) * (h.depth + margin) * .8) }
+      }
+    }
+    for (const sd of ['L', 'R'] as const) {
+      const u = kick[sd]; if (!u) continue
+      const key = sd === 'L' ? 'legL' : 'legR', l = p[key], v = u.v.clone().multiplyScalar(1 / rig.scale)
+      p = { ...p, [key]: { ...l, ball: [l.ball[0] + v.x, Math.max(.02, l.ball[1] + v.y), l.ball[2] + v.z] } }
+      moved = Math.max(moved, u.d)
+    }
+    if (!push.L && !push.R && !lean && !kick.L && !kick.R) break
     if (lean) {
       // tout le haut du corps se déplace d'un bloc : une main visée dans l'espace suit le bassin
       const dx = lean.x / rig.scale, dz = lean.z / rig.scale
@@ -248,6 +265,9 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
     const humps: { sd: 'L' | 'R', a: number, b: number, c: number, v: T.Vector3 }[] = []
     const sm = (u: number) => u * u * (3 - 2 * u)
     const offset = (sd: 'L' | 'R', t: number) => humps.reduce((o, h) => h.sd !== sd || t <= h.a || t >= h.b ? o : o.addScaledVector(h.v, t <= h.c ? sm((t - h.a) / (h.c - h.a)) : sm((h.b - t) / (h.b - h.c))), new T.Vector3())
+    const legOf = (part: string) => /^(UpLeg|Leg|Foot|ToeBase)[LR]$/.test(part) ? part.slice(-1) as 'L' | 'R' : null
+    const legHumps: typeof humps = []
+    const legOffset = (sd: 'L' | 'R', t: number) => legHumps.reduce((o, h) => h.sd !== sd || t <= h.a || t >= h.b ? o : o.addScaledVector(h.v, t <= h.c ? sm((t - h.a) / (h.c - h.a)) : sm((h.b - t) / (h.b - h.c))), new T.Vector3())
     for (let it = 0; it < 6; it++) {
       let any = false
       for (let k = 0; k < m.keys.length - 1; k++) {
@@ -258,11 +278,21 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
           for (const [sd, sg] of [[sa, 1], [sb, -1]] as const) if (sd && (!worst[sd] || h.depth > worst[sd]!.d)) worst[sd] = { d: h.depth, t, v: h.push.clone().multiplyScalar(sg * (sa && sb ? .5 : 1) * (h.depth + margin)) }
         }
         for (const sd of ['L', 'R'] as const) if (worst[sd]) { humps.push({ sd, a, b, c: worst[sd]!.t, v: worst[sd]!.v }); adapted = Math.max(adapted, worst[sd]!.d); any = true }
+        // même chose pour une jambe libre (pied en l'air) qui frôle le bassin ou l'autre jambe en chemin
+        const worstLeg: Partial<Record<'L' | 'R', { d: number, t: number, v: T.Vector3 }>> = {}
+        for (let t = a + 1; t < Math.min(b, n); t++) for (const h of collisions(rig, frames[t], base, margin)) {
+          if (armOf(h.pa) || armOf(h.pb)) continue
+          const sa = legOf(h.pa), sb = legOf(h.pb)
+          for (const [sd, sg] of [[sa, 1], [sb, -1]] as const) if (sd && poses[t][sd === 'L' ? 'legL' : 'legR'].ball[1] >= .02 && (!worstLeg[sd] || h.depth > worstLeg[sd]!.d)) worstLeg[sd] = { d: h.depth, t, v: h.push.clone().multiplyScalar(sg * (sa && sb ? .5 : 1) * (h.depth + margin)) }
+        }
+        for (const sd of ['L', 'R'] as const) if (worstLeg[sd]) { legHumps.push({ sd, a, b, c: worstLeg[sd]!.t, v: worstLeg[sd]!.v }); adapted = Math.max(adapted, worstLeg[sd]!.d); any = true }
       }
       if (!any) break
       frames = poses.map((p, t) => {
-        const oL = offset('L', t), oR = offset('R', t)
-        if (!oL.lengthSq() && !oR.lengthSq()) return frames[t]
+        const oL = offset('L', t), oR = offset('R', t), lL = legOffset('L', t), lR = legOffset('R', t)
+        if (!oL.lengthSq() && !oR.lengthSq() && !lL.lengthSq() && !lR.lengthSq()) return frames[t]
+        const kickOut = (l: Leg, o: T.Vector3): Leg => o.lengthSq() ? { ...l, ball: [l.ball[0] + o.x / rig.scale, Math.max(l.ball[1], l.ball[1] + o.y / rig.scale), l.ball[2] + o.z / rig.scale] } : l
+        p = { ...p, legL: kickOut(p.legL, lL), legR: kickOut(p.legR, lR) }
         const shift = (arm: Arm, o: T.Vector3): Arm => ({ ...arm, hand: [arm.hand[0] + o.x / rig.scale, arm.hand[1] + o.y / rig.scale, arm.hand[2] + o.z / rig.scale] })
         return solve(rig, { ...p, armL: oL.lengthSq() ? [{ w: 1, v: shift(src[t].L, oL) }] : p.armL, armR: oR.lengthSq() ? [{ w: 1, v: shift(src[t].R, oR) }] : p.armR })
       })

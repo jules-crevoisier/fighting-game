@@ -43,12 +43,65 @@ W.init = async (glbB64: string, names: string[], w: number, h: number) => {
   let textured = false; model.traverse((o: any) => { if (o.isMesh && o.material.map) textured = true })
   if (textured) renderer.toneMappingExposure = 2.1
   bones = names.map(n => by.get(n)!); hips = by.get('Hips')!
+  setupCloth(by)
   dbg = new T.Group(); scene.add(dbg)
   return bones.filter(Boolean).length
+}
+// --- Tissu : les pans de vêtement accrochés au bassin (manteau, tablier) sont rigides dans le fichier.
+// Dans le jeu, c'est le moteur qui les fait glisser autour des jambes. Ici on en donne un aperçu :
+// chaque point de tissu est repoussé hors des cuisses et des tibias, et ne passe jamais sous le sol.
+const cloth = { on: false, seg: [] as [T.Bone, T.Bone, number][], u: { clothA: { value: [] as T.Vector3[] }, clothB: { value: [] as T.Vector3[] }, clothR: { value: [] as number[] } } }
+function setupCloth(by: Map<string, T.Bone>) {
+  const L = ['Left', 'Right'].flatMap(sd => [[by.get(sd + 'UpLeg'), by.get(sd + 'Leg')], [by.get(sd + 'Leg'), by.get(sd + 'Foot')]]) as [T.Bone, T.Bone][]
+  if (L.some(p => !p[0] || !p[1])) return
+  model.updateMatrixWorld(true)
+  const wp = (b: T.Bone) => b.getWorldPosition(new T.Vector3())
+  const scale = wp(hips).y / 1.04, cut = Math.min(wp(L[0][0]).y, wp(L[2][0]).y) - .08 * scale
+  const dist: number[][] = L.map(() => [])
+  let count = 0
+  model.traverse((o: any) => {
+    if (!o.isSkinnedMesh) return
+    const g: T.BufferGeometry = o.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight
+    const mask = new Float32Array(P.count), v = new T.Vector3(), sk = new T.Vector4(), sw = new T.Vector4()
+    for (let k = 0; k < P.count; k++) {
+      sk.fromBufferAttribute(SI as any, k); sw.fromBufferAttribute(SW as any, k)
+      const w = sw.toArray(), bi = sk.toArray()[w.indexOf(Math.max(...w))], bone = o.skeleton.bones[bi]
+      v.fromBufferAttribute(P as any, k).applyMatrix4(o.matrixWorld)
+      const li = L.findIndex(p => p[0] === bone)
+      if (li >= 0) { const a = wp(L[li][0]), b = wp(L[li][1]), ab = b.clone().sub(a), t = Math.max(0, Math.min(1, v.clone().sub(a).dot(ab) / ab.lengthSq())); dist[li].push(v.distanceTo(a.addScaledVector(ab, t))) }
+      if (/^(Hips|Spine\d?)$/.test(canon(bone.name)) && v.y < cut) { mask[k] = Math.min(1, (cut - v.y) / (.1 * scale)); count++ }
+    }
+    g.setAttribute('cloth', new T.BufferAttribute(mask, 1))
+  })
+  if (count < 50) return
+  const pct = (a: number[], p: number) => a.length ? [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))] : .08 * scale
+  cloth.seg = L.map((p, i) => [p[0], p[1], pct(dist[i], .8) + .012 * scale])
+  cloth.u.clothA.value = L.map(() => new T.Vector3()); cloth.u.clothB.value = L.map(() => new T.Vector3()); cloth.u.clothR.value = cloth.seg.map(x => x[2])
+  cloth.on = true
+  model.traverse((o: any) => {
+    if (!o.isSkinnedMesh) return
+    o.material.onBeforeCompile = (sh: any) => {
+      Object.assign(sh.uniforms, cloth.u)
+      sh.vertexShader = 'attribute float cloth;\nuniform vec3 clothA[4];\nuniform vec3 clothB[4];\nuniform float clothR[4];\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        if (cloth > 0.) {
+          vec3 wp = (modelMatrix * vec4(transformed, 1.)).xyz;
+          for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+            vec3 ab = clothB[i] - clothA[i];
+            vec3 c = clothA[i] + ab * clamp(dot(wp - clothA[i], ab) / max(1e-5, dot(ab, ab)), 0., 1.);
+            vec3 d = wp - c; float l = length(d);
+            wp += cloth * max(0., clothR[i] - l) * normalize(d + vec3(0., 1e-4, 0.));
+          }
+          wp.y = mix(wp.y, max(wp.y, .012), cloth);
+          transformed = (inverse(modelMatrix) * vec4(wp, 1.)).xyz;
+        }`)
+    }
+    o.material.needsUpdate = true
+  })
 }
 W.pose = (f: Frame) => {
   bones.forEach((b, i) => { if (b) b.quaternion.set(f.q[i * 4], f.q[i * 4 + 1], f.q[i * 4 + 2], f.q[i * 4 + 3]) })
   hips.position.set(f.hips[0], f.hips[1], f.hips[2])
+  if (cloth.on) { model.updateMatrixWorld(true); cloth.seg.forEach((sg, i) => { sg[0].getWorldPosition(cloth.u.clothA.value[i]); sg[1].getWorldPosition(cloth.u.clothB.value[i]) }) }
 }
 W.camera = (pos: number[], target: number[], fov = 30) => { camera.fov = fov; camera.position.set(pos[0], pos[1], pos[2]); camera.lookAt(target[0], target[1], target[2]); camera.updateProjectionMatrix() }
 W.resize = (w: number, h: number) => { renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix() }

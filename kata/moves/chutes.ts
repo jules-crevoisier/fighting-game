@@ -31,51 +31,58 @@ export const launch: Move = {
 
 // --- Au sol (11 images) : le dos touche, les jambes retombent, le corps se retrouve assis, mains au sol.
 const choc: Pose = bras({
-  pelvis: { pos: [-.03, .22, -.25], yaw: -32, pitch: -50, roll: 0 },
-  chest: { twist: 4, bend: 14, lean: 0 },
+  pelvis: { pos: [-.03, .27, -.25], yaw: -32, pitch: -46, roll: 0 },
+  chest: { twist: 4, bend: 4, lean: 0 },
   head: { yaw: -16, pitch: -30, roll: 0 },
   armL: { space: 'world', hand: [.42, .2, -.42], elbow: [.8, .2, -.4], palm: [0, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.52, .2, -.52], elbow: [-.8, .2, -.3], palm: [0, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
-  legL: { ball: [.13, .42, .22], yaw: -6, heel: 20, knee: [.2, 1, .3] },
-  legR: { ball: [-.21, .3, .04], yaw: -30, heel: 30, knee: [-.4, 1, .3] },
+  legL: { ball: [.13, 0, .38], yaw: -6, heel: 0, knee: [.2, 1, .3] },
+  legR: { ball: [-.24, 0, .32], yaw: -30, heel: 0, knee: [-.4, 1, .3] },
 })
 export const assis: Pose = bras({
-  pelvis: { pos: [-.03, .23, -.2], yaw: -36, pitch: -22, roll: 0 },
+  pelvis: { pos: [-.03, .28, -.22], yaw: -36, pitch: -22, roll: 0 },
   chest: { twist: 0, bend: 30, lean: 0 },
   head: { yaw: -10, pitch: 2, roll: 0 },
-  armL: { space: 'world', hand: [.2, .52, .12], elbow: [.8, -.4, -.4], palm: [0, -1, 0], clav: [4, 8], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.3, .5, -.02], elbow: [-.8, -.4, -.4], palm: [0, -1, 0], clav: [4, 8], fingers: HAND.relaxed },
-  legL: { ball: [.13, 0, .22], yaw: -6, heel: 0, knee: [.2, 1, .3] },
-  legR: { ball: [-.21, 0, .04], yaw: -30, heel: 0, knee: [-.4, 1, .3] },
+  armL: { space: 'world', hand: [.2, .58, .2], elbow: [.8, -.4, -.4], palm: [0, -1, 0], clav: [4, 8], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.3, .56, .06], elbow: [-.8, -.4, -.4], palm: [0, -1, 0], clav: [4, 8], fingers: HAND.relaxed },
+  legL: { ball: [.13, 0, .38], yaw: -6, heel: 0, knee: [.2, 1, .3] },
+  legR: { ball: [-.24, 0, .32], yaw: -30, heel: 0, knee: [-.4, 1, .3] },
 })
 export const down: Move = {
   name: 'down', react: true,
   keys: [
     { f: 0, pose: choc, label: 'choc' },
-    { f: 11, pose: assis, label: 'assis', ease: 'sine', shift: { legL: -1, legR: -2 } },
+    { f: 11, pose: assis, label: 'assis', ease: 'sine', shift: { head: 1, armL: 1, armR: 2 } },
   ],
 }
 
 // --- Relevé (13 images) : bascule vers l'avant sur les pieds, le pied arrière se replace, retour en garde.
 const bascule = vary(garde, {
-  pelvis: { pos: [-.03, .47, -.1], yaw: -38, pitch: 16, roll: 0 },
-  chest: { twist: -4, bend: 22, lean: 0 },
+  pelvis: { pos: [-.03, .6, -.02], yaw: -38, pitch: 4, roll: 0 },
+  chest: { twist: -4, bend: 12, lean: 0 },
   head: { yaw: -8, pitch: 16, roll: 0 },
-  legL: { ball: [.13, 0, .22], yaw: -6, heel: 0, knee: [.3, .3, 1] },
-  legR: { ball: [-.21, 0, .04], yaw: -30, heel: 24, knee: [-.5, .3, .8] },
+  legL: { ball: [.13, 0, .38], yaw: -6, heel: 0, knee: [.3, .3, 1] },
+  legR: { ball: [-.24, 0, .32], yaw: -30, heel: 20, knee: [-.5, .3, .8] },
+})
+const leve = vary(bascule, {
+  pelvis: { pos: [-.03, .7, .0], yaw: -39, pitch: 8, roll: 0 },
+  chest: { twist: -5, bend: 13, lean: 0 },
+  legL: { ball: [.13, .04, .37], yaw: -6, heel: 16, knee: [.3, .3, 1] },
+  legR: { ball: [-.24, .06, .24], yaw: -34, heel: 30, knee: [-.5, .3, .8] },
 })
 const remonte = vary(garde, {
   pelvis: { pos: [-.03, .74, -.02], yaw: -40, pitch: 14, roll: 0 },
   chest: { twist: -6, bend: 20, lean: 0 },
-  legL: { ball: [.13, .04, .31], yaw: -6, heel: 10, knee: [.22, .1, 1] },
-  legR: { ball: [-.21, .06, -.25], yaw: -50, heel: 30, knee: [-.75, .1, .65] },
+  legL: { ball: [.13, .03, .31], yaw: -6, heel: 6, knee: [.22, .1, 1] },
+  legR: { ball: [-.21, .04, -.25], yaw: -50, heel: 30, knee: [-.75, .1, .65] },
 })
 export const rise: Move = {
   name: 'rise', react: true,
   keys: [
     { f: 0, pose: assis, label: 'assis' },
     { f: 6, pose: bascule, label: 'bascule', ease: 'sine' },
-    { f: 10, pose: remonte, label: 'remonte', ease: { legL: 'out', legR: 'out', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } },
+    { f: 8, pose: leve, label: 'pousse', ease: 'sine' },
+    { f: 11, pose: remonte, label: 'remonte', ease: 'sine' },
     { f: 13, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
@@ -89,24 +96,24 @@ const sonne = vary(garde, {
   armR: { space: 'world', hand: [-.3, 1.05, -.02], elbow: [-.6, -1, -.3], palm: [1, -.2, 0], clav: [0, -4], fingers: HAND.relaxed },
 })
 const lache: Pose = bras({
-  pelvis: { pos: [-.04, .56, -.2], yaw: -40, pitch: -22, roll: 0 },
+  pelvis: { pos: [-.04, .6, -.06], yaw: -40, pitch: -18, roll: 0 },
   chest: { twist: -6, bend: 4, lean: 2 },
   head: { yaw: -20, pitch: -34, roll: 6 },
   armL: { space: 'world', hand: [.36, .62, -.1], elbow: [.7, -.6, -.4], palm: [-.6, -.6, .4], clav: [0, -4], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.42, .56, -.3], elbow: [-.7, -.6, -.4], palm: [.6, -.6, .4], clav: [0, -6], fingers: HAND.relaxed },
   legL: { ...garde.legL, heel: 0, knee: [.3, .3, 1] },
-  legR: { ...garde.legR, heel: 40 },
+  legR: { ball: [-.23, 0, -.02], yaw: -40, heel: 30, knee: [-.7, .2, .7] },
 })
 const etendu: Pose = bras({
-  pelvis: { pos: [-.04, .18, -.42], yaw: -24, pitch: -80, roll: 0 },
+  pelvis: { pos: [-.04, .24, -.42], yaw: -24, pitch: -80, roll: 0 },
   chest: { twist: 4, bend: -4, lean: 0 },
   head: { yaw: -30, pitch: -70, roll: 0 },
-  armL: { space: 'world', hand: [.46, .1, -.6], elbow: [.5, .3, -1], palm: [-.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.52, .1, -.76], elbow: [-.3, .2, -1], palm: [.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
-  legL: { ball: [.2, .13, .5], yaw: 24, heel: -50, knee: [.4, 1, .1] },
-  legR: { ball: [-.26, .12, .32], yaw: -40, heel: -40, knee: [-.6, .7, .2] },
+  armL: { space: 'world', hand: [.46, .13, -.6], elbow: [.5, .3, -1], palm: [-.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.52, .13, -.76], elbow: [-.3, .2, -1], palm: [.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  legL: { ball: [.2, .2, .52], yaw: 24, heel: -50, knee: [.4, 1, .1] },
+  legR: { ball: [-.26, .19, .34], yaw: -40, heel: -40, knee: [-.6, .7, .2] },
 })
-const rebond = bras(vary(etendu, { armL: { ...etendu.armL, hand: [.46, .17, -.6] }, armR: { ...etendu.armR, hand: [-.52, .17, -.76] }, pelvis: { pos: [-.04, .22, -.41], yaw: -24, pitch: -78, roll: 0 }, head: { yaw: -28, pitch: -58, roll: 0 }, legL: { ...etendu.legL, ball: [.2, .2, .48] }, legR: { ...etendu.legR, ball: [-.26, .18, .3] } }))
+const rebond = bras(vary(etendu, { armL: { ...etendu.armL, hand: [.46, .2, -.6] }, armR: { ...etendu.armR, hand: [-.52, .2, -.76] }, pelvis: { pos: [-.04, .28, -.41], yaw: -24, pitch: -76, roll: 0 }, head: { yaw: -28, pitch: -58, roll: 0 }, legL: { ...etendu.legL, ball: [.2, .27, .5] }, legR: { ...etendu.legR, ball: [-.26, .25, .32] } }))
 const inerte = vary(etendu, { chest: { twist: 4, bend: -3, lean: 0 } })
 export const ko: Move = {
   name: 'ko', react: true, free: ['legL', 'legR'],

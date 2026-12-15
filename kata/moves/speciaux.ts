@@ -88,7 +88,7 @@ const bf2 = attach(bf2M, 'chest', 'L')
 const bf3M = extend(vary(garde, {
   pelvis: { pos: [-.015, .88, .03], yaw: -50, pitch: 7, roll: 0 }, chest: { twist: -13, bend: 14, lean: -2 }, head: { yaw: -6, pitch: 8, roll: 0 },
   armL: emet(1, 1.32, .72), armR: { ...replie(-1, 1.12), hand: [-.22, 1.1, .02] }, legR: { ...garde.legR, heel: 20 },
-}), 'L', .95)
+}), 'L', .91)
 const bf3 = attach(bf3M, 'chest', 'R')
 const bfGrandM = extend(extend(vary(garde, {
   pelvis: { pos: [-.01, .8, .05], yaw: -12, pitch: 12, roll: 0 }, chest: { twist: 8, bend: 18, lean: 0 }, head: { yaw: 0, pitch: 4, roll: 0 },

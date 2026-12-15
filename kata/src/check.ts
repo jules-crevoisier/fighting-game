@@ -100,9 +100,9 @@ export function footContacts(rig: Rig, sv: Solved, side: 'Left' | 'Right') {
   const heel = rig.joints[ft].p0.clone().setY(rig.floor).sub(rig.joints[ft].p0).add(new T.Vector3(0, 0, -.045 * rig.scale)).applyQuaternion(sv.D[ft]).add(sv.P[ft])
   const lat = new T.Vector3(.045 * rig.scale, 0, 0).applyQuaternion(sv.D[tb])
   const pts: T.Vector3[] = []
-  const down = ballY < .012
+  const down = ballY < .012 * rig.scale
   if (down) { pts.push(sv.P[tb].clone().add(lat), sv.P[tb].clone().sub(lat), sv.P[te].clone().add(lat.clone().multiplyScalar(.7)), sv.P[te].clone().sub(lat.clone().multiplyScalar(.7))) }
-  const heelDown = down && heel.y - rig.floor < .012
+  const heelDown = down && heel.y - rig.floor < .012 * rig.scale
   if (heelDown) pts.push(heel.clone().add(lat.clone().multiplyScalar(.6)), heel.clone().sub(lat.clone().multiplyScalar(.6)))
   return { down, heelDown, pts, ballY, heelY: heel.y - rig.floor, toeY: sv.P[te].y - rig.floor - (rig.joints[te].p0.y - rig.floor), ball: sv.P[tb] }
 }

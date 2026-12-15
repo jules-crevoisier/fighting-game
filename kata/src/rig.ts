@@ -143,10 +143,16 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
     if (torso) { axis = X.clone(); origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) }
     else if (n === 'Head') { axis = new T.Vector3(0, 1, 0); origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) }
     else {
-      const mid = j.children.find(c => /Middle1$/.test(joints[c].name))
+      const mid = j.children.find(c => /Middle1$|ToeBase$/.test(joints[c].name))   // main : vers le majeur ; pied : vers les orteils, pas vers le talon
       const ch = j.children.length ? joints[mid ?? j.children[0]].p0 : null
       if (!ch) return
       axis = ch.clone().sub(j.p0).normalize(); origin = j.p0.clone()
+    }
+    // Bassin : ce qui pend sous l'entrejambe (pans de manteau, tablier) est du tissu, pas du corps.
+    // Le moteur du jeu le fait glisser autour des jambes ; il ne compte donc pas dans le volume du bassin.
+    if (n === 'Hips') {
+      const up = joints.filter(q => /^(Left|Right)UpLeg$/.test(q.name)).map(q => q.p0.y)
+      if (up.length) { const cut = Math.min(...up) - .08 * rig.scale; const keep = P.filter(p => p.y >= cut); if (keep.length >= 12) { P.length = 0; P.push(...keep); if (torso) origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) } }
     }
     const t = P.map(p => p.clone().sub(origin).dot(axis))
     const d = P.map((p, k) => p.clone().sub(origin).addScaledVector(axis, -t[k]).length())

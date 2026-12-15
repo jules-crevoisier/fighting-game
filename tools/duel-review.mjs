@@ -44,7 +44,7 @@ function sample(name,c){
 function trial(name,p1,p2,level,n){
   const both=name==='Duel CPU'
   const s=seed(1316+187*n+10000*p1+45000*p2)
-  const c=new Combat({mode:both?'local':'cpu',p1,p2,difficulty:level,intro:false,wins:1,seed:s,rules:classic?2:4})
+  const c=new Combat({mode:both?'local':'cpu',p1,p2,difficulty:level,intro:false,wins:1,seed:s,rules:classic?2:5})
   const [a,b]=c.fighters
   // En miroir, les deux adversaires observent le même instant avant le pas.
   const left=both?new Pilot(seed(s+1971),level):undefined
@@ -107,7 +107,7 @@ for(const level of levels)for(const method of ['Duel CPU','Poing fixe','Garde + 
       'dash aérien':n('air'),relevés:n('escapes')})
   }
 }
-console.log('Règles '+(classic?2:4)+' · '+samples*16+' manches par ligne · J2 dans l’ordre '+cast.map(f=>f.name).join(' / '))
+console.log('Règles '+(classic?2:5)+' · '+samples*16+' manches par ligne · J2 dans l’ordre '+cast.map(f=>f.name).join(' / '))
 console.log('Libres = les deux au sol avec contrôle. Pauses = périodes ≥ 9 pas libres. Blocage = plus longue perte de contrôle après une touche, gel compris.')
 console.table(report)
 console.table(profiles)

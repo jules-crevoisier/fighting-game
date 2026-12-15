@@ -97,6 +97,25 @@ async function run(w,h,locale){
       assert.equal(await p.locator('.input-monitor span').textContent(),'En attente · Poing')
       await shot('suivi')
       await click('tape:close')
+      // Appuis distincts en trois pas. Dans l'ordre réel J puis Espace
+      // puis K, relâchés immédiatement. Les deux frappes doivent toucher.
+      await key.press('r')
+      await key.press('p')
+      await p.locator('#lesson[data-held="true"]').waitFor()
+      for(const k of ['j','Space','k']){await key.press(k);await step()}
+      assert.equal(await p.locator('.input-monitor b').textContent(),'Ruée')
+      assert.equal(await p.locator('.input-monitor span').textContent(),'Suite · Poing → Pied')
+      await shot('entree-rapide')
+      const poses=new Set()
+      for(let f=0;f<34;f++){
+        await step()
+        poses.add(await p.locator('.input-monitor b').textContent())
+        if(await p.locator('#combo0 b').textContent()==='2')break
+      }
+      assert.ok(poses.has('Poing')&&poses.has('Pied'),[...poses].join(', '))
+      assert.equal(await p.locator('#combo0 b').textContent(),'2')
+      await shot('confirmation')
+      await click('tape:close')
     }
     await key.press('Escape')
     await click('moves')

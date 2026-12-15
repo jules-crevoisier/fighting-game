@@ -93,6 +93,52 @@ test('Depuis la ligne de départ, ruée et poing sortent ensemble en un geste, d
     assert.equal(actions.filter(e=>e.type==='dash').length,1)
   }
 })
+test('Deux pas de tolérance pour le poing avant la ruée. Une vraie relance après touche reste payante',()=>{
+  for(const distance of [1.12,2.70])for(const d of [1,2])for(const flip of [true,false]){
+    const c=arena(0,1,distance,flip)
+    const trace:CombatEvent[]=[]
+    for(let n=0;n<60;n++)trace.push(...c.step({light:true,dash:n===d}))
+    assert.equal(trace.filter(e=>e.type==='dash').length,1)
+    assert.equal(trace.filter(e=>e.cancel).length,0)
+    assert.deepEqual(hits(trace).map(e=>e.action),['jab','cross','hook'])
+  }
+  const old=arena()
+  const trace:CombatEvent[]=[]
+  for(let n=0;n<20;n++)trace.push(...old.step({light:n===0,dash:n===4}))
+  assert.equal(trace.filter(e=>e.cancel).length,1)
+})
+test('Le pied ou le spécial en deuxième position restent derrière le poing de la ruée, y compris en miroir',()=>{
+  for(const rules of [4,5] as const)for(const key of ['heavy','skill'])for(const reverse of [true,false]){
+    const c=new Combat({p1:0,p2:1,mode:'local',rules,intro:false})
+    if(reverse){c.fighters[0].x=1.35;c.fighters[1].x=-1.35}
+    const trace:CombatEvent[]=[]
+    for(let n=0;n<50;n++)trace.push(...c.step({light:n===0,dash:n===0,[key]:n===2}))
+    const action=key==='heavy'?'kick':'skill'
+    assert.deepEqual(hits(trace).map(e=>e.action),rules===5?['jab',action]:[action])
+  }
+})
+test('La poursuite aérienne conserve deux appuis distincts pendant un même gel',()=>{
+  for(const rules of [4,5] as const)for(const press of [8,10,12,13]){
+    const c=new Combat({p1:2,p2:1,mode:'training',rules,dummy:'react'})
+    c.fighters[0].x=-.55
+    c.fighters[1].x=.55
+    const trace:CombatEvent[]=[]
+    for(let n=0;n<65;n++){
+      if(n===press)assert(c.freeze>0)
+      trace.push(...c.step({down:n===0,light:n===0||n===7,up:n===7,heavy:n===press}))
+    }
+    assert.deepEqual(hits(trace).map(e=>e.action),rules===5?['uppercut','airPunch','airKick']:['uppercut','airKick'])
+  }
+})
+test('La garde annule la file de la ruée et aucun poing fantôme ne sort',()=>{
+  for(const key of ['heavy','skill']){
+    const c=arena(0,1,2.7)
+    const trace:CombatEvent[]=[]
+    for(let n=0;n<36;n++)trace.push(...c.step({light:n===0,dash:n===0,[key]:n===1,guard:n>=2}))
+    assert.equal(trace.some(e=>e.type==='swing'),false)
+    assert.equal(c.fighters[0].action,'guard')
+  }
+})
 test('Les quatre spéciaux bas et les quatre attaques en vol touchent en miroir et reviennent au sol',()=>{
   for(const hero of ids)for(const reverse of [true,false])for(const air of [true,false]){
     const gap=(air?[2.1,2.1,2.65,2.12]:[2.30,2.45,3.35,1.66])[hero]

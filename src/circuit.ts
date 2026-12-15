@@ -35,6 +35,7 @@ export interface Command {
   tap?:boolean
   stamp?:number
   wake?:boolean
+  afterLight?:boolean
 }
 export interface Body extends FighterState {
   last:Input

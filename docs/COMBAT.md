@@ -162,7 +162,7 @@ Le cœur du duel avance à 60 pas par seconde. Une pression brève peut rester e
 
 ### Vérifications reproductibles
 
-`npm run test:combat` contrôle 912 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la réception avec ou sans nouvel appui, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue et la transition vers le super.
+`npm run test:combat` contrôle 1 248 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la réception avec ou sans nouvel appui, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue, les pressions rapprochées pendant le gel et la transition vers le super.
 
 `npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours essaie les codes et lettres des claviers AZERTY et QWERTY, vérifie les diagonales et les raccourcis, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup. Avec `npm run test:lecons`, Chrome ouvre le Dojo au clavier, réussit les dix exercices et revient à l’entraînement libre. Le test vérifie les raccourcis de pause, les combinaisons proposées et la place disponible de chaque côté de la consigne.
 
@@ -186,7 +186,7 @@ node --import tsx --test tests/combat.test.ts
 Remove-Item Env:FANGSHIFT_BALANCE
 ```
 
-Le 15 décembre 2026, le test avec les deux pilotes de référence et les règles 4 a produit 915 victoires pour Kiba, 894 pour Smog, 982 pour Echo et 809 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 44,94 % à 54,56 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
+Le 15 décembre 2026, le test avec les deux pilotes de référence et les règles 5 a produit 915 victoires pour Kiba, 894 pour Smog, 982 pour Echo et 809 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 44,94 % à 54,56 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
 
 Un second test oppose aux trois difficultés la même séquence de **Garde + Spécial** pendant 96 manches chacune. Il vérifie la progression de la difficulté, la variété des coups et les prolongements de séries au sol et en l’air. Douze duels de référence contrôlent les commandes du pilote historique. Douze autres confrontent chaque image d’une partie complète contre l’IA à sa relecture locale avec les deux pistes de commandes.
 

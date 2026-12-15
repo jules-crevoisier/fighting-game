@@ -32,7 +32,7 @@ function nearLanding(b:Body){
     b.y*HZ+BUFFER*b.vy-GRAVITY/HZ*BUFFER*(BUFFER+1)/2<=0
 }
 
-export function readIntent(b:Body,input:Input,frame:number,canParry:boolean,landingBuffer:boolean){
+export function readIntent(b:Body,input:Input,frame:number,canParry:boolean,rules:number){
   const prev=b.last,dir=horizontal(input,b)
   b.movement=dir
   // Une touche enfoncée après la chute et conservée jusqu'au relevé
@@ -74,7 +74,7 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean,land
   // Les commandes de déplacement sont lues avant l'attaque qu'elles
   // modifient. Saut + Poing peut donc bien donner un poing aérien.
   const grounded=b.onGround||b.action==='launch'
-  const repeatJump=landingBuffer&&!grounded&&!!input.up&&!prev.up&&nearLanding(b)
+  const repeatJump=rules>=4&&!grounded&&!!input.up&&!prev.up&&nearLanding(b)
   for(const key of grounded||repeatJump?floorButtons:airButtons){
     if(!input[key]||prev[key])continue
     // Une tentative de sortie trop tardive ne doit pas produire une ruée
@@ -85,11 +85,25 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean,land
     if(key==='dash'&&input.guard&&canEscape(b))b.guardIntent=4
     if(key==='super'&&b.meter<100&&!b.connected&&!activeMove(b))continue
     if(key==='up'&&input.down&&!prev.down)continue
+    let follow=false
     if(key==='super'||key==='skill'||key==='heavy'){
-      // Une commande volontaire remplace un poing mis en attente en rafale.
-      if(key!=='heavy'||!input.light)b.queue=b.queue.filter(c=>c.key!=='light')
+      // En approche ou pendant une poursuite, le poing déjà demandé
+      // amorce la série. Préserver cet appui lorsque le doigt passe au
+      // pied ou au spécial, même si les deux tombent dans le même gel.
+      if(rules>=5&&key!=='super'&&!input.down&&(
+        b.action==='dash'||aerial(b.action)||b.queue.some(c=>c.key==='up'||c.key==='dash')
+      )){
+        const first=b.queue.find(c=>c.key==='light'&&!c.low&&!c.wake)
+        if(first){
+          follow=true
+          b.queue=b.queue.filter(c=>c.key!=='light'||c===first)
+        }
+      }
+      // Au sol une commande volontaire remplace toujours le poing en rafale.
+      if(!follow&&(key!=='heavy'||!input.light))b.queue=b.queue.filter(c=>c.key!=='light')
     }
     queue(key)
+    if(follow)b.queue[b.queue.length-1].afterLight=true
     // Haut + frappe juste avant le sol bénéficie du même délai que la
     // commande simultanée au sol. Le saut occupe le premier pas libre.
     if(repeatJump&&key!=='up'&&b.queue.some(c=>c.key==='up'&&c.stamp===frame))

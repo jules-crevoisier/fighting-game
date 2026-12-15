@@ -50,8 +50,8 @@ Dans **Réglages › Commandes › Clavier** ou **Pause › Commandes › Clavie
 
 ## Gestes à essayer au dojo
 
-- **Espace + J**, puis **J** maintenu, approche depuis la distance de départ et lance la série de trois. Maintiens **Avant + Dash** pour courir. Presse **Garde** pour freiner.
-- **Poing, poing, poing** permet d’enchaîner trois frappes au contact.
+- **Avant + Dash** permet de courir. Presse **Garde** pour freiner.
+- **Espace + J** lance la ruée et le poing. Même si tu enfonces J jusqu’à deux images avant Espace, la ruée part avant le contact. Pour une série courte, relâche les deux touches puis presse **K** ou **L** pendant la course. Pour trois coups de poing, maintiens plutôt **J**.
 - **Bas + poing** déclenche un uppercut. Après l’impact, saute et attaque en l’air.
 - **Bas + pied** lance une balayette.
 - **Avant + pied** permet une saisie si les deux combattants sont au sol et assez proches.
@@ -71,6 +71,7 @@ En entraînement libre, ouvre **Pause › Entraînement › Suivi des coups**. L
 
 - **En attente** signale un appui conservé jusqu’à la prochaine possibilité d’enchaîner.
 - **Préparation**, **Actif** et **Récupération** repèrent les phases d’un coup. Si la cible est hors de portée, l’attaque peut être active sans toucher.
+- **Suite** indique les deux prochaines commandes en attente dans leur ordre de saisie. Par exemple, tu peux suivre le poing puis le pied pendant la ruée.
 - **Relance possible** signale une touche permettant de repartir avec Dash. **Saute pour suivre** marque une projection à poursuivre.
 - **Recharge du spécial** signifie que les trois variantes se rechargent encore. Le temps restant est aussi visible sur le bouton.
 

@@ -1,4 +1,5 @@
 import {cast} from './data'
+import {CURRENT_RULES} from './combat-types'
 import {ClassicControls} from './classic-controls'
 import {
   type Side,type Input,type CombatOptions,type Attack,type Body,type Command,
@@ -8,7 +9,7 @@ import {
 import {CPU} from './duel-ai'
 import {activeMove,special} from './combat-moves'
 import {launchCancel,siphon,dart,jumpSpecial,airImpulse} from './special'
-import {readIntent,atImpact,extendable,dashCost,runIn} from './intent'
+import {readIntent,atImpact,extendable,dashCost,runIn,BUFFER} from './intent'
 import {canEscape,trapped} from './defense'
 
 export * from './combat-types'
@@ -25,14 +26,14 @@ const retreat=(b:Body)=>b.action==='backdash'
  * par ClassicControls quand un film porte le numéro de règles 1 ou 2. */
 export class Combat extends ClassicControls{
   private readonly cpu?:CPU
-  private readonly landingBuffer:boolean
+  private readonly rules:number
   private readonly origins=[0,0]
   private readonly velocities=[0,0]
   private readonly grounded=[true,true]
 
   constructor(options:CombatOptions){
     super(options)
-    this.landingBuffer=options.rules===undefined||options.rules>=4
+    this.rules=options.rules??CURRENT_RULES
     if(this.current&&this.mode==='cpu')this.cpu=new CPU(options.seed??0x44f62c8b,this.difficulty)
     this.onReset()
   }
@@ -57,13 +58,13 @@ export class Combat extends ClassicControls{
   trainingInput(side:Side){
     if(this.mode!=='training')return
     const b=this.bodies[side]
-    return {direction:b.movement,queued:b.queue.at(-1)?.key,landing:b.landing,
+    return {direction:b.movement,queued:b.queue[0]?.key,then:b.queue[1]?.key,more:b.queue.length>2,landing:b.landing,
       canJump:b.contact==='hit'&&launchCancel(b),canExtend:extendable(b)}
   }
 
   protected override read(i:Side,input:Input){
     if(!this.current)return super.read(i,input)
-    readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training',this.landingBuffer)
+    readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training',this.rules)
   }
 
   protected override prepare(){
@@ -131,6 +132,11 @@ export class Combat extends ClassicControls{
     if(c.key==='up'&&(free||rush||evade&&b.age>=5||cancel&&launchCancel(b)&&b.contact==='hit'))return 'jump'
     if(c.key==='dash'){
       if(c.tap&&!neutral(a))return
+      // Les deux premières images de préparation du poing acceptent aussi
+      // J puis Dash. Aucune relance payante avant que le poing ne touche.
+      if(this.rules>=5&&a==='jab'&&b.age<=2&&!b.impulse&&!b.connected&&!c.tap&&!c.low&&
+          c.dir!==-b.facing&&!b.last.guard&&
+          this.activeFrame-b.lastDash>=6)return 'dash'
       if(extendable(b)&&!c.tap)return 'dash'
       if((neutral(a)||a==='parry'&&!b.protection||rush&&b.age>=6&&c.dir===-b.facing)&&this.activeFrame-b.lastDash>=6)
         return c.dir===-b.facing?'backdash':'dash'
@@ -236,11 +242,14 @@ export class Combat extends ClassicControls{
         const c=b.queue[j]
         // Les deux touches de Saut + attaque arrivées juste avant le
         // contact du sol appartiennent au saut à venir.
-        if(this.landingBuffer&&aerial(b.action)&&c.key!=='up'&&
+        if(this.rules>=4&&aerial(b.action)&&c.key!=='up'&&
             b.queue.some(lead=>lead.key==='up'&&lead.stamp===c.stamp))continue
+        if(c.afterLight&&b.queue.some((lead,k)=>k<j&&lead.key==='light'))continue
         const action=this.choose(i,c)
         if(!action)continue
         b.queue.splice(j,1)
+        if(this.rules>=5&&action==='dash'&&b.action==='jab'&&!b.connected)
+          b.queue.unshift({...c,key:'light',remaining:BUFFER+1})
         this.execute(i,action,c.dir,c.low)
         return
       }

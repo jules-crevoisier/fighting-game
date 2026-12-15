@@ -108,7 +108,8 @@ export class InputMonitor {
       tip=this.note
       tone='note'
     }else if(info.queued){
-      tip='En attente · '+queueName[info.queued]
+      tip=info.then?'Suite · '+queueName[info.queued]+' → '+queueName[info.then]+(info.more?'…':''):
+        'En attente · '+queueName[info.queued]
       tone='wait'
     }else if(info.canJump){
       tip='Saute pour suivre'

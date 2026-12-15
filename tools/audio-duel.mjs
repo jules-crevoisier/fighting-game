@@ -9,7 +9,7 @@ import ts from 'typescript'
 const hz=Number(process.env.AUDIO_HZ)||48000
 if(![44100,48000].includes(hz))throw Error('AUDIO_HZ doit valoir 44100 ou 48000')
 const wav=process.argv.includes('--wav')
-const rules=process.argv.includes('--v2')?2:process.argv.includes('--v3')?3:4
+const rules=process.argv.includes('--v2')?2:process.argv.includes('--v3')?3:process.argv.includes('--v4')?4:5
 const dossier='output/audio/duels-v'+rules+'-'+hz
 const lire=async nom=>ts.createSourceFile(nom,await readFile('src/'+nom+'.ts','utf8'),ts.ScriptTarget.ES2022,true)
 const session=await lire('session'),ouverture=await lire('faceoff')

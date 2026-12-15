@@ -12,10 +12,13 @@ import {Performer} from './performer'
 import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_FRAMES,KO_FRAMES,LIMIT,activeMove} from './combat'
 import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
+import {ClipRig} from './clip-player'
+import {loadClips} from './clips'
 import {clamp,mix} from './mesh'
 import {preferences as pref} from './preferences'
 import {viewport as v,fx} from './viewport'
 
+const clipsOff=typeof location!=='undefined'&&new URLSearchParams(location.search).has('ik')
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-k*dt))
 function smooth(x:number){x=clamp(x);return x*x*(3-2*x)}
 // Raccord « dead blending » (D. Holden, d'après l'inertialisation de
@@ -262,6 +265,8 @@ export class Animator {
   private spring?:{offset:number,start:number,frames:number}
   private anchor=0
   private velocity?:Velocity
+  private clips?:ClipRig
+  private clipsAsked=false
   private launch?:Velocity
   // Inertie du haut du corps : le buste puis la tête traînent derrière les
   // accélérations du bassin et les rattrapent avec un léger dépassement.
@@ -519,6 +524,18 @@ export class Animator {
     hero.root.rotation.y=0
     hero.mat.uniforms.flash.value=pref.reduced?0:this.flash
     hero.duelPose(pose,t,this.wind,facing)
+    // Modèles générés : les clips capturés pilotent directement le squelette.
+    const r=hero.rig
+    if(r&&!this.clipsAsked&&!clipsOff){
+      this.clipsAsked=true
+      loadClips(hero.index).then(list=>{
+        this.clips=new ClipRig(r.root,new Map(list.map(c=>[Number(c.userData.meshyAction),c])))
+      }).catch(()=>{})
+    }
+    if(r&&this.clips&&arrival===undefined){
+      r.driven=false
+      this.clips.update(visual,t)
+    }
     hero.express(t+this.side*.56,pref.reduced,visual,arrival!==undefined?'intro':'fight',arrival,round)
   }
 }

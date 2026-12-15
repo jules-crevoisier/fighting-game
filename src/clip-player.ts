@@ -81,11 +81,11 @@ export class ClipRig{
       const time=t.clip.duration*i/steps
       this.pose(t,time,1)
       this.root.updateMatrixWorld(true)
-      this.hips.getWorldPosition(hip)
+      this.root.worldToLocal(this.hips.getWorldPosition(hip))
       if(i===0)start=hip.z
       if(i===steps)end=hip.z
       for(const l of limbs){
-        l.getWorldPosition(p)
+        this.root.worldToLocal(l.getWorldPosition(p))
         const reach=p.z-hip.z
         if(reach>best){best=reach;t.contact=time}
       }

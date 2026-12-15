@@ -11,11 +11,13 @@ import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 // reçoit P = bones[j] × C, où C est une correction fixe : elle amène le
 // segment Mixamo au repos sur le segment du jeu (pivot, direction, longueur).
 // Un clip peut piloter directement les os Mixamo : il suffit de passer
-// `driven` à false, la scène applique alors les matrices locales des os.
+// `driven` à false, la scène applique alors les matrices locales des os
+// (clips de assets/anim/<perso>.glb, joués par un AnimationMixer sur r.root).
 const sources:(Uint8Array|undefined)[]=[kibaGlb,smogGlb,echoGlb,oniGlb]
 // ?legacy=1 en développement garde les anciens modèles sculptés.
 const legacy=typeof __DEV__!=='undefined'&&__DEV__&&typeof location!=='undefined'&&new URLSearchParams(location.search).has('legacy')
-export const hasRig=(id:number)=>!legacy&&!!sources[id]
+// Hors navigateur (tests Node), pas de chargement GLB : le rig du jeu suffit.
+export const hasRig=(id:number)=>!legacy&&typeof self!=='undefined'&&!!sources[id]
 
 type Group={joint:number,start:string,end?:string,align?:number}
 // Os Mixamo → articulation du jeu. 0 bassin, 1 thorax, 2 tête,
@@ -40,7 +42,7 @@ const children:Record<number,number>={3:4,4:5,6:7,7:8,9:10,10:11,12:13,13:14}
 export type Rig={
   root:T.Group,mesh:T.SkinnedMesh,line:T.SkinnedMesh,skeleton:T.Skeleton,
   bones:T.Bone[],joint:number[],correction:T.Matrix4[],bindWorld:T.Matrix4[],
-  driven:boolean,fingers:{bone:T.Bone,axis:T.Vector3,amount:number,side:number}[]
+  driven:boolean,fit:T.Matrix4,fingers:{bone:T.Bone,axis:T.Vector3,amount:number,side:number}[]
 }
 const cache=new Map<number,Promise<GLTF>>()
 function load(id:number){
@@ -123,7 +125,7 @@ export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=
   mesh.parent!.add(line)
   line.position.copy(mesh.position);line.quaternion.copy(mesh.quaternion);line.scale.copy(mesh.scale)
   mesh.renderOrder=1;line.renderOrder=2
-  return {root:scene,mesh,line,skeleton,bones,joint,correction,bindWorld,driven:true,fingers}
+  return {root:scene,mesh,line,skeleton,bones,joint,correction,bindWorld,driven:true,fit,fingers}
 }
 
 // Copie les matrices du rig du jeu sur le squelette Mixamo. Les matrices du jeu
@@ -133,7 +135,16 @@ export const curlAxis=new T.Vector3(1,0,0)
 const rigid:T.Matrix4[]=Array.from({length:80},()=>new T.Matrix4())
 const posed=new T.Matrix4(),local=new T.Matrix4(),curl=new T.Quaternion(),pivot=new T.Vector3()
 export function drive(r:Rig,game:T.Matrix4[],grip:number[],world:T.Matrix4){
-  if(!r.driven)return
+  if(!r.driven){
+    // Clip Mixamo : les os gardent leurs matrices locales (AnimationMixer sur
+    // r.root), le groupe reçoit seulement l'échelle et le recentrage du jeu.
+    r.root.matrixAutoUpdate=false
+    r.root.matrix.copy(r.fit)
+    r.root.updateMatrixWorld(true)
+    r.skeleton.update()
+    return
+  }
+  r.root.matrixAutoUpdate=true
   const {bones,joint,correction,bindWorld}=r
   for(let i=0;i<bones.length;i++){
     posed.multiplyMatrices(game[joint[i]],correction[i]).premultiply(world)

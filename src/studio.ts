@@ -80,7 +80,17 @@ export function studio(){
   const bench=p.has('glb')?bakeoff(scene,p):null
   ;(window as any).studioBench={p,fighters,bench}
   let loaded=false
-  Promise.all([...fighters.map(({f})=>model(f.index).ready),bench?.ready]).then(()=>loaded=true)
+  // ?mix=<clip Meshy> : joue un clip Mixamo sur les modèles (rig.driven=false).
+  const mixers:{f:typeof fighters[number]['f'],m:T.AnimationMixer}[]=[]
+  const mixing=__DEV__&&p.has('mix')?import('./clips').then(({loadClips})=>Promise.all(fighters.map(async({f})=>{
+    await f.rigReady
+    if(!f.rig)return
+    const clip=(await loadClips(f.index)).find(c=>c.name===p.get('mix'))
+    if(!clip)return
+    const m=new T.AnimationMixer(f.rig.root);m.clipAction(clip).play()
+    f.rig.driven=false;mixers.push({f,m})
+  }))):null
+  Promise.all([...fighters.map(({f})=>model(f.index).ready),...fighters.map(({f})=>f.rigReady),bench?.ready,mixing]).then(()=>loaded=true)
   function tick(){
     if(renderer.domElement.width!==innerWidth||renderer.domElement.height!==innerHeight){
       renderer.setSize(innerWidth,innerHeight)
@@ -108,6 +118,7 @@ export function studio(){
       if(p.has('grip'))f.mat.uniforms.grip.value=key?Number(key):n('grip')
     }
     bench?.update(n('at',performance.now()/1000))
+    for(const {m} of mixers)m.setTime(n('at',performance.now()/1000))
     const y=n('y',p.has('close')?1.98:1.28)
     camera.position.set(0,y,n('distance',p.has('close')?2.82:6.25))
     camera.lookAt(0,y,0)

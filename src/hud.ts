@@ -1,5 +1,7 @@
 import type {Combat,CombatEvent} from './combat'
 import {split} from './faceoff'
+import {keyName} from './keys'
+import {canEscape} from './defense'
 import {cast,pad} from './data'
 import {transport} from './theatre'
 import {accent} from './dyes'
@@ -36,7 +38,7 @@ function namebar(c:Combat,i:number,online:boolean,side:number,mode:Setup["mode"]
   return `<div class="meter m${i}">
     <div class="vignette">${face(f.id,skin)}</div>
     <div class="vitals">
-      <div class="health-label"><b>${title}</b><strong>${h.name}</strong><i></i>
+      <div class="health-label"><b>${title}</b><strong>${h.name}</strong><i></i><span id="burst${i}" class="evasion" ${c.current?'':'hidden'}>Évasion</span>
         <div class="pips" id="pips${i}">${tokens(c.target,'gem')}</div><em id="hp${i}">100 %</em></div>
       <div class="health"><ins id="old${i}"></ins><i id="life${i}"></i></div>
       <div class="shield"><i id="guard${i}"></i></div>
@@ -46,7 +48,7 @@ function namebar(c:Combat,i:number,online:boolean,side:number,mode:Setup["mode"]
 }
 function overlay(i:number){
   return `<aside class="counter slot${i}"><div id="combo${i}" class="combo"><b></b><small>COUPS<em></em></small></div>
-    <div class="shout" id="shout${i}"></div></aside>`
+    <div class="shout" id="shout${i}"></div><div class="exit-tip" id="exitTip${i}" hidden></div></aside>`
 }
 function plate(c:Combat,g:Setup,replay:boolean,online:boolean,side:number,skins:readonly number[]){
   const dojo=g.mode==='dojo'
@@ -71,13 +73,13 @@ const scale=(el:HTMLElement,n:number)=>{
 }
 type Gauge={
   hp:HTMLElement,old:HTMLElement,life:HTMLElement,guard:HTMLElement,meter:HTMLElement,fill:HTMLElement,pips:HTMLElement,
-  shout:HTMLElement,combo:HTMLElement,count:HTMLElement,damage:HTMLElement,prev:number,last:number
+  burst:HTMLElement,exitTip:HTMLElement,shout:HTMLElement,combo:HTMLElement,count:HTMLElement,damage:HTMLElement,prev:number,last:number
 }
 function gauge(i:number):Gauge{
   const combo=$('combo'+i)
   return {
     hp:$('hp'+i),old:$('old'+i),life:$('life'+i),guard:$('guard'+i),meter:$('meter'+i),fill:$('fill'+i),pips:$('pips'+i),
-    shout:$('shout'+i),combo,count:combo.querySelector('b')!,damage:combo.querySelector('em')!,prev:1,last:0
+    burst:$('burst'+i),exitTip:$('exitTip'+i),shout:$('shout'+i),combo,count:combo.querySelector('b')!,damage:combo.querySelector('em')!,prev:1,last:0
   }
 }
 function refresh(el:HTMLElement){
@@ -115,6 +117,7 @@ export class Hud {
     this.overtime=undefined
     this.panels.forEach(p=>{
       p.prev=1;p.last=0
+      p.exitTip.hidden=true
       p.shout.classList.remove('show');p.shout.textContent=''
       p.combo.classList.remove('on')
       p.count.textContent=p.damage.textContent=''
@@ -159,8 +162,13 @@ export class Hud {
         if(c.mode!=='training'&&!c.overtime)this.announce('fight','Fight !')
         break
       case 'parry':shout(i,action==='throw'?'Dégagement':'Parade !');break
+      case 'dash':
+        if(e.burst)shout(i,'Évasion !')
+        else if(e.cancel)shout(i,'Relance !')
+        break
       case 'hit':
-        if(e.counter)shout(i,'Contre !')
+        if(e.punish)shout(i,'Punition !')
+        else if(e.counter)shout(i,'Contre !')
         else if(action==='throw')shout(i,'Saisie !')
         break
       case 'break':shout(i,'Garde brisée !');break
@@ -191,6 +199,20 @@ export class Hud {
       scale(p.old,p.prev)
       scale(p.guard,f.guard/100)
       scale(p.fill,f.meter/100)
+      if(c.current){
+        const usable=canEscape(f)
+        p.burst.classList.toggle('empty',f.burst!==100)
+        p.burst.classList.toggle('open',usable)
+        const cue=usable&&pref.assist&&!this.replay&&c.phase==='fight'&&
+          (this.g.mode==='local'||this.decks[0]?.side===i)&&
+          (f.action==='block'?f.guard<=30:c.fighters[1-i].combo>=2)
+        if(p.exitTip.hidden===cue)p.exitTip.hidden=!cue
+        if(cue){
+          const k=this.g.mode==='local'&&i===1?10:0
+          const how=ui.classList.contains('uses-keys')?keyName(k+7,true)+' + '+keyName(k+8,true):'Garde + Dash'
+          write(p.exitTip,how+'  ·  Évasion')
+        }
+      }
       p.meter.classList.toggle('full',f.meter>=100)
       p.hp.classList.toggle('hot',fraction<=.21)
       for(let j=0;j<c.target;j++)p.pips.children[j].classList.toggle('won',j<c.wins[i])

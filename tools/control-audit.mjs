@@ -61,3 +61,4 @@ console.log('Avance 12 pas · première touche de Dash + Poing',JSON.stringify(f
 mkdirSync('output/jouabilite',{recursive:true})
 const name=process.argv.find(a=>a.startsWith('--nom='))?.split('=')[1]??'courant'
 writeFileSync('output/jouabilite/'+name+'.json',JSON.stringify({trials,front},null,2))
+if(Object.values(trials).some(t=>t.ok!==t.n))process.exitCode=1

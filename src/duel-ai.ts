@@ -1,5 +1,6 @@
 import {cast} from './data'
-import {move} from './combat-moves'
+import {activeMove,move} from './combat-moves'
+import {canEscape} from './defense'
 import type {Action,FighterState,Input,Projectile} from './combat-types'
 import {Scout,away,blocking,free,grounded,hurt,settings,styles,toward,type Level} from './duel-plan'
 
@@ -95,7 +96,7 @@ export class CPU {
     if(a==='block'||a==='parry'){
       this.until=this.breathe=this.opening=0
       this.answer=this.clock+(a==='parry'?23:17)
-      if(a==='block'&&me.age===4&&me.guard<=28&&me.burst===100&&this.options.burst!==false&&this.odds(this.cfg.read))
+      if(a==='block'&&me.age===4&&me.guard<=28&&canEscape(me)&&this.options.burst!==false&&this.odds(this.cfg.read))
         return {guard:true,dash:true}
       const double=v.id===2&&v.action==='skill'||v.action==='super'
       if(a==='block'||me.age<3||double&&me.age<9)return {guard:true,down:!!this.held.down}
@@ -179,7 +180,7 @@ export class CPU {
   }
 
   private recover(me:FighterState,v:View):Input{
-    if(this.options.burst!==false&&me.burst===100&&hurt(me.action)&&me.action!=='stun'&&
+    if(this.options.burst!==false&&canEscape(me)&&
         this.hurtCount>=[4,3,2][this.level]&&me.hp<me.maxHp*[.27,.49,.68][this.level]&&me.age===3){
       if(this.odds([.25,.62,.86][this.level])){
         return {guard:true,dash:true}
@@ -204,7 +205,7 @@ export class CPU {
 
   private defend(me:FighterState,v:View,d:number):Input|undefined{
     const a=v.action
-    const attack=move(v.id,a)
+    const attack=activeMove(v)
     const age=v.age+this.scout.lag
     const eta=this.scout.arrival(me,v,d)
     const pattern=this.scout.repeats>=2
@@ -213,7 +214,7 @@ export class CPU {
       this.wave=this.clock+22
       if(this.odds(chance)){
         if(eta>=16&&a!=='super'&&this.odds(.42))return {up:true,[toward(me)]:true}
-        return this.hold({guard:true},Math.max(3,eta)+(v.id===2?11:6))
+        return this.hold({guard:true,down:v.id===2&&v.variant==='low'},Math.max(3,eta)+(v.id===2?11:6))
       }
     }
     if(this.threat===this.scout.serial)return
@@ -285,6 +286,14 @@ export class CPU {
       }
     }
     if(!this.level&&this.odds(.21))return this.hold({},t)
+    if(!me.skillCooldown&&this.options.variations!==false&&v.onGround&&this.level){
+      // Distance et garde proviennent de l'image retardée, comme pour les
+      // coups normaux. Une feinte ou un saut tardif peut faire rater la prise.
+      const useful=me.id===0?d>1.55&&d<2.86&&v.action!=='lowGuard':
+        me.id===1?d>1.83&&d<2.72:
+        me.id===2?d>2.43&&v.action!=='lowGuard':guarding&&d<1.96
+      if(useful&&this.odds(guarding?.44:style.skill*.5))return {down:true,skill:true}
+    }
     if(d<=style.range+.20||d<=1.84&&pressing)return this.strike(me,v,d)
     const ranged=me.id===0||me.id===2
     if(!me.skillCooldown&&(ranged||d<(me.id===1?2.77:2.44))&&this.odds(style.skill))return {skill:true}
@@ -320,6 +329,11 @@ export class CPU {
     this.air=true
     if(this.route==='air'&&this.landed&&me.action==='jump')return {light:true}
     if(this.zoning(v)&&d>1.55&&v.action==='skill'&&me.y<1.5)return {guard:true,[toward(me)]:true}
+    if(this.level&&this.options.variations!==false&&!me.skillCooldown&&me.age>=4&&me.y>.52&&me.vy>-4.5){
+      const reach=me.id===0?d>1.15&&d<2.52:me.id===1?d<2.62&&me.y<1.02:
+        me.id===2?d>1.54&&d<3.36:d<1.95
+      if(reach&&this.odds(me.id===2?.14:.075))return {skill:true}
+    }
     if(!this.dashed&&this.options.airDash!==false&&me.airSteps&&me.age>=4&&me.vy>-.5&&d>1.98&&
         this.odds(me.id===2?.22:.075)){
       this.dashed=true
@@ -344,7 +358,7 @@ export class CPU {
       else if(this.odds(me.id===1?.59:.16))this.route='rush'
       else this.route='body'
     }
-    if(a==='uppercut'){
+    if(a==='uppercut'||a==='skill'&&me.variant==='low'&&(me.id===3||me.id===0&&me.age>=14)){
       if(this.route!=='air'&&!this.odds(this.cfg.confirm))return
       this.route='air'
       return {up:true}

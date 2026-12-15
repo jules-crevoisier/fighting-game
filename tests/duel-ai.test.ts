@@ -37,7 +37,9 @@ test('Pendant le délai de lecture, ni une frappe ni une onde ne changent la com
   const [foe,me]=new Combat({p1:0,p2:2,mode:'local'}).fighters
   const p:Projectile={id:1,owner:0,x:0,y:1,vx:8,vy:0,radius:.2,super:false}
   // Lire des propriétés privées de Combat (touches, file, masques) échoue.
-  const allowed=new Set(['id','x','y','vx','vy','action','age','onGround'])
+  // La variante appartient à la pose publique du spécial. Le pilote
+  // n'accède toujours pas à la combinaison de boutons qui l'a déclenchée.
+  const allowed=new Set(['id','x','y','vx','vy','action','age','onGround','variant'])
   const visible=(actor:FighterState)=>new Proxy(actor,{
     get(target,key){
       assert.ok(allowed.has(String(key)),'Lecture hors observation '+String(key))
@@ -48,7 +50,7 @@ test('Pendant le délai de lecture, ni une frappe ni une onde ne changent la com
     const a=new CPU(k,level),b=new CPU(k,level)
     for(let i=0;i<settings[level].lag;i++){
       const left=a.think(me,visible(foe),[])
-      const right=b.think(me,visible({...foe,action:'skill',age:i+1}),[p])
+      const right=b.think(me,visible({...foe,action:'skill',variant:k%2?'low':'air',age:i+1}),[p])
       assert.deepEqual(left,right)
     }
   }

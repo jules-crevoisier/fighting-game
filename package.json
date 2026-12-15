@@ -8,6 +8,9 @@
     "build": "tsc --noEmit && node tools/build.mjs",
     "apk": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/android.ps1",
     "test": "node --import tsx --test tests/*.test.ts",
+    "test:combat": "node --import tsx tools/control-audit.mjs",
+    "test:clavier": "node tools/keys-review.mjs --all",
+    "test:speciaux": "node tools/special-review.mjs",
     "lan": "node --import tsx tools/lan.mjs"
   },
   "dependencies": {

@@ -14,7 +14,7 @@ async function run(w,h,locale){
   const p=await browser.newPage({viewport:{width:w,height:h},locale})
   const id=w+'-'+h+'-'+locale
   const c=k=>p.locator('[data-cmd="'+k+'"]').first()
-  const shot=name=>p.screenshot({path:out+'/'+id+'-'+name+'.png'})
+  const shot=name=>p.screenshot({path:out+'/'+id+'-'+name+'.png',animations:name.startsWith('guide')?'disabled':'allow'})
   const click=async(...args)=>{for(const k of args)await c(k).click({timeout:5000})}
   const key=p.keyboard
   const directions=['q','d','z','s','a','w','ArrowLeft','ArrowUp','ArrowRight','ArrowDown']
@@ -59,7 +59,16 @@ async function run(w,h,locale){
     await shot('serie')
     await release('j','Space')
     await key.press('Escape')
-    await click('moves','guide:3','bind:2')
+    await click('moves')
+    for(const n of [0,1,2,4]){
+      if(n)await click('guide:'+n)
+      const guide=p.locator('.guide')
+      assert(await guide.evaluate(el=>el.clientHeight+2>=el.scrollHeight&&el.clientWidth+2>=el.scrollWidth),'Disposition du guide '+n+' · '+id)
+      if(n===4)assert.match(await guide.innerText(),/Garde \+ Dash/i)
+      if(n===2)assert.match(await guide.innerText(),/Piqué/i)
+      if(w===1280||w===568)await shot('guide-'+n)
+    }
+    await click('guide:3','bind:2')
     await key.press('Escape')
     assert.equal(await p.locator('.bind-keys .listening').count(),0)
     await click('bind:2')

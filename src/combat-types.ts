@@ -48,6 +48,8 @@ export interface FighterState {
   armored:boolean
   /** Ressource de dégagement. La première version ne l'exposait pas. */
   burst?:number
+  /** Saisie ou super en cours. L'évasion reste disponible pour la suite. */
+  escapeLocked?:boolean
   /** Nombre de déplacements disponibles avant de retoucher le sol. */
   airSteps?:number
   /** Le geste en cours a atteint la garde ou le rival. */

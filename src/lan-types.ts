@@ -1,5 +1,6 @@
 import type {Combat,CombatEvent,FighterState,Input,Phase,Projectile,Side,Stats} from './combat'
 import type {Skin} from './dyes'
+import {trapped} from './defense'
 
 export type LanSkin=Skin
 export interface LanPlayer { id:number; skin:LanSkin }
@@ -89,6 +90,13 @@ export function readFrame(c:Combat,data:LanFrame){
     const fighter=c.fighters[i],stats=c.stats[i]
     if(columns===classic){fighter.burst=0;fighter.airSteps=0;fighter.variant='ground'}
     for(let n=0;n<columns.length;n++)Reflect.set(fighter,columns[n],data.a[i][n])
+    // Déduit le verrou de l'événement déjà transmis. Le format réseau ne
+    // dépend pas d'un état supplémentaire pour un raccourci de l'interface.
+    if(!trapped(fighter))fighter.escapeLocked=false
+    else for(const e of data.e)if(e.player!==i&&(e.type==='hit'||e.type==='block')){
+      fighter.escapeLocked=e.action==='super'||e.action==='throw'||
+        e.action==='skill'&&e.variant==='low'&&Number(data.a[e.player][0])===3
+    }
     for(let n=0;n<statsKeys.length;n++) stats[statsKeys[n]]=data.s[i][n]
   }
   c.projectiles.length=0

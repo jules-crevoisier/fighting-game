@@ -9,6 +9,7 @@ import {CPU} from './duel-ai'
 import {activeMove,special} from './combat-moves'
 import {launchCancel,siphon,dart,jumpSpecial,airImpulse} from './special'
 import {readIntent,atImpact,extendable,dashCost,runIn} from './intent'
+import {canEscape,trapped} from './defense'
 
 export * from './combat-types'
 export {special,activeMove} from './combat-moves'
@@ -40,6 +41,7 @@ export class Combat extends ClassicControls{
       b.airSteps=airSteps(b.id)
       b.skillMax=maxDelay[b.id]
       b.burst=100
+      b.escapeLocked=false
       b.contact=undefined
       b.variant='ground'
     }
@@ -72,11 +74,10 @@ export class Combat extends ClassicControls{
         this.notify('dash',i,{action:dir===b.facing?'dash':'backdash',escape:true,y:.12})
       }
     }
-    const canBurst=(b:Body,a:Body)=>b.burst===100&&(b.action==='hit'||b.action==='launch'||b.action==='block')&&
-      a.action!=='super'&&a.action!=='throw'&&!!(b.last.guard||b.guardIntent)&&
+    const canBurst=(b:Body)=>canEscape(b)&&!!(b.last.guard||b.guardIntent)&&
       b.queue.some(c=>c.key==='dash'&&!c.tap)
     const [a,b]=this.bodies
-    const l=canBurst(a,b),r=canBurst(b,a)
+    const l=canBurst(a),r=canBurst(b)
     if(!l&&!r)return
     this.waves.length=0
     this.freeze=Math.max(this.freeze,4)
@@ -209,7 +210,7 @@ export class Combat extends ClassicControls{
       this.notify('swing',i,variant==='ground'?{}:{variant})
     }
   }
-protected override control(i:Side){
+  protected override control(i:Side){
     if(!this.current)return super.control(i)
     const b=this.bodies[i],input=b.last,dir=b.movement
     const a=b.action
@@ -338,6 +339,7 @@ protected override control(i:Side){
     if(!this.current)return super.resolve(event)
     const i=event.player,a=this.bodies[i],b=this.bodies[opposite(i)]
     super.resolve(event)
+    if(trapped(b))b.escapeLocked=event.source==='super'||event.hit.height==='throw'
     if(a.connected&&a.action===event.source&&event.guard!=='parry')a.contact=event.guard==='block'?'block':'hit'
     if(a.id===0&&a.variant==='air'&&a.action==='skill'&&event.guard!=='parry'){
       a.vx=-a.facing*(event.guard==='block'?1.58:2.31)

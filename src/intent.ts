@@ -1,4 +1,5 @@
 import {activeMove} from './combat-moves'
+import {canEscape,trapped} from './defense'
 import {aerial,neutral,axis,type Body,type Input,type Command} from './circuit'
 
 /** Fenêtre en pas actifs. Le gel d'impact n'en consomme aucun. */
@@ -17,6 +18,7 @@ export const extendable=(b:Body)=>b.onGround&&!b.extension&&b.contact==='hit'&&a
 // Relâcher celle-ci rétablit l'autre sans attendre un nouvel appui.
 function horizontal(input:Input,b:Body){
   if(!input.left||!input.right)return axis(input)
+  if(!b.last.left&&!b.last.right)return 0
   if(!b.last.right)return 1
   if(!b.last.left)return -1
   return b.movement
@@ -36,8 +38,7 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
     b.queue.push({key,dir,low:!!input.down,remaining:BUFFER+1,stamp:frame,tap})
   }
 
-  b.freshGuard=!!input.guard&&!prev.guard
-  if(b.freshGuard){
+  if(input.guard&&!prev.guard){
     b.guardIntent=4
     if(!input.dash)b.queue=b.queue.filter(c=>c.key==='dash'&&!c.tap&&frame-c.stamp!<2)
     if(!b.parryDelay&&canParry&&guardable(b)){
@@ -45,14 +46,18 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
       b.parryDelay=21
     }
   }
-  if(input.heavy&&!prev.heavy&&(dir===b.facing||input.light)&&!input.down)
-    b.grabIntent=7
 
   // Les commandes de déplacement sont lues avant l'attaque qu'elles
   // modifient. Saut + Poing peut donc bien donner un poing aérien.
   const grounded=b.onGround||b.action==='launch'
   for(const key of grounded?floorButtons:airButtons){
     if(!input[key]||prev[key])continue
+    // Une tentative de sortie trop tardive ne doit pas produire une ruée
+    // involontaire au premier pas libre, en particulier face à un super.
+    if(key==='dash'&&input.guard&&trapped(b)&&!canEscape(b))continue
+    // Quand la garde était déjà tenue, mémoriser aussi la combinaison
+    // complète au cas où les deux touches sont relâchées pendant le gel.
+    if(key==='dash'&&input.guard&&canEscape(b))b.guardIntent=4
     if(key==='super'&&b.meter<100&&!b.connected&&!activeMove(b))continue
     if(key==='up'&&input.down&&!prev.down)continue
     if(key==='super'||key==='skill'||key==='heavy'){
@@ -61,7 +66,7 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
     }
     queue(key)
   }
-  const automatic=!input.dash&&!input.down&&!input.guard&&!input.up&&neutral(b.action)
+  const automatic=!input.dash&&!input.down&&!input.guard&&!input.up&&neutral(b.action)&&!(input.left&&input.right)
   if(input.left&&!prev.left){
     const elapsed=frame-b.lastLeft
     b.lastRight=-99
@@ -74,7 +79,7 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
     if(automatic&&elapsed>0&&elapsed<=10){queue('dash',true);b.lastRight=-99}
     else b.lastRight=frame
   }
-  if(input.dash&&!prev.dash)b.lastLeft=b.lastRight=-99
+  if(input.dash&&!prev.dash||input.left&&input.right)b.lastLeft=b.lastRight=-99
   if((b.action==='down'||b.action==='launch')&&dir)b.wakeDirection=dir
   b.last={...input}
 }

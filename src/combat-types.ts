@@ -13,7 +13,7 @@ export interface CombatOptions {
   mode?:Mode
   difficulty?:0|1|2
   /** Règles des captures récentes. Une partie neuve utilise toujours ces règles. */
-  rules?:2|3
+  rules?:2|3|4
   /** Relecture historique, y compris le calcul de série après une parade v1. */
   legacyAI?:boolean
   wins?:1|2

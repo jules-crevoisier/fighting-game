@@ -39,6 +39,13 @@ for(let id=0;id<4;id++){
       sample('Dash + Poing depuis les positions initiales',run.hits[0]==='jab')
       if(isFinite(run.firstAt))xAxis[id].push(run.firstAt)
     }
+    for(let n=1;n<=9;n++){
+      const retry=series(id,j,4,i=>[{up:i===0||i===45-n,light:i===45-n}],53)
+      const events=retry.events.filter(e=>['jump','land','swing'].includes(e.type))
+      sample('Saut + Poing anticipé à la réception',events.map(e=>e.action==='airPunch'?'airPunch':e.type).join()==='jump,land,jump,airPunch')
+    }
+    const hold=series(id,j,4,()=>[{up:true}],96)
+    sample('Saut maintenu sans répétition',hold.events.filter(e=>e.type==='jump').length===1&&hold.c.fighters[0].onGround)
     for(let d=0;d<6;d++){
       const atk=series(id,j,1.3,i=>[{right:true,dash:i===0,guard:i>=d},{heavy:i===0}])
       sample('Stopper la ruée pour se défendre',atk.c.fighters[0].hp===atk.c.fighters[0].maxHp)

@@ -106,7 +106,7 @@ if (combat.phase === 'end') {
 
 Le visionnage est indépendant du profil. `replay.mode` conserve le mode d’origine. `playbackOptions` configure le moteur selon `replay.version`. Les enregistrements de version 2 utilisent toujours le mode local pour lire les deux pistes. La pause suspend la consommation des commandes. Pour accélérer, exécuter davantage de pas par affichage.
 
-Les nouveaux films gardent le format à deux pistes de la version 2 et précisent `options.rules = 3` pour la simulation. Une capture avec `rules = 2` conserve les commandes précédentes. Les premiers films sans numéro de règles utilisent le pilote historique.
+Les nouveaux films gardent le format à deux pistes de la version 2 et précisent `options.rules = 4` pour la simulation. Ils reproduisent le saut anticipé à la réception. Une capture avec `rules = 2` ou `rules = 3` garde le comportement des commandes de son époque. Les premiers films sans numéro de règles utilisent le pilote historique.
 
 ```ts
 const combat = new Combat(playbackOptions(replay))

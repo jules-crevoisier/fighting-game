@@ -2,6 +2,8 @@
 
 Jeu de combat 3D en duel, jouable hors ligne sur PC et sous Android. Les menus, la progression, les défis et les relectures sont en français.
 
+![Dojo de Fangshift sur PC, au troisième coup de la série Espace et J](docs/dojo-clavier.png)
+
 ## Jouer
 
 Télécharge [Fangshift.html](release/Fangshift.html) avec le bouton de téléchargement de GitHub puis ouvre le fichier avec un navigateur compatible WebGL 2. Le fichier contient le jeu et ses ressources. Le navigateur conserve les sauvegardes localement. Pour changer de machine, utilise **Carrière → Transférer**.

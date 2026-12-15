@@ -110,7 +110,7 @@ export function isReplay(v:unknown):v is Replay {
   const paired=v.version===2||v.mode==='local'
   if(!isObject(options)||options.p1!==v.hero||options.p2!==v.opponent)return false
   if((options.mode??'cpu')!==(paired?'local':'cpu')||options.legacyAI!==undefined)return false
-  if(options.rules!==undefined&&(v.version===1||options.rules!==2&&options.rules!==3))return false
+  if(options.rules!==undefined&&(v.version===1||options.rules!==2&&options.rules!==3&&options.rules!==4))return false
   if(options.wins!==undefined&&options.wins!==1&&options.wins!==2)return false
   if(options.difficulty!==undefined&&(!isInt(options.difficulty)||options.difficulty>2))return false
   if(options.seed!==undefined&&!Number.isSafeInteger(options.seed))return false
@@ -200,7 +200,7 @@ export class Recording {
       &&(this.options.difficulty??1)===combat.difficulty&&(this.options.wins??2)===combat.target
     const encode=(meta:Match):Replay=>{
       this.flush()
-      const options:CombatOptions={...this.options,mode:'local',rules:this.options.rules??3}
+      const options:CombatOptions={...this.options,mode:'local',rules:this.options.rules??4}
       if(options.legacyAI)delete options.rules
       delete options.legacyAI
       const record:Omit<Replay,'checksum'>={...meta,version:REPLAY_VERSION,options,skins:this.skins,data:binary(this.bytes)}

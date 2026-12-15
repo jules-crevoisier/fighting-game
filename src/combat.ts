@@ -25,12 +25,14 @@ const retreat=(b:Body)=>b.action==='backdash'
  * par ClassicControls quand un film porte le numéro de règles 1 ou 2. */
 export class Combat extends ClassicControls{
   private readonly cpu?:CPU
+  private readonly landingBuffer:boolean
   private readonly origins=[0,0]
   private readonly velocities=[0,0]
   private readonly grounded=[true,true]
 
   constructor(options:CombatOptions){
     super(options)
+    this.landingBuffer=options.rules===undefined||options.rules>=4
     if(this.current&&this.mode==='cpu')this.cpu=new CPU(options.seed??0x44f62c8b,this.difficulty)
     this.onReset()
   }
@@ -61,7 +63,7 @@ export class Combat extends ClassicControls{
 
   protected override read(i:Side,input:Input){
     if(!this.current)return super.read(i,input)
-    readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training')
+    readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training',this.landingBuffer)
   }
 
   protected override prepare(){
@@ -232,6 +234,10 @@ export class Combat extends ClassicControls{
     if(!b.landing){
       for(let j=0;j<b.queue.length;j++){
         const c=b.queue[j]
+        // Les deux touches de Saut + attaque arrivées juste avant le
+        // contact du sol appartiennent au saut à venir.
+        if(this.landingBuffer&&aerial(b.action)&&c.key!=='up'&&
+            b.queue.some(lead=>lead.key==='up'&&lead.stamp===c.stamp))continue
         const action=this.choose(i,c)
         if(!action)continue
         b.queue.splice(j,1)

@@ -1,6 +1,6 @@
 import {activeMove} from './combat-moves'
 import {canEscape,trapped} from './defense'
-import {aerial,neutral,axis,type Body,type Input,type Command} from './circuit'
+import {aerial,neutral,axis,HZ,GRAVITY,type Body,type Input,type Command} from './circuit'
 
 /** Fenêtre en pas actifs. Le gel d'impact n'en consomme aucun. */
 export const BUFFER=9
@@ -24,7 +24,15 @@ function horizontal(input:Input,b:Body){
   return b.movement
 }
 
-export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
+// À la descente d'un saut normal, compter les pas jusqu'au sol avec la
+// même intégration discrète que la simulation. Les ruées aériennes et les
+// techniques spéciales utilisent leur propre gravité et restent prioritaires.
+function nearLanding(b:Body){
+  return aerial(b.action)&&b.vy<0&&
+    b.y*HZ+BUFFER*b.vy-GRAVITY/HZ*BUFFER*(BUFFER+1)/2<=0
+}
+
+export function readIntent(b:Body,input:Input,frame:number,canParry:boolean,landingBuffer:boolean){
   const prev=b.last,dir=horizontal(input,b)
   b.movement=dir
   // Une touche enfoncée après la chute et conservée jusqu'au relevé
@@ -66,7 +74,8 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
   // Les commandes de déplacement sont lues avant l'attaque qu'elles
   // modifient. Saut + Poing peut donc bien donner un poing aérien.
   const grounded=b.onGround||b.action==='launch'
-  for(const key of grounded?floorButtons:airButtons){
+  const repeatJump=landingBuffer&&!grounded&&!!input.up&&!prev.up&&nearLanding(b)
+  for(const key of grounded||repeatJump?floorButtons:airButtons){
     if(!input[key]||prev[key])continue
     // Une tentative de sortie trop tardive ne doit pas produire une ruée
     // involontaire au premier pas libre, en particulier face à un super.
@@ -81,6 +90,10 @@ export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
       if(key!=='heavy'||!input.light)b.queue=b.queue.filter(c=>c.key!=='light')
     }
     queue(key)
+    // Haut + frappe juste avant le sol bénéficie du même délai que la
+    // commande simultanée au sol. Le saut occupe le premier pas libre.
+    if(repeatJump&&key!=='up'&&b.queue.some(c=>c.key==='up'&&c.stamp===frame))
+      b.queue[b.queue.length-1].remaining++
   }
   const automatic=!input.dash&&!input.down&&!input.guard&&!input.up&&neutral(b.action)&&!(input.left&&input.right)
   if(input.left&&!prev.left){

@@ -38,7 +38,7 @@ Les directions horizontales sont toujours celles de l’écran. « Avant » sign
 
 Les touches du joueur 2 sont celles du pavé numérique. Les chiffres au-dessus des lettres ne les remplacent pas. Les manettes utilisent la disposition standard du navigateur. La première manette détectée commande le joueur 1, la deuxième le joueur 2. Si une manette manque à l’appel, appuie sur l’un de ses boutons pour que le navigateur la détecte.
 
-En solo, les flèches pilotent aussi le joueur 1 avec la disposition d’origine. En Wi-Fi, chaque écran utilise les commandes J1 pour son propre combattant. Sur PC, les touches s’allument au moment où le navigateur les détecte. Si tu maintiens deux directions opposées, la plus récente l’emporte. En la relâchant, tu repars dans l’autre sens immédiatement. Deux directions opposées pressées au même instant donnent une position neutre.
+En solo, les flèches pilotent aussi le joueur 1 avec la disposition d’origine. En Wi-Fi, chaque écran utilise les commandes J1 pour son propre combattant. Sur PC, les touches s’allument au moment où le navigateur les détecte. Les lettres à gauche et en haut suivent aussi bien ZQSD que WASD, même si tu utilises l’autre groupe de touches sur ton clavier. Si tu maintiens deux directions opposées, la plus récente l’emporte. En la relâchant, tu repars dans l’autre sens immédiatement. Deux directions opposées pressées au même instant donnent une position neutre.
 
 ### Changer les touches
 
@@ -53,6 +53,7 @@ Dans **Réglages › Commandes › Clavier** ou **Pause › Commandes › Clavie
 - **Avant + pied** permet une saisie si les deux combattants sont au sol et assez proches.
 - **Deux impulsions dans la même direction** donnent un dash. Tu peux aussi maintenir la direction et appuyer sur la commande de dash.
 - **Garde** permet de bloquer. Appuie juste avant l’impact pour tenter une parade. **Bas + Arrière** protège aussi les jambes. La garde en l’air s’obtient avec Garde ou Arrière entre les attaques.
+- **Retaper le saut** dans les neuf derniers pas de la descente permet de repartir dès le contact au sol. Relâche la touche entre les deux sauts. Si tu ajoutes Poing au second appui, la frappe accompagne le nouveau saut. Maintenir la touche depuis le départ donne un seul saut.
 - **Dash** en plein vol change ta trajectoire une fois avant de retoucher le sol. Echo dispose de deux ruées par saut.
 - **Dash** juste après une touche au sol permet de repartir vers l’adversaire pour 25 points de Super, une fois par série.
 - **Garde + Dash** pendant une série ou un blocage provoque une évasion, une fois par manche. L’étiquette Évasion change de couleur quand tu peux la déclencher et se barre après usage. Les saisies et les supers empêchent cette sortie.

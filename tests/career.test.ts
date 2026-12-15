@@ -75,7 +75,7 @@ function full(career:Career,mode:CareerMode,options:CombatOptions,stage=2,skins:
 function verifyReplay(replay:Replay,real:ReturnType<typeof full>) {
   const c=new Combat(playbackOptions(replay)),next=playback(replay)
   assert.equal(replay.version,2)
-  assert.equal(replay.options.rules,3)
+  assert.equal(replay.options.rules,4)
   assert.equal(playbackOptions(replay).legacyAI,undefined)
   assert.equal(replay.options.mode,'local')
   assert.equal(c.mode,'local')

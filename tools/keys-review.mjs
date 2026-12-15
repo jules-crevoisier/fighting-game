@@ -33,11 +33,30 @@ async function run(w,h,locale){
     await p.waitForFunction(()=>document.querySelector('#hp1')?.textContent==='100 %')
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
     assert.equal(await caps.count(),4)
-    // On change de direction avec recouvrement des deux touches.
+    // AZERTY système (les codes physiques W et A portent Z et Q).
+    // Envoyer chaque front au navigateur, y compris les diagonales et le
+    // relâchement d'un seul doigt. Le jeu reste sans instrumentation.
+    const session=await p.context().newCDPSession(p)
+    const native=async(type,code,k)=>session.send('Input.dispatchKeyEvent',{type,code,key:k})
+    const labels=async()=>Promise.all([0,2].map(n=>p.locator('.key-grid .d'+n+' b').textContent()))
+    for(const [codeA,a,codeW,b] of [['KeyA','q','KeyW','z'],['KeyQ','a','KeyZ','w'],
+        ['KeyQ','q','KeyZ','z'],['KeyA','a','KeyW','w']]){
+      await native('keyDown',codeA,a)
+      await native('keyDown',codeW,b)
+      assert.deepEqual(await labels(),[a.toUpperCase(),b.toUpperCase()])
+      assert.equal(await p.locator('.key-grid .held').count(),2)
+      await native('keyUp',codeW,b)
+      assert.equal(await p.locator('.key-grid .d0.held').count(),1)
+      await native('keyUp',codeA,a)
+      assert.equal(await p.locator('.key-grid .held').count(),0)
+    }
+    await session.detach()
+    // Les lettres de l'affichage suivent aussi les touches alternatives.
     for(let i=0;i<directions.length;i++){
       const k=directions[i]
       await down(k)
       assert.equal(await p.locator('.key-grid .d'+order[i]+'.held').count(),1,k)
+      if(i<6)assert.equal(await p.locator('.key-grid .d'+order[i]+' b').textContent(),k.toUpperCase())
       await up(k)
       assert.equal(await p.locator('.key-grid .held').count(),0)
     }
@@ -47,6 +66,7 @@ async function run(w,h,locale){
       await up(k)
       assert.equal(await p.locator('.buttons>.held').count(),0)
     }
+    if(locale.startsWith('fr'))await key.press('z')
     await click('reset')
     const start=await p.evaluate(()=>performance.now())
     await down('Space');await down('j')

@@ -1,5 +1,5 @@
 import type { Input, Side } from './combat-types'
-import {keyNames as keys,physicalKey as codeOf,resolveKey,detectLayout,inputBit as bit,keyName,shortcuts,formatKey,compactKey} from './keys'
+import {keyNames as keys,physicalKey as codeOf,resolveKey,detectLayout,directionLabel,inputBit as bit,keyName,shortcuts,formatKey,compactKey} from './keys'
 
 type Key = typeof keys[number]
 type Command = Exclude<Key,'left'|'right'|'up'|'down'>
@@ -173,7 +173,7 @@ export class Controls {
     for(const s of this.sticks)for(let k=0;k<s.caps.length;k++){
       const index=k+s.side*10
       const label=s.caps[k].querySelector('b')
-      if(label){label.textContent=keyName(index,true);label.classList.toggle("long",label.textContent.length>1)}
+      if(label){label.textContent=directionLabel(index);label.classList.toggle("long",label.textContent.length>1)}
     }
     for(const b of this.buttons){
       const label=b.el.querySelector('span')

@@ -48,6 +48,43 @@ test('Les huit dernières images de présentation retiennent un appui bref, les 
     assert.equal(c.fighters[1].action,n<=8?'jump':'idle')
   }
 })
+test('Retaper le saut à la réception part au premier pas libre. Maintenir ou presser trop tôt ne suffit pas',()=>{
+  for(const hero of ids)for(const trigger of [-1,24,35,36,39,42,44,45]){
+    const c=arena(hero,1,6)
+    const trace:string[]=[]
+    for(let n=0;n<100;n++){
+      const ev=c.step({up:n===0||n===trigger||trigger===-1,left:n===trigger})
+      for(const e of ev)if(e.type==='jump'||e.type==='land')trace.push(e.type+n)
+      if(n===44)assert.equal(c.fighters[0].onGround,true)
+      if(n===45&&trigger>=36)assert.ok(c.fighters[0].vx<0)
+    }
+    const first=['jump0','land44']
+    assert.deepEqual(trace,trigger>=36?[...first,'jump45','land89']:first)
+  }
+})
+test('Les deux touches Saut + Poing restent ensemble pendant les neuf pas avant le sol. Les films précédents sont inchangés',()=>{
+  for(const rules of [3,4] as const)for(const hero of ids)for(let press=36;press<=44;press++){
+    const c=new Combat({rules,p1:hero,p2:1,mode:'local',intro:false})
+    c.fighters[0].x=-3
+    c.fighters[1].x=3
+    const trace:string[]=[]
+    for(let n=0;n<54;n++)for(const e of c.step({up:n===0||n===press,light:n===press})){
+      if(e.type==='jump'||e.type==='land')trace.push(e.type+n)
+      if(e.type==='swing')trace.push(e.action+n.toString())
+    }
+    assert.deepEqual(trace,rules===3?['jump0','airPunch'+press,'land44']:['jump0','land44','jump45','airPunch46'])
+  }
+})
+test('Relâcher puis défendre annule le saut préparé à la réception sans retarder la garde',()=>{
+  const c=arena()
+  c.step({up:true})
+  run(c,39)
+  c.step({up:true,light:true})
+  assert.equal(c.fighters[0].action,'fall')
+  const history=run(c,16,{guard:true})
+  assert.equal(history.some(e=>e.type==='swing'||e.type==='jump'),false)
+  assert.equal(c.fighters[0].action,'guard')
+})
 test('Depuis la ligne de départ, ruée et poing sortent ensemble en un geste, dans les deux sens',()=>{
   for(const p of ids)for(const r of ids)for(const reverse of [false,true]){
     const c=arena(p,r,2.7,reverse)

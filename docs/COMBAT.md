@@ -162,9 +162,9 @@ Le cœur du duel avance à 60 pas par seconde. Une pression brève peut rester e
 
 ### Vérifications reproductibles
 
-`npm run test:combat` contrôle 752 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue et la transition vers le super.
+`npm run test:combat` contrôle 912 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la réception avec ou sans nouvel appui, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue et la transition vers le super.
 
-`npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours saisit les touches physiques, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup.
+`npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours essaie les codes et lettres des claviers AZERTY et QWERTY, vérifie les diagonales et les raccourcis, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup.
 
 `tests/commands.test.ts` vérifie les variantes dans les deux sens, les changements de direction, le contre des saisies et les délais de dégagement. `node --import tsx tools/duel-review.mjs --samples=22` oppose le pilote actuel à plusieurs styles de jeu et mesure le temps pendant lequel les deux adversaires peuvent initier une action.
 

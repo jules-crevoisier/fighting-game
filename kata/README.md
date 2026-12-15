@@ -1,0 +1,32 @@
+# Kata : notre outil d'animation de combat
+
+Kata fabrique des animations de jeu de combat à partir de **poses clés écrites en code**, les **contrôle** sur des critères chiffrés, les **filme** et les **exporte** en clips standard (GLB, FBX). Il ne dépend d'aucun moteur : three.js ne sert que pour les maths et le rendu d'aperçu.
+
+```
+npx tsx kata/kata.ts kata/moves/poings.ts            # fabrique, contrôle, filme, exporte
+npx tsx kata/kata.ts kata/moves/poings.ts --sans-film # contrôle rapide (quelques secondes)
+npx tsx kata/kata.ts kata/moves/poings.ts --fbx       # ajoute l'export FBX (pip install bpy)
+npx tsx kata/pose-sheet.ts kata/moves/garde.ts garde  # planche d'une seule pose, 8 vues
+VIEWS=mains npx tsx kata/pose-sheet.ts kata/moves/essais.ts poing   # gros plans des mains
+```
+La commande sort en erreur si un seul contrôle échoue. Sorties dans `kata/out/<nom>/` : `rapport.json`, `planche.png` (poses clés), `deroule.png` (toutes les images), `controle.png` (volumes de collision, centre de masse, appuis), `silhouette.png`, `film.mp4`, `ralenti.mp4`, `<nom>.glb`.
+
+## Écrire un mouvement
+Un mouvement (`kata/moves/*.ts`) est une liste de poses clés. Une pose se décrit en termes de combat, pas en angles d'os :
+- **bassin** (position, rotation), **buste** (torsion, flexion), **tête** ;
+- **mains** : cible du poignet (IK), direction du coude, orientation de la paume, forme de la main avec tous les doigts (`HAND.fist`, `open`, `relaxed`, `knife`, `claw`) ;
+- **pieds** : position de la plante au sol (IK), orientation, talon levé ; le genou suit les orteils.
+
+Repère : +Z vers l'adversaire, +Y en haut, +X à gauche du personnage. Mesures en mètres pour un corps de 1,78 m, remises à l'échelle du squelette.
+
+Chaque partie du corps a sa propre courbe (`whip`, `early`, `late`, `settle`…) : c'est ce qui donne la chaîne hanche, buste, poing. `attach()` accroche une main au buste pour qu'elle suive le corps ; `extend()` règle l'extension d'un bras sans jamais verrouiller le coude. `data` reprend les images de coup du jeu (`src/combat-moves.ts`).
+
+## Ce que le contrôle vérifie
+Cibles atteignables, aucune interpénétration (volumes ajustés sur le maillage), poings fermés et pouce posé sur les doigts, poignets dans l'axe, pas d'hyperextension, torsions réalistes, regard sur l'adversaire, pieds plantés sans glisse ni enfoncement, centre de masse au-dessus des appuis, élan rattrapable sans faire un pas, accélération du corps plausible, pas d'à-coup, retour exact en garde, extension maximale sur la première image active, vitesse maximale juste avant l'impact, pose tenue pendant les images actives, fouetté, chaîne hanche → buste → poing pour les coups de puissance, silhouette lisible depuis la caméra de jeu. Enfin, chaque clip exporté est rejoué par un lecteur standard et comparé à l'original (écart toléré : 1 mm).
+
+## Changer de personnage
+`--rig chemin.glb` (ou `KATA_RIG`) : tout squelette humanoïde aux noms d'os Mixamo, en pose en T, face à +Z. Les poses sont résolues à nouveau sur ce squelette (proportions, orientation des os au repos), et les volumes de collision sont recalculés depuis son maillage.
+`kata/rigs/xbot.glb` est le mannequin d'essai (X Bot de Mixamo, tel que distribué avec les exemples de three.js).
+
+## Format des clips
+GLB, 60 images/s, sur place, regard vers +Z, noms d'os du rig. Le clip porte le nom de l'action ; `extras` contient `contact`, `startup`, `active`, `recovery`, `limb`, `loop`.

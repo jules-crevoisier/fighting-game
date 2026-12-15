@@ -1,0 +1,26 @@
+// Kata : aides pour écrire un mouvement.
+import { loadRig } from './rig.ts'
+import { rebase, solve, poseToFrame, type Pose, type Space } from './pose.ts'
+
+/** Squelette de travail (KATA_RIG pour en changer). */
+export const rig = loadRig(process.env.KATA_RIG || 'kata/rigs/xbot.glb')
+type Patch = { [G in keyof Pose]?: Partial<Pose[G]> }
+/** Copie une pose en changeant seulement ce qui est indiqué. */
+export function vary(p: Pose, patch: Patch): Pose {
+  const out: any = { ...p }
+  for (const g of Object.keys(patch) as (keyof Pose)[]) out[g] = { ...(p as any)[g], ...(patch as any)[g] }
+  return out
+}
+/** Attache les mains au buste (ou à la tête) : elles suivent alors le corps. */
+export const attach = (p: Pose, space: Space = 'chest', which: 'L' | 'R' | 'LR' = 'LR') => rebase(rig, p, space, which)
+/** Règle l'extension d'un bras (1 = tendu) en avançant ou reculant la cible de la main sur la ligne épaule → main. */
+export function extend(p: Pose, side: 'L' | 'R', ext: number): Pose {
+  const key = side === 'L' ? 'armL' : 'armR', S = side === 'L' ? 'Left' : 'Right'
+  const w = rebase(rig, p, 'world', side)
+  const sv = solve(rig, poseToFrame(w))
+  const I = (n: string) => rig.idx.get(S + n)!
+  const sh = sv.P[I('Arm')], len = (rig.joints[I('ForeArm')].p0.distanceTo(rig.joints[I('Arm')].p0) + rig.joints[I('Hand')].p0.distanceTo(rig.joints[I('ForeArm')].p0))
+  const h = w[key].hand, s = rig.scale
+  const d = [h[0] * s - sh.x, h[1] * s + rig.floor - sh.y, h[2] * s - sh.z], l = Math.hypot(d[0], d[1], d[2]), k = ext * len / l
+  return { ...w, [key]: { ...w[key], hand: [(sh.x + d[0] * k) / s, (sh.y + d[1] * k - rig.floor) / s, (sh.z + d[2] * k) / s] } }
+}

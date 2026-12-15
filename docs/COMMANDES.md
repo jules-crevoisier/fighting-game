@@ -38,14 +38,26 @@ Les directions horizontales sont toujours celles de l’écran. « Avant » sign
 
 Les touches du joueur 2 sont celles du pavé numérique. Les chiffres au-dessus des lettres ne les remplacent pas. Les manettes utilisent la disposition standard du navigateur. La première manette détectée commande le joueur 1, la deuxième le joueur 2. Si une manette manque à l’appel, appuie sur l’un de ses boutons pour que le navigateur la détecte.
 
+En solo, les flèches pilotent aussi le joueur 1 avec la disposition d’origine. En Wi-Fi, chaque écran utilise les commandes J1 pour son propre combattant. Sur PC, les touches s’allument au moment où le navigateur les détecte. Si tu maintiens deux directions opposées, la plus récente l’emporte. En la relâchant, tu repars dans l’autre sens immédiatement. Deux directions opposées pressées au même instant donnent une position neutre.
+
+### Changer les touches
+
+Dans **Réglages › Commandes › Clavier** ou **Pause › Commandes › Clavier**, sélectionne J1 ou J2. Clique sur l’action et presse la nouvelle touche. Si une autre action utilise déjà cette touche, leurs affectations s’échangent. Échap annule l’écoute. Valide les modifications pour les conserver sur cet appareil. Réassigner une action ou prendre son raccourci facultatif retire le doublon. Le volet **Touches** récapitule la configuration active.
+
 ## Gestes à essayer au dojo
 
+- **Espace + J**, puis **J** maintenu, approche depuis la distance de départ et lance la série de trois. Maintiens **Avant + Dash** pour courir. Presse **Garde** pour freiner.
 - **Poing, poing, poing** permet d’enchaîner trois frappes au contact.
 - **Bas + poing** déclenche un uppercut. Après l’impact, saute et attaque en l’air.
 - **Bas + pied** lance une balayette.
 - **Avant + pied** permet une saisie si les deux combattants sont au sol et assez proches.
 - **Deux impulsions dans la même direction** donnent un dash. Tu peux aussi maintenir la direction et appuyer sur la commande de dash.
-- **Garde** permet de bloquer. Appuie juste avant l’impact pour tenter une parade. Maintiens aussi le bas pour protéger les jambes.
+- **Garde** permet de bloquer. Appuie juste avant l’impact pour tenter une parade. **Bas + Arrière** protège aussi les jambes. La garde en l’air s’obtient avec Garde ou Arrière entre les attaques.
+- **Dash** en plein vol change ta trajectoire une fois avant de retoucher le sol. Echo dispose de deux ruées par saut.
+- **Dash** juste après une touche au sol permet de repartir vers l’adversaire pour 25 points de Super, une fois par série.
+- **Garde + Dash** pendant une série ou un blocage provoque une évasion, une fois par manche. L’étiquette Évasion change de couleur quand tu peux la déclencher et se barre après usage. Les saisies et les supers empêchent cette sortie.
+- **Avant + Pied** au début d’une projection normale permet de t’en dégager. Si tu es déjà à terre, maintiens Gauche ou Droite pour te relever plus vite dans cette direction.
+- **Bas + Spécial** et **Spécial en vol** déclenchent les variantes propres au masque. Ouvre l’onglet à son nom pour voir les enchaînements conseillés.
 - **Super** consomme la jauge pleine. Le spécial propre à chaque personnage redevient disponible après un délai.
 
 ## Intégration

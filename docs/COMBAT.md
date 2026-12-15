@@ -19,10 +19,15 @@ Les directions **avant** et **arrière** dépendent du côté de l’adversaire.
 | Coup de pied | Pied | Attaque de plus loin. |
 | Uppercut | Bas + Poing | Intercepte une approche aérienne et lance l’adversaire. |
 | Balayage | Bas + Pied | Atteint les chevilles sous une garde haute. |
-| Projection | Avant + Pied au contact | Saisit une cible au sol, même en garde. Deux saisies simultanées s’annulent. |
+| Projection | Avant + Pied au contact | Saisit une cible au sol, même en garde. Réponds par la même commande avant le premier contact pour défaire une projection normale. |
 | Attaque aérienne | Poing ou Pied en l’air | Passe au-dessus de la garde basse. |
 | Garde haute | Garde ou marche arrière | Bloque les attaques ordinaires et aériennes. |
-| Garde basse | Bas + Garde | Bloque les balayages. |
+| Garde basse | Bas + Garde ou Bas + Arrière | Bloque les balayages. |
+| Course | Avant + Dash maintenus | Presse Garde pour freiner. |
+| Ruée aérienne | Dash en vol | Une fois par saut, deux pour Echo. |
+| Relance | Dash après une touche au sol | Dépense 25 points de Super une fois par série. |
+| Évasion | Garde + Dash en défense | Interrompt une série ou un blocage une fois par manche. Les saisies et les supers la verrouillent. |
+| Relevé rapide | Gauche ou droite au sol | Choisis le côté de la glissade. |
 | Parade | Nouvelle pression sur Garde juste avant l’impact | Choisis la bonne hauteur. Une parade de corps à corps ouvre une courte riposte. |
 | Spécial | Spécial | Se recharge automatiquement. |
 | Super | Super à jauge pleine | Dépense 100 points. |
@@ -75,6 +80,17 @@ Sur l’écran du résultat, ouvre **Analyse**. Les barres comparent les dégât
 | Smog | 1 060 | Surpression | Point critique | La charge se termine par un crochet ascendant. Smog récupère plus d’énergie en frappant une garde. |
 | Echo | 930 | Onde double | Basse fréquence | Deux ondes à des hauteurs différentes et quatre sur le super. Ses coups aériens donnent huit points de jauge supplémentaires. |
 | Oni | 1 120 | Frappe sismique | Ciel brisé | Son spécial absorbe une frappe ordinaire pendant la préparation. Les projections et les supers traversent cette protection. Sa récupération est plus longue. |
+
+### Variantes de Spécial
+
+La même touche déclenche trois gestes selon la position. Leur délai de recharge est commun. Le temps affiché sur le bouton est arrondi au dixième supérieur.
+
+| Combattant | Bas + Spécial | Spécial en l’air | Recharge |
+| --- | --- | --- | --- |
+| Kiba | Griffe montante glisse au sol puis projette. Saute au deuxième impact. | Piqué rebondit au contact et permet une ruée aérienne. | 36 images |
+| Smog | Aspiration ramène le rival à portée de poing. | Réacteur traverse l’espace avec le coude. | 39 images |
+| Echo | Onde rase recule et tire au niveau des pieds. | Retour envoie une onde oblique et repousse Echo. | 42 images |
+| Oni | Étau avance et attrape la garde. Saute pour suivre la cible. | Séisme frappe en descente ou produit une onde basse à la réception si la descente manque. | 45 images |
 
 ## Trois exercices au dojo
 
@@ -132,7 +148,7 @@ Une série repart de un quand le défenseur reprend le contrôle, y compris si u
 
 ## Repères techniques
 
-Le cœur du duel avance à 60 pas par seconde. Une pression brève reste disponible pendant huit pas utiles, y compris si elle arrive durant la suspension d’un impact. Une parade couvre quatre pas. Le tableau donne les fenêtres de contact en comptant le début du geste comme pas zéro. Un projectile peut toucher plus tard selon la distance.
+Le cœur du duel avance à 60 pas par seconde. Une pression brève peut rester en attente pendant les neuf pas actifs suivants. Le gel d’impact préserve ce délai. Les huit dernières images de la présentation acceptent déjà les commandes du premier geste. Une parade couvre quatre pas. Le tableau donne les fenêtres de contact en comptant le début du geste comme pas zéro. Un projectile peut toucher plus tard selon la distance.
 
 | Coup | Contact ou émission |
 | --- | --- |
@@ -146,6 +162,12 @@ Le cœur du duel avance à 60 pas par seconde. Une pression brève reste disponi
 
 ### Vérifications reproductibles
 
+`npm run test:combat` contrôle 752 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue et la transition vers le super.
+
+`npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours saisit les touches physiques, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup.
+
+`tests/commands.test.ts` vérifie les variantes dans les deux sens, les changements de direction, le contre des saisies et les délais de dégagement. `node --import tsx tools/duel-review.mjs --samples=22` oppose le pilote actuel à plusieurs styles de jeu et mesure le temps pendant lequel les deux adversaires peuvent initier une action.
+
 Le fichier `tests/combat.test.ts` couvre les entrées, les protections, les réactions, les collisions, les quatre styles, le changement de côté, les manches et la répétabilité. Sa passe normale inclut 96 manches de stress. Sur PowerShell, la commande suivante active aussi un tournoi de 3 600 manches entre deux pilotes automatiques.
 
 ```powershell
@@ -154,7 +176,7 @@ node --import tsx --test tests/combat.test.ts
 Remove-Item Env:FANGSHIFT_BALANCE
 ```
 
-Le 15 décembre 2026, la simulation a produit 874 victoires pour Kiba, 896 pour Smog, 872 pour Echo et 958 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 48,44 % à 53,22 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
+Le 15 décembre 2026, le test avec les deux pilotes de référence et les règles 3 a produit 915 victoires pour Kiba, 894 pour Smog, 982 pour Echo et 809 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 44,94 % à 54,56 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
 
 Un second test oppose aux trois difficultés la même séquence de **Garde + Spécial** pendant 96 manches chacune. Il vérifie la progression de la difficulté, la variété des coups et les prolongements de séries au sol et en l’air. Douze duels de référence contrôlent les commandes du pilote historique. Douze autres confrontent chaque image d’une partie complète contre l’IA à sa relecture locale avec les deux pistes de commandes.
 

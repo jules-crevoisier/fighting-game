@@ -266,7 +266,7 @@ try{
   if(versions.has(LAN_VERSION)){
     await palette(users[1],2)
     await palette(users[1],3)
-    log('Protocole 2, livrées 2 et 3 reçues depuis chaque côté et impacts de contrôle')
+    log('Protocole '+LAN_VERSION+', livrées 2 et 3 reçues depuis chaque côté et impacts de contrôle')
   }else{
     assert.ok(versions.has(LAN_LEGACY_VERSION))
     log('Compatibilité de la version Web historique, limitée aux deux premières livrées')

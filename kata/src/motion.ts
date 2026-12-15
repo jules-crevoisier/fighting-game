@@ -62,6 +62,15 @@ const catmull = (p0: number[], p1: number[], p2: number[], p3: number[], u: numb
   return .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (3 * b - a - 3 * c + d) * u3)
 })
 
+/** Une main qui se ferme : les doigts s'enroulent d'abord, le pouce se pose en dernier (et l'inverse à l'ouverture),
+ * sinon le pouce traverse les doigts en chemin. */
+function blendFingers(a: number[], b: number[], u: number) {
+  if (Math.abs(b[1] - a[1]) < 8) return lerp(a, b, u)
+  const closing = b[1] > a[1], c = (x: number) => Math.max(0, Math.min(1, x))
+  // pouce : il se déplie et s'écarte avant de quitter les doigts ; à la fermeture il vient se poser puis se replie
+  const flex = closing ? c((u - .55) / .45) : c(u / .45), opp = closing ? c((u - .35) / .5) : c((u - .3) / .7)
+  return a.map((x, i) => x + (b[i] - x) * (i < 13 ? u : i === 13 ? opp : flex))
+}
 export const length = (m: Move) => m.keys[m.keys.length - 1].f
 
 /** Pose d'une image : interpole chaque groupe avec sa courbe et son décalage. */
@@ -85,9 +94,10 @@ export function evaluate(m: Move, t: number): FramePose {
     } else u = typeof e === 'function' ? e(u) : EASES[e](u)
     if (isArm) {
       const A = a[g], B = b[g]
+      const fg = blendFingers(A.fingers, B.fingers, u)
       if (val) out[g] = [{ w: 1, v: unflatArm(val, A) }]
-      else if (A.space === B.space) out[g] = [{ w: 1, v: unflatArm(lerp(flatArm(A), flatArm(B), u), A) }]
-      else out[g] = [{ w: 1 - u, v: A }, { w: u, v: B }] as Mix<Arm>
+      else if (A.space === B.space) out[g] = [{ w: 1, v: { ...unflatArm(lerp(flatArm(A), flatArm(B), u), A), fingers: fg } }]
+      else out[g] = [{ w: 1 - u, v: { ...A, fingers: fg } }, { w: u, v: { ...B, fingers: fg } }] as Mix<Arm>
     } else {
       val ??= lerp(flat(a, g), flat(b, g), u)
       if (g === 'pelvis') out.pelvis = { pos: val.slice(0, 3), yaw: val[3], pitch: val[4], roll: val[5] }

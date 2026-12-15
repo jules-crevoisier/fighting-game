@@ -2,7 +2,7 @@
 // un seuil et la pire image, pour que la correction soit ciblée.
 import * as T from 'three'
 import type { Rig, Capsule } from './rig.ts'
-import type { Solved } from './pose.ts'
+import { HAND, type Solved } from './pose.ts'
 import { FPS, type Baked, type Move } from './motion.ts'
 
 export type Result = { id: string, label: string, ok: boolean, value: number, limit: number, unit: string, frame?: number, detail?: string }
@@ -195,8 +195,10 @@ export function check(rig: Rig, bk: Baked): Report {
     let open = 0, openAt = 0, thumbIn = 0, thumbAt = 0, any = false
     F.forEach((f, t) => {
       const mix = bk.poses[t][side === 'Left' ? 'armL' : 'armR']
-      const curl = mix.reduce((a, m) => a + m.w * (m.v.fingers[1] + m.v.fingers[4]) / 2, 0)
-      if (curl < 85) return                       // pas un poing à cette image
+      // Un poing = une main demandée fermée (forme HAND.fist à quelques degrés près). Une main qui
+      // s'ouvre ou se referme n'est pas un poing : elle est jugée par les collisions et le poignet.
+      const off = HAND.fist.reduce((a, v, i) => Math.max(a, Math.abs(mix.reduce((x, m) => x + m.w * m.v.fingers[i], 0) - v)), 0)
+      if (off > 3) return
       any = true
       // bout du doigt revenu près de sa base : distance rapportée à la longueur du doigt
       for (const fg of ['Index', 'Middle', 'Ring', 'Pinky']) {

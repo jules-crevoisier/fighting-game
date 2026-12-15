@@ -92,6 +92,7 @@ W.clipError = async (glbB64: string, frames: Frame[], fps: number) => {
   const clip: T.AnimationClip = gltf.animations[0]
   const want = frames.map(f => { W.pose(f); model.updateMatrixWorld(true); return bones.map(b => b ? b.getWorldPosition(new T.Vector3()) : null) })
   const mixer = new T.AnimationMixer(model), action = mixer.clipAction(clip)
+  action.setLoop(T.LoopOnce, 1); action.clampWhenFinished = true   // la dernière image ne doit pas reboucler sur la première
   action.play()
   let worst = 0
   frames.forEach((_, t) => {

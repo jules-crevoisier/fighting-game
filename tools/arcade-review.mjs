@@ -373,6 +373,9 @@ async function fight(difficulty,attempt){
   // Vérifier aussi la ruée suivie d'une série contre un adversaire mobile.
   // Changer de stratégie après une défaite, sans modifier l'adversaire.
   const rush=difficulty===2?attempt%4!==1:attempt%2===1
+  // Après deux revers, resserrer la cadence à environ 40 images par
+  // série. Laisser une centaine de millisecondes pour relâcher le poing.
+  const period=attempt<2?700:660+attempt%3*6
   if(!rush){
     await keys.press('Space',{delay:83})
     await wait(55)
@@ -388,9 +391,9 @@ async function fight(difficulty,attempt){
         await keys.down('j')
         await wait(90)
         await keys.up('Space')
-        await wait(508)
+        await wait(period-192)
         await keys.up('j')
-        await wait(Math.max(66,700+attempt%3*12-(Date.now()-start)))
+        await wait(Math.max(66,period-(Date.now()-start)))
         continue
       }
       const superReady=await page.locator('.pad.super.ready').count()

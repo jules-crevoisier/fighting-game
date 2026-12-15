@@ -9,7 +9,7 @@ import {Signature} from './signature'
 import {Faceoff,saluteFrames,split} from './faceoff'
 import {Effects} from './effects'
 import {Performer} from './performer'
-import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_FRAMES,KO_FRAMES,LIMIT,move} from './combat'
+import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_FRAMES,KO_FRAMES,LIMIT,activeMove} from './combat'
 import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
 import {clamp,mix} from './mesh'
@@ -188,7 +188,7 @@ export class Location {
 // première image active, les réactions et un contact sous armure ont priorité.
 function freeShift(f:FighterState){
   if(f.armored||f.age===0&&['hit','ko','stun','launch','block','parry','win'].includes(f.action))return 0
-  const attack=move(f.id,f.action)
+  const attack=activeMove(f)
   if(attack)for(const h of attack.hits)if(h.from>=f.age)return clamp((h.from-f.age)/2)
   return 1
 }
@@ -207,7 +207,7 @@ function cornerStep(f:FighterState,foe:FighterState){
     for(let n=1;n<5;n++)if(f.y+f.vy*n/HZ-drop(n)<=1.08)return shift*Math.min((f.age+1)/4,1-n/5)
   }
   if(foe.action!=='launch'||foe.age===0||foe.y-f.y<=1.08)return 0
-  const next=move(f.id,f.action)?.hits.find(h=>h.to>=f.age)
+  const next=activeMove(f)?.hits.find(h=>h.to>=f.age)
   if(!next||next.shot)return 0
   const n=next.from-f.age
   if(n<=0||n>=5)return 0
@@ -247,7 +247,7 @@ export class Animator {
   }
   private turn(f:FighterState,goal:Pose,pivot:Pivot,t:number){
     const elapsed=(t-pivot.start)*HZ
-    const hit=move(f.id,f.action)?.hits[0].from
+    const hit=activeMove(f)?.hits[0].from
     const length=hit===undefined?pivot.frames:Math.min(pivot.frames,elapsed+hit-f.age)
     if(elapsed+.0001>=length){
       this.pivot=this.from=undefined
@@ -336,16 +336,16 @@ export class Animator {
     if(e.type!=='hit'&&e.type!=='parry')return
     // Dans le studio d'étude d'un geste isolé, seul le nom du geste
     // adverse est disponible. En duel on peut aussi animer sa réception.
-    if(e.type==='hit'&&e.action==='throw'&&typeof other!=='string')other.caught(foe)
+    if(e.type==='hit'&&(e.action==='throw'||e.action==='skill'&&e.variant==='low'&&f.id===3)&&typeof other!=='string')other.caught(foe)
     const previous=typeof other==='string'?other:other.last
     const state=f.action
     if(state!=='win'&&state!=='ko'&&state!=='stun'&&state!=='hit'&&state!=='launch')return
-    const data=move(f.id,e.action)
+    const data=activeMove({id:f.id,action:e.action,variant:e.variant})
     if(!data||data.hits[0].shot)return
     const age=this.last===e.action?this.lastAge+1:0
     const h=data.hits.find(part=>part.to>=age)??data.hits[data.hits.length-1]
-    const air=e.action==='airPunch'||e.action==='airKick'
-    const attack={...f,action:e.action,duration:data.duration,age:clamp(age,h.from,h.to),onGround:!air}
+    const air=e.action==='airPunch'||e.action==='airKick'||e.variant==='air'&&!f.onGround
+    const attack={...f,action:e.action,variant:e.variant,duration:data.duration,age:clamp(age,h.from,h.to),onGround:!air}
     const target={...foe,action:previous}
     const pose=motion(attack,this.time+1/HZ+this.side*.56,target)
     // Une double touche peut aussi mettre l'attaquant K.-O. avant le

@@ -6,6 +6,7 @@ Kata fabrique des animations de jeu de combat à partir de **poses clés écrite
 npx tsx kata/kata.ts kata/moves/poings.ts            # fabrique, contrôle, filme, exporte
 npx tsx kata/kata.ts kata/moves/poings.ts --sans-film # contrôle rapide (quelques secondes)
 npx tsx kata/kata.ts kata/moves/poings.ts --fbx       # ajoute l'export FBX (pip install bpy)
+npx tsx kata/kata.ts kata/moves/poings.ts --rig perso.glb --sortie perso   # autre personnage
 npx tsx kata/pose-sheet.ts kata/moves/garde.ts garde  # planche d'une seule pose, 8 vues
 VIEWS=mains npx tsx kata/pose-sheet.ts kata/moves/essais.ts poing   # gros plans des mains
 ```
@@ -23,6 +24,10 @@ Chaque partie du corps a sa propre courbe (`whip`, `early`, `late`, `settle`…)
 
 ## Ce que le contrôle vérifie
 Cibles atteignables, aucune interpénétration (volumes ajustés sur le maillage), poings fermés et pouce posé sur les doigts, poignets dans l'axe, pas d'hyperextension, torsions réalistes, regard sur l'adversaire, pieds plantés sans glisse ni enfoncement, centre de masse au-dessus des appuis, élan rattrapable sans faire un pas, accélération du corps plausible, pas d'à-coup, retour exact en garde, extension maximale sur la première image active, vitesse maximale juste avant l'impact, pose tenue pendant les images actives, fouetté, chaîne hanche → buste → poing pour les coups de puissance, silhouette lisible depuis la caméra de jeu. Enfin, chaque clip exporté est rejoué par un lecteur standard et comparé à l'original (écart toléré : 1 mm).
+
+## Corrections automatiques
+- **Morphologie** : chaque pose clé est adaptée au squelette. Une main ou un avant-bras qui entrerait dans le buste, la tête ou une jambe est écarté juste assez ; entre deux poses clés, une déviation en cloche fait contourner le corps sans changer le rythme.
+- **Physique** : si le centre de masse accélère plus qu'un corps ne le peut sur ses appuis, le bassin compense (il recule quand un bras part, puis se laisse emporter). Les pieds et le poing d'impact ne bougent pas.
 
 ## Changer de personnage
 `--rig chemin.glb` (ou `KATA_RIG`) : tout squelette humanoïde aux noms d'os Mixamo, en pose en T, face à +Z. Les poses sont résolues à nouveau sur ce squelette (proportions, orientation des os au repos), et les volumes de collision sont recalculés depuis son maillage.

@@ -16,11 +16,11 @@ export function capsulesAt(rig: Rig, sv: Solved): Cap[] {
     return { a: c.a.clone().sub(j.p0).applyQuaternion(sv.D[c.joint]).add(sv.P[c.joint]), b: c.b.clone().sub(j.p0).applyQuaternion(sv.D[c.joint]).add(sv.P[c.joint]), r: c.r, part: c.part, joint: c.joint }
   })
 }
-function segDist(p1: T.Vector3, q1: T.Vector3, p2: T.Vector3, q2: T.Vector3) {
+export function segClosest(p1: T.Vector3, q1: T.Vector3, p2: T.Vector3, q2: T.Vector3): [T.Vector3, T.Vector3] {
   const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2)
   const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r)
   let s = 0, t = 0
-  if (a <= 1e-10 && e <= 1e-10) return r.length()
+  if (a <= 1e-10 && e <= 1e-10) return [p1.clone(), p2.clone()]
   if (a <= 1e-10) t = Math.min(1, Math.max(0, f / e))
   else {
     const c = d1.dot(r)
@@ -32,8 +32,9 @@ function segDist(p1: T.Vector3, q1: T.Vector3, p2: T.Vector3, q2: T.Vector3) {
       if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -c / a)) } else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (b - c) / a)) }
     }
   }
-  return p1.clone().addScaledVector(d1, s).distanceTo(p2.clone().addScaledVector(d2, t))
+  return [p1.clone().addScaledVector(d1, s), p2.clone().addScaledVector(d2, t)]
 }
+function segDist(p1: T.Vector3, q1: T.Vector3, p2: T.Vector3, q2: T.Vector3) { const [a, b] = segClosest(p1, q1, p2, q2); return a.distanceTo(b) }
 // Parties voisines : contact normal, pas un défaut.
 const NEAR: [RegExp, RegExp][] = [
   [/^Hips/, /^(Spine|UpLeg)/], [/^Spine/, /^(Spine|Neck|Shoulder|Arm)/], [/^Neck/, /^(Head|Spine2|Shoulder)/], [/^Shoulder/, /./],
@@ -56,24 +57,28 @@ function slack(a: string, b: string) {
   if (/^(hand|ForeArm)/.test(a) && /^(hand|ForeArm)/.test(b)) return .006
   return .012
 }
-export type Hit = { a: number, b: number, depth: number, parts: string }
-export function collisions(rig: Rig, sv: Solved, base?: Map<string, number>): Hit[] {
+export type Hit = { a: number, b: number, depth: number, parts: string, pa: string, pb: string, push: T.Vector3 }
+export function collisions(rig: Rig, sv: Solved, base?: Map<string, number>, margin = 0): Hit[] {
   const C = capsulesAt(rig, sv), hits: Hit[] = []
   for (let i = 0; i < C.length; i++) for (let k = i + 1; k < C.length; k++) {
     const A = C[i], B = C[k]
     if (near(A.part, B.part)) continue
-    const depth = A.r + B.r - segDist(A.a, A.b, B.a, B.b) - (base?.get(i + ':' + k) ?? 0)
-    if (depth > slack(A.part, B.part)) hits.push({ a: i, b: k, depth, parts: `${rig.joints[A.joint].name} × ${rig.joints[B.joint].name}` })
+    const [ca, cb] = segClosest(A.a, A.b, B.a, B.b)
+    const depth = A.r + B.r - ca.distanceTo(cb) - (base?.get(i + ':' + k) ?? 0)
+    if (depth > slack(A.part, B.part) - margin) hits.push({ a: i, b: k, depth: depth - slack(A.part, B.part), parts: `${rig.joints[A.joint].name} × ${rig.joints[B.joint].name}`, pa: A.part, pb: B.part, push: ca.sub(cb).normalize() })
   }
   return hits
 }
-function restBase(rig: Rig) {
+const bases = new WeakMap<Rig, Map<string, number>>()
+export function restBase(rig: Rig) {
+  if (bases.has(rig)) return bases.get(rig)!
   const sv: Solved = { D: rig.joints.map(() => new T.Quaternion()), P: rig.joints.map(j => j.p0.clone()), issues: [], reach: { armL: 0, armR: 0, legL: 0, legR: 0 } }
   const C = capsulesAt(rig, sv), base = new Map<string, number>()
   for (let i = 0; i < C.length; i++) for (let k = i + 1; k < C.length; k++) {
     const d = C[i].r + C[k].r - segDist(C[i].a, C[i].b, C[k].a, C[k].b)
     if (d > 0) base.set(i + ':' + k, d)
   }
+  bases.set(rig, base)
   return base
 }
 
@@ -153,8 +158,9 @@ export function check(rig: Rig, bk: Baked): Report {
   const base = restBase(rig)
   const hitsBy = F.map(f => collisions(rig, f, base))
   const col = worst(hitsBy, h => h.reduce((m, x) => Math.max(m, x.depth), 0))
+  hitsBy.forEach((h, t) => { hitsBy[t] = h.filter(x => x.depth > 0) })
   const wh = hitsBy[col.at].sort((a, b) => b.depth - a.depth)[0]
-  add('collision', 'Aucune partie du corps n\'en traverse une autre', cm(Math.max(0, col.v)), 0, 'cm', col.v <= 0, col.at, wh ? `${wh.parts} (${hitsBy.filter(h => h.length).length} images)` : '')
+  add('collision', 'Aucune partie du corps n\'en traverse une autre', cm(Math.max(0, col.v) / s), 0, 'cm', col.v <= 0, col.at, wh ? `${wh.parts} (${hitsBy.filter(h => h.length).length} images)` : '')
 
   // 3. Poings : fermés, bouts des doigts dans la paume, pouce posé dessus sans traverser
   for (const side of ['Left', 'Right'] as const) {
@@ -166,9 +172,11 @@ export function check(rig: Rig, bk: Baked): Report {
       const curl = mix.reduce((a, m) => a + m.w * (m.v.fingers[1] + m.v.fingers[4]) / 2, 0)
       if (curl < 85) return                       // pas un poing à cette image
       any = true
-      const palmC = f.P[H].clone().lerp(f.P[M1], .55)
+      // bout du doigt revenu près de sa base : distance rapportée à la longueur du doigt
       for (const fg of ['Index', 'Middle', 'Ring', 'Pinky']) {
-        const d = f.P[I(`${side}Hand${fg}4`)].distanceTo(palmC)
+        const J = [1, 2, 3, 4].map(k => I(`${side}Hand${fg}${k}`))
+        const len = rig.joints[J[1]].p0.distanceTo(rig.joints[J[0]].p0) + rig.joints[J[2]].p0.distanceTo(rig.joints[J[1]].p0) + rig.joints[J[3]].p0.distanceTo(rig.joints[J[2]].p0)
+        const d = f.P[J[3]].distanceTo(f.P[J[0]]) / len
         if (d > open) { open = d; openAt = t }
       }
       const C = capsulesAt(rig, f)
@@ -177,7 +185,7 @@ export function check(rig: Rig, bk: Baked): Report {
       for (const a of th) for (const b of fi) { const d = a.r + b.r - segDist(a.a, a.b, b.a, b.b); if (d > thumbIn) { thumbIn = d; thumbAt = t } }
     })
     if (any) {
-      add(`poing-${side[0]}`, `Poing ${lab} fermé (bouts des doigts dans la paume)`, cm(open / s), 5.2, 'cm', open / s <= .052, openAt)
+      add(`poing-${side[0]}`, `Poing ${lab} fermé (bouts des doigts repliés vers la paume)`, open * 100, 45, '% de la longueur du doigt', open <= .45, openAt)
       add(`pouce-${side[0]}`, `Pouce ${lab} posé sur les doigts, sans les traverser`, cm(thumbIn / s), .9, 'cm', thumbIn / s <= .009, thumbAt)
     }
   }

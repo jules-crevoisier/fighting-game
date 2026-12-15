@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process'
 const args = process.argv.slice(2)
 const flag = (n: string) => args.includes(n)
 const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
-const file = args.find(a => !a.startsWith('--') && a !== opt('--rig'))!
+const file = args.find(a => !a.startsWith('--') && a !== opt('--rig') && a !== opt('--sortie'))!
 if (opt('--rig')) process.env.KATA_RIG = opt('--rig')
 const { rig } = await import('./src/kit.ts')
 const mod = await import(resolve(file))
@@ -22,7 +22,8 @@ const st = flag('--sans-rendu') ? null : await new Studio(rig, 640, 720).open()
 for (const move of moves) {
   const bk = bake(rig, move), rep = check(rig, bk)
   printReport(rep); allOk &&= rep.ok
-  const dir = resolve(`kata/out/${move.name}`), tmp = `${dir}/tmp`
+  if (bk.adapted) console.log(`  poses adaptées à la morphologie : bras écartés du corps de ${(bk.adapted / rig.scale * 100).toFixed(1)} cm au plus`)
+  const dir = resolve(`kata/out/${opt('--sortie') ? opt('--sortie') + '/' : ''}${move.name}`), tmp = `${dir}/tmp`
   rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })
   writeFileSync(`${dir}/rapport.json`, JSON.stringify(rep, null, 1))
   exportGlb(rig, bk, `${dir}/${move.name}.glb`)

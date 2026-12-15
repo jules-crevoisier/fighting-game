@@ -24,14 +24,14 @@ if (process.env.VIEWS === 'mains') {
   for (const side of ['Left', 'Right']) {
     const hi = rig.idx.get(side + 'Hand')!, q = sv.D[hi], c = sv.P[rig.idx.get(side + 'HandMiddle1')!].clone().lerp(sv.P[rig.idx.get(side + 'HandIndex2')!], .5), sg = side === 'Left' ? 1 : -1
     for (const [tag, d] of [['dos', [0, 1, 0]], ['paume', [0, -1, 0]], ['pouce', [0, .15, 1]], ['phalanges', [sg, .1, .25]]] as const) {
-      const v = new (await import('three')).Vector3(d[0], d[1], d[2]).normalize().applyQuaternion(q).multiplyScalar(.5)
+      const v = new (await import('three')).Vector3(d[0], d[1], d[2]).normalize().applyQuaternion(q).multiplyScalar(.5 * rig.scale)
       views.push([`${side === 'Left' ? 'G' : 'D'} ${tag}`, { pos: [c.x + v.x, c.y + v.y, c.z + v.z], target: [c.x, c.y, c.z], fov: 20 }])
     }
   }
 }
 for (const [tag, cam] of views) {
   const f = resolve(`kata/out/tmp/p${files.length}.png`)
-  writeFileSync(f, await st.shot(sv, cam, { tag })); files.push(f)
+  writeFileSync(f, await st.shot(sv, cam, { tag, raw: /main|^[GD] /.test(tag) })); files.push(f)
 }
 sheet(files, 4, out)
 await st.close()

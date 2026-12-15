@@ -2,6 +2,8 @@
 // Chaque groupe (bassin, buste, tête, bras, jambes) a sa propre courbe et peut
 // partir en avance ou en retard : c'est ce qui donne la chaîne hanche → buste → bras.
 import type { Rig } from './rig.ts'
+import * as T from 'three'
+import { collisions, restBase, centerOfMass } from './check.ts'
 import { solve, type Pose, type FramePose, type Arm, type Leg, type Solved, type Mix } from './pose.ts'
 
 export const FPS = 60
@@ -90,10 +92,126 @@ export function evaluate(m: Move, t: number): FramePose {
   return out as FramePose
 }
 
-export type Baked = { move: Move, frames: Solved[], poses: FramePose[] }
-/** Calcule toutes les images (une par 1/60 s). Une boucle ne répète pas sa dernière image. */
-export function bake(rig: Rig, m: Move): Baked {
+export type Baked = { move: Move, frames: Solved[], poses: FramePose[], adapted: number }
+
+/** Adapte une pose clé à la morphologie du squelette : une main ou un avant-bras qui entrerait
+ * dans le buste, la tête ou une jambe est écarté juste assez. Renvoie la pose et l'écart appliqué. */
+export function fit(rig: Rig, pose: Pose): { pose: Pose, moved: number } {
+  const base = restBase(rig), margin = .005 * rig.scale
+  const armOf = (part: string) => /^(ForeArm|hand)[LR]$/.test(part) ? part.slice(-1) as 'L' | 'R' : null
+  let p = pose, moved = 0
+  for (let it = 0; it < 24; it++) {
+    const sv = solve(rig, { ...p, armL: [{ w: 1, v: p.armL }], armR: [{ w: 1, v: p.armR }] })
+    const push: Partial<Record<'L' | 'R', { d: number, v: T.Vector3 }>> = {}
+    for (const h of collisions(rig, sv, base, margin)) {
+      const sa = armOf(h.pa), sb = armOf(h.pb)
+      for (const [sd, sg] of [[sa, 1], [sb, -1]] as const) {
+        if (!sd) continue
+        const k = sa && sb ? .5 : 1
+        if (!push[sd] || h.depth > push[sd]!.d) push[sd] = { d: h.depth, v: h.push.clone().multiplyScalar(sg * k * (h.depth + margin) * .8) }
+      }
+    }
+    if (!push.L && !push.R) break
+    const next: Pose = { ...p }
+    for (const sd of ['L', 'R'] as const) {
+      const u = push[sd]; if (!u) continue
+      const key = sd === 'L' ? 'armL' : 'armR', a = p[key]
+      const q = a.space === 'world' ? new T.Quaternion() : sv.D[rig.idx.get(a.space === 'chest' ? 'Spine2' : a.space === 'pelvis' ? 'Hips' : 'Head')!]
+      const v = u.v.clone().applyQuaternion(q.clone().invert()).multiplyScalar(1 / rig.scale)
+      next[key] = { ...a, hand: [a.hand[0] + v.x, a.hand[1] + v.y, a.hand[2] + v.z] }
+      moved = Math.max(moved, u.d)
+    }
+    p = next
+  }
+  return { pose: p, moved }
+}
+
+/** Accélération horizontale maximale du centre de masse (m/s² pour un corps de référence), mesurée sur ±2 images. */
+function peakAccel(c: [number, number][], loop: boolean, scale: number) {
+  const n = c.length, at = (t: number) => loop ? c[(t % n + n) % n] : c[Math.max(0, Math.min(n - 1, t))]
+  let pk = 0
+  for (let t = 0; t < n; t++) { const a = at(t - 2), b = at(t + 2); pk = Math.max(pk, Math.hypot(a[0] + b[0] - 2 * c[t][0], a[1] + b[1] - 2 * c[t][1]) * FPS * FPS / 4 / scale) }
+  return pk
+}
+/** Trajectoire la plus proche de `c` dont l'accélération est adoucie (moindres carrés), extrémités conservées. */
+function smoothPath(c: number[], lambda: number, loop: boolean) {
+  const n = c.length, A = Array.from({ length: n }, () => new Float64Array(n)), b = new Float64Array(n)
+  const idx = (t: number) => loop ? (t % n + n) % n : Math.max(0, Math.min(n - 1, t))
+  for (let t = 0; t < n; t++) {
+    const row: [number, number][] = [[idx(t - 1), 1], [t, -2], [idx(t + 1), 1]]
+    for (const [i, wi] of row) for (const [j, wj] of row) A[i][j] += wi * wj
+    A[t][t] += lambda; b[t] += lambda * c[t]
+  }
+  if (!loop) for (const t of [0, n - 1]) { A[t].fill(0); A[t][t] = 1; b[t] = c[t] }
+  for (let i = 0; i < n; i++) {           // élimination de Gauss avec pivot
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r
+    ;[A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]
+    for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; if (!f) continue; for (let k = i; k < n; k++) A[r][k] -= f * A[i][k]; b[r] -= f * b[i] }
+  }
+  const x = new Array<number>(n)
+  for (let i = n - 1; i >= 0; i--) { let v = b[i]; for (let k = i + 1; k < n; k++) v -= A[i][k] * x[k]; x[i] = v / A[i][i] }
+  return x
+}
+/** Physique : si le centre de masse accélère plus qu'un corps ne le peut sur ses appuis, le bassin
+ * compense (il recule quand un bras part, il se laisse emporter ensuite). Pieds et poing d'impact inchangés. */
+function steady(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], limit = 24) {
+  const com = () => frames.map(f => { const c = centerOfMass(rig, f); return [c.x, c.z] as [number, number] })
+  for (let pass = 0; pass < 4; pass++) {
+    const c = com()
+    if (peakAccel(c, !!m.loop, rig.scale) <= limit) break
+    let lo = 1e-3, hi = 50, best = c
+    for (let k = 0; k < 18; k++) {
+      const lam = Math.sqrt(lo * hi)
+      const xs = smoothPath(c.map(p => p[0]), lam, !!m.loop), zs = smoothPath(c.map(p => p[1]), lam, !!m.loop)
+      const cand = xs.map((x, t) => [x, zs[t]] as [number, number])
+      if (peakAccel(cand, !!m.loop, rig.scale) <= limit * .92) { best = cand; lo = lam } else hi = lam
+    }
+    poses.forEach((p, t) => { p.pelvis = { ...p.pelvis, pos: [p.pelvis.pos[0] + (best[t][0] - c[t][0]) / rig.scale, p.pelvis.pos[1], p.pelvis.pos[2] + (best[t][1] - c[t][1]) / rig.scale] } })
+    frames = poses.map(p => solve(rig, p))
+  }
+  return frames
+}
+
+/** Calcule toutes les images (une par 1/60 s). Une boucle ne répète pas sa dernière image.
+ * Chaque pose clé est d'abord adaptée à la morphologie du squelette (voir `fit`). */
+export function bake(rig: Rig, m: Move, adapt = true): Baked {
+  let adapted = 0
+  if (adapt) {
+    const seen = new Map<Pose, Pose>()
+    m = { ...m, keys: m.keys.map(k => { if (!seen.has(k.pose)) { const r = fit(rig, k.pose); seen.set(k.pose, r.pose); adapted = Math.max(adapted, r.moved) } return { ...k, pose: seen.get(k.pose)! } }) }
+  }
   const n = length(m) + (m.loop ? 0 : 1)
   const poses = Array.from({ length: n }, (_, t) => evaluate(m, t))
-  return { move: m, poses, frames: poses.map(p => solve(rig, p)) }
+  let frames = poses.map(p => solve(rig, p))
+  if (adapt) frames = steady(rig, m, poses, frames)
+  if (adapt) {
+    // Entre deux poses clés, un bras peut encore frôler le corps (trajet en ligne droite).
+    // On ajoute alors une déviation en cloche, nulle sur les poses clés : le rythme ne change pas.
+    const base = restBase(rig), margin = .005 * rig.scale
+    const armOf = (part: string) => /^(ForeArm|hand)[LR]$/.test(part) ? part.slice(-1) as 'L' | 'R' : null
+    const src = frames.map(f => f.arms!)
+    const humps: { sd: 'L' | 'R', a: number, b: number, c: number, v: T.Vector3 }[] = []
+    const sm = (u: number) => u * u * (3 - 2 * u)
+    const offset = (sd: 'L' | 'R', t: number) => humps.reduce((o, h) => h.sd !== sd || t <= h.a || t >= h.b ? o : o.addScaledVector(h.v, t <= h.c ? sm((t - h.a) / (h.c - h.a)) : sm((h.b - t) / (h.b - h.c))), new T.Vector3())
+    for (let it = 0; it < 6; it++) {
+      let any = false
+      for (let k = 0; k < m.keys.length - 1; k++) {
+        const a = m.keys[k].f, b = m.keys[k + 1].f
+        const worst: Partial<Record<'L' | 'R', { d: number, t: number, v: T.Vector3 }>> = {}
+        for (let t = a + 1; t < Math.min(b, n); t++) for (const h of collisions(rig, frames[t], base, margin)) {
+          const sa = armOf(h.pa), sb = armOf(h.pb)
+          for (const [sd, sg] of [[sa, 1], [sb, -1]] as const) if (sd && (!worst[sd] || h.depth > worst[sd]!.d)) worst[sd] = { d: h.depth, t, v: h.push.clone().multiplyScalar(sg * (sa && sb ? .5 : 1) * (h.depth + margin)) }
+        }
+        for (const sd of ['L', 'R'] as const) if (worst[sd]) { humps.push({ sd, a, b, c: worst[sd]!.t, v: worst[sd]!.v }); adapted = Math.max(adapted, worst[sd]!.d); any = true }
+      }
+      if (!any) break
+      frames = poses.map((p, t) => {
+        const oL = offset('L', t), oR = offset('R', t)
+        if (!oL.lengthSq() && !oR.lengthSq()) return frames[t]
+        const shift = (arm: Arm, o: T.Vector3): Arm => ({ ...arm, hand: [arm.hand[0] + o.x / rig.scale, arm.hand[1] + o.y / rig.scale, arm.hand[2] + o.z / rig.scale] })
+        return solve(rig, { ...p, armL: oL.lengthSq() ? [{ w: 1, v: shift(src[t].L, oL) }] : p.armL, armR: oR.lengthSq() ? [{ w: 1, v: shift(src[t].R, oR) }] : p.armR })
+      })
+    }
+  }
+  return { move: m, poses, frames, adapted }
 }

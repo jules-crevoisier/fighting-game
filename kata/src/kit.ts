@@ -14,7 +14,7 @@ export function vary(p: Pose, patch: Patch): Pose {
 /** Attache les mains au buste (ou à la tête) : elles suivent alors le corps. */
 export const attach = (p: Pose, space: Space = 'chest', which: 'L' | 'R' | 'LR' = 'LR') => rebase(rig, p, space, which)
 /** Règle l'extension d'un bras (1 = tendu) en avançant ou reculant la cible de la main sur la ligne épaule → main. */
-export function extend(p: Pose, side: 'L' | 'R', ext: number): Pose {
+export function extend(p: Pose, side: 'L' | 'R', ext: number, onlyIfBeyond = false): Pose {
   const key = side === 'L' ? 'armL' : 'armR', S = side === 'L' ? 'Left' : 'Right'
   const w = rebase(rig, p, 'world', side)
   const sv = solve(rig, poseToFrame(w))
@@ -22,5 +22,8 @@ export function extend(p: Pose, side: 'L' | 'R', ext: number): Pose {
   const sh = sv.P[I('Arm')], len = (rig.joints[I('ForeArm')].p0.distanceTo(rig.joints[I('Arm')].p0) + rig.joints[I('Hand')].p0.distanceTo(rig.joints[I('ForeArm')].p0))
   const h = w[key].hand, s = rig.scale
   const d = [h[0] * s - sh.x, h[1] * s + rig.floor - sh.y, h[2] * s - sh.z], l = Math.hypot(d[0], d[1], d[2]), k = ext * len / l
+  if (onlyIfBeyond && k >= 1) return p
   return { ...w, [key]: { ...w[key], hand: [(sh.x + d[0] * k) / s, (sh.y + d[1] * k - rig.floor) / s, (sh.z + d[2] * k) / s] } }
 }
+/** Ramène la cible d'une main à portée si le corps s'en est éloigné (le coude ne se verrouille jamais). */
+export const within = (p: Pose, side: 'L' | 'R', ext = .99) => extend(p, side, ext, true)

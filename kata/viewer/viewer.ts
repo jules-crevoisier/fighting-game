@@ -35,7 +35,8 @@ W.init = async (glbB64: string, names: string[], w: number, h: number) => {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false
       const joints = /Joints/i.test(o.name)
-      o.material = new T.MeshStandardMaterial({ color: joints ? 0x23262e : 0xd9d2c4, roughness: joints ? .55 : .62, metalness: joints ? .3 : .02 })
+      // mannequin sans texture : matière neutre ; un vrai personnage garde la sienne
+      if (!o.material.map) o.material = new T.MeshStandardMaterial({ color: joints ? 0x23262e : 0xd9d2c4, roughness: joints ? .55 : .62, metalness: joints ? .3 : .02 })
     }
   })
   bones = names.map(n => by.get(n)!); hips = by.get('Hips')!

@@ -48,6 +48,7 @@ export type Solved = {
   P: T.Vector3[]         // position monde de chaque articulation
   issues: string[]
   reach: { armL: number, armR: number, legL: number, legR: number }   // extension (1 = tendu)
+  arms?: { L: Arm, R: Arm }   // bras réellement résolus, en repère monde (pour les corrections automatiques)
 }
 
 const DEG = Math.PI / 180
@@ -115,6 +116,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
 
   const spaceOf = (sp: Space): [T.Vector3, T.Quaternion] => sp === 'world' ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] : sp === 'chest' ? [pos('Spine2'), chestQ] : sp === 'pelvis' ? [P[hips], D[hips]] : [pos('Head'), headQ]
   const reach = { armL: 0, armR: 0, legL: 0, legR: 0 }
+  const arms: any = {}
 
   for (const [side, sg] of [['Left', 1], ['Right', -1]] as const) {
     // ---- Bras
@@ -132,6 +134,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
       cu += w * (v.clav?.[0] ?? 0); cf += w * (v.clav?.[1] ?? 0)
       v.fingers.forEach((x, k) => fingers[k] += w * x)
     }
+    arms[side[0]] = { space: 'world', hand: [hand.x / s, (hand.y - rig.floor) / s, hand.z / s], elbow: elbow.toArray(), palm: palm.toArray(), fwd: fwdW > .5 ? fwd.toArray() : undefined, clav: [cu, cf], fingers: [...fingers] }
     set(side + 'Shoulder', chestQ.clone().multiply(rot(AZ, sg * cu)).multiply(rot(AY, -sg * cf)))
     const A = side + 'Arm', F = side + 'ForeArm', H = side + 'Hand'
     const l1 = p0(F).distanceTo(p0(A)), l2 = p0(H).distanceTo(p0(F))
@@ -189,7 +192,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
   }
   // Os restants : suivent leur parent
   joints.forEach((j, i) => { if (!done[i] && j.parent >= 0) { D[i].copy(D[j.parent]); place(i) } })
-  return { D, P, issues, reach }
+  return { D, P, issues, reach, arms }
 }
 
 /** Rotations locales et translation du bassin, dans les unités du fichier d'origine. */

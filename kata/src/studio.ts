@@ -36,7 +36,9 @@ export class Studio {
   }
   async close() { await this.browser.close() }
   frameOf(sv: Solved) { const l = locals(this.rig, sv); return { q: l.q.flatMap(q => [q.x, q.y, q.z, q.w]), hips: l.hips.toArray() } }
-  async shot(sv: Solved, cam: Cam, opt: { tag?: string, bar?: string, debug?: any, xray?: boolean, silhouette?: boolean } = {}) {
+  async shot(sv: Solved, cam: Cam, opt: { tag?: string, bar?: string, debug?: any, xray?: boolean, silhouette?: boolean, raw?: boolean } = {}) {
+    const k = opt.raw ? 1 : this.rig.scale   // cadrage à l'échelle du personnage
+    cam = { ...cam, pos: cam.pos.map(x => x * k), target: cam.target.map(x => x * k) }
     const url = await this.page.evaluate(([f, c, o]) => {
       const W = window as any
       W.pose(f); W.camera(c.pos, c.target, c.fov ?? 30); W.debug(o.debug ?? null, !!o.xray); W.silhouette(!!o.silhouette)

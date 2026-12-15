@@ -43,16 +43,24 @@ export const assis: Pose = bras({
   pelvis: { pos: [-.03, .28, -.22], yaw: -36, pitch: -22, roll: 0 },
   chest: { twist: 0, bend: 30, lean: 0 },
   head: { yaw: -10, pitch: 2, roll: 0 },
-  armL: { space: 'world', hand: [.2, .58, .2], elbow: [.8, -.4, -.4], palm: [0, -1, 0], clav: [4, 8], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.3, .56, .06], elbow: [-.8, -.4, -.4], palm: [0, -1, 0], clav: [4, 8], fingers: HAND.relaxed },
+  armL: { space: 'world', hand: [.2, .4, .5], elbow: [.8, -.3, -.5], palm: [-.5, -.8, 0], clav: [2, 12], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.3, .38, .44], elbow: [-.8, -.3, -.5], palm: [.5, -.8, 0], clav: [2, 12], fingers: HAND.relaxed },
   legL: { ball: [.13, 0, .38], yaw: -6, heel: 0, knee: [.2, 1, .3] },
   legR: { ball: [-.24, 0, .32], yaw: -30, heel: 0, knee: [-.4, 1, .3] },
 })
+const redresse = bras(vary(assis, {
+  pelvis: { pos: [-.03, .275, -.235], yaw: -34, pitch: -33, roll: 0 },
+  chest: { twist: 2, bend: 18, lean: 0 },
+  head: { yaw: -13, pitch: -12, roll: 0 },
+  armL: { ...assis.armL, hand: [.42, .62, .12] },
+  armR: { ...assis.armR, hand: [-.52, .6, .04] },
+}))
 export const down: Move = {
   name: 'down', react: true,
   keys: [
     { f: 0, pose: choc, label: 'choc' },
-    { f: 11, pose: assis, label: 'assis', ease: 'sine', shift: { head: 1, armL: 1, armR: 2 } },
+    { f: 6, pose: redresse, label: 'se redresse', ease: 'sine' },
+    { f: 11, pose: assis, label: 'assis', ease: 'sine' },
   ],
 }
 

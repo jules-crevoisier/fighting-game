@@ -263,7 +263,8 @@ export function check(rig: Rig, bk: Baked): Report {
   add('sol', 'Pieds jamais enfoncés dans le sol', cm(sink / s) * 10, 6, 'mm', sink / s * 1000 <= 6, sinkAt)
   // Reste du corps : rien ne passe sous le sol (mains, genoux, dos, tête)
   const under = worst(F, (f, t) => inAir(t) ? 0 : capsulesAt(rig, f).reduce((m, c) => /^(Foot|ToeBase)/.test(c.part) ? m : Math.max(m, rig.floor - (Math.min(c.a.y, c.b.y) - c.r)), 0))
-  add('corps-sol', 'Aucune partie du corps sous le sol', cm(under.v / s), 3, 'cm', under.v / s <= .03, under.at)
+  const low = capsulesAt(rig, F[under.at]).filter(c => !/^(Foot|ToeBase)/.test(c.part)).sort((a, b) => Math.min(a.a.y, a.b.y) - a.r - (Math.min(b.a.y, b.b.y) - b.r))[0]
+  add('corps-sol', 'Aucune partie du corps sous le sol', cm(under.v / s), 3, 'cm', under.v / s <= .03, under.at, under.v / s > .03 && low ? rig.joints[low.joint].name : '')
 
   // 7. Équilibre : centre de masse au-dessus des appuis, y compris en dynamique (ZMP)
   const com = F.map(f => centerOfMass(rig, f))

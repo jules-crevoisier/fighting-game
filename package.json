@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && node tools/build.mjs",
     "apk": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/android.ps1",
     "test": "node --import tsx --test tests/*.test.ts",
-    "lan": "node --import tsx tools/lan.mjs"
+    "lan": "node --import tsx tools/lan.mjs",
+    "eclat": "node eclat/tools/serve.mjs",
+    "eclat:bake": "tsx eclat/tools/bake.ts",
+    "eclat:check": "tsc -p eclat/tsconfig.json"
   },
   "dependencies": {
     "@fontsource/anton": "^5.2.0",

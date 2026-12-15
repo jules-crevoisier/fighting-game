@@ -45,14 +45,15 @@ async function verifier() {
   exiger(!(wifi && audio),'Le contrôle audio utilise le paquet autonome.')
   exiger(!(options.has('--verifier') && options.has('--lancer')),'Choisir un seul mode.')
   exiger(!(options.has('--logiciel') && options.has('--materiel')),'Choisir une seule configuration graphique.')
-  if(paire) {
+  {
     const moderne=async executable=>{
       const version=await readFile(join(dirname(executable),'source.properties'),'utf8').catch(()=>'')
       const [majeur,mineur]=(version.match(/Pkg\.Revision\s*=\s*(\d+\.\d+)/)?.[1]??'0.0').split('.').map(Number)
       return majeur>36||majeur===36&&mineur>=5
     }
-    if(!await moderne(emulateur))emulateur=join(dossier,'output','android','sdk-37.3.10','emulator','emulator.exe')
-    exiger(await moderne(emulateur),'Le mode à deux nécessite Android Emulator 36.5 ou plus récent.')
+    const local=join(dossier,'output','android','sdk-37.3.10','emulator','emulator.exe')
+    if(!await moderne(emulateur)&&await moderne(local))emulateur=local
+    if(paire)exiger(await moderne(emulateur),'Le mode à deux nécessite Android Emulator 36.5 ou plus récent.')
   }
   for (const fichier of [adb,emulateur, ...['kernel-ranchu','system.img','vendor.img','ramdisk.img','source.properties'].map(f=>join(sdk,image,f))]) {
     await access(fichier)
@@ -118,7 +119,7 @@ async function essai({donnees,empreinte},duo) {
   const temporaire=join(travail,'temp')
   const local=join(profil,'AppData','Local')
   const roaming=join(profil,'AppData','Roaming')
-  for (const rep of [avd,temporaire,local,roaming]) await mkdir(rep,{recursive:true})
+  for (const rep of [avd,temporaire,join(local,'Temp'),roaming]) await mkdir(rep,{recursive:true})
   const env={
     ...process.env,HOME:profil,USERPROFILE:profil,APPDATA:roaming,LOCALAPPDATA:local,TEMP:temporaire,TMP:temporaire,
     ANDROID_HOME:sdk,ANDROID_SDK_ROOT:sdk,ANDROID_AVD_HOME:avds,ANDROID_USER_HOME:android,
@@ -148,7 +149,7 @@ async function essai({donnees,empreinte},duo) {
   await writeFile(join(avds,nom+'.ini'),['avd.ini.encoding=UTF-8','path='+avd,'target=android-35',''].join('\n'))
   await writeFile(join(avd,'config.ini'),config.join('\n')+'\n')
   const commun={env,cwd:travail,windowsHide:true}
-  const rapport={nom,serie,prive,gpu,apk:relative(dossier,apk),sha256APK:empreinte,octetsAPK:donnees.length,captures:[],etapes:[]}
+  const rapport={nom,serie,prive,gpu,emulateur:emulateur===join(sdk,'emulator','emulator.exe')?'sdk':'37.3.10',apk:relative(dossier,apk),sha256APK:empreinte,octetsAPK:donnees.length,captures:[],etapes:[]}
   if(duo) rapport.paire={id:duo.id,cote:duo.cote}
   const selection=['-H','127.0.0.1','-P',String(prive),'-s',serie]
   let serveur,vm,journalJeu,identifie=false,termine=false,interrompu=false
@@ -221,7 +222,16 @@ async function essai({donnees,empreinte},duo) {
     const largeur=contenu.readUInt32BE(16),hauteur=contenu.readUInt32BE(20)
     const fichier=String(rapport.captures.length+1).padStart(2,'0')+'-'+titre+'.png'
     await writeFile(join(session,fichier),contenu,{flag:'wx'})
-    rapport.captures.push({fichier,largeur,hauteur})
+    const preuve={fichier,largeur,hauteur}
+    rapport.captures.push(preuve)
+    if(!duo&&!options.has('--interactif')&&['accueil','reprise','relance'].includes(titre)){
+      // Le seul PID du jeu ne suffit pas. Une boîte système peut cacher
+      // l'activité pendant une relance même si sa WebView tourne encore.
+      const display=await androidShell('dumpsys','window','displays')
+      const focus=display.split(/\r?\n/).find(s=>s.includes('mCurrentFocus='))??''
+      preuve.auPremierPlan=focus.includes(paquet+'/')
+      exiger(preuve.auPremierPlan,'Jeu masqué à la capture '+titre+' · '+focus.trim())
+    }
     signaler(fichier+' · '+largeur+' × '+hauteur)
     return {largeur,hauteur}
   }
@@ -511,6 +521,7 @@ async function essai({donnees,empreinte},duo) {
       await capture('relance')
     }
     const pidFinal=await androidShell('pidof',paquet)
+    if(!duo&&!options.has('--interactif'))exiger(/^\d+$/.test(pidFinal),'Jeu arrêté après la relance.')
     if (/^\d+$/.test(pidFinal)) {
       const journal=await androidShell('logcat','-d','--pid='+pidFinal,'-t','80','-s','chromium:E','AndroidRuntime:E')
       await writeFile(join(session,'application.log'),journal)

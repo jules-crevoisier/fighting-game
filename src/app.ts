@@ -440,8 +440,8 @@ export class App {
   private keyDown=(e:KeyboardEvent)=>{
     if(e.defaultPrevented||!this.booted)return
     if(this.session?.theatre&&!this.panel&&this.session.theatre.key(e))return
-    if(e.repeat)return
-    this.audio.unlock()
+    if(!e.repeat)this.audio.unlock()
+    if(this.menus.press(e,this.page,this.panel,v.rotated)||e.repeat)return
     if(e.key==='Escape'){e.preventDefault();this.back();return}
     if(this.photo&&!(e.target instanceof HTMLInputElement)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(!(e.target instanceof HTMLButtonElement&&e.code==='Space'))this.photo.key(e)
@@ -451,7 +451,17 @@ export class App {
       if(e.key==='Enter')this.command(e.target.id==='code'?'join':'saveName')
       return
     }
-    if(this.panel||this.page==='match'||e.metaKey||e.ctrlKey||e.altKey)return
+    if(this.panel||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return
+    if(this.page==='match'){
+      if(this.g.mode==='dojo'&&this.g.lesson>=0&&!this.session?.director.free){
+        if(e.code==='KeyR'){e.preventDefault();this.command('reset')}
+        if(e.key==='Enter'){
+          const next=ui.querySelector<HTMLButtonElement>('#lesson .lesson-done + .action')
+          if(next){e.preventDefault();next.click()}
+        }
+      }
+      return
+    }
     if(e.code==='KeyV'&&this.page==='home'){this.greet();return}
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       const step=e.key==='ArrowLeft'?-1:1

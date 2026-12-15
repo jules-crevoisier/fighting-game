@@ -242,17 +242,23 @@ export class ReplayDeck {
   /** Nombre de pas à rejouer avec les squelettes avant l'image demandée.
    * Les longues traversées et les célébrations aériennes ont une mémoire
    * plus longue que les raccords ordinaires. Aucun effet sur le curseur. */
-  poseHistory(frame:number):number{
+  poseHistory(frame:number,visible=0):number{
     const n=Math.max(0,Math.min(this.length,Math.round(frame)||0))
     if(n>this.prepared)this.prepare(n-this.prepared)
+    // Une trace de pas enregistrée avant la fin d'une traversée reste
+    // attachée à la position exacte du pied. La recherche doit inclure
+    // toutes les prises d'appui dont un effet peut encore être visible.
+    const start=Math.max(0,n-Math.max(0,Math.floor(visible)||0))
     let low=0,high=this.spans.length
     while(low<high){
       const i=(low+high)>>>1
-      if(n<this.spans[i].first)high=i
-      else if(n>this.spans[i].last)low=i+1
-      else return n-this.spans[i].origin
+      if(this.spans[i].last<start)low=i+1
+      else high=i
     }
-    return POSES
+    let origin=start-POSES
+    for(let i=low;i<this.spans.length&&this.spans[i].first<=n;i++)
+      origin=Math.min(origin,this.spans[i].origin)
+    return n-origin
   }
 
   /** Avancer d'un pas de simulation. Une fois au bout, aucun nouvel événement. */

@@ -21,6 +21,10 @@ La disposition personnalisée s’applique quand un seul jeu de commandes s’af
 
 ## Clavier et manette
 
+Depuis l’accueil, presse **S** pour sélectionner le Dojo puis **Entrée** pour l’ouvrir. Le cadre jaune se déplace avec **ZQSD**, **WASD** ou les flèches. **Entrée** valide et **Échap** revient en arrière. Sans cadre, les flèches gauche et droite font défiler les combattants ou les arènes.
+
+Dans une leçon, la combinaison à essayer apparaît près du titre. **R** relance la leçon et **Entrée** passe à la suivante après réussite. Si tu as associé une de ces touches à une action de combat, cette action reste prioritaire.
+
 Les directions horizontales sont toujours celles de l’écran. « Avant » signifie vers l’adversaire et change donc de côté si les deux combattants se croisent.
 
 | Action | Joueur 1 | Joueur 2 | Xbox | PlayStation |

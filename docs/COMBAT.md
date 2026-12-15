@@ -164,7 +164,7 @@ Le cœur du duel avance à 60 pas par seconde. Une pression brève peut rester e
 
 `npm run test:combat` contrôle 912 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la réception avec ou sans nouvel appui, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue et la transition vers le super.
 
-`npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours essaie les codes et lettres des claviers AZERTY et QWERTY, vérifie les diagonales et les raccourcis, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup.
+`npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours essaie les codes et lettres des claviers AZERTY et QWERTY, vérifie les diagonales et les raccourcis, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup. Avec `npm run test:lecons`, Chrome ouvre le Dojo au clavier, réussit les dix exercices et revient à l’entraînement libre. Le test vérifie les raccourcis de pause, les combinaisons proposées et la place disponible de chaque côté de la consigne.
 
 `tests/commands.test.ts` vérifie les variantes dans les deux sens, les changements de direction, le contre des saisies et les délais de dégagement. `node --import tsx tools/duel-review.mjs --samples=22` oppose le pilote actuel à plusieurs styles de jeu et mesure le temps pendant lequel les deux adversaires peuvent initier une action.
 
@@ -283,7 +283,7 @@ Sur les 3 924 coups de pied sautés qui touchent dans la série, les profils du 
 
 ### Fidélité des relectures
 
-La commande `node --import tsx --test tests/scrubber.test.ts` compare les états et les événements du combat à chaque recherche dans un replay. La vérification inclut les premiers films de la version 1, les deux variantes de la version 2, les prolongations, les longs déplacements et les victoires en plein saut.
+La commande `node --import tsx --test tests/scrubber.test.ts` compare les états et les événements du combat à chaque recherche dans un replay. La vérification inclut les premiers films de la version 1, les pistes doubles de la version 2, les empreintes des pas après un rembobinage, les prolongations, les longs déplacements et les victoires en plein saut.
 
 La commande `node --import tsx tests/theatre-review.mjs --full` charge les modèles dans Chrome ou Chromium et joue quatorze films. Elle compare la lecture normale à une recherche arrière sur chaque image, puis aux vitesses ×0,25, ×0,5 et ×2. Sur les deux dernières images du duel, elle vérifie que la caméra conserve le plan du vainqueur à 2 cm près. Sans `--full`, la vérification porte sur les événements, les reprises et une image sur dix-sept.
 

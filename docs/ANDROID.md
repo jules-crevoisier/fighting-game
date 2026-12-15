@@ -81,13 +81,13 @@ La détection de la [zone utile d’une WebView](https://developer.android.com/d
 
 ## Essai dans un émulateur isolé
 
-L’outil `Android/essai.mjs` utilise le SDK Windows installé, Platform Tools 35 ou ultérieurs et l’image Android 35 Google Play x86_64. Le mode statique vérifie ces prérequis et calcule l’empreinte du paquet lorsqu’il est disponible. Ce mode ne démarre aucun processus ADB ni émulateur.
+L’outil `Android/essai.mjs` utilise le SDK Windows installé, Platform Tools 35 ou ultérieurs et l’image Android 35 Google Play x86_64. Si la version du SDK est antérieure à 36.5 et que le binaire 37.3.10 est présent dans `output/android/sdk-37.3.10/emulator`, le contrôle le privilégie aussi pour les essais à un seul appareil. Le mode statique vérifie ces prérequis et calcule l’empreinte du paquet lorsqu’il est disponible. Ce mode ne démarre aucun processus ADB ni émulateur.
 
 ```powershell
 node Android/essai.mjs --verifier
 ```
 
-Une fois `release/Fangshift.apk` construit, la commande suivante lance un test automatique. Elle crée un profil temporaire distinct, démarre Android sans fenêtre ni son, identifie le profil, active le mode avion et coupe le Wi-Fi de cette seule instance. Elle installe une copie du paquet lu au début du test, vérifie le passage en paysage, capture l’accueil, met l’application en arrière-plan, la reprend puis la relance. Les captures, les journaux et le fichier `rapport.json` restent dans le sous-dossier d’essai indiqué sous `output/android/emulateur`. Le rapport donne l’empreinte SHA-256 de la copie testée. Si Windows maintient le profil ouvert après la fermeture de l’émulateur, le script conserve le répertoire temporaire et indique le code d’erreur dans le rapport.
+Une fois `release/Fangshift.apk` construit, la commande suivante lance un test automatique. Elle crée un profil temporaire distinct, démarre Android sans fenêtre ni son, identifie le profil, active le mode avion et coupe le Wi-Fi de cette seule instance. Elle installe une copie du paquet lu au début du test, vérifie le passage en paysage, capture l’accueil, met l’application en arrière-plan, la reprend puis la relance. Les captures, les journaux et le fichier `rapport.json` restent dans le sous-dossier d’essai indiqué sous `output/android/emulateur`. Le rapport donne l’empreinte SHA-256 de la copie testée. À chacune des trois captures, le script vérifie que le jeu est au premier plan. Une fenêtre d’erreur du système invalide donc l’essai même si le processus de jeu est toujours présent. Si Windows maintient le profil ouvert après la fermeture de l’émulateur, le script conserve le répertoire temporaire et indique le code d’erreur dans le rapport.
 
 ```powershell
 node Android/essai.mjs --lancer

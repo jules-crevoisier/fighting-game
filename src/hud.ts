@@ -1,6 +1,6 @@
 import type {Combat,CombatEvent} from './combat'
 import {split} from './faceoff'
-import {keyName} from './keys'
+import {directionLabel,keyName,shortcuts,formatKey,compactKey,resolveKey} from './keys'
 import {canEscape} from './defense'
 import {cast,pad} from './data'
 import {transport} from './theatre'
@@ -60,11 +60,32 @@ function plate(c:Combat,g:Setup,replay:boolean,online:boolean,side:number,skins:
   const connection=online?`<div class="ping">${icon('lan')}<span id="ping">–</span></div>`:''
   return core+demo+teach+connection+`<div id="camera-mode"></div>`
 }
+// Le nom d'une action reste commun à tous les périphériques. Au clavier
+// on montre également le geste complet, avec les affectations du joueur.
+function lessonChord(n:number,face:number){
+  const k=(i:number)=>i<4?directionLabel(i):keyName(i,true)
+  const either=(i:number)=>{
+    const alt=shortcuts(i)[0]
+    return k(i)+(alt?' / '+compactKey(formatKey(alt)):'')
+  }
+  switch(n){
+    case 0:return either(8)
+    case 1:return k(4)+' tenu'
+    case 2:return k(3)+' + '+k(5)
+    case 3:return k(2)+' → '+k(5)
+    case 4:return k(face===1?1:0)+' + '+k(5)
+    case 5:return k(3)+' + '+k(4)
+    case 6:return k(6)
+    case 7:case 8:return either(7)
+    case 9:return k(9)
+    default:return ''
+  }
+}
 function showLesson(g:Setup,passed:boolean){
   const n=g.lesson,a=lessons[n]
   if(!a)return `${ib('reset','retry','Replacer')}${btn('training',dummies[g.dummy],'action')}${ib('lessons','dojo','Exercices')}`
-  return passed?`<div class="lesson-done">${icon('check')} Réussi</div>${btn('lesson:'+(n===lessons.length-1?-1:n+1),(n===lessons.length-1?'Libre':'Suivant')+icon('next'),'action')}`:
-    `${ib('reset','retry','Replacer')}${btn('lessons',`<b>${pad(n+1)} &nbsp; ${a.name}</b>${a.text}`,'instruction')}`
+  return passed?`<div class="lesson-done">${icon('check')} Réussi</div>${btn('lesson:'+(n===lessons.length-1?-1:n+1),(n===lessons.length-1?'Libre':'Suivant')+(resolveKey('Enter',true)?'':'<kbd class="lesson-key">↵</kbd>')+icon('next'),'action')}`:
+    `${ib('reset','retry','Replacer')}${btn('lessons',`<b>${pad(n+1)} &nbsp; ${a.name}<kbd class="lesson-key"></kbd></b>${a.text}`,'instruction')}`
 }
 const write=(el:HTMLElement,str:string)=>{if(el.textContent!==str)el.textContent=str}
 const scale=(el:HTMLElement,n:number)=>{
@@ -93,6 +114,7 @@ export class Hud {
   private banner:HTMLElement
   private tech:HTMLElement
   private overtime?:boolean
+  private chord:HTMLElement|null=null
   constructor(private g:Setup,private side:number,c:Combat,readonly replay:boolean,online:boolean,private skins:readonly number[]=[0,0]){
     ui.className='match '+(replay?'replaying':'')+(pref.assist?'':' silent')
     ui.innerHTML=plate(c,g,replay,online,side,skins)
@@ -125,7 +147,11 @@ export class Hud {
     this.tech.replaceChildren();this.banner.replaceChildren()
     for(const deck of this.decks)deck.cool=-1
   }
-  teach(won:boolean){$('lesson').innerHTML=showLesson(this.g,won)}
+  teach(won:boolean){
+    const lesson=$('lesson')
+    lesson.innerHTML=showLesson(this.g,won)
+    this.chord=lesson.querySelector('.instruction .lesson-key')
+  }
   trainingSide(side:0|1){
     if(this.g.mode!=='dojo')return
     for(let i=0;i<2;i++){
@@ -187,6 +213,7 @@ export class Hud {
     }
   }
   update(c:Combat,dt:number){
+    if(this.chord?.isConnected)write(this.chord,lessonChord(this.g.lesson,c.fighters[0].facing))
     const poster=!pref.reduced&&split(c)
     ui.classList.toggle('salute',poster)
     ui.classList.toggle('arrival',poster||!pref.reduced&&c.phase==='intro'&&c.phaseFrame<32)

@@ -44,6 +44,8 @@ export class Effects {
     this.ink=new Ink(fx,surface)
     this.floor=new Footfalls(surface)
   }
+  /** Inclure la pose à l'origine de chaque appui encore visible. */
+  get floorHistory(){return this.reduced?0:Math.ceil(this.floor.lifetime*HZ)}
   private clear(combat:Combat){
     this.previous=combat
     this.round=combat.round

@@ -4,7 +4,7 @@
 import { bake, FPS, type Move } from './src/motion.ts'
 import { check, printReport, capsulesAt, collisions, centerOfMass, support } from './src/check.ts'
 import { Studio, CAMS, sheet, video } from './src/studio.ts'
-import { exportGlb } from './src/export.ts'
+import { exportGlb, exportJson } from './src/export.ts'
 import { writeFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -27,6 +27,7 @@ for (const move of moves) {
   rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })
   writeFileSync(`${dir}/rapport.json`, JSON.stringify(rep, null, 1))
   exportGlb(rig, bk, `${dir}/${move.name}.glb`)
+  exportJson(rig, bk, `${dir}/${move.name}.json`)
   if (flag('--fbx')) {
     exportGlb(rig, bk, `${dir}/${move.name}-avec-modele.glb`, true)
     try { console.log('  ' + execFileSync('python3', ['kata/tools/glb2fbx.py', `${dir}/${move.name}-avec-modele.glb`, `${dir}/${move.name}.fbx`], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('\n').pop()) } catch (e: any) { console.log('  export FBX impossible (pip install bpy) :', String(e.message).split('\n')[0]); allOk = false }

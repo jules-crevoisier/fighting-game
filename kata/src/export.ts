@@ -58,3 +58,23 @@ export function exportGlb(rig: Rig, bk: Baked, out: string, full = false) {
   const bh = Buffer.alloc(8); bh.writeUInt32LE(bb.length, 0); bh.writeUInt32LE(0x004e4942, 4)
   writeFileSync(out, Buffer.concat([head, jh, jb, bh, bb]))
 }
+
+/** Export pour un moteur qui anime par positions (le jeu d'origine) : pour chaque image, la position de chaque
+ * articulation dans le repère du personnage (mètres, +Z vers l'adversaire), l'orientation des mains et des pieds
+ * (quaternion monde par rapport au repos) et la fermeture de chaque main (`grip`, 0 = ouverte, 1 = poing). */
+export function exportJson(rig: Rig, bk: Baked, out: string) {
+  const move = bk.move, d = move.data, r = (x: number) => +x.toFixed(4)
+  const ends = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'Head', 'Hips', 'Spine2'].filter(n => rig.idx.has(n))
+  const grip = (t: number, k: 'armL' | 'armR') => r(Math.max(0, Math.min(1, bk.poses[t][k].reduce((a, m) => a + m.w * (m.v.fingers[1] + m.v.fingers[4] + m.v.fingers[7] + m.v.fingers[10]) / 4, 0) / 103)))
+  const travel = (t: number) => typeof move.travel === 'function' ? move.travel(t) : (move.travel ?? 0) * t / FPS
+  writeFileSync(out, JSON.stringify({
+    name: move.name, fps: FPS, frames: bk.frames.length, loop: !!move.loop, scale: r(rig.scale), floor: r(rig.floor),
+    ...(d ? { contact: d.startup, startup: d.startup, active: d.active, recovery: d.recovery, limb: d.limb } : {}),
+    air: move.air ?? false, travel: move.travel ? bk.frames.map((_, t) => r(travel(t))) : null,
+    keys: move.keys.map(k => ({ f: k.f, label: k.label })),
+    joints: rig.joints.map(j => j.name),
+    pos: bk.frames.map(f => f.P.flatMap(p => [r(p.x), r(p.y - rig.floor), r(p.z)])),
+    rot: Object.fromEntries(ends.map(n => [n, bk.frames.map(f => { const q = f.D[rig.idx.get(n)!]; return [r(q.x), r(q.y), r(q.z), r(q.w)] })])),
+    grip: bk.frames.map((_, t) => [grip(t, 'armL'), grip(t, 'armR')]),
+  }))
+}

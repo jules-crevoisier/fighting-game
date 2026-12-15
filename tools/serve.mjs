@@ -13,6 +13,7 @@ createServer(async(req,res)=>{
       res.setHeader('content-type','text/javascript;charset=utf-8')
       return res.end(r.outputFiles[0].contents)
     }
+    if(name.startsWith('bakeoff/')&&!name.includes('..')){res.setHeader('content-type','model/gltf-binary');return res.end(await readFile('output/'+name))}
     if(!assets.includes(name)){res.writeHead(404);return res.end()}
     res.setHeader('Content-Type',{'svg':'image/svg+xml','html':'text/html;charset=utf-8','webmanifest':'application/manifest+json','png':'image/png','js':'text/javascript'}[name.split('.').pop()])
     res.end(await readFile(name))

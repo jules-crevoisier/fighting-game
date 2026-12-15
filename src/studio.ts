@@ -6,6 +6,7 @@ import {Combat,type Action} from './combat'
 import {model} from './wardrobe'
 import {wear} from './lookbook'
 import {cover} from './cover'
+import {bakeoff} from './bakeoff'
 
 // Atelier local de comparaison. Retiré de la distribution par esbuild.
 export function studio(){
@@ -74,8 +75,9 @@ export function studio(){
     f.line.visible=!p.has('noInk')&&!p.has('study')
     return {f,state,key,side}
   })
+  const bench=p.has('glb')?bakeoff(scene,p):null
   let loaded=false
-  Promise.all(fighters.map(({f})=>model(f.index).ready)).then(()=>loaded=true)
+  Promise.all([...fighters.map(({f})=>model(f.index).ready),bench?.ready]).then(()=>loaded=true)
   function tick(){
     if(renderer.domElement.width!==innerWidth||renderer.domElement.height!==innerHeight){
       renderer.setSize(innerWidth,innerHeight)
@@ -102,6 +104,7 @@ export function studio(){
       else if(!p.has('rest')&&!shots)f.pose(p.has('fight')?ready(t,f.index):display(t,f.index),t)
       if(p.has('grip'))f.mat.uniforms.grip.value=key?Number(key):n('grip')
     }
+    bench?.update(n('at',performance.now()/1000))
     const y=n('y',p.has('close')?1.98:1.28)
     camera.position.set(0,y,n('distance',p.has('close')?2.82:6.25))
     camera.lookAt(0,y,0)

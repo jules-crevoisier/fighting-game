@@ -26,6 +26,30 @@ function floorLight(out:T.Vector3,stage:number,x:number,h:number,t:number){
   }
   out.multiplyScalar(1/(1+.69*h))
 }
+// Personnages sculptés : les os sont déjà en coordonnées monde.
+const sculptedVertex=`
+attribute vec2 bone;
+attribute float weight;
+uniform mat4 bones[40];
+uniform vec2 ray;
+uniform vec2 origin;
+varying float distanceToBase;
+void main(){
+  mat4 B=bones[int(bone.x+.5)]*weight+bones[int(bone.y+.5)]*(1.-weight);
+  vec3 world=(B*vec4(position,1.)).xyz;
+  vec2 ground=world.xz+max(0.,world.y)*ray;
+  distanceToBase=dot(ground-origin,ray)/max(.001,dot(ray,ray));
+  gl_Position=projectionMatrix*viewMatrix*vec4(ground.x,${floor},ground.y,1.);
+}`
+// Semelles du squelette sculpté (pied orienté vers +X, repère du bassin).
+function sculptedProxy(actor:Performer):Proxy{
+  const sole:Sole[]=[]
+  for(const leg of [8,14]){
+    const a=actor.bind[leg]
+    for(const dx of [-.05,.04,.13])sole.push({point:new T.Vector3(a.x+dx,.012,a.z),width:.055})
+  }
+  return {g:sourceMesh(actor),sole}
+}
 const projectedVertex=`
 #define main poseCharacter
 ${dress}
@@ -225,10 +249,11 @@ export class Contact {
   }
   private attach(actor:Performer):Shadow{
     const source=sourceMesh(actor)
-    let proxy=this.models.get(source)
+    const sculpted='sculpted' in actor
+    let proxy=sculpted?sculptedProxy(actor):this.models.get(source)
     if(!proxy){proxy=reduce(source);this.models.set(source,proxy)}
     const mat=new T.ShaderMaterial({
-      vertexShader:projectedVertex,fragmentShader:projectedFragment,
+      vertexShader:sculpted?sculptedVertex:projectedVertex,fragmentShader:projectedFragment,
       uniforms:{
         ...actor.mat.uniforms,
         plane:{value:this.plane},screen:{value:this.screen},toWorld:{value:this.inverse},

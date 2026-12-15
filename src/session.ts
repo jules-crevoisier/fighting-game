@@ -9,6 +9,7 @@ import {Controls} from './controls'
 import {Hud} from './hud'
 import type {AudioEngine} from './audio'
 import {clamp} from './mesh'
+import {Cadence} from './tween'
 import {preferences as pref} from './preferences'
 import {type Setup,dummies} from './routes'
 import {lessons,lessonStart} from './lessons'
@@ -43,6 +44,7 @@ export class Session {
   private coaches?:Coach[]
   readonly theatre?:Theatre
   private store=0
+  private cadence=new Cadence()
   private priorTime=0
   private lastStep=-1
   private ended=false
@@ -265,7 +267,14 @@ export class Session {
       }else if(drill?.held){
         this.store=1
         hudTime=1/HZ
-      }else this.store=Math.min(this.store+dt*HZ*this.speed*(this.challenge?.run.status==='demo'?.72:1),12)
+      }else{
+        const rate=this.speed*(this.challenge?.run.status==='demo'?.72:1)
+        this.cadence.sample(dt)
+        // Écran à 60 Hz : un rafraîchissement = un pas, sans les 0 ou 2 pas
+        // que produit la gigue de l'horloge du navigateur.
+        if(rate===1&&this.cadence.locked(dt))this.store=Math.floor(this.store)+1
+        else this.store=Math.min(this.store+dt*HZ*rate,12)
+      }
       // Au ralenti, à l'arrêt ou sur un écran rapide, une pression peut
       // commencer et finir entre deux pas. La garder jusqu'au prochain.
       if(c.mode==='training'&&this.store<1){
@@ -301,6 +310,7 @@ export class Session {
       }
     }
     this.soundtrack()
+    d.blend=this.cadence.fast&&!this.drill?.run.held&&!this.drill?.run.locked?clamp(this.store,0,1):1
     d.render(0,0,d.actors[0].prev?'draw':'live')
     this.challenge?.update()
     this.drill?.update()

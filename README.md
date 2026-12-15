@@ -14,7 +14,7 @@ Sur Android, choisis [Fangshift hors ligne](release/Fangshift.apk) ou [Fangshift
 
 Pour aller directement au Dojo depuis l’accueil, presse **S** puis **Entrée trois fois**. Tu démarres face à un mannequin immobile avec les choix par défaut. Les touches de déplacement permettent aussi de naviguer dans les menus.
 
-Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Pour varier, relâche **J** pendant la ruée et appuie sur **K**. Le suivi à gauche indique la commande reçue, le geste en cours et ce que tu peux enchaîner. **R** replace les deux combattants en entraînement libre. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
+Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Pour varier, relâche **J** pendant la ruée et appuie sur **K**. Le suivi à gauche indique la commande reçue, le geste en cours et ce que tu peux enchaîner. **R** replace les deux combattants en entraînement libre. **F3** affiche le compteur d’images par seconde et le niveau de qualité adaptative. Le même compteur s’ouvre au lancement si l’adresse se termine par `?fps`. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
 
 | Action | Joueur 1 | Joueur 2 local |
 | --- | --- | --- |

@@ -13,6 +13,8 @@ import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_
 import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
 import {clamp,mix} from './mesh'
+import {Tween} from './tween'
+import {governor} from './governor'
 import {preferences as pref} from './preferences'
 import {viewport as v,fx} from './viewport'
 
@@ -483,6 +485,9 @@ export class Director extends Location {
   private round=0
   free=false
   inspect=false
+  /** Part du pas suivant déjà écoulée, pour les écrans rapides. */
+  blend=1
+  private tween=new Tween()
   cleanPlate=false
   angle=0
   zoom=1
@@ -500,6 +505,7 @@ export class Director extends Location {
     this.vfx=undefined
   }
   reset(){
+    this.tween?.reset()
     this.actors.forEach(a=>a.reset())
     this.lens.reset()
     this.currentX=this.punch=this.hit=this.actionTime=0
@@ -628,10 +634,12 @@ export class Director extends Location {
       if(pass==='step'){
         this.effects.reduced=pref.reduced
         this.effects.warmup(dt,c,this.team,!!portrait)
+        this.tween.step(this.team,cam)
         return
       }
+      if(pass==='draw'&&!this.free&&!this.inspect&&!printing)this.tween.apply(this.blend,this.team,cam)
       cam.updateMatrixWorld()
-      for(const actor of this.team)actor.quality(pref.quality===0)
+      for(const actor of this.team){actor.quality(pref.quality===0||governor.eco);actor.outline(governor.liteOutline)}
       this.contact.update(this.team,this.elapsed,cam,!!portrait)
       this.effects.reduced=pref.reduced
       if(pass==='draw'){
@@ -653,6 +661,7 @@ export class Director extends Location {
         shot.draw(this.renderer,this.team,c,this.cleanPlate,this.shadow,printing)
       }
     }finally{
+      this.tween.restore(this.team,cam)
       this.signature.restore()
     }
   }

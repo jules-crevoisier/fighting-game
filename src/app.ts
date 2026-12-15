@@ -29,6 +29,7 @@ import {LanClient} from './lan'
 import {lessons} from './lessons'
 import {trials} from './trials'
 import type {Action,Dummy} from './combat'
+import {governor} from './governor'
 
 const makeSetup=(id:number,mode:Mode='duel'):Setup=>({
   mode,dualTouch:mode==='local'&&v.touch,hero:id,rival:(id+1)%4,side:0,stage:pref.stage,rounds:pref.rounds===1?1:2,
@@ -78,6 +79,7 @@ export class App {
     this.sound()
     this.audio.music('menu')
     window.addEventListener('resize',()=>this.layout())
+    governor.onChange(()=>this.layout())
     document.addEventListener('visibilitychange',()=>this.background(document.hidden))
     window.addEventListener('androidpause',()=>this.background(true))
     window.addEventListener('androidresume',()=>this.background(false))
@@ -152,7 +154,7 @@ export class App {
     if(hidden&&this.page==='match'&&!this.panel&&!this.online&&!this.session?.director.free)this.pause()
   }
   private layout(){
-    resize(this.renderer)
+    resize(this.renderer,governor.cap)
     if(!this.booted)return
     if(this.session){
       this.session.controls.rotated=v.rotated
@@ -629,6 +631,7 @@ export class App {
     this.page='match'
     this.final=undefined
     this.session=new Session(this.renderer,this.g,this.career,this.audio,this.finish,()=>this.pause(),this.clip,this.peer,preview)
+    governor.begin()
     previous?.dispose()
     this.last=0
   }
@@ -837,7 +840,10 @@ export class App {
     if(dt<.001)return
     this.last=now
     this.menus.tick(now,this.page,this.panel,v.rotated,!!this.session?.director.free,!!this.clip)
-    if(this.session)this.session.tick(dt)
+    if(this.session){
+      if(!this.session.paused&&!this.clip)governor.sample(dt,now)
+      this.session.tick(dt)
+    }
     else if(this.tour)this.tour.preview(dt)
     else if(this.interlude)this.interlude.draw(this.renderer,this.book,dt)
     else if(this.photo)this.photo.draw(dt)

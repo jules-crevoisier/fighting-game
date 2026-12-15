@@ -84,7 +84,18 @@ export class Performer{
     this.eco=eco
     const g=gameGeometry(model(this.index),eco)
     for(const child of this.root.children){
-      if(child instanceof T.Mesh)child.geometry=g
+      if(child instanceof T.Mesh&&(child.material!==this.line||!this.liteLine))child.geometry=g
+    }
+  }
+  private liteLine=false
+  /** Le contour est une coque vue de dos épaissie de quelques millimètres.
+   * Quand l'ordinateur peine, le maillage allégé divise son coût par trois. */
+  outline(lite:boolean){
+    if(lite===this.liteLine)return
+    this.liteLine=lite
+    const m=model(this.index),g=lite?gameGeometry(m,true):gameGeometry(m,this.eco)
+    for(const child of this.root.children){
+      if(child instanceof T.Mesh&&child.material===this.line)child.geometry=g
     }
   }
   private ref:T.Matrix4[]=[]

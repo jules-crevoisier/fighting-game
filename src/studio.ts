@@ -41,7 +41,7 @@ export function studio(){
       state.onGround=false
     }
     f.root.rotation.y=angle?Number(angle):n('angle')
-    f.root.position.x=(i%count-(count-1)*.5)*n('span',1.8)
+    f.root.position.x=(i%count-(count-1)*.5)*n('span',1.8)+n('kx')
     f.root.position.y=((rows-1)*.5-Math.floor(i/count))*height/rows
     if(p.has('detail')){
       const bone=n('detail')
@@ -76,6 +76,7 @@ export function studio(){
     return {f,state,key,side}
   })
   const bench=p.has('glb')?bakeoff(scene,p):null
+  ;(window as any).studioBench={p,fighters,bench}
   let loaded=false
   Promise.all([...fighters.map(({f})=>model(f.index).ready),bench?.ready]).then(()=>loaded=true)
   function tick(){

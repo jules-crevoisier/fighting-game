@@ -25,6 +25,7 @@ export function bakeoff(scene:T.Scene,p:URLSearchParams){
     root.position.set(xs[i]??0,-box.min.y*s,0)
     root.rotation.y=Number(p.get('turn')??0)
     root.traverse(o=>{if((o as T.Mesh).isMesh)(o as T.Mesh).frustumCulled=false})
+    if(p.has('ink'))ink(root,Number(p.get('ink')||.006)/s)
     scene.add(root)
     const e:Entry={root,clips:gltf.animations}
     if(gltf.animations.length){
@@ -39,4 +40,22 @@ export function bakeoff(scene:T.Scene,p:URLSearchParams){
   return {entries,ready,update(t:number){
     for(const e of entries)if(e?.mixer){e.mixer.setTime(t%Math.max(.01,e.action!.getClip().duration))}
   }}
+}
+
+// Rendu encré : aplats en trois tons sur la couleur de base, contour noir
+// par coque inversée qui suit le squelette.
+const ramp=(()=>{const t=new T.DataTexture(new Uint8Array([70,70,70,255,170,170,170,255,255,255,255,255]),3,1);t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t})()
+function ink(root:T.Object3D,width:number){
+  const meshes:T.Mesh[]=[]
+  root.traverse(o=>{if((o as T.Mesh).isMesh)meshes.push(o as T.Mesh)})
+  const line=new T.MeshBasicMaterial({color:0x0b0b0d,side:T.BackSide})
+  line.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','transformed+=normalize(objectNormal)*'+width.toFixed(6)+';\n#include <project_vertex>')}
+  for(const m of meshes){
+    const old=m.material as T.MeshStandardMaterial
+    m.material=new T.MeshToonMaterial({map:old.map,color:old.color,gradientMap:ramp})
+    const hull=(m as T.SkinnedMesh).isSkinnedMesh?new T.SkinnedMesh(m.geometry,line):new T.Mesh(m.geometry,line)
+    if((m as T.SkinnedMesh).isSkinnedMesh)(hull as unknown as T.SkinnedMesh).bind((m as T.SkinnedMesh).skeleton,(m as T.SkinnedMesh).bindMatrix)
+    hull.frustumCulled=false
+    m.parent!.add(hull);hull.position.copy(m.position);hull.quaternion.copy(m.quaternion);hull.scale.copy(m.scale)
+  }
 }

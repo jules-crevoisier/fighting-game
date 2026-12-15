@@ -216,9 +216,6 @@ function cornerStep(f:FighterState,foe:FighterState){
 }
 
 type Pivot={from:Pose,start:number,frames:number}
-// Les personnages sculptés mesurent 1,85 m ; ce facteur les accorde aux
-// distances du moteur de combat (portée, caméra, arènes).
-const SCULPT_SCALE=1.12
 export class Animator {
   prev?:Pose
   from?:Pose
@@ -372,23 +369,96 @@ export class Animator {
     const hero=this.hero,d=hero.d
     const step=clamp(t-this.time,0,4/HZ)
     this.time=t
-    this.last=f.action
+    const changed=this.last!==f.action||f.age<this.lastAge
+    if(changed)this.victoryStart=0
+    // Même si le dernier coup est un projectile, une victoire en plein
+    // saut doit finir sa descente avant de se tourner vers les gradins.
+    let visual=f,landing=false
+    if(f.action==='win'){
+      if(!f.onGround){
+        this.victoryStart=-1
+        visual={...f,action:'fall'}
+      }else if(this.victoryStart){
+        if(this.victoryStart<0){
+          this.victoryStart=f.age
+          this.impact=undefined
+          landing=true
+        }
+        visual={...f,age:f.age-this.victoryStart}
+      }
+    }
+    // Au relevé, laisser d'abord les deux mains pousser contre le sol.
+    const facing=f.action==='rise'&&f.age<6&&this.face?this.face:f.facing
+    const previous=this.face===facing?this.prev:undefined
+    this.feet.begin(f,this.last,previous,changed,this.lastAge)
+    let pose=motion(visual,t+this.side*.56,foe,this.feet)
+    if(changed||landing){
+      this.from=this.prev
+      this.last=f.action
+      this.start=t
+    }
+    // Echo garde le sens de sa pirouette même s'il survole son rival.
+    if(!pose.turn||changed)this.reverseSpin=false
+    else if(!previous&&this.prev?.turn)this.reverseSpin=!this.reverseSpin
+    if(this.reverseSpin&&pose.turn)pose.turn=-pose.turn
+    if(changed&&this.pivot&&(t-this.pivot.start)*HZ>=this.pivot.frames-1.0001)this.pivot=undefined
+    if(!previous&&this.prev){
+      this.from=undefined
+      const frames=f.action==='hit'||f.action==='launch'||f.action==='ko'?5:6
+      this.pivot={from:oppositePose(this.prev),start:t-1/HZ,frames}
+    }
     this.lastAge=f.age
-    const facing=f.facing
+    const fast=['hit','down','parry','block','launch','jab','airPunch','cross','hook','ko'].includes(f.action)
+    // Au ralenti ou à 30 Hz, le premier rendu d'une réaction montre le
+    // même contact qu'à 60 Hz. Le recul continue quand le gel se termine.
+    const recoil=f.action==='hit'||f.action==='launch'||f.action==='ko'||f.action==='stun'||f.action==='parry'||f.action==='block'
+    const fastTime=.048
+    let tr=smooth((t-this.start+(recoil?1/HZ:Math.max(dt,.008)))/(fast?fastTime:.078))
+    // Une interruption à pleine extension (poing d’Oni au sol, charge de
+    // Smog) peut retourner le torse de plus de 90°. Mesurer l’arc une fois
+    // à la touche. Après le gel, répartir sa course restante sur quatre pas
+    // sans changer l’image de contact ni le temps de jeu.
+    if(changed){
+      this.unfold=this.from&&(f.action==='hit'||f.action==='launch'||f.action==='ko')
+        ?smooth((Math.abs(this.from.body[2]-pose.body[2])-.55)/.54):0
+    }
+    if(this.unfold&&f.age>0&&f.age<4){
+      const first=smooth(1/(HZ*fastTime))
+      tr=mix(tr,mix(first,1,f.age/4),this.unfold)
+    }
+    const contact=this.impact
+    if(contact&&contact.state===f.action&&f.age<contact.hold+contact.recover){
+      this.pivot=undefined
+      const u=smooth((f.age-contact.hold)/contact.recover)
+      pose=hero.transition(contact.pose,pose,u)
+      // Lors d'une double touche, le bras qui remonte après une frappe
+      // au sol doit passer devant la visière pendant la chute.
+      if(contact.state==='launch'&&u>0)pose.near[2]+=.31*Math.sin(Math.PI*u)
+    }else{
+      this.impact=undefined
+      if(this.pivot)pose=this.turn(f,pose,this.pivot,t)
+      else if(this.from&&tr<1&&visual.age<4){
+        pose=hero.transition(this.from,pose,tr)
+        // À la sortie d'un uppercut, libérer le profil du masque pendant
+        // le croisement des mains, sans changer l'instant du premier coup.
+        if(f.action==='super'&&f.id===1)pose.near[1]-=.135*Math.sin(Math.PI*tr)
+        if(f.action==='super'&&f.id===0)pose.far[1]-=.157*Math.sin(Math.PI*tr)*smooth((pose.far[2]+.051)/.24)
+      }
+    }
+    if(arrival!==undefined)pose=entrance(hero.index,arrival,round,t+this.side*.56)
+    else if(intro>0)pose=hero.transition(pose,display(t+this.side,hero.index),intro)
+    else if(previous&&!this.pivot)this.feet.align(f,pose,previous)
+    this.prev=pose
     const x=this.place(f,foe,t,step)
     this.face=facing
     this.flash=Math.max(0,this.flash-dt*3.4)
     this.wind=damp(this.wind,clamp(f.vx*f.facing/6,-1.15,1.1),17,dt)
-    const k=d.scale*SCULPT_SCALE*hero.size
-    hero.root.scale.set(facing*k,k,k)
+    hero.root.scale.set(facing*d.scale,d.scale,d.scale)
     hero.root.position.set(x,f.y,this.side===0?.105:-.105)
     hero.root.rotation.y=0
     hero.mat.uniforms.flash.value=pref.reduced?0:this.flash
-    const clips=hero.player.moves.clips
-    if(arrival!==undefined)hero.play({clip:clips.intro,frame:arrival*clips.intro.len/INTRO_FRAMES,key:'intro'},1)
-    else hero.drive(f,t,this.side)
-    void intro;void round
-    hero.pose(this.prev as Pose,t)
+    hero.duelPose(pose,t,this.wind,facing)
+    hero.express(t+this.side*.56,pref.reduced,visual,arrival!==undefined?'intro':'fight',arrival,round)
   }
 }
 export class Director extends Location {

@@ -1,3 +1,4 @@
+import {kataFor,kataPose} from './kata-pose'
 import {cast} from './data'
 import {variantPose} from './variant-pose'
 import {type Action, type FighterState, HZ, move} from './combat'
@@ -985,7 +986,7 @@ const windups=[
   [-.084,-.116,.138,-.076],
   [-.091,.055,-.192,.076],
   [-.107,-.144,.169,-.079]
-]
+].map(w=>w.map(v=>v*1.35))
 function signature(f:FighterState,p:Pose,duration:number){
   const pose=countermoves[f.id][f.action]
   if(!pose&&f.action!=='throw')return p
@@ -1008,8 +1009,24 @@ function signature(f:FighterState,p:Pose,duration:number){
   }
   return p
 }
+// Privilégier les poses clés (principe des « favour keys ») : la charge
+// s'attarde sur l'anticipation puis fouette jusqu'au contact, la pose de
+// contact reste tenue pendant les images actives, et le retour reprend
+// ensuite la courbe d'origine. L'image de contact reste celle du moteur.
+const favoured=new Set(['jab','cross','hook','kick','sweep'])
+function favour(f:FighterState,age:number){
+  const data=move(f.id,f.action)
+  if(!data||data.hits.length!==1||!f.onGround||!favoured.has(f.action))return age
+  const {from,to}=data.hits[0]
+  if(from<3)return age
+  if(age<=from)return from*Math.pow(age/from,1.45)
+  const held=from+(to-from)*.4
+  if(age<=to)return from+(age-from)*.4
+  const end=f.duration||data.duration
+  return held+(age-to)*(end-held)/Math.max(1,end-to)
+}
 function normal(f:FighterState,b:Pose,keys:Key[]){
-  const p=play(b,f.age,keys)
+  const p=play(b,favour(f,f.age),keys)
   const last=keys[keys.length-1][0]
   const duration=f.duration||move(f.id,f.action)?.duration||last+2
   const pose=f.age<=last?p:blend(p,b,smooth(span(f.age,last,duration-1)))
@@ -1085,8 +1102,8 @@ function reactionBase(f:FighterState,b:Pose):Pose{
   if(f.action==='hit'){
     const force=clamp((f.duration-10)/11)
     const p=play(b,f.age,[
-      [0,{...recoil,body:[.04,.985,.148+.18*force],head:[-.099,.803,.287+.295*force],hip:[-.025,.969,.014]}],
-      [2,{hip:[-.14,.945,.034],body:[.087,1.239,.202+.253*force],head:[.028,.899,.341+.258*force],far:[.432,.735,-.392],near:[.157,.531,.535],fl:[.594,.231+.101*force,-.23],ft:[-.019,1.358,.333]},'brake'],
+      [0,{...recoil,body:[.04,.985,.19+.24*force],head:[-.099,.803,.36+.38*force],hip:[-.045,.955,.014]}],
+      [2,{hip:[-.18,.93,.034],body:[.087,1.239,.25+.32*force],head:[.028,.899,.42+.33*force],far:[.432,.735,-.392],near:[.157,.531,.535],fl:[.594,.231+.101*force,-.23],ft:[-.019,1.358,.333]},'brake'],
       [Math.max(5,f.duration*.49),{hip:[-.158,.856,.021],body:[.231,.907,-.177],head:[.128,1.036,-.236],near:[.329,.318,.476],far:[.492,.47,-.227],fl:[.542,.141,-.195],ft:[0,1.326,0],tilt:0,waist:.916}],
       [f.duration-1,null,'brake']
     ])
@@ -1529,6 +1546,7 @@ function brakeDash(f:FighterState,p:Pose,t:number,foe?:FighterState){
 
 function sample(f:FighterState,t:number,path?:Footwork,foe?:FighterState):Pose{
   const b=ready(t,f.id)
+  if(kataFor(f.id)){const k=kataPose(f,t,b);if(k)return k}
   if(f.action==='win')return celebrate(f,b)
   if(f.action==='skill') return normal(f,b,skills[f.id])
   if(f.action==='super') return normal(f,b,superClips[f.id])

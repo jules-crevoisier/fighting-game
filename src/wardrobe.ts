@@ -175,7 +175,7 @@ uniform vec3 lightLeft,lightRight;
 uniform vec3 panels[${slots}],plateTone[${slots}];
 uniform float porcelain,inspect;
 varying float partID;
-uniform float tone,printIn;
+uniform float tone,printIn,graphic;
 // La position et la normale proviennent du tissu déformé, avant le grain
 // et le trait. La pente dicte le recul du point de test sous la lumière.
 uniform highp sampler2DShadow shadeAtlas;
@@ -360,6 +360,35 @@ void main(){
     plate=mix(plate,vec3(1.,.996,.847),1.-smoothstep(.0,.032,abs(border)));
     finalColor=mix(finalColor,plate,smoothstep(-.044,-.026,border));
   }
+  // Style graphique : aplats en deux tons à seuil franc, gris désaturés,
+  // contours intérieurs à l'encre et une seule couleur néon par combattant
+  // (sa lueur) sur les diodes et les accents saturés du costume.
+  if(graphic>0.&&clay<.5&&printIn<=0.){
+    float lum=dot(c,vec3(.299,.587,.114));
+    vec3 grey=mix(vec3(lum),c,.25)+vec3(.006,.004,.01);
+    float key=smoothstep(.0,.05,l-1.15*shade-.02);
+    vec3 g=mix(grey*vec3(.5,.49,.56),grey*1.05,key);
+    float pocket=1.-smoothstep(.2,.5,ao);
+    g=mix(g,g*.45,pocket*.75);
+    // Traits : silhouette, cassures de normale et fonds de plis.
+    float contour=smoothstep(.8,.9,ink);
+    float bend=length(fwidth(face))/max(length(fwidth(V)),1.e-5);
+    float crease=smoothstep(14.,34.,bend)*.75;
+    float fold=smoothstep(.36,.2,ao)*(1.-smoothstep(.2,.12,ao));
+    float stroke=max(max(contour,crease*.85),fold*.6);
+    float sat=chroma/max(intensity,.001);
+    float vivid=smoothstep(.26,.5,sat)*smoothstep(.18,.4,intensity)*(1.-metal);
+    vec3 pure=clamp(mix(vec3(lum),c,1.3)/max(intensity,.001),0.,1.);
+    g=mix(g,pure*mix(.62,1.,key),vivid);
+    g=mix(g,mix(glow,vec3(1.),.1)*1.08,light);
+    // L'arène garde sa place : liseré franc de la source rasante et rebond
+    // coloré dans les ombres, pour ne pas découper les combattants du décor.
+    float rimCut=smoothstep(.4,.52,keyRim+.25*softRim*(1.-inStage));
+    g+=tint*amb*rimCut*(.5+.3*metal)*(1.-light);
+    g+=bounce*(.28+.5*max(0.,-face.y))*(1.-key)*(1.-light);
+    g=mix(g,vec3(.04,.036,.05),stroke*(1.-light)*.95);
+    finalColor=mix(finalColor,g,graphic);
+  }
   // Le contact éclaire les volumes de profil et les pans exposés. Les creux
   // des plis et les optiques gardent le contraste propre à chaque costume.
   if(flash>0.){
@@ -371,6 +400,8 @@ void main(){
   gl_FragColor=vec4(finalColor,1.);
 }
 `
+// Le style encré est actif par défaut ; ?graphic=0 rend l'ancien nuancier en développement.
+const graphicDefault=typeof __DEV__!=='undefined'&&__DEV__&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('graphic')==='0'?0:1
 export function shader(m:Model,skin:number,hue:string){
   const rgb=new T.Color(hue).convertLinearToSRGB()
   const uniforms={
@@ -382,7 +413,7 @@ export function shader(m:Model,skin:number,hue:string){
     shadeOpts:{value:new T.Vector4(0,0,0,0)},shadeTile:{value:new T.Vector2(0,1)},
     panels:{value:cuts[m.id]},keyLight:{value:new T.Vector3(-.44,.714,.563)},
     porcelain:{value:[.887,.804,.821,.854][m.id]},inspect:{value:-1},
-    printIn:{value:0},joints:{value:m.bind.map(()=>new T.Matrix4())},
+    printIn:{value:0},graphic:{value:graphicDefault},inkWeight:{value:graphicDefault?2.3:1},joints:{value:m.bind.map(()=>new T.Matrix4())},
     rightHip:{value:m.bind[6]},leftHip:{value:m.bind[12]},rightKnee:{value:m.bind[7]},leftKnee:{value:m.bind[13]},
     rightAnkle:{value:m.bind[8]},leftAnkle:{value:m.bind[14]},
     expression:{value:new T.Vector4(1,1,0,0)},

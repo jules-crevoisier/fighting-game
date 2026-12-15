@@ -9,6 +9,7 @@ import {paletteUniforms} from './palette'
 import {blend,oppositePose,type Pose} from './pose'
 import {expression,type FacePhase} from './expression'
 import type {FighterState} from './combat'
+import {hasRig,rig,drive,inkMaterials,type Rig} from './rigged'
 const segmentLengths=[0,0,0,.403,.383,0,.563,.539,0,.403,.383,0,.563,.539,0]
 
 // Les accessoires rigides de ceinture suivent le bassin. Leur enveloppe
@@ -105,6 +106,10 @@ export class Performer{
   private cloth?:Drape
   private readonly sleeve:ReturnType<typeof model>['sleeve']
   sleeveGain=1
+  /** Modèle généré (squelette Mixamo), une fois chargé. */
+  rig?:Rig
+  rigReady?:Promise<void>
+  private grips=[0,0]
   constructor(public index:number,public skin=0){
     this.d=cast[index]
     const m=enterWardrobe(index)
@@ -136,6 +141,15 @@ export class Performer{
         }
       }
       this.root.add(mesh)
+    }
+    if(hasRig(index)){
+      this.rigReady=rig(index,this.bind,map=>inkMaterials(this.mat.uniforms,map)).then(r=>{
+        if(this.released)return
+        this.rig=r
+        for(const child of this.root.children)child.visible=false
+        this.root.add(r.root)
+        r.mesh.onBeforeRender=()=>drive(r,this.bones,this.grips,this.root.matrixWorld)
+      })
     }
   }
   tailoring(value:number){
@@ -230,6 +244,7 @@ export class Performer{
     const base=this.base.fromArray(p.hip),limb=this.chain
     this.mat.uniforms.motion.value.set(t,wind)
     this.mat.uniforms.grip.value=grip
+    this.grips[0]=this.grips[1]=grip
     this.bone(0,base,this.rot(0,p.waist,p.tilt))
     if(base.y<this.belt.radius){
       const {points}=this.belt,e=this.bones[0].elements

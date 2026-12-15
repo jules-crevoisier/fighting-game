@@ -1,3 +1,4 @@
+import {kataFor,kataPose} from './kata-pose'
 import {cast} from './data'
 import {variantPose} from './variant-pose'
 import {type Action, type FighterState, HZ, move} from './combat'
@@ -1545,6 +1546,7 @@ function brakeDash(f:FighterState,p:Pose,t:number,foe?:FighterState){
 
 function sample(f:FighterState,t:number,path?:Footwork,foe?:FighterState):Pose{
   const b=ready(t,f.id)
+  if(kataFor(f.id)){const k=kataPose(f,t,b);if(k)return k}
   if(f.action==='win')return celebrate(f,b)
   if(f.action==='skill') return normal(f,b,skills[f.id])
   if(f.action==='super') return normal(f,b,superClips[f.id])

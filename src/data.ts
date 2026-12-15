@@ -5,9 +5,9 @@ export const cast=[
   {name:'SMOG',id:'93',title:'Le dernier souffle',role:'Pression',emblem:'gas',color:'#b9ff79',alt:'#45ffc9',light:'#cdff86',coat:'#343538',shade:'#25262a',scale:1.04,body:1.12,speed:.91,power:1.06,life:1060,stats:[5,3,4],
     lore:'Smog gardait les filtres à air des quartiers bas. Le jour où la Tour a coupé les turbines, il en a greffé deux sur son dos. Maintenant, c’est lui qui dicte le rythme.',
     skill:'Surpression',ult:'Point critique',hint:'Entre à pleine vitesse dans la garde et sors un crochet.'},
-  {name:'ECHO',id:'02',title:'La voix pirate',role:'Vitesse',emblem:'sound',color:'#ff6c91',alt:'#52e7ef',light:'#ff85a4',coat:'#434146',shade:'#28272e',scale:.95,body:.9,speed:1.19,power:.94,life:930,stats:[3,5,3],
-    lore:'Echo détourne les ondes de la Tour pour donner la parole aux rues. Chacune de ses victoires lui offre trois minutes d’antenne. Elle en a besoin de neuf.',
-    skill:'Onde double',ult:'Basse fréquence',hint:'Attaque en deux temps et poursuis les projections en l’air.'},
+  {name:'SYLPHE',id:'02',title:'Le courant d’air',role:'Vitesse',emblem:'sound',color:'#1fd6c0',alt:'#ff5d7a',light:'#9dffe9',coat:'#1f2440',shade:'#14141c',scale:.95,body:.9,speed:1.19,power:.94,life:930,stats:[3,5,3],
+    lore:'Sylphe livre les colis entre les tours sans jamais toucher le sol. Elle lit le vent mieux que les cartes. Le jour où la Tour a fermé le ciel, elle a décidé de le rouvrir à coups de pied.',
+    skill:'Lame de vent',ult:'Cyclone',hint:'Frappe vite, saute souvent et poursuis l’adversaire dans les airs.'},
   {name:'BASALTE',id:'88',title:'La montagne qui marche',role:'Puissance',emblem:'oni',color:'#ff5a1f',alt:'#ffb23a',light:'#ffb23a',coat:'#4b4753',shade:'#1c1a22',scale:1.09,body:1.26,speed:.82,power:1.13,life:1120,stats:[5,2,5],
     lore:'Basalte dormait sous le quai depuis l’éruption de 93. Les travaux de la Tour l’ont réveillé. Il ne parle pas, il avance. Chaque pas fait trembler les vitres jusqu’au viaduc.',
     skill:'Faille',ult:'Éruption',hint:'Encaisse, avance et écrase au contact.'}

@@ -98,6 +98,12 @@ export class Player {
     if (this.blendLen > 0 && this.blendT < this.blendLen) {
       this.blendT += steps
       const k = Math.min(1, this.blendT / this.blendLen)
+      // une vrille (360°) ne doit pas se dérouler pendant le fondu
+      for (const [n, v] of this.from) {
+        if (n === 'root' || n.startsWith('ik') || v.length !== 3) continue
+        const t = this.now.get(n)
+        if (t) for (let i = 0; i < 3; i++) v[i] = t[i] + ((((v[i] - t[i]) % 360) + 540) % 360 - 180)
+      }
       mixDesc(this.from, this.now, k * k * (3 - 2 * k), this.out)
     } else {
       for (const [k, v] of this.now) {

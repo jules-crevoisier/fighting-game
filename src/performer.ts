@@ -42,6 +42,7 @@ export class Performer{
   readonly figure:Figure
   readonly player:Player
   readonly sculpted=true
+  readonly size:number
   sleeveGain=1
   private time=-1
   private driven=false
@@ -50,6 +51,7 @@ export class Performer{
     const s=sculpted[index]??sculpted[0]
     this.figure=new Figure(s.spec,skin%s.spec.palettes.length)
     this.player=new Player(s.moves)
+    this.size=s.size
     const {body,ink}=this.figure.mats
     Object.assign(body.uniforms,legacyUniforms())
     this.mat=body;this.line=ink
@@ -107,7 +109,7 @@ export class Performer{
     at(5,this.joints.hands[0]);at(11,this.joints.hands[1])
     at(8,this.joints.feet[0]);at(14,this.joints.feet[1])
     const u=this.mat.uniforms
-    u.flashColor.value.set(1,.97,.9,Math.min(1,u.flash.value*1.6))
+    u.flashColor.value.set(1,.97,.9,Math.min(.7,u.flash.value*1.1))
     u.stageLit.value=1
   }
   duelPose(_p:Pose,t:number,_wind=0,facing=1){

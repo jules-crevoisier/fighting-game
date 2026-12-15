@@ -11,6 +11,7 @@ export type Shape =
   | { t: 'box'; h: V3; r: number }
   | { t: 'cyl'; h: number; r: number; round: number }
   | { t: 'torus'; R: number; r: number }
+  | { t: 'hex'; r: number; h: number }
 
 export type Op = 'add' | 'sub' | 'int' | 'paint'
 
@@ -96,6 +97,20 @@ function shapeFn(s: Shape, taper: number): (x: number, y: number, z: number) => 
       f = (x, y, z) => {
         const dx = Math.hypot(x, z) - r + ro, dy = Math.abs(y) - h + ro
         return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - ro
+      }
+      break
+    }
+    case 'hex': {
+      // prisme hexagonal d'axe Y : r = apothème, h = demi-hauteur
+      const r = s.r, h = s.h, kx = -.8660254, kz = .5, kk = .57735
+      f = (x, y, z) => {
+        let px = Math.abs(x), pz = Math.abs(z)
+        const py = Math.abs(y)
+        const dd = 2 * Math.min(kx * px + kz * pz, 0)
+        px -= dd * kx; pz -= dd * kz
+        const cx = Math.max(-kk * r, Math.min(kk * r, px))
+        const dx = Math.hypot(px - cx, pz - r) * Math.sign(pz - r), dy = py - h
+        return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0))
       }
       break
     }
@@ -198,6 +213,7 @@ function extent(s: Shape): number {
     case 'cone': return Math.max(Math.hypot(...s.a) + s.ra, Math.hypot(...s.b) + s.rb)
     case 'box': return Math.hypot(...s.h)
     case 'cyl': return Math.hypot(s.h, s.r)
+    case 'hex': return Math.hypot(s.h, s.r * 1.16)
     case 'torus': return s.R + s.r
   }
 }

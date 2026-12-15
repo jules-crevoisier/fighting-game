@@ -1,18 +1,24 @@
-import baked from '../../assets/volta.sculpt'
+import voltaBin from '../../assets/volta.sculpt'
+import basalteBin from '../../assets/basalte.sculpt'
 import { volta } from './char/volta'
-import { registerBaked } from './char/build'
+import { basalte } from './char/basalte'
+import { registerBaked, type CharacterSpec } from './char/build'
 import { decodeGeometry } from './char/pack'
 import { voltaMoves } from './anim/volta'
-import type { CharacterSpec } from './char/build'
+import { basalteMoves } from './anim/basalte'
 import type { MoveSet } from './anim/library'
 
-export interface Sculpted { spec: CharacterSpec; moves: MoveSet }
+export interface Sculpted { spec: CharacterSpec; moves: MoveSet; /** Gabarit relatif. */ size: number }
 
-// Le maillage cuit est embarqué dans le programme : aucun chargement
-// réseau, le personnage est prêt dès le premier rendu.
-registerBaked(volta, decodeGeometry(baked.buffer.slice(baked.byteOffset, baked.byteOffset + baked.byteLength) as ArrayBuffer))
+// Les maillages cuits sont embarqués dans le programme : aucun chargement
+// réseau, chaque personnage est prêt dès le premier rendu.
+const load = (spec: CharacterSpec, bin: Uint8Array) =>
+  registerBaked(spec, decodeGeometry(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer))
+load(volta, voltaBin)
+load(basalte, basalteBin)
 
-const VOLTA: Sculpted = { spec: volta, moves: voltaMoves }
+const VOLTA: Sculpted = { spec: volta, moves: voltaMoves, size: 1 }
+const BASALTE: Sculpted = { spec: basalte, moves: basalteMoves, size: 1.1 }
 
-/** Personnage sculpté pour chaque place du casting (Kiba, Smog, Echo, Oni). */
-export const sculpted: Sculpted[] = [VOLTA, VOLTA, VOLTA, VOLTA]
+/** Personnage sculpté pour chaque place du casting (Polyvalent, Pression, Vitesse, Puissance). */
+export const sculpted: Sculpted[] = [VOLTA, VOLTA, VOLTA, BASALTE]

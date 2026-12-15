@@ -31,7 +31,7 @@ export function choose(c: Record<string, Clip>, f: Readonly<FighterState>, seria
   if (a === 'skill') name = f.variant === 'air' ? 'dive' : f.variant === 'low' ? 'spark' : 'rush'
   if (name && c[name]) {
     const clip = c[name], data = move(f.id, a)
-    const contact = CONTACT[name] ?? Math.round(clip.len * .3)
+    const contact = clip.hit ?? CONTACT[name] ?? Math.round(clip.len * .3)
     const hit = data?.hits[0]?.from ?? contact
     const dur = Math.max(hit + 1, f.duration || data?.duration || clip.len)
     const frame = age <= hit ? age * contact / Math.max(1, hit) : contact + (age - hit) * (clip.len - contact) / Math.max(1, dur - hit)

@@ -379,7 +379,7 @@ export class Animator {
     this.face=facing
     this.flash=Math.max(0,this.flash-dt*3.4)
     this.wind=damp(this.wind,clamp(f.vx*f.facing/6,-1.15,1.1),17,dt)
-    const k=d.scale*SCULPT_SCALE
+    const k=d.scale*SCULPT_SCALE*hero.size
     hero.root.scale.set(facing*k,k,k)
     hero.root.position.set(x,f.y,this.side===0?.105:-.105)
     hero.root.rotation.y=0

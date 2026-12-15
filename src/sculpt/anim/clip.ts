@@ -19,6 +19,8 @@ export interface Clip {
   keys: Key[]
   /** Images de fondu en entrée. */
   blend?: number
+  /** Première image active (contact), pour caler le clip sur le moteur. */
+  hit?: number
 }
 
 const ease = (e: Ease | undefined, t: number) => {

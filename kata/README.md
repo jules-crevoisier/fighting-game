@@ -35,3 +35,25 @@ Cibles atteignables, aucune interpénétration (volumes ajustés sur le maillage
 
 ## Format des clips
 GLB, 60 images/s, sur place, regard vers +Z, noms d'os du rig. Le clip porte le nom de l'action ; `extras` contient `contact`, `startup`, `active`, `recovery`, `limb`, `loop`.
+
+## Echo : les 30 actions du jeu
+Les poses sont écrites une fois pour le corps de référence (`kata/rigs/xbot.glb`) et **reciblées automatiquement** sur le personnage (`--rig kata/rigs/echo.glb --sortie echo`) : la main est replacée par rapport à l'épaule selon la longueur du bras, les bras et les jambes libres sont écartés du corps selon ses volumes. `kata/rigs/echo.glb` est fabriqué par `kata/tools/blend2rig.py` à partir de `art/blender/echo.blend` (pose de repos, noms d'os Mixamo, vrais os de doigts ajoutés).
+
+| Fichier | Actions |
+|---|---|
+| `moves/garde.ts` | garde (= idle, boucle) |
+| `moves/poings.ts` | jab, cross, hook, uppercut |
+| `moves/pieds.ts` | kick, sweep |
+| `moves/aerien.ts` | jump, fall, airPunch, airKick |
+| `moves/speciaux.ts` | throw, skill (Onde double), super (Basse fréquence) |
+| `moves/deplacements.ts` | walk, back, dash, backdash, crouch |
+| `moves/defense.ts` | guard, lowGuard, block, parry, hit, stun |
+| `moves/chutes.ts` | launch, down, rise, ko, win |
+
+Options d'un mouvement : `air` (le moteur porte le corps), `travel` (vitesse du jeu : les pieds posés reculent exactement à cette vitesse, donc aucune glisse en jeu ; l'équilibre se juge alors sur le cycle), `free` (pieds qui traînent), `pivots`, `react` (le personnage subit : ni équilibre ni regard à tenir), `pose` (hors combat).
+
+Chaque action sort aussi en `<nom>.json` pour un moteur qui anime par positions : position de chaque articulation par image (repère du personnage, mètres), orientation des mains, des pieds, de la tête et du buste, `grip` de chaque main (0 ouverte, 1 poing), `travel`, images de contact.
+
+**Tissu** : ce qui pend sous l'entrejambe (manteau, tablier) ne compte pas dans le volume du bassin, c'est le moteur du jeu qui le fait glisser autour des jambes. La visionneuse en donne seulement un aperçu (points repoussés hors des cuisses et des tibias, jamais sous le sol).
+
+`npx tsx kata/diag.ts <fichier> <nom>` affiche image par image le centre de masse, la marge d'équilibre, l'élan, les appuis et l'extension des membres.

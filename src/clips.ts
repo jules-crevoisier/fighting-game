@@ -19,3 +19,19 @@ export function loadClips(id:number){
   }
   return p
 }
+
+// Clips de l'outil Kata : déjà calés image par image sur le combat, nommés
+// comme l'action (garde, jab, cross…). userData : contact, startup, active,
+// recovery, limb, loop.
+import garde from '../assets/kata/garde.glb'
+import jab from '../assets/kata/jab.glb'
+import cross from '../assets/kata/cross.glb'
+let kata:Promise<T.AnimationClip[]>|undefined
+export function loadKata(){
+  kata??=Promise.all([garde,jab,cross].map(b=>new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength) as ArrayBuffer,'').then(g=>{
+    const c=g.animations[0]
+    c.userData={...c.userData,kata:true}
+    return c
+  })))
+  return kata
+}

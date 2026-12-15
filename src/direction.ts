@@ -13,7 +13,7 @@ import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_
 import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
 import {ClipRig} from './clip-player'
-import {loadClips} from './clips'
+import {loadClips,loadKata} from './clips'
 import {clamp,mix} from './mesh'
 import {preferences as pref} from './preferences'
 import {viewport as v,fx} from './viewport'
@@ -528,8 +528,8 @@ export class Animator {
     const r=hero.rig
     if(r&&!this.clipsAsked&&!clipsOff){
       this.clipsAsked=true
-      loadClips(hero.index).then(list=>{
-        this.clips=new ClipRig(r.root,new Map(list.map(c=>[Number(c.userData.meshyAction),c])))
+      Promise.all([loadClips(hero.index),hero.index===0?loadKata():Promise.resolve([])]).then(([list,kata])=>{
+        this.clips=new ClipRig(r.root,new Map(list.map(c=>[Number(c.userData.meshyAction),c])),kata)
       }).catch(()=>{})
     }
     if(r&&this.clips&&arrival===undefined){

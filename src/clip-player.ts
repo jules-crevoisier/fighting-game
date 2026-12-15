@@ -22,6 +22,7 @@ export const CLIP_FOR:Partial<Record<Action,ClipSpec>>={
   win:{id:403}
 }
 
+const KATA:Partial<Record<string,ClipSpec>>={}
 const LIMBS=['LeftHand','RightHand','LeftFoot','RightFoot']
 type Track={clip:T.AnimationClip,action:T.AnimationAction,contact:number,stride:number}
 
@@ -78,6 +79,7 @@ export class ClipRig{
   readonly mixer:T.AnimationMixer
   readonly bones:T.Bone[]
   private tracks=new Map<number,Track>()
+  private kata=new Map<string,Track>()
   private hips?:T.Bone
   private hipsRest=new T.Vector3()
   private current?:ClipSpec
@@ -91,7 +93,7 @@ export class ClipRig{
   private v=new T.Vector3()
   private legs:{upper:T.Bone,lower:T.Bone,foot:T.Bone,plant:Plant}[]=[]
   private sink=0
-  constructor(readonly root:T.Object3D,clips:Map<number,T.AnimationClip>){
+  constructor(readonly root:T.Object3D,clips:Map<number,T.AnimationClip>,authored:T.AnimationClip[]=[]){
     this.mixer=new T.AnimationMixer(root)
     const bones:T.Bone[]=[]
     root.traverse(o=>{if((o as T.Bone).isBone)bones.push(o as T.Bone)})
@@ -99,6 +101,12 @@ export class ClipRig{
     this.hips=bones.find(b=>/Hips$/.test(b.name))
     if(this.hips)this.hipsRest.copy(this.hips.position)
     for(const b of bones){this.last.push(b.quaternion.clone());this.from.push(new T.Quaternion());this.spin.push(new T.Vector3())}
+    for(const c of authored){
+      const name=c.name==='garde'?'idle':c.name
+      const t=this.adopt(c)
+      this.kata.set(name,t)
+      if(name==='idle')for(const a of ['guard','lowGuard','crouch'])this.kata.set(a,t)
+    }
     for(const side of ['Left','Right']){
       const find=(n:string)=>bones.find(b=>b.name.endsWith(side+n))
       const upper=find('UpLeg'),lower=find('Leg'),foot=find('Foot')
@@ -115,6 +123,11 @@ export class ClipRig{
       this.tracks.set(id,track)
       this.measure(track)
     }
+  }
+  private adopt(c:T.AnimationClip){
+    const action=this.mixer.clipAction(c)
+    action.play();action.enabled=false
+    return {clip:c,action,contact:(Number(c.userData.contact)||0)/60,stride:1}
   }
   /** Image de contact : l'extrémité la plus loin devant le bassin.
    * Foulée : distance parcourue par le bassin sur une boucle. */
@@ -182,6 +195,7 @@ export class ClipRig{
   /** Temps du clip pour l'âge du combat. */
   private warp(f:FighterState,spec:ClipSpec,t:Track,clock:number){
     const length=t.clip.duration
+    if(spec.id===-1&&!spec.loop)return Math.min(length,f.age/60)
     const start=(spec.from??0)*length,end=(spec.to??1)*length
     if(spec.loop){
       // Accorder la cadence des pas à la vitesse réelle du combattant.
@@ -209,8 +223,9 @@ export class ClipRig{
   }
   /** Applique la pose de l'action. clock : horloge d'animation (s). */
   update(f:FighterState,clock:number){
-    const spec=CLIP_FOR[f.action]??CLIP_FOR.idle!
-    const t=this.tracks.get(spec.id)??this.tracks.get(89)
+    const authored=this.kata.get(f.action)
+    const spec:ClipSpec=authored?KATA[f.action]??(KATA[f.action]={id:-1,loop:!!authored.clip.userData.loop||f.action==='idle'||f.action==='guard'}):CLIP_FOR[f.action]??CLIP_FOR.idle!
+    const t=authored??this.tracks.get(spec.id)??this.tracks.get(89)
     if(!t)return false
     const dt=clock-this.lastTime
     if(spec!==this.current){

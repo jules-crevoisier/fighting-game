@@ -39,6 +39,25 @@ for(let id=0;id<4;id++){
       sample('Dash + Poing depuis les positions initiales',run.hits[0]==='jab')
       if(isFinite(run.firstAt))xAxis[id].push(run.firstAt)
     }
+    for(let n=1;n<=9;n++){
+      const retry=series(id,j,4,i=>[{up:i===0||i===45-n,light:i===45-n}],53)
+      const events=retry.events.filter(e=>['jump','land','swing'].includes(e.type))
+      sample('Saut + Poing anticipé à la réception',events.map(e=>e.action==='airPunch'?'airPunch':e.type).join()==='jump,land,jump,airPunch')
+    }
+    for(let d=1;d<=2;d++){
+      const rush=series(id,j,2.7,i=>[{light:true,dash:i===d}])
+      sample('Poing légèrement avant Dash · série maintenue',rush.hits.join()==='jab,cross,hook'&&!rush.events.some(e=>e.cancel))
+    }
+    for(let d=1;d<=5;d++)for(const key of ['heavy','skill']){
+      const rush=series(id,j,2.7,i=>[{light:i===0,dash:i===0,[key]:i===d}])
+      sample('Dash + Poing puis Pied ou Spécial avant le premier impact',rush.hits[0]==='jab'&&rush.hits[1]===(key==='skill'?'skill':'kick'))
+    }
+    for(let d=1;d<=9;d++){
+      const juggle=series(id,j,1.15,i=>[{down:i===0,light:i===0||i===7,up:i===7,heavy:i===7+d}])
+      sample('Uppercut puis Saut + Poing et Pied pendant le gel ou la montée',juggle.hits.join()==='uppercut,airPunch,airKick')
+    }
+    const hold=series(id,j,4,()=>[{up:true}],96)
+    sample('Saut maintenu sans répétition',hold.events.filter(e=>e.type==='jump').length===1&&hold.c.fighters[0].onGround)
     for(let d=0;d<6;d++){
       const atk=series(id,j,1.3,i=>[{right:true,dash:i===0,guard:i>=d},{heavy:i===0}])
       sample('Stopper la ruée pour se défendre',atk.c.fighters[0].hp===atk.c.fighters[0].maxHp)
@@ -61,3 +80,4 @@ console.log('Avance 12 pas · première touche de Dash + Poing',JSON.stringify(f
 mkdirSync('output/jouabilite',{recursive:true})
 const name=process.argv.find(a=>a.startsWith('--nom='))?.split('=')[1]??'courant'
 writeFileSync('output/jouabilite/'+name+'.json',JSON.stringify({trials,front},null,2))
+if(Object.values(trials).some(t=>t.ok!==t.n))process.exitCode=1

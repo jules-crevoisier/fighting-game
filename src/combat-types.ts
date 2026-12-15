@@ -7,13 +7,14 @@ export type Mode = 'cpu'|'local'|'training'
 export type Phase = 'intro'|'fight'|'ko'|'end'
 export type Attack = 'jab'|'cross'|'hook'|'kick'|'sweep'|'uppercut'|'airPunch'|'airKick'|'throw'|'skill'|'super'
 export type Action = Attack|'idle'|'walk'|'back'|'crouch'|'jump'|'fall'|'dash'|'backdash'|'guard'|'lowGuard'|'block'|'parry'|'hit'|'launch'|'down'|'rise'|'stun'|'ko'|'win'
+export const CURRENT_RULES=5
 export interface CombatOptions {
   p1:number
   p2:number
   mode?:Mode
   difficulty?:0|1|2
   /** Règles des captures récentes. Une partie neuve utilise toujours ces règles. */
-  rules?:2|3
+  rules?:2|3|4|typeof CURRENT_RULES
   /** Relecture historique, y compris le calcul de série après une parade v1. */
   legacyAI?:boolean
   wins?:1|2
@@ -48,6 +49,8 @@ export interface FighterState {
   armored:boolean
   /** Ressource de dégagement. La première version ne l'exposait pas. */
   burst?:number
+  /** Saisie ou super en cours. L'évasion reste disponible pour la suite. */
+  escapeLocked?:boolean
   /** Nombre de déplacements disponibles avant de retoucher le sol. */
   airSteps?:number
   /** Le geste en cours a atteint la garde ou le rival. */

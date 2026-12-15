@@ -31,6 +31,10 @@ function sample(name,c){
   switch(name){
     case 'Poing fixe':return {light:n%8===0}
     case 'Garde + Spécial':return {guard:true,skill:n%10<4}
+    // Deux rythmes reproductibles sans lecture des positions ni des coups.
+    case 'Approche + J':return {[forward]:true,light:n%8===0}
+    case 'Ruée + série':return {dash:n%46<3,light:n%46<40}
+    // Variante délibérément précise, qui attend la distance idéale.
     case 'Avancer + Poing':return {[forward]:true,light:Math.abs(b.x-a.x)<1.45&&n%23!==0}
     case 'Cadence aveugle':return {[forward]:true,light:n%9===0,skill:n%19===0,super:n%20===1,heavy:n%21===2}
     default:throw new Error(name)
@@ -40,7 +44,7 @@ function sample(name,c){
 function trial(name,p1,p2,level,n){
   const both=name==='Duel CPU'
   const s=seed(1316+187*n+10000*p1+45000*p2)
-  const c=new Combat({mode:both?'local':'cpu',p1,p2,difficulty:level,intro:false,wins:1,seed:s,rules:classic?2:3})
+  const c=new Combat({mode:both?'local':'cpu',p1,p2,difficulty:level,intro:false,wins:1,seed:s,rules:classic?2:5})
   const [a,b]=c.fighters
   // En miroir, les deux adversaires observent le même instant avant le pas.
   const left=both?new Pilot(seed(s+1971),level):undefined
@@ -87,7 +91,7 @@ function trial(name,p1,p2,level,n){
 const mean=(rows,key)=>rows.reduce((s,r)=>s+r[key],0)/rows.length
 const pct=n=>Math.round(n*100)+' %'
 const report=[],profiles=[]
-for(const level of levels)for(const method of ['Duel CPU','Poing fixe','Garde + Spécial','Avancer + Poing','Cadence aveugle']){
+for(const level of levels)for(const method of ['Duel CPU','Poing fixe','Garde + Spécial','Approche + J','Ruée + série','Avancer + Poing','Cadence aveugle']){
   const rows=[]
   for(const a of ids)for(const b of ids)for(let n=0;n<samples;n++)rows.push(trial(method,a,b,level,n))
   const avg=key=>+mean(rows,key).toFixed(2)
@@ -103,7 +107,7 @@ for(const level of levels)for(const method of ['Duel CPU','Poing fixe','Garde + 
       'dash aérien':n('air'),relevés:n('escapes')})
   }
 }
-console.log('Règles '+(classic?2:3)+' · '+samples*16+' manches par ligne · J2 dans l’ordre '+cast.map(f=>f.name).join(' / '))
+console.log('Règles '+(classic?2:5)+' · '+samples*16+' manches par ligne · J2 dans l’ordre '+cast.map(f=>f.name).join(' / '))
 console.log('Libres = les deux au sol avec contrôle. Pauses = périodes ≥ 9 pas libres. Blocage = plus longue perte de contrôle après une touche, gel compris.')
 console.table(report)
 console.table(profiles)

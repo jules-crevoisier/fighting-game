@@ -227,6 +227,18 @@ test('les traversées gardent leur origine, les appuis au mur ou sous pression t
   }
 })
 
+test('une empreinte encore visible retrouve la marche qui a déterminé la position du pied',()=>{
+  const deck=new ReplayDeck(crossing())
+  for(const window of [0,37,51,64,79]){
+    for(const n of [10,240,289,301,324,580,4700]){
+      const from=Math.max(0,n-window)
+      let origin=Infinity
+      for(let f=from;f<=n;f++)origin=Math.min(origin,f-deck.poseHistory(f))
+      assert.equal(deck.poseHistory(n,window),n-origin)
+    }
+  }
+})
+
 test('un coup de pied décisif en vol conserve la réception avant le salut de victoire',()=>{
   for(const id of [0,1,2,3]){
     const deck=new ReplayDeck(aerialVictory(id))

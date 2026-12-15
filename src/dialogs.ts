@@ -40,28 +40,47 @@ function guide(tab:number,hero:number){
   const motion=(side:number)=>[2,0,3,1].map(i=>key(i+10*side).split(' / ')[0]).join(' ')
   const data=cast[hero]
   const pad=[
-    ['light','Poing','J','1','X / Carré'],['heavy','Pied','K','2','Y / Triangle'],['skill','Spécial','L','3','B / Rond'],
-    ['guard','Garde','U ou Maj.','4','LT / LB'],['dash','Dash','I ou Espace','5','RB'],['super','Super','O','6','RT']
+    ['light','Poing','X / Carré'],['heavy','Pied','Y / Triangle'],['skill','Spécial','B / Rond'],
+    ['guard','Garde','LT / LB'],['dash','Dash','RB'],['super','Super','RT']
   ]
+  const recipe=(list:string[][])=>list.map(([title,d])=>`<div class="recipe"><b>${title}</b><p>${d}</p></div>`).join('')
+  const [low,air,tip]=[
+    ['Griffe montante · Glisse sous la garde haute, puis projette.','Piqué · Rebondis à l’impact et repars avec Dash.','Après le deuxième impact de la glissade, saute et enchaîne Poing puis Pied.'],
+    ['Aspiration · Ramène le rival à portée de poing.','Réacteur · Traverse les airs coude en avant.','Après l’aspiration, maintiens Poing pour lancer la série au contact.'],
+    ['Onde rase · Recule en envoyant une onde au sol.','Retour · Tire en diagonale vers le bas et recule.','Utilise tes deux ruées en vol pour choisir la distance avant de tirer.'],
+    ['Étau · Avance, saisis la garde et projette en hauteur.','Séisme · Écrase la cible ou frappe le sol à la réception.','Saute dès qu’Étau projette le rival, puis frappe en l’air.']
+  ][hero]
   const rows=tab===3?'<div id="bindings"></div>':tab===0?
-    `<div class="pad-row head"><b>Action</b><b>Clavier J1</b><b>Pavé J2</b><b>Manette</b></div>`+
-    pad.map(([symbol,title,,,c],n)=>`<div class="pad-row"><b>${icon(symbol)}${title}</b><span>${key(n+4)}</span><span>${key(n+14)}</span><span>${c}</span></div>`).join('')+
+    `<div class="pad-row head"><b>Action</b><b>Clavier J1</b><b>Clavier J2</b><b>Manette</b></div>`+
+    pad.map(([symbol,title,c],n)=>`<div class="pad-row"><b>${icon(symbol)}${title}</b><span>${key(n+4)}</span><span>${key(n+14)}</span><span>${c}</span></div>`).join('')+
     `<p>Déplacement J1 · ${motion(0)}. J2 · ${motion(1)}. Haut ou A / Croix pour sauter. Bas pour s’accroupir. Échap ou Start pour la pause. Modifie tes touches dans Clavier.</p>`:
-    tab===1?
-    [
-      ['Série de 3','Maintiens Poing au contact.'],
-      ['Uppercut','Bas + Poing. Saute à l’impact pour poursuivre.'],
+    tab===1?recipe([
+      ['Approche','Dash + Poing. Maintiens Poing pour trois coups au contact.'],
+      ['Course','Garde Avant et Dash enfoncés. Freine avec Garde.'],
+      ['Uppercut','Bas + Poing. Saute à l’impact puis fais Poing et Pied.'],
       ['Balayage','Bas + Pied touche sous une garde haute.'],
       ['Projection','Tout près, Avant + Pied bat la garde.'],
-      ['Attaque aérienne','Saute puis frappe avec Poing ou Pied.'],
-      ['Garde','Maintiens Garde ou recule. Ajoute Bas contre un balayage.'],
+      ['En vol','Poing puis Pied ou Spécial. Une ruée en vol, deux pour Echo.'],
+      ['Relance','Dash à l’impact coûte 25 % de Super. Une fois par série.'],
+      ['Super','Jauge pleine, presse Super après un coup au sol ou un Spécial.']
+    ]):tab===4?recipe([
+      ['Garde','Maintiens Garde ou recule. Dans les airs, garde aussi.'],
+      ['Garde basse','Bas + Arrière ou Bas + Garde. Relève-toi face à un saut.'],
       ['Parade','Presse Garde juste avant l’impact à la bonne hauteur.'],
-      ['Esquive','Arrière + Dash, ou deux appuis vers l’arrière.']
-    ].map(([title,d])=>`<div class="recipe"><b>${title}</b><p>${d}</p></div>`).join(''):
-    `<div class="specials"><div class="tagline ink">${data.name} · ${data.role}</div><h2>${icon('skill')}${data.skill}</h2><p>${data.hint} Le spécial se recharge avec le temps.</p>
-    <h2>${icon('super')}${data.ult}</h2><p>Remplis la jauge de super en attaquant ou en encaissant. Une jauge pleine permet de déclencher le super.</p>
-    <p>La barre de garde diminue sous les coups. À zéro, le combattant est étourdi. Éloigne-toi pour la récupérer.</p></div>`
-  return box('Commandes',options('guide',['Touches','Techniques',data.name,'Clavier'],tab)+`<div class="guide">${rows}</div>`,'large manual')
+      ['Esquive','Arrière + Dash ou deux appuis vers l’arrière.'],
+      ['Déprise','Face à une projection normale, fais aussi Avant + Pied.'],
+      ['Évasion','Sous les coups ou en blocage, presse Garde + Dash.'],
+      ['Une par manche','Évasion repousse le rival, sauf contre une saisie ou un Super.'],
+      ['Relevé rapide','Au sol, maintiens une direction pour te relever en glissant.']
+    ]):
+    `<div class="tagline ink">${data.name} · ${data.role}</div>`+recipe([
+      ['Spécial',data.skill+' · '+data.hint],
+      ['Bas + Spécial',low],
+      ['En vol + Spécial',air],
+      ['Super',data.ult+' · Remplis la jauge en frappant ou en encaissant.'],
+      ['À essayer',tip]
+    ])+`<p>Les trois spéciaux partagent la recharge affichée sur le bouton.</p>`
+  return box('Commandes',options('guide',['Touches','Techniques',data.name,'Clavier','Défense'],tab)+`<div class="guide">${rows}</div>`,'large manual')
 }
 function pause(g:Setup,replay:boolean){
   if(g.mode==='lan'&&!replay)return box('Duel en cours',`<p>Le combat continue dans le salon. Si tu le quittes, le duel s’arrête pour vous deux.</p><div class="end">${btn('leave','Quitter','action')+btn('resume','Revenir','primary')}</div>`)

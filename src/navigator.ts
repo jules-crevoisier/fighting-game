@@ -6,6 +6,18 @@ const down=(pad:Gamepad,index:number)=>!!pad.buttons[index]?.pressed||(pad.butto
 type Direction='left'|'right'|'up'|'down'
 type Motion=Direction|'previous'|'next'
 type Key=Motion|'accept'|'back'|'start'
+// Les deux groupes de lettres restent disponibles dans les menus, même
+// quand le joueur a choisi une autre configuration pour le combat.
+function menuKey(e:KeyboardEvent):Key|undefined{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
+  switch(e.code||e.key){
+    case 'ArrowUp':case 'KeyW':case 'KeyZ':return 'up'
+    case 'ArrowLeft':case 'KeyA':case 'KeyQ':return 'left'
+    case 'ArrowDown':case 'KeyS':return 'down'
+    case 'ArrowRight':case 'KeyD':return 'right'
+    case 'Enter':case 'NumpadEnter':case 'Space':return 'accept'
+  }
+}
 type State={move?:Motion,held:number,since:number,repeat:number}
 type Box={x:number,y:number,w:number,h:number}
 const textField=(el:Element|null)=>el instanceof HTMLElement&&(
@@ -86,6 +98,8 @@ export class MenuNavigator{
   private ring:HTMLDivElement
   private view=''
   private enabled=false
+  private keyboard=false
+  private repeatAt=0
   private rotated=false
   private ready=false
   private padStroke?:KeyboardEvent
@@ -107,7 +121,8 @@ export class MenuNavigator{
   }
   private quiet=(event?:Event)=>{
     if(event&&event===this.padStroke)return
-    this.clear();this.enabled=false
+    if(this.keyboard&&event instanceof KeyboardEvent&&menuKey(event))return
+    this.clear();this.enabled=this.keyboard=false
     for(const state of this.states.values())state.repeat=Infinity
   }
   private reset=()=>{this.quiet();this.states.clear();this.ready=false}
@@ -147,7 +162,7 @@ export class MenuNavigator{
       else result??=key
     }
     this.ready=true
-    if(!this.states.size&&this.enabled)this.quiet()
+    if(!this.states.size&&this.enabled&&!this.keyboard)this.quiet()
     return result
   }
   private mark(node:HTMLElement,nodes:HTMLElement[]){
@@ -190,17 +205,48 @@ export class MenuNavigator{
     this.padStroke=new KeyboardEvent('keydown',{key,code:key,bubbles:true,cancelable:true})
     try{node.dispatchEvent(this.padStroke)}finally{this.padStroke=undefined}
   }
+  /** Navigation au clavier hors du combat. Les champs et raccourcis du
+   * Studio, du Théâtre et de l'éditeur conservent leurs touches. */
+  press(e:KeyboardEvent,page:Page,panel:Modal,rotated:boolean){
+    if(e===this.padStroke||e.defaultPrevented||document.hidden||textField(document.activeElement)||
+        e.target instanceof HTMLInputElement||!panel&&(page==='match'||page==='photo'))return false
+    const key=menuKey(e)
+    if(!key)return false
+    if(!this.keyboard&&!this.cursor){
+      // Les flèches latérales feuillettent toujours le choix de masque
+      // ou d'arène tant que le curseur n'a pas été appelé.
+      if(!panel&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&
+          ['home','gallery','roster','stages'].includes(page))return false
+      if(key==='accept'&&(e.target instanceof HTMLButtonElement||e.code==='Space'||
+          !panel&&['home','gallery','play','roster','stages','arcade'].includes(page)))return false
+    }
+    e.preventDefault()
+    const now=performance.now()
+    if(e.repeat&&(key==='accept'||now<this.repeatAt))return true
+    this.repeatAt=now+(e.repeat?94:315)
+    if(!this.keyboard&&document.activeElement instanceof HTMLButtonElement)document.activeElement.blur()
+    this.keyboard=this.enabled=true
+    this.navigate(key,page,panel,rotated,false)
+    return true
+  }
   tick(now:number,page:Page,panel:Modal,rotated:boolean,free=false,replay=false){
     const active=!!panel||page!=='match'||free||replay
     const key=this.read(now,active)
-    if(!active||document.hidden){this.clear();this.view='';return}
+    if(!active||document.hidden){
+      if(this.keyboard)this.quiet()
+      else this.clear()
+      this.view=''
+      return
+    }
     if(textField(document.activeElement)){
       this.clear()
       if(key==='back'&&!('FangshiftAndroid' in window))(document.activeElement as HTMLElement).blur()
       return
     }
-    if(key)this.enabled=true
-    if(!this.enabled)return
+    if(key){this.enabled=true;this.keyboard=false}
+    if(this.enabled)this.navigate(key,page,panel,rotated,free)
+  }
+  private navigate(key:Key|undefined,page:Page,panel:Modal,rotated:boolean,free:boolean){
     this.rotated=rotated
     const scope=this.game.querySelector<HTMLElement>(panel?'#overlay':'#ui')
     if(!scope)return

@@ -175,3 +175,17 @@
 .match:is(.manual-shot,.finish,.salute:not(.free-camera)) .pause-btn {width:max(74rem,48px);height:max(48rem,44px)}
 .match:is(.manual-shot,.finish,.salute:not(.free-camera)) .pause-btn:before {content:'';position:absolute;z-index:-1;background:#0c0b16e8;width:70rem;height:46rem;clip-path:polygon(0 0,100% 0,88% 100%,12% 100%)}
 .match:is(.manual-shot,.finish,.salute:not(.free-camera)) .pause-btn .ic {top:auto;width:27rem;height:27rem}
+/* La disponibilité de l'évasion est lisible même avec l'aide désactivée. */
+.health-label>i{flex:1;max-width:52rem;min-width:0}
+.evasion{
+  font:400 18rem/1 Print;letter-spacing:.035em;text-transform:uppercase;
+  background:var(--color);color:#080812;padding:2rem 10rem;
+  clip-path:polygon(6% 0,100% 0,94% 100%,0 100%)
+}
+.evasion.open{background:var(--acid)}
+.evasion.empty{background:#393841;color:#aaa9b2;text-decoration:line-through}
+.exit-tip{
+  font:400 25rem/1 Print;color:var(--black);background:var(--acid);
+  padding:7rem 16rem;clip-path:polygon(0 0,100% 0,96% 100%,3% 100%)
+}
+.counter:has(.exit-tip:not([hidden])) .shout{display:none}

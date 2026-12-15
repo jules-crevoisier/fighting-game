@@ -34,6 +34,8 @@ export interface Command {
   // Les doubles directions ne doivent jamais devancer un bouton explicite.
   tap?:boolean
   stamp?:number
+  wake?:boolean
+  afterLight?:boolean
 }
 export interface Body extends FighterState {
   last:Input
@@ -52,18 +54,14 @@ export interface Body extends FighterState {
   trainingRest:number
   lowBlock:boolean
   impulse:number
-  braking:number
   airGuard:boolean
   extension:boolean
   airborneDash:boolean
   lastDash:number
   protection:number
-  grabIntent:number
   guardIntent:number
-  freshGuard:boolean
   movement:number
   wakeDirection:number
-  fresh:boolean
 }
 export interface Wave extends Projectile {
   hit:Hit
@@ -90,7 +88,7 @@ function makeBody(id:number,i:Side,meter:number):Body{
     x:i===0?-1.35:1.35,y:0,vx:0,vy:0,facing:i===0?1:-1,action:'idle',age:0,duration:0,onGround:true,armored:false,
     last:{},queue:[],connected:false,hitMask:0,armorSpent:false,chain:0,parryTime:0,parryDelay:0,guardDelay:0,
     throwDelay:0,landing:0,lastLeft:-99,lastRight:-99,trainingRest:0,lowBlock:false,
-    impulse:0,braking:0,airGuard:false,extension:false,airborneDash:false,lastDash:-99,protection:0,grabIntent:0,guardIntent:0,freshGuard:false,movement:0,wakeDirection:0,fresh:false
+    impulse:0,airGuard:false,extension:false,airborneDash:false,lastDash:-99,protection:0,guardIntent:0,movement:0,wakeDirection:0
   }
 }
 function emptyStats():Stats {
@@ -103,6 +101,7 @@ export function setAction(b:Body,action:Action,duration=0){
     return
   }
   b.action=action
+  if(b.escapeLocked)b.escapeLocked=false
   if(b.variant)b.variant='ground'
   if(b.contact)b.contact=undefined
   b.impulse=0
@@ -270,7 +269,11 @@ export abstract class Circuit {
     for(const i of sides) this.emit(i)
     this.fly()
     const first=this.contact(0),second=this.contact(1)
-    if(first&&second&&first.hit.height==='throw'&&second.hit.height==='throw'){
+    // Deux projections normales peuvent se défaire jusqu'au premier
+    // contact. La saisie spéciale d'Oni garde sa propre fenêtre.
+    const tech=this.current&&(first?.source==='throw'&&b.action==='throw'&&b.age<5||
+      second?.source==='throw'&&a.action==='throw'&&a.age<5)
+    if(tech||first&&second&&first.hit.height==='throw'&&second.hit.height==='throw'){
       for(const i of sides) {
         const f=this.bodies[i]
         setAction(f,'parry',11)
@@ -305,7 +308,6 @@ export abstract class Circuit {
     if(b.comboTimer>0&&--b.comboTimer===0) b.combo=b.comboDamage=0
     if(b.skillCooldown) b.skillCooldown--
     if(b.protection)b.protection--
-    if(b.grabIntent)b.grabIntent--
     if(b.guardIntent)b.guardIntent--
     if(b.parryTime) b.parryTime--
     if(b.parryDelay) b.parryDelay--

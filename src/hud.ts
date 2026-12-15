@@ -1,5 +1,7 @@
 import type {Combat,CombatEvent} from './combat'
 import {split} from './faceoff'
+import {directionLabel,keyName,shortcuts,formatKey,compactKey,resolveKey} from './keys'
+import {canEscape} from './defense'
 import {cast,pad} from './data'
 import {transport} from './theatre'
 import {accent} from './dyes'
@@ -36,7 +38,7 @@ function namebar(c:Combat,i:number,online:boolean,side:number,mode:Setup["mode"]
   return `<div class="meter m${i}">
     <div class="vignette">${face(f.id,skin)}</div>
     <div class="vitals">
-      <div class="health-label"><b>${title}</b><strong>${h.name}</strong><i></i>
+      <div class="health-label"><b>${title}</b><strong>${h.name}</strong><i></i><span id="burst${i}" class="evasion" ${c.current?'':'hidden'}>Évasion</span>
         <div class="pips" id="pips${i}">${tokens(c.target,'gem')}</div><em id="hp${i}">100 %</em></div>
       <div class="health"><ins id="old${i}"></ins><i id="life${i}"></i></div>
       <div class="shield"><i id="guard${i}"></i></div>
@@ -46,7 +48,7 @@ function namebar(c:Combat,i:number,online:boolean,side:number,mode:Setup["mode"]
 }
 function overlay(i:number){
   return `<aside class="counter slot${i}"><div id="combo${i}" class="combo"><b></b><small>COUPS<em></em></small></div>
-    <div class="shout" id="shout${i}"></div></aside>`
+    <div class="shout" id="shout${i}"></div><div class="exit-tip" id="exitTip${i}" hidden></div></aside>`
 }
 function plate(c:Combat,g:Setup,replay:boolean,online:boolean,side:number,skins:readonly number[]){
   const dojo=g.mode==='dojo'
@@ -58,11 +60,32 @@ function plate(c:Combat,g:Setup,replay:boolean,online:boolean,side:number,skins:
   const connection=online?`<div class="ping">${icon('lan')}<span id="ping">–</span></div>`:''
   return core+demo+teach+connection+`<div id="camera-mode"></div>`
 }
+// Le nom d'une action reste commun à tous les périphériques. Au clavier
+// on montre également le geste complet, avec les affectations du joueur.
+function lessonChord(n:number,face:number){
+  const k=(i:number)=>i<4?directionLabel(i):keyName(i,true)
+  const either=(i:number)=>{
+    const alt=shortcuts(i)[0]
+    return k(i)+(alt?' / '+compactKey(formatKey(alt)):'')
+  }
+  switch(n){
+    case 0:return either(8)
+    case 1:return k(4)+' tenu'
+    case 2:return k(3)+' + '+k(5)
+    case 3:return k(2)+' → '+k(5)
+    case 4:return k(face===1?1:0)+' + '+k(5)
+    case 5:return k(3)+' + '+k(4)
+    case 6:return k(6)
+    case 7:case 8:return either(7)
+    case 9:return k(9)
+    default:return ''
+  }
+}
 function showLesson(g:Setup,passed:boolean){
   const n=g.lesson,a=lessons[n]
   if(!a)return `${ib('reset','retry','Replacer')}${btn('training',dummies[g.dummy],'action')}${ib('lessons','dojo','Exercices')}`
-  return passed?`<div class="lesson-done">${icon('check')} Réussi</div>${btn('lesson:'+(n===lessons.length-1?-1:n+1),(n===lessons.length-1?'Libre':'Suivant')+icon('next'),'action')}`:
-    `${ib('reset','retry','Replacer')}${btn('lessons',`<b>${pad(n+1)} &nbsp; ${a.name}</b>${a.text}`,'instruction')}`
+  return passed?`<div class="lesson-done">${icon('check')} Réussi</div>${btn('lesson:'+(n===lessons.length-1?-1:n+1),(n===lessons.length-1?'Libre':'Suivant')+(resolveKey('Enter',true)?'':'<kbd class="lesson-key">↵</kbd>')+icon('next'),'action')}`:
+    `${ib('reset','retry','Replacer')}${btn('lessons',`<b>${pad(n+1)} &nbsp; ${a.name}<kbd class="lesson-key"></kbd></b>${a.text}`,'instruction')}`
 }
 const write=(el:HTMLElement,str:string)=>{if(el.textContent!==str)el.textContent=str}
 const scale=(el:HTMLElement,n:number)=>{
@@ -71,13 +94,13 @@ const scale=(el:HTMLElement,n:number)=>{
 }
 type Gauge={
   hp:HTMLElement,old:HTMLElement,life:HTMLElement,guard:HTMLElement,meter:HTMLElement,fill:HTMLElement,pips:HTMLElement,
-  shout:HTMLElement,combo:HTMLElement,count:HTMLElement,damage:HTMLElement,prev:number,last:number
+  burst:HTMLElement,exitTip:HTMLElement,shout:HTMLElement,combo:HTMLElement,count:HTMLElement,damage:HTMLElement,prev:number,last:number
 }
 function gauge(i:number):Gauge{
   const combo=$('combo'+i)
   return {
     hp:$('hp'+i),old:$('old'+i),life:$('life'+i),guard:$('guard'+i),meter:$('meter'+i),fill:$('fill'+i),pips:$('pips'+i),
-    shout:$('shout'+i),combo,count:combo.querySelector('b')!,damage:combo.querySelector('em')!,prev:1,last:0
+    burst:$('burst'+i),exitTip:$('exitTip'+i),shout:$('shout'+i),combo,count:combo.querySelector('b')!,damage:combo.querySelector('em')!,prev:1,last:0
   }
 }
 function refresh(el:HTMLElement){
@@ -91,6 +114,7 @@ export class Hud {
   private banner:HTMLElement
   private tech:HTMLElement
   private overtime?:boolean
+  private chord:HTMLElement|null=null
   constructor(private g:Setup,private side:number,c:Combat,readonly replay:boolean,online:boolean,private skins:readonly number[]=[0,0]){
     ui.className='match '+(replay?'replaying':'')+(pref.assist?'':' silent')
     ui.innerHTML=plate(c,g,replay,online,side,skins)
@@ -115,6 +139,7 @@ export class Hud {
     this.overtime=undefined
     this.panels.forEach(p=>{
       p.prev=1;p.last=0
+      p.exitTip.hidden=true
       p.shout.classList.remove('show');p.shout.textContent=''
       p.combo.classList.remove('on')
       p.count.textContent=p.damage.textContent=''
@@ -122,7 +147,11 @@ export class Hud {
     this.tech.replaceChildren();this.banner.replaceChildren()
     for(const deck of this.decks)deck.cool=-1
   }
-  teach(won:boolean){$('lesson').innerHTML=showLesson(this.g,won)}
+  teach(won:boolean){
+    const lesson=$('lesson')
+    lesson.innerHTML=showLesson(this.g,won)
+    this.chord=lesson.querySelector('.instruction .lesson-key')
+  }
   trainingSide(side:0|1){
     if(this.g.mode!=='dojo')return
     for(let i=0;i<2;i++){
@@ -159,8 +188,13 @@ export class Hud {
         if(c.mode!=='training'&&!c.overtime)this.announce('fight','Fight !')
         break
       case 'parry':shout(i,action==='throw'?'Dégagement':'Parade !');break
+      case 'dash':
+        if(e.burst)shout(i,'Évasion !')
+        else if(e.cancel)shout(i,'Relance !')
+        break
       case 'hit':
-        if(e.counter)shout(i,'Contre !')
+        if(e.punish)shout(i,'Punition !')
+        else if(e.counter)shout(i,'Contre !')
         else if(action==='throw')shout(i,'Saisie !')
         break
       case 'break':shout(i,'Garde brisée !');break
@@ -179,6 +213,7 @@ export class Hud {
     }
   }
   update(c:Combat,dt:number){
+    if(this.chord?.isConnected)write(this.chord,lessonChord(this.g.lesson,c.fighters[0].facing))
     const poster=!pref.reduced&&split(c)
     ui.classList.toggle('salute',poster)
     ui.classList.toggle('arrival',poster||!pref.reduced&&c.phase==='intro'&&c.phaseFrame<32)
@@ -191,6 +226,20 @@ export class Hud {
       scale(p.old,p.prev)
       scale(p.guard,f.guard/100)
       scale(p.fill,f.meter/100)
+      if(c.current){
+        const usable=canEscape(f)
+        p.burst.classList.toggle('empty',f.burst!==100)
+        p.burst.classList.toggle('open',usable)
+        const cue=usable&&pref.assist&&!this.replay&&c.phase==='fight'&&
+          (this.g.mode==='local'||this.decks[0]?.side===i)&&
+          (f.action==='block'?f.guard<=30:c.fighters[1-i].combo>=2)
+        if(p.exitTip.hidden===cue)p.exitTip.hidden=!cue
+        if(cue){
+          const k=this.g.mode==='local'&&i===1?10:0
+          const how=ui.classList.contains('uses-keys')?keyName(k+7,true)+' + '+keyName(k+8,true):'Garde + Dash'
+          write(p.exitTip,how+'  ·  Évasion')
+        }
+      }
       p.meter.classList.toggle('full',f.meter>=100)
       p.hp.classList.toggle('hot',fraction<=.21)
       for(let j=0;j<c.target;j++)p.pips.children[j].classList.toggle('won',j<c.wins[i])

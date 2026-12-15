@@ -1,5 +1,5 @@
 import {cast} from './data'
-import {move} from './combat-moves'
+import {activeMove,move} from './combat-moves'
 import type {Action,FighterState,Projectile} from './combat-types'
 
 export type Level=0|1|2
@@ -29,7 +29,7 @@ export const settings=[
   {lag: 8,opening:11,think: 7,rest:12,guard:.84,punish:.85,confirm:.90,read:.82}
 ] as const
 
-type View=Pick<FighterState,'id'|'action'|'age'|'x'|'y'|'vx'|'vy'|'onGround'> & {
+type View=Pick<FighterState,'id'|'action'|'age'|'x'|'y'|'vx'|'vy'|'onGround'|'variant'> & {
   waveX:number
   waveVX:number
   waveRadius:number
@@ -68,6 +68,7 @@ export class Scout {
     if(!this.history.length)this.history=Array.from({length:this.lag+1},()=>snapshot(foe))
     const now=this.history[this.index]
     now.action=foe.action
+    now.variant=now.action==='skill'?foe.variant:undefined
     now.age=foe.age
     now.onGround=foe.onGround
     now.x=foe.x
@@ -91,7 +92,9 @@ export class Scout {
     if(b!==this.last||view.age<this.age){
       this.serial++
       // Un crochet fait partie de la série déjà ouverte au poing.
-      const continuation=move(view.id,this.last)&&this.last!==b
+      // Recommencer au poing juste après un crochet est une nouvelle
+      // ouverture, même quand les deux poses se suivent sans arrêt.
+      const continuation=b!=='jab'&&move(view.id,this.last)&&this.last!==b
       if((move(view.id,b)&&!continuation&&b!=='cross'&&b!=='hook'&&view.onGround)||b==='jump'){
         this.repeats=b===this.opening?Math.min(5,this.repeats+1):1
         this.opening=b
@@ -122,7 +125,7 @@ export class Scout {
       const t=dx*60/Math.abs(v.waveVX)-this.lag
       if(t>=-3)eta=Math.ceil(t)
     }
-    const attack=move(v.id,v.action)
+    const attack=activeMove(v)
     if(attack){
       const age=v.age+this.lag
       for(const h of attack.hits){

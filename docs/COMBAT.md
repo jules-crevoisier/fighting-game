@@ -19,10 +19,15 @@ Les directions **avant** et **arrière** dépendent du côté de l’adversaire.
 | Coup de pied | Pied | Attaque de plus loin. |
 | Uppercut | Bas + Poing | Intercepte une approche aérienne et lance l’adversaire. |
 | Balayage | Bas + Pied | Atteint les chevilles sous une garde haute. |
-| Projection | Avant + Pied au contact | Saisit une cible au sol, même en garde. Deux saisies simultanées s’annulent. |
+| Projection | Avant + Pied au contact | Saisit une cible au sol, même en garde. Réponds par la même commande avant le premier contact pour défaire une projection normale. |
 | Attaque aérienne | Poing ou Pied en l’air | Passe au-dessus de la garde basse. |
 | Garde haute | Garde ou marche arrière | Bloque les attaques ordinaires et aériennes. |
-| Garde basse | Bas + Garde | Bloque les balayages. |
+| Garde basse | Bas + Garde ou Bas + Arrière | Bloque les balayages. |
+| Course | Avant + Dash maintenus | Presse Garde pour freiner. |
+| Ruée aérienne | Dash en vol | Une fois par saut, deux pour Echo. |
+| Relance | Dash après une touche au sol | Dépense 25 points de Super une fois par série. |
+| Évasion | Garde + Dash en défense | Interrompt une série ou un blocage une fois par manche. Les saisies et les supers la verrouillent. |
+| Relevé rapide | Gauche ou droite au sol | Choisis le côté de la glissade. |
 | Parade | Nouvelle pression sur Garde juste avant l’impact | Choisis la bonne hauteur. Une parade de corps à corps ouvre une courte riposte. |
 | Spécial | Spécial | Se recharge automatiquement. |
 | Super | Super à jauge pleine | Dépense 100 points. |
@@ -75,6 +80,17 @@ Sur l’écran du résultat, ouvre **Analyse**. Les barres comparent les dégât
 | Smog | 1 060 | Surpression | Point critique | La charge se termine par un crochet ascendant. Smog récupère plus d’énergie en frappant une garde. |
 | Echo | 930 | Onde double | Basse fréquence | Deux ondes à des hauteurs différentes et quatre sur le super. Ses coups aériens donnent huit points de jauge supplémentaires. |
 | Oni | 1 120 | Frappe sismique | Ciel brisé | Son spécial absorbe une frappe ordinaire pendant la préparation. Les projections et les supers traversent cette protection. Sa récupération est plus longue. |
+
+### Variantes de Spécial
+
+La même touche déclenche trois gestes selon la position. Leur délai de recharge est commun. Le temps affiché sur le bouton est arrondi au dixième supérieur.
+
+| Combattant | Bas + Spécial | Spécial en l’air | Recharge |
+| --- | --- | --- | --- |
+| Kiba | Griffe montante glisse au sol puis projette. Saute au deuxième impact. | Piqué rebondit au contact et permet une ruée aérienne. | 36 images |
+| Smog | Aspiration ramène le rival à portée de poing. | Réacteur traverse l’espace avec le coude. | 39 images |
+| Echo | Onde rase recule et tire au niveau des pieds. | Retour envoie une onde oblique et repousse Echo. | 42 images |
+| Oni | Étau avance et attrape la garde. Saute pour suivre la cible. | Séisme frappe en descente ou produit une onde basse à la réception si la descente manque. | 45 images |
 
 ## Trois exercices au dojo
 
@@ -132,7 +148,7 @@ Une série repart de un quand le défenseur reprend le contrôle, y compris si u
 
 ## Repères techniques
 
-Le cœur du duel avance à 60 pas par seconde. Une pression brève reste disponible pendant huit pas utiles, y compris si elle arrive durant la suspension d’un impact. Une parade couvre quatre pas. Le tableau donne les fenêtres de contact en comptant le début du geste comme pas zéro. Un projectile peut toucher plus tard selon la distance.
+Le cœur du duel avance à 60 pas par seconde. Une pression brève peut rester en attente pendant les neuf pas actifs suivants. Le gel d’impact préserve ce délai. Les huit dernières images de la présentation acceptent déjà les commandes du premier geste. Une parade couvre quatre pas. Le tableau donne les fenêtres de contact en comptant le début du geste comme pas zéro. Un projectile peut toucher plus tard selon la distance.
 
 | Coup | Contact ou émission |
 | --- | --- |
@@ -146,6 +162,22 @@ Le cœur du duel avance à 60 pas par seconde. Une pression brève reste disponi
 
 ### Vérifications reproductibles
 
+`npm run test:combat` contrôle 1 248 situations réparties entre les seize combinaisons de combattants. Le parcours vérifie les appuis juste avant le signal, le saut avec frappe, la réception avec ou sans nouvel appui, la ruée suivie d’un poing, le freinage, la garde basse, la série maintenue, les pressions rapprochées pendant le gel et la transition vers le super.
+
+`npm run test:clavier` ouvre le fichier HTML autonome dans Chrome sur cinq formats. Le parcours essaie les codes et lettres des claviers AZERTY et QWERTY, vérifie les diagonales et les raccourcis, réattribue le saut à Espace, contrôle la persistance après rechargement puis restaure les touches dans son profil isolé. Le délai jusqu’au contact inclut le trajet du personnage et la préparation du coup. Avec `npm run test:lecons`, Chrome ouvre le Dojo au clavier, réussit les dix exercices et revient à l’entraînement libre. Le test vérifie les raccourcis de pause, les combinaisons proposées et la place disponible de chaque côté de la consigne.
+
+`tests/commands.test.ts` vérifie les variantes dans les deux sens, les changements de direction, le contre des saisies et les délais de dégagement. `node --import tsx tools/duel-review.mjs --samples=22` oppose le pilote actuel à plusieurs styles de jeu et mesure le temps pendant lequel les deux adversaires peuvent initier une action.
+
+Au terme d’une série bloquée, le rival peut tenter un poing pour reprendre la main. Après plusieurs approches identiques, il peut aussi intercepter la marche ou tenir la garde. Son observation des gestes visibles a toujours un retard de 20, 13 ou 8 pas suivant le niveau. Pour le surprendre, interromps ta série et recule avant sa riposte ou approche sans frapper pour saisir.
+
+Le 15 décembre 2026, les sept scénarios du test ont été joués sur les trois niveaux, avec 22 graines et 16 paires de combattants par scénario. Le tableau donne les victoires du joueur simulé sur 352 manches par case. Ces séquences servent à détecter une tactique répétitive trop efficace et ne mesurent pas la difficulté pour un humain.
+
+| Entrées du joueur simulé | Novice | Standard | Expert |
+| --- | ---: | ---: | ---: |
+| Avancer et presser Poing tous les huit pas | 81 % | 29 % | 5 % |
+| Répéter Dash et Poing maintenu toutes les 46 images | 99 % | 77 % | 38 % |
+| Avancer et déclencher la série à moins de 1,45 m | 99 % | 80 % | 28 % |
+
 Le fichier `tests/combat.test.ts` couvre les entrées, les protections, les réactions, les collisions, les quatre styles, le changement de côté, les manches et la répétabilité. Sa passe normale inclut 96 manches de stress. Sur PowerShell, la commande suivante active aussi un tournoi de 3 600 manches entre deux pilotes automatiques.
 
 ```powershell
@@ -154,7 +186,7 @@ node --import tsx --test tests/combat.test.ts
 Remove-Item Env:FANGSHIFT_BALANCE
 ```
 
-Le 15 décembre 2026, la simulation a produit 874 victoires pour Kiba, 896 pour Smog, 872 pour Echo et 958 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 48,44 % à 53,22 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
+Le 15 décembre 2026, le test avec les deux pilotes de référence et les règles 5 a produit 915 victoires pour Kiba, 894 pour Smog, 982 pour Echo et 809 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 44,94 % à 54,56 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
 
 Un second test oppose aux trois difficultés la même séquence de **Garde + Spécial** pendant 96 manches chacune. Il vérifie la progression de la difficulté, la variété des coups et les prolongements de séries au sol et en l’air. Douze duels de référence contrôlent les commandes du pilote historique. Douze autres confrontent chaque image d’une partie complète contre l’IA à sa relecture locale avec les deux pistes de commandes.
 
@@ -181,7 +213,9 @@ Depuis la racine du jeu, avec les dépendances npm et Chrome ou Chromium pour Pl
 | `--analysis` | Trois duels tactiles, les deux conseils, le film et le retour au bilan après une leçon et une épreuve. |
 | `--level=2` | Parcours Expert seul. Les valeurs 0 et 1 sélectionnent Novice et Rival. |
 
-Le dojo reçoit des appuis tactiles, dont les gestes simultanés du stick et du bouton d’attaque. En Arcade, Kiba joue en Novice, Smog en Rival et Oni en Expert, avec une manche à gagner par relais. Le clavier pilote les mêmes commandes que pendant une partie ordinaire. Le script vérifie les adversaires, les arènes, les scores, les récompenses et chaque épilogue. Il rejoue via **Revanche** en cas de défaite. Le nombre de tentatives varie selon les décisions de l’IA et le rythme réel du navigateur. Quinze défaites consécutives sur un même relais arrêtent le contrôle.
+Le dojo reçoit des appuis tactiles, dont les gestes simultanés du stick et du bouton d’attaque. En Arcade, Kiba joue en Novice, Smog en Rival et Oni en Expert, avec une manche à gagner par relais. Le clavier pilote les mêmes commandes que pendant une partie ordinaire. Le script vérifie les adversaires, les arènes, les scores, les récompenses et chaque épilogue.
+
+En Expert, le premier essai utilise **Espace + J** puis maintient **J**. Le test vérifie que le jeu reçoit bien les deux touches ensemble et que la ruée démarre. Après chaque duel, il rejoue les entrées enregistrées et compare les statistiques du film au bilan affiché. Les défaites comptent aussi. Le script choisit **Revanche** et varie son approche entre les séries en ruée et les ripostes en garde. Le nombre de tentatives dépend des décisions de l’IA et du rythme du navigateur. Quinze défaites consécutives sur un même relais arrêtent le contrôle.
 
 L’option `--archive` lance les trois mêmes parcours depuis **Carrière › La Tour** et ajoute Echo en deux manches gagnantes, en Novice. Après le premier relais, le script recharge la page. Après le deuxième, il revient dans l’archive. Il contrôle la reprise du bon récit, la séparation entre les six formats par héros et les quatre dénouements. Après chaque finale, il vérifie les scores de l’historique, les trois derniers enregistrements et l’absence de nouveau gain après une relecture à ×2.
 
@@ -251,7 +285,7 @@ Sur les 3 924 coups de pied sautés qui touchent dans la série, les profils du 
 
 ### Fidélité des relectures
 
-La commande `node --import tsx --test tests/scrubber.test.ts` compare les états et les événements du combat à chaque recherche dans un replay. La vérification inclut les premiers films de la version 1, les deux variantes de la version 2, les prolongations, les longs déplacements et les victoires en plein saut.
+La commande `node --import tsx --test tests/scrubber.test.ts` compare les états et les événements du combat à chaque recherche dans un replay. La vérification inclut les premiers films de la version 1, les pistes doubles de la version 2, les empreintes des pas après un rembobinage, les prolongations, les longs déplacements et les victoires en plein saut.
 
 La commande `node --import tsx tests/theatre-review.mjs --full` charge les modèles dans Chrome ou Chromium et joue quatorze films. Elle compare la lecture normale à une recherche arrière sur chaque image, puis aux vitesses ×0,25, ×0,5 et ×2. Sur les deux dernières images du duel, elle vérifie que la caméra conserve le plan du vainqueur à 2 cm près. Sans `--full`, la vérification porte sur les événements, les reprises et une image sur dix-sept.
 

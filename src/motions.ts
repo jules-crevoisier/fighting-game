@@ -1,4 +1,5 @@
 import {cast} from './data'
+import {variantPose} from './variant-pose'
 import {type Action, type FighterState, HZ, move} from './combat'
 import {type P, clamp, cos, sin, pi, mix} from './mesh'
 import {type Pose, ready, blend} from './pose'
@@ -1855,8 +1856,9 @@ function fitReach(f:FighterState,p:Pose,foe:FighterState):Pose{
 }
 export function motion(f:FighterState,t:number,foe?:FighterState,path?:Footwork):Pose{
   if(path)path.space=foe?(foe.x-f.x)*f.facing:Infinity
-  const base=sample(f,t,path,foe)
-  const p=fitFloor(f,foe?fitReach(f,fitHeight(f,base,foe),foe):base)
+  const alternate=f.action==='skill'&&(f.variant==='low'||f.variant==='air')
+  const base=alternate?variantPose(f,t,foe,motion):sample(f,t,path,foe)
+  const p=fitFloor(f,foe&&!alternate?fitReach(f,fitHeight(f,base,foe),foe):base)
   if(!f.onGround&&f.y>.29) return p
   const heel=heelDepth[f.id]
   return {...p,fl:shoe(p.fl,p.ft,heel),nl:shoe(p.nl,p.nt,heel)}

@@ -55,6 +55,7 @@ export function physicalKey(e:KeyboardEvent){
 
 const country=()=>typeof navigator!=='undefined'&&/^fr(-fr|-be)?$/i.test(navigator.language??'')
 let azerty=country()
+let useAlternate=false
 const fr:Record<string,string>={A:'Q',Z:'W',Q:'A',W:'Z',M:',',Semicolon:'M'}
 export function formatKey(code:string,b=actual){
   if(b.labels[code])return b.labels[code]
@@ -81,6 +82,10 @@ export function assignKey(b:Bindings,index:number,e:KeyboardEvent){
 export function keyName(idx:number,short=false,b=actual){
   const name=formatKey(b.codes[idx],b)
   if(!short)return name
+  return compactKey(name)
+}
+
+export function compactKey(name:string){
   return name.replace(/^Pavé /,'').replace(/^Maj (G|D)$/,'⇧$1').replace('Espace','ESP').replace('Entrée','↵').replace('Inser','Ins').replace('Suppr','Sup')
 }
 
@@ -107,7 +112,21 @@ export function detectLayout(e:KeyboardEvent){
   if(!/^Key[AZQW]$/.test(code)||!e.key)return false
   const c=e.key.toUpperCase()
   const next=fr[code[3]]===c
-  if((!next&&code[3]!==c)||next===azerty)return false
+  if(!next&&code[3]!==c)return false
+  const alternate=code==='KeyQ'||code==='KeyZ'
+  const idx=code==='KeyA'||code==='KeyQ'?0:2
+  // La disposition du système et le groupe choisi sont indépendants.
+  // Une personne sur QWERTY peut utiliser les touches Q et Z, et inversement.
+  const layoutChanged=azerty!==next
   azerty=next
+  if(actual.codes[idx]!==defaults[idx]||alternate&&actual.codes.includes(code))return layoutChanged
+  if(useAlternate===alternate)return layoutChanged
+  useAlternate=alternate
   return true
+}
+
+/** Réserver la touche de remplacement au HUD. Le menu garde les deux choix. */
+export function directionLabel(index:number){
+  const alias=useAlternate&&(index===0||index===2)?shortcuts(index)[0]:undefined
+  return alias?compactKey(formatKey(alias)):keyName(index,true)
 }

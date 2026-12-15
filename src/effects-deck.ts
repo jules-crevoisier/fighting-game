@@ -24,6 +24,8 @@ export class Footfalls {
   private head=new Vector3()
   private hips=new Vector3()
   constructor(private surface:number){}
+  /** Une poussière conserve le point d'appui où elle est née. */
+  get lifetime(){return lifespan[this.surface]}
   clear(){
     this.marks.length=0
     this.start.fill(NaN)

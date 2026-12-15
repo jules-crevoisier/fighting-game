@@ -1,4 +1,5 @@
 import {cast} from './data'
+import {CURRENT_RULES} from './combat-types'
 import {ClassicControls} from './classic-controls'
 import {
   type Side,type Input,type CombatOptions,type Attack,type Body,type Command,
@@ -8,7 +9,8 @@ import {
 import {CPU} from './duel-ai'
 import {activeMove,special} from './combat-moves'
 import {launchCancel,siphon,dart,jumpSpecial,airImpulse} from './special'
-import {readIntent,atImpact,extendable,dashCost,runIn} from './intent'
+import {readIntent,atImpact,extendable,dashCost,runIn,BUFFER} from './intent'
+import {canEscape,trapped} from './defense'
 
 export * from './combat-types'
 export {special,activeMove} from './combat-moves'
@@ -24,12 +26,14 @@ const retreat=(b:Body)=>b.action==='backdash'
  * par ClassicControls quand un film porte le numéro de règles 1 ou 2. */
 export class Combat extends ClassicControls{
   private readonly cpu?:CPU
+  private readonly rules:number
   private readonly origins=[0,0]
   private readonly velocities=[0,0]
   private readonly grounded=[true,true]
 
   constructor(options:CombatOptions){
     super(options)
+    this.rules=options.rules??CURRENT_RULES
     if(this.current&&this.mode==='cpu')this.cpu=new CPU(options.seed??0x44f62c8b,this.difficulty)
     this.onReset()
   }
@@ -40,6 +44,7 @@ export class Combat extends ClassicControls{
       b.airSteps=airSteps(b.id)
       b.skillMax=maxDelay[b.id]
       b.burst=100
+      b.escapeLocked=false
       b.contact=undefined
       b.variant='ground'
     }
@@ -48,9 +53,18 @@ export class Combat extends ClassicControls{
     return this.cpu?this.cpu.think(me,foe,this.waves):super.pilot(me,foe)
   }
 
+  /** Uniquement au Dojo. Le joueur peut vérifier la commande en attente
+   * sans exposer la file de son adversaire pendant une partie. */
+  trainingInput(side:Side){
+    if(this.mode!=='training')return
+    const b=this.bodies[side]
+    return {direction:b.movement,queued:b.queue[0]?.key,then:b.queue[1]?.key,more:b.queue.length>2,landing:b.landing,
+      canJump:b.contact==='hit'&&launchCancel(b),canExtend:extendable(b)}
+  }
+
   protected override read(i:Side,input:Input){
     if(!this.current)return super.read(i,input)
-    readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training')
+    readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training',this.rules)
   }
 
   protected override prepare(){
@@ -72,11 +86,10 @@ export class Combat extends ClassicControls{
         this.notify('dash',i,{action:dir===b.facing?'dash':'backdash',escape:true,y:.12})
       }
     }
-    const canBurst=(b:Body,a:Body)=>b.burst===100&&(b.action==='hit'||b.action==='launch'||b.action==='block')&&
-      a.action!=='super'&&a.action!=='throw'&&!!(b.last.guard||b.guardIntent)&&
+    const canBurst=(b:Body)=>canEscape(b)&&!!(b.last.guard||b.guardIntent)&&
       b.queue.some(c=>c.key==='dash'&&!c.tap)
     const [a,b]=this.bodies
-    const l=canBurst(a,b),r=canBurst(b,a)
+    const l=canBurst(a),r=canBurst(b)
     if(!l&&!r)return
     this.waves.length=0
     this.freeze=Math.max(this.freeze,4)
@@ -119,6 +132,11 @@ export class Combat extends ClassicControls{
     if(c.key==='up'&&(free||rush||evade&&b.age>=5||cancel&&launchCancel(b)&&b.contact==='hit'))return 'jump'
     if(c.key==='dash'){
       if(c.tap&&!neutral(a))return
+      // Les deux premières images de préparation du poing acceptent aussi
+      // J puis Dash. Aucune relance payante avant que le poing ne touche.
+      if(this.rules>=5&&a==='jab'&&b.age<=2&&!b.impulse&&!b.connected&&!c.tap&&!c.low&&
+          c.dir!==-b.facing&&!b.last.guard&&
+          this.activeFrame-b.lastDash>=6)return 'dash'
       if(extendable(b)&&!c.tap)return 'dash'
       if((neutral(a)||a==='parry'&&!b.protection||rush&&b.age>=6&&c.dir===-b.facing)&&this.activeFrame-b.lastDash>=6)
         return c.dir===-b.facing?'backdash':'dash'
@@ -209,7 +227,7 @@ export class Combat extends ClassicControls{
       this.notify('swing',i,variant==='ground'?{}:{variant})
     }
   }
-protected override control(i:Side){
+  protected override control(i:Side){
     if(!this.current)return super.control(i)
     const b=this.bodies[i],input=b.last,dir=b.movement
     const a=b.action
@@ -222,9 +240,16 @@ protected override control(i:Side){
     if(!b.landing){
       for(let j=0;j<b.queue.length;j++){
         const c=b.queue[j]
+        // Les deux touches de Saut + attaque arrivées juste avant le
+        // contact du sol appartiennent au saut à venir.
+        if(this.rules>=4&&aerial(b.action)&&c.key!=='up'&&
+            b.queue.some(lead=>lead.key==='up'&&lead.stamp===c.stamp))continue
+        if(c.afterLight&&b.queue.some((lead,k)=>k<j&&lead.key==='light'))continue
         const action=this.choose(i,c)
         if(!action)continue
         b.queue.splice(j,1)
+        if(this.rules>=5&&action==='dash'&&b.action==='jab'&&!b.connected)
+          b.queue.unshift({...c,key:'light',remaining:BUFFER+1})
         this.execute(i,action,c.dir,c.low)
         return
       }
@@ -338,6 +363,7 @@ protected override control(i:Side){
     if(!this.current)return super.resolve(event)
     const i=event.player,a=this.bodies[i],b=this.bodies[opposite(i)]
     super.resolve(event)
+    if(trapped(b))b.escapeLocked=event.source==='super'||event.hit.height==='throw'
     if(a.connected&&a.action===event.source&&event.guard!=='parry')a.contact=event.guard==='block'?'block':'hit'
     if(a.id===0&&a.variant==='air'&&a.action==='skill'&&event.guard!=='parry'){
       a.vx=-a.facing*(event.guard==='block'?1.58:2.31)

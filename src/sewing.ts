@@ -18,6 +18,7 @@ uniform sampler2D pleatMap,sleeveMap;
 uniform vec4 opening;
 uniform vec3 foldMetric;
 uniform vec2 motion;
+uniform float inkWeight;
 varying vec3 N,V;
 varying vec2 coord;
 varying float reversePrint;
@@ -321,7 +322,7 @@ void main(){
   thread=uv*density/11.52;
   #ifdef OUTLINE
     float scale=clamp(-view.z/(2.18*projectionMatrix[1][1]),.722,1.63);
-    view.xyz+=N*line*.000045*scale;
+    view.xyz+=N*line*.000045*scale*inkWeight;
     view.z-=.0028;
   #endif
   gl_Position=projectionMatrix*view;

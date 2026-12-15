@@ -14,7 +14,7 @@ async function run(w,h,locale){
   const p=await browser.newPage({viewport:{width:w,height:h},locale})
   const id=w+'-'+h+'-'+locale
   const c=k=>p.locator('[data-cmd="'+k+'"]').first()
-  const shot=name=>p.screenshot({path:out+'/'+id+'-'+name+'.png'})
+  const shot=name=>p.screenshot({path:out+'/'+id+'-'+name+'.png',animations:name.startsWith('guide')?'disabled':'allow'})
   const click=async(...args)=>{for(const k of args)await c(k).click({timeout:5000})}
   const key=p.keyboard
   const directions=['q','d','z','s','a','w','ArrowLeft','ArrowUp','ArrowRight','ArrowDown']
@@ -33,11 +33,30 @@ async function run(w,h,locale){
     await p.waitForFunction(()=>document.querySelector('#hp1')?.textContent==='100 %')
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
     assert.equal(await caps.count(),4)
-    // On change de direction avec recouvrement des deux touches.
+    // AZERTY système (les codes physiques W et A portent Z et Q).
+    // Envoyer chaque front au navigateur, y compris les diagonales et le
+    // relâchement d'un seul doigt. Le jeu reste sans instrumentation.
+    const session=await p.context().newCDPSession(p)
+    const native=async(type,code,k)=>session.send('Input.dispatchKeyEvent',{type,code,key:k})
+    const labels=async()=>Promise.all([0,2].map(n=>p.locator('.key-grid .d'+n+' b').textContent()))
+    for(const [codeA,a,codeW,b] of [['KeyA','q','KeyW','z'],['KeyQ','a','KeyZ','w'],
+        ['KeyQ','q','KeyZ','z'],['KeyA','a','KeyW','w']]){
+      await native('keyDown',codeA,a)
+      await native('keyDown',codeW,b)
+      assert.deepEqual(await labels(),[a.toUpperCase(),b.toUpperCase()])
+      assert.equal(await p.locator('.key-grid .held').count(),2)
+      await native('keyUp',codeW,b)
+      assert.equal(await p.locator('.key-grid .d0.held').count(),1)
+      await native('keyUp',codeA,a)
+      assert.equal(await p.locator('.key-grid .held').count(),0)
+    }
+    await session.detach()
+    // Les lettres de l'affichage suivent aussi les touches alternatives.
     for(let i=0;i<directions.length;i++){
       const k=directions[i]
       await down(k)
       assert.equal(await p.locator('.key-grid .d'+order[i]+'.held').count(),1,k)
+      if(i<6)assert.equal(await p.locator('.key-grid .d'+order[i]+' b').textContent(),k.toUpperCase())
       await up(k)
       assert.equal(await p.locator('.key-grid .held').count(),0)
     }
@@ -47,6 +66,7 @@ async function run(w,h,locale){
       await up(k)
       assert.equal(await p.locator('.buttons>.held').count(),0)
     }
+    if(locale.startsWith('fr'))await key.press('z')
     await click('reset')
     const start=await p.evaluate(()=>performance.now())
     await down('Space');await down('j')
@@ -58,8 +78,56 @@ async function run(w,h,locale){
     assert.ok(parseInt(hp)<90,hp)
     await shot('serie')
     await release('j','Space')
+    assert.match(await p.locator('.input-monitor').textContent(),/J/)
+    if(w===1280){
+      await key.press('r')
+      await p.waitForFunction(()=>document.querySelector('#hp1')?.textContent==='100 %')
+      await key.press('p')
+      await p.locator('#lesson[data-held="true"]').waitFor()
+      const step=async()=>{
+        const n=await p.locator('#tape-count').textContent()
+        await key.press('Period')
+        await p.waitForFunction(last=>document.querySelector('#tape-count')?.textContent!==last,n,{timeout:1600})
+      }
+      await down('s');await down('l')
+      await step()
+      assert.equal(await p.locator('.input-monitor b').textContent(),'Griffe montante')
+      await release('s','l')
+      await down('j');await step();await up('j')
+      assert.equal(await p.locator('.input-monitor span').textContent(),'En attente · Poing')
+      await shot('suivi')
+      await click('tape:close')
+      // Appuis distincts en trois pas. Dans l'ordre réel J puis Espace
+      // puis K, relâchés immédiatement. Les deux frappes doivent toucher.
+      await key.press('r')
+      await key.press('p')
+      await p.locator('#lesson[data-held="true"]').waitFor()
+      for(const k of ['j','Space','k']){await key.press(k);await step()}
+      assert.equal(await p.locator('.input-monitor b').textContent(),'Ruée')
+      assert.equal(await p.locator('.input-monitor span').textContent(),'Suite · Poing → Pied')
+      await shot('entree-rapide')
+      const poses=new Set()
+      for(let f=0;f<34;f++){
+        await step()
+        poses.add(await p.locator('.input-monitor b').textContent())
+        if(await p.locator('#combo0 b').textContent()==='2')break
+      }
+      assert.ok(poses.has('Poing')&&poses.has('Pied'),[...poses].join(', '))
+      assert.equal(await p.locator('#combo0 b').textContent(),'2')
+      await shot('confirmation')
+      await click('tape:close')
+    }
     await key.press('Escape')
-    await click('moves','guide:3','bind:2')
+    await click('moves')
+    for(const n of [0,1,2,4]){
+      if(n)await click('guide:'+n)
+      const guide=p.locator('.guide')
+      assert(await guide.evaluate(el=>el.clientHeight+2>=el.scrollHeight&&el.clientWidth+2>=el.scrollWidth),'Disposition du guide '+n+' · '+id)
+      if(n===4)assert.match(await guide.innerText(),/Garde \+ Dash/i)
+      if(n===2)assert.match(await guide.innerText(),/Piqué/i)
+      if(w===1280||w===568)await shot('guide-'+n)
+    }
+    await click('guide:3','bind:2')
     await key.press('Escape')
     assert.equal(await p.locator('.bind-keys .listening').count(),0)
     await click('bind:2')

@@ -1,3 +1,16 @@
+/* Les six touches de droite sont plus larges que la croix. Centrer la
+   consigne entre les deux blocs évite de couvrir la première colonne. */
+#game:not(.touch) .match:not(.silent)>.dojo-tools:is(.in-trial,:has(.instruction,.lesson-done)){
+  left:calc(50% - 78rem)
+}
+.lesson-key {display:none}
+#game:not(.touch) .lesson-key,#ui.uses-keys .lesson-key {
+  display:inline-block;vertical-align:middle;line-height:1;
+  background:var(--acid);color:var(--black);border-radius:4rem;
+  font:400 18rem/1 Print;padding:4rem 8rem 3rem;margin-left:12rem;
+  letter-spacing:.04em;white-space:nowrap;box-shadow:0 2rem 0 #11111b
+}
+#game .lesson-done+.action .lesson-key {margin:0;font:400 24rem/.8 Arial}
 /* Sur un clavier la silhouette des touches remplace le disque analogique. */
 .key-grid,.pad>kbd {display:none}
 #game:not(.touch) #ui.match:not(.face-to-face)>.joy {

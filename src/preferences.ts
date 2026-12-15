@@ -5,6 +5,7 @@ export const preferences={
   music:56,sfx:81,mute:false,vibration:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   // 0 Éco, 1 Équilibré, 2 Ultra
   quality:1,buttons:100,opacity:83,left:false,assist:true,
+  trace:!matchMedia('(pointer:coarse)').matches,
   last:0,stage:0,difficulty:1,rounds:2,lessons:0,seen:false
 }
 export type Preferences=typeof preferences

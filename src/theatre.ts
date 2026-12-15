@@ -284,7 +284,7 @@ export class Theatre{
       // visibles, sans réémettre le son ou accorder des récompenses.
       // Même remontée à toutes les qualités. Le ressort de la caméra et
       // les poussières du dernier appui ont plus de mémoire que le geste.
-      const poses=Math.max(deck.poseHistory(n),94)
+      const poses=Math.max(deck.poseHistory(n,d.effects.floorHistory),94)
       deck.seek(n,Math.max(120,poses),(p,first)=>{
         const remaining=n-p.frame
         if(first){

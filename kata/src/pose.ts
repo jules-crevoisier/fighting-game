@@ -204,7 +204,9 @@ export function solve(rig: Rig, f: FramePose): Solved {
     set(U, delta(kk.mid.clone().sub(hip), kk.n, la0, ln0))
     set(Lg, delta(kk.end.clone().sub(kk.mid), kk.n, sa0, new T.Vector3(0, 0, 1).cross(sa0).normalize()))
     set(Ft, footQ)
-    const flat = leg.ball[1] < .02 ? -Math.max(0, leg.heel) : 0
+    const te = rig.idx.get(side + 'Toe_End'), toeLen = te != null ? rig.joints[te].p0.distanceTo(p0(Tb)) / s * 1.25 : .1
+    // orteils : à plat tant que le pied est au sol ; quand il se lève, ils se détendent sans jamais passer sous le sol
+    const flat = -Math.max(0, leg.heel - Math.asin(Math.min(1, Math.max(0, leg.ball[1]) / toeLen)) / DEG)
     set(Tb, footQ.clone().multiply(rot(AX, leg.toe ?? flat)))
   }
   // Os restants : suivent leur parent

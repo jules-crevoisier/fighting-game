@@ -28,6 +28,8 @@ export type Move = {
   pivots?: ('legL' | 'legR')[]                // pieds autorisés à pivoter sur la plante
   air?: boolean | [number, number]            // en l'air (tout le clip, ou de telle image à telle image) : le moteur porte le corps
   travel?: number | ((t: number) => number)   // déplacement appliqué par le moteur : vitesse (m/s) ou distance (m) à l'image t, vers l'avant
+  react?: boolean                             // le personnage subit (projeté, chute, KO) : ni équilibre ni regard à tenir
+  pose?: boolean                              // hors combat (victoire) : le regard est libre
   free?: ('legL' | 'legR')[]                  // pieds qui glissent volontairement au sol (balayage, glissade)
   note?: string
 }
@@ -208,6 +210,7 @@ function steady(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], limit =
       }
       return worst / rig.scale
     }
+    if (m.travel || m.react) xlimit = -Infinity      // foulée : l'équilibre se juge sur le cycle, pas image par image
     const ok = (q: [number, number][]) => peakAccel(q, loop, rig.scale) <= limit * .92 && xcom(q) >= xlimit
     if (peakAccel(c, loop, rig.scale) <= limit && xcom(c) >= xlimit - .01) break
     let lo = 1e-4, hi = 50, best: [number, number][] | null = null
@@ -230,7 +233,7 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
   let adapted = 0
   if (adapt) {
     const seen = new Map<Pose, Pose>()
-    m = { ...m, keys: m.keys.map(k => { if (!seen.has(k.pose)) { const r = fit(rig, k.pose, m.air !== true && !k.offBalance); seen.set(k.pose, r.pose); adapted = Math.max(adapted, r.moved) } return { ...k, pose: seen.get(k.pose)! } }) }
+    m = { ...m, keys: m.keys.map(k => { if (!seen.has(k.pose)) { const r = fit(rig, k.pose, m.air !== true && !k.offBalance && !m.travel && !m.react); seen.set(k.pose, r.pose); adapted = Math.max(adapted, r.moved) } return { ...k, pose: seen.get(k.pose)! } }) }
   }
   const n = length(m) + (m.loop ? 0 : 1)
   const poses = Array.from({ length: n }, (_, t) => evaluate(m, t))

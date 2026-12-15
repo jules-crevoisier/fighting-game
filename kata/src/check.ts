@@ -152,7 +152,7 @@ export function supports(rig: Rig, move: Move, F: Solved[]) {
   const travel = (t: number) => (typeof move.travel === 'function' ? move.travel(t) : (move.travel ?? 0) * t / FPS) * s
   const sup = F.map(f => support(rig, f))
   sup.forEach((sp, t) => {
-    if (inAir(t)) return
+    if (inAir(t) || !sp.hull.length) return        // phase de vol (course, bond) : aucun appui à juger
     const extra: [number, number][] = []
     for (const k of ['L', 'R'] as const) {
       if (sp[k].down) continue
@@ -234,7 +234,7 @@ export function check(rig: Rig, bk: Baked): Report {
   const tw = worst(bk.poses, p => Math.abs(p.chest.twist))
   add('torsion', 'Torsion du buste réaliste', tw.v, 62, '°', tw.v <= 62, tw.at)
   const gaze = worst(F, f => angleBetween(new T.Vector3(0, 0, 1).applyQuaternion(f.D[I('Head')]), new T.Vector3(0, 0, 1)))
-  add('regard', 'Regard sur l\'adversaire', gaze.v, 35, '°', gaze.v <= 35, gaze.at)
+  if (!move.react && !move.pose) add('regard', 'Regard sur l\'adversaire', gaze.v, 35, '°', gaze.v <= 35, gaze.at)
   const neck = worst(F, f => qAngle(f.D[I('Head')], f.D[I('Spine2')]))
   add('cou', 'Rotation du cou réaliste', neck.v, 68, '°', neck.v <= 68, neck.at)
 
@@ -276,7 +276,7 @@ export function check(rig: Rig, bk: Baked): Report {
   for (let t = 0; t < n; t++) {
     const acc = at(t + 2).clone().add(at(t - 2)).addScaledVector(com[t], -2).multiplyScalar(FPS * FPS / 4).setY(0).length()
     if (acc > accMax) { accMax = acc; accAt = t }
-    if (!sup[t].hull.length || inAir(t)) continue          // en l'air : pas d'appui à vérifier
+    if (!sup[t].hull.length || inAir(t) || move.travel || move.react) continue          // en l'air ou en foulée : pas d'équilibre statique à vérifier
     const st = inside(sup[t].hull, com[t].x, com[t].z)
     if (st < bal) { bal = st; balAt = t }
     // Centre de masse extrapolé (XcoM) : où le corps s'arrêterait avec son élan. Il doit rester sur les appuis.
@@ -286,6 +286,13 @@ export function check(rig: Rig, bk: Baked): Report {
   }
   if (bal < Infinity) add('equilibre', 'Centre de masse au-dessus des appuis', cm(bal / s), -2, 'cm de marge', bal / s >= -.02, balAt)
   if (xMin < Infinity) add('elan', 'Élan rattrapable sans faire un pas (centre de masse extrapolé)', cm(xMin / s), -5, 'cm de marge', xMin / s >= -.05, xAt)
+  if (move.travel) {
+    // Foulée : le corps n'est jamais en équilibre sur un pied, mais sur un cycle ses appuis doivent passer sous lui.
+    let sum = 0, cnt = 0
+    for (let t = 0; t < n; t++) for (const k of ['L', 'R'] as const) if (sup[t][k].down) { sum += sup[t][k].ball.z - com[t].z; cnt++ }
+    const off = cnt ? sum / cnt : Infinity
+    add('foulee', 'Appuis qui passent sous le corps sur le cycle', cm(Math.abs(off) / s), 8, 'cm d\'écart moyen', Math.abs(off) / s <= .08)
+  }
   add('poussee', 'Accélération du corps plausible pour les appuis', accMax / s, 28, 'm/s²', accMax / s <= 28, accAt)
 
   // 8. Fluidité : pas de saut d'articulation, pas de tremblement

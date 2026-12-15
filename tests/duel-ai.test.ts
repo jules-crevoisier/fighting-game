@@ -71,6 +71,21 @@ test('La mémoire distingue une série de quatre coups et quatre ouvertures iden
   assert.equal(scout.repeats,0)
 })
 
+test('Une nouvelle ouverture après le crochet est comptée même sans retour à la garde',()=>{
+  const [foe,me]=new Combat({p1:0,p2:2,mode:'local'}).fighters
+  for(const {lag} of settings){
+    const scout=new Scout(lag)
+    for(const action of ['walk','jab','cross','hook','jab'] as const)scout.see(me,{...foe,action},[])
+    for(let n=0;n<lag-1;n++)scout.see(me,foe,[])
+    assert.equal(scout.opening,'jab')
+    assert.equal(scout.repeats,1)
+    scout.see(me,foe,[])
+    assert.equal(scout.repeats,2)
+    scout.reset()
+    assert.equal(scout.repeats,0)
+  }
+})
+
 test('Les ouvertures laissent la main, changent de rythme et emploient plusieurs attaques',()=>{
   const means=[]
   for(const difficulty of levels){

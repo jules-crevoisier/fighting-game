@@ -168,6 +168,16 @@ Le cœur du duel avance à 60 pas par seconde. Une pression brève peut rester e
 
 `tests/commands.test.ts` vérifie les variantes dans les deux sens, les changements de direction, le contre des saisies et les délais de dégagement. `node --import tsx tools/duel-review.mjs --samples=22` oppose le pilote actuel à plusieurs styles de jeu et mesure le temps pendant lequel les deux adversaires peuvent initier une action.
 
+Au terme d’une série bloquée, le rival peut tenter un poing pour reprendre la main. Après plusieurs approches identiques, il peut aussi intercepter la marche ou tenir la garde. Son observation des gestes visibles a toujours un retard de 20, 13 ou 8 pas suivant le niveau. Pour le surprendre, interromps ta série et recule avant sa riposte ou approche sans frapper pour saisir.
+
+Le 15 décembre 2026, les sept scénarios du test ont été joués sur les trois niveaux, avec 22 graines et 16 paires de combattants par scénario. Le tableau donne les victoires du joueur simulé sur 352 manches par case. Ces séquences servent à détecter une tactique répétitive trop efficace et ne mesurent pas la difficulté pour un humain.
+
+| Entrées du joueur simulé | Novice | Standard | Expert |
+| --- | ---: | ---: | ---: |
+| Avancer et presser Poing tous les huit pas | 81 % | 29 % | 5 % |
+| Répéter Dash et Poing maintenu toutes les 46 images | 99 % | 77 % | 38 % |
+| Avancer et déclencher la série à moins de 1,45 m | 99 % | 80 % | 28 % |
+
 Le fichier `tests/combat.test.ts` couvre les entrées, les protections, les réactions, les collisions, les quatre styles, le changement de côté, les manches et la répétabilité. Sa passe normale inclut 96 manches de stress. Sur PowerShell, la commande suivante active aussi un tournoi de 3 600 manches entre deux pilotes automatiques.
 
 ```powershell
@@ -176,7 +186,7 @@ node --import tsx --test tests/combat.test.ts
 Remove-Item Env:FANGSHIFT_BALANCE
 ```
 
-Le 15 décembre 2026, le test avec les deux pilotes de référence et les règles 3 a produit 915 victoires pour Kiba, 894 pour Smog, 982 pour Echo et 809 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 44,94 % à 54,56 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
+Le 15 décembre 2026, le test avec les deux pilotes de référence et les règles 4 a produit 915 victoires pour Kiba, 894 pour Smog, 982 pour Echo et 809 pour Oni sur 1 800 participations chacun. Les taux s’étendent de 44,94 % à 54,56 %. Les trois niveaux d’IA, les deux côtés de départ et les six paires distinctes ont la même pondération. Ce résultat sert à repérer les déséquilibres importants. L’équilibre en tournoi humain reste à mesurer.
 
 Un second test oppose aux trois difficultés la même séquence de **Garde + Spécial** pendant 96 manches chacune. Il vérifie la progression de la difficulté, la variété des coups et les prolongements de séries au sol et en l’air. Douze duels de référence contrôlent les commandes du pilote historique. Douze autres confrontent chaque image d’une partie complète contre l’IA à sa relecture locale avec les deux pistes de commandes.
 

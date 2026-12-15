@@ -92,7 +92,9 @@ export class Scout {
     if(b!==this.last||view.age<this.age){
       this.serial++
       // Un crochet fait partie de la série déjà ouverte au poing.
-      const continuation=move(view.id,this.last)&&this.last!==b
+      // Recommencer au poing juste après un crochet est une nouvelle
+      // ouverture, même quand les deux poses se suivent sans arrêt.
+      const continuation=b!=='jab'&&move(view.id,this.last)&&this.last!==b
       if((move(view.id,b)&&!continuation&&b!=='cross'&&b!=='hook'&&view.onGround)||b==='jump'){
         this.repeats=b===this.opening?Math.min(5,this.repeats+1):1
         this.opening=b

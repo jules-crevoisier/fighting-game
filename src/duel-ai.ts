@@ -137,6 +137,11 @@ export class CPU {
     if(hurt(prev)||grounded(prev)){
       const read=this.scout.repeats>=2
       if(read&&me.meter>=100&&d<=2.18&&this.odds(this.cfg.read))return {super:true}
+      if(this.level&&read&&this.scout.opening==='jab'&&d<=2.25&&this.odds(this.cfg.read)){
+        // Démarrer la défense à la sortie d'étourdissement pour tenter
+        // une parade, au risque de subir une saisie si le joueur patiente.
+        return this.hold({guard:true},this.span(10,6))
+      }
       if(this.odds(this.cfg.guard+(read?.12:-.14))){
         if(this.level&&read&&this.odds(.16))return {dash:true,[away(me)]:true}
         const low=this.scout.opening==='sweep'||v.id===3&&this.scout.opening==='skill'
@@ -144,8 +149,15 @@ export class CPU {
       }
     }
     if(prev==='block'&&this.level){
-      // Une deuxième frappe peut suivre le premier impact sur les bras.
-      // Accepter de rendre la priorité si on a anticipé une suite absente.
+      // Tenter de reprendre le tour en fin de crochet, plus volontiers
+      // après plusieurs séries identiques. Une variation peut battre cette
+      // lecture, qui reste limitée à l'image retardée.
+      const boxing=this.scout.opening==='jab'&&this.scout.repeats>=2
+      if((v.action==='hook'||v.action==='kick'&&boxing)&&this.odds(boxing?this.cfg.guard:this.cfg.punish)){
+        this.answer=0
+        if(d<=this.reach(me,v,'jab')+.17)return {light:true}
+        if(d<=this.reach(me,v,'kick'))return {heavy:true}
+      }
       const multi=v.action==='jab'||v.action==='cross'||v.action==='super'||v.action==='skill'&&(v.id===1||v.id===2)
       if(multi&&this.odds(this.cfg.guard)&&this.scout.arrival(me,v,d)<=8)return this.hold({guard:true},8)
       const string=v.action==='jab'||v.action==='cross'||v.action==='hook'&&this.scout.repeats>=2
@@ -218,15 +230,20 @@ export class CPU {
       }
     }
     if(this.threat===this.scout.serial)return
-    if((a==='walk'||a==='dash')&&d<1.8&&this.level){
+    const repeated=pattern&&this.scout.opening==='jab'
+    if((a==='walk'||a==='dash')&&d<(repeated?2.16:1.8)&&this.level){
       this.threat=this.scout.serial
-      const repeated=pattern&&this.scout.opening==='jab'
       if(this.clock<this.opening){
         if(this.odds(this.cfg.read*.75))return this.hold({guard:true},this.span(8,7))
         return
       }
-      if(this.odds(this.cfg.read*(repeated?1:.42))){
-        if(this.odds(repeated?.66:.43)&&d<this.reach(me,v,'jab')+.25)return {light:true}
+      if(repeated&&this.odds(this.cfg.read)){
+        if(a==='walk'&&d>=1.59&&d<=1.92)return {light:true}
+        if(a==='walk'&&d>1.92)return {heavy:true}
+        return this.hold({guard:true},this.span(10,6))
+      }
+      if(this.odds(this.cfg.read*.42)){
+        if(this.odds(.43)&&d<this.reach(me,v,'jab')+.25)return {light:true}
         return this.hold({guard:true},this.span(7,7))
       }
     }else if(!v.onGround&&!hurt(a)&&d<1.78&&v.y>.15){
@@ -279,6 +296,10 @@ export class CPU {
       if(predictable||this.odds(style.feint+(pressing?.18:0))){
         this.bait=this.clock+this.span(39,30)
         if(this.scout.opening==='throw'&&predictable)return {up:true}
+        if(this.level&&predictable&&this.scout.opening==='jab'&&d<2.34){
+          if(d<1.59)return {light:true}
+          if(d<=this.reach(me,v,'kick')+.1)return {heavy:true}
+        }
         if(d>1.47&&d<2.34&&predictable&&this.scout.opening==='jab')return this.dash(me,d)
         if(d<1.65&&this.odds(.19))return {dash:true,[away(me)]:true}
         const down=this.scout.opening==='sweep'||v.id===3&&this.scout.opening==='skill'

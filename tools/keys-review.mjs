@@ -58,6 +58,26 @@ async function run(w,h,locale){
     assert.ok(parseInt(hp)<90,hp)
     await shot('serie')
     await release('j','Space')
+    assert.match(await p.locator('.input-monitor').textContent(),/J/)
+    if(w===1280){
+      await key.press('r')
+      await p.waitForFunction(()=>document.querySelector('#hp1')?.textContent==='100 %')
+      await key.press('p')
+      await p.locator('#lesson[data-held="true"]').waitFor()
+      const step=async()=>{
+        const n=await p.locator('#tape-count').textContent()
+        await key.press('Period')
+        await p.waitForFunction(last=>document.querySelector('#tape-count')?.textContent!==last,n,{timeout:1600})
+      }
+      await down('s');await down('l')
+      await step()
+      assert.equal(await p.locator('.input-monitor b').textContent(),'Griffe montante')
+      await release('s','l')
+      await down('j');await step();await up('j')
+      assert.equal(await p.locator('.input-monitor span').textContent(),'En attente · Poing')
+      await shot('suivi')
+      await click('tape:close')
+    }
     await key.press('Escape')
     await click('moves')
     for(const n of [0,1,2,4]){

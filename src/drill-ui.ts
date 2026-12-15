@@ -4,6 +4,8 @@ import {Drill,MAX_TAKE} from './drill'
 import {HZ} from './combat'
 import {cast} from './data'
 import {btn,ib,icon} from './marks'
+import {InputMonitor} from './dojo-inputs'
+import {preferences as pref} from './preferences'
 import {$,overlay,ui} from './viewport'
 
 const seconds=(n:number)=>(n/HZ).toFixed(1).replace('.',',')+' s'
@@ -14,6 +16,7 @@ type Next='none'|'refresh'|'resume'
 
 /** Panneau de pause et commandes de terrain, uniquement au Dojo libre. */
 export class DrillBar {
+  readonly monitor:InputMonitor
   private host=$('lesson')
   private last=''
   private pad=0
@@ -22,12 +25,14 @@ export class DrillBar {
   private open=false
   private name:string
   constructor(readonly run:Drill,private controls:Controls,private hud:Hud){
+    this.monitor=new InputMonitor(run.combat,controls)
     this.name=cast[run.rival].name
     window.addEventListener('keydown',this.key)
     this.host.addEventListener('pointerdown',this.contact)
     this.sync()
   }
   dispose(){
+    this.monitor.dispose()
     window.removeEventListener('keydown',this.key)
     this.host.removeEventListener('pointerdown',this.contact)
     this.hud.trainingSide(0)
@@ -46,12 +51,18 @@ export class DrillBar {
   }
   private action(){this.press(this.run.taking?'finish':'play')}
   private key=(e:KeyboardEvent)=>{
-    if(!this.last||ui.inert||ui.classList.contains('free-camera')||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
+    if(e.defaultPrevented||ui.inert||ui.classList.contains('free-camera')||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
     if(e.target instanceof HTMLElement&&(e.target.isContentEditable||e.target.closest('input,textarea,select')))return
     if(!['KeyP','KeyR','Period','NumpadDecimal'].includes(e.code))return
     e.preventDefault()
     if(e.repeat)return
-    if(e.code==='KeyR')this.action()
+    if(!this.last){
+      if(e.code==='KeyR')this.host.querySelector<HTMLButtonElement>('[data-cmd="reset"]')?.click()
+      else{
+        this.command('hold',()=>{})
+        if(e.code!=='KeyP')this.run.advance()
+      }
+    }else if(e.code==='KeyR')this.action()
     else this.press(e.code==='KeyP'?'hold':'step')
   }
   // Android n'envoie pas de clic pour l'index si les pouces sont déjà
@@ -105,11 +116,11 @@ export class DrillBar {
         ${option('hold',d.held?'Défiler':'Pas à pas',d.held,review)}
         ${option('loop','Boucle',d.loop)}
       </div>
-      <div class="drill-bottom">${erase}${this.last&&!d.taking?option('close','Mode libre'):''}</div>
+      <div class="drill-bottom">${btn('toggle:trace',pref.trace?'Suivi activé':'Suivi des coups','option'+(pref.trace?' active':''),'Afficher les commandes et le geste en cours','aria-pressed="'+pref.trace+'"')}${erase}${this.last&&!d.taking?option('close','Mode libre'):''}</div>
     </section>`)
     box.querySelector('footer')?.insertAdjacentHTML('afterbegin',`<aside class="drill-help">
       <span class="tip-pad">Select · Pause &nbsp; R3 · Une image &nbsp; L3 · Fin ou relance</span>
-      <span class="tip-key">P · Pause &nbsp; Point · Une image &nbsp; R · Fin ou relance</span>
+      <span class="tip-key">P · Pause &nbsp; Point · Une image &nbsp; R · ${this.last?'Fin ou relance':'Replacer'}</span>
       <span class="tip-hand">Touche le bandeau sous le duel pour revenir ici.</span>
     </aside>`)
     this.confirm=false

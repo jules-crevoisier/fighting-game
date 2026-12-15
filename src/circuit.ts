@@ -34,6 +34,7 @@ export interface Command {
   // Les doubles directions ne doivent jamais devancer un bouton explicite.
   tap?:boolean
   stamp?:number
+  wake?:boolean
 }
 export interface Body extends FighterState {
   last:Input

@@ -205,6 +205,16 @@ export class Effects {
       const head=this.center.copy(other.joints.head).applyMatrix4(other.root.matrixWorld)
       const bottom=Math.max(.07,Math.min(j[2].y,j[3].y,head.y)-.052)
       const top=Math.max(j[2].y,j[3].y,head.y)+.093
+      // Quand une cible passe au-dessus du combattant, le bord proche
+      // de sa zone peut se retrouver derrière la hanche de l'attaquant.
+      // À cette distance, projeter le coup sur la surface la plus proche
+      // du membre tendu. Ne rien déplacer au-delà d'une demi-foulée.
+      const depth=(b.x-team[b.side].root.position.x)*b.dir
+      if(depth<.44){
+        const x=other.root.position.x,r=.32*other.d.body
+        const touch=Math.max(x-r,Math.min(x+r,tip.x))
+        b.x+=(touch-b.x)*clamp(1-depth/.44)
+      }
       const dx=tip.x-b.x,dy=Math.max(bottom,Math.min(top,tip.y))-b.y
       // Garder le noyau sur la surface frappée si le poing la traverse.
       // Pour les grands écarts verticaux, privilégier nettement le gant.

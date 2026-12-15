@@ -27,15 +27,31 @@ function horizontal(input:Input,b:Body){
 export function readIntent(b:Body,input:Input,frame:number,canParry:boolean){
   const prev=b.last,dir=horizontal(input,b)
   b.movement=dir
+  // Une touche enfoncée après la chute et conservée jusqu'au relevé
+  // exprime une riposte. Un simple tap reste soumis au délai ordinaire.
+  const recovering=b.action==='down'||b.action==='rise'||b.action==='launch'
+  const held=b.queue.find(c=>c.wake)
+  if(held){
+    if(!input[held.key]){
+      held.wake=false
+      if(frame-held.stamp!>BUFFER)b.queue.splice(b.queue.indexOf(held),1)
+    }else{
+      if(recovering)held.remaining=Math.max(held.remaining,2)
+      held.dir=dir
+      held.low=!!input.down
+    }
+  }
   const queue=(key:Command['key'],tap=false)=>{
     // On garde deux frappes successives distinctes, même si les deux
     // transitions tombent dans le même arrêt d'image.
+    const wake=recovering&&key!=='dash'
+    if(wake)b.queue=b.queue.filter(c=>!c.wake)
     const hold=key==='light'&&!input.down
     const front=b.queue.findIndex(c=>c.key===key)
     if(front!==-1&&(!hold||b.queue.filter(c=>c.key===key).length>=2))
       b.queue.splice(front,1)
     if(b.queue.length>=5)b.queue.shift()
-    b.queue.push({key,dir,low:!!input.down,remaining:BUFFER+1,stamp:frame,tap})
+    b.queue.push({key,dir,low:!!input.down,remaining:BUFFER+1,stamp:frame,tap,wake})
   }
 
   if(input.guard&&!prev.guard){

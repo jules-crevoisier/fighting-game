@@ -22,7 +22,8 @@ import {legacy,versus,local,aerialVictory,crossing,record} from './scrubber-fixt
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const full=process.argv.includes('--full')
-const checkEffects=process.argv.includes('--effects')
+const effectsOnly=process.argv.includes('--effects-only')
+const checkEffects=effectsOnly||process.argv.includes('--effects')
 function impactFilm(p1,p2,stage,seed){
   const options={p1,p2,mode:'cpu',seed,difficulty:2,wins:2}
   const cpu=new Rival(seed^0x528aa7b,2),c=new Combat(options),owner=new Career(null)
@@ -289,7 +290,7 @@ window.verifyEffects=(film,reduced)=>{
         if(b.t||b.type!=='hit'||tips[b.action]===undefined)continue
         const tip=d.effects.hands[b.side].joints[tips[b.action]]
         const delta=Math.hypot(tip.x-b.x,tip.y-b.y)
-        if(!(delta<.32))throw Error(b.action+' · impact à '+delta+' du gant ou du pied à '+c.frame)
+        if(!(delta<.32))throw Error(b.action+' · impact à '+delta+' du gant ou du pied à '+c.frame+' · '+JSON.stringify({x:b.x,y:b.y,tip}))
         maxMiss=Math.max(maxMiss,delta)
         contacts++
       }
@@ -404,7 +405,7 @@ try{
   }
   console.log('Chrono, prolongations, dégâts bloqués et recharge · direct, instantanés Wi-Fi et relecture')
   let positions=0,seeks=0,live=0
-  for(const film of films){
+  if(!effectsOnly)for(const film of films){
     const report=await page.evaluate(([film,full])=>window.analyze(film,full),[film,full])
     if(full)assert.equal(report.seeks,film.frames+1)
     assert.deepEqual(faults,[])
@@ -413,9 +414,11 @@ try{
     seeks+=report.seeks
     console.log('Film v'+film.version+' · '+film.hero+' / '+film.opponent+' · '+film.frames+' images · '+report.seeks+' sauts')
   }
-  console.log(films.length+' films · '+seeks+' sauts · '+positions*2+' squelettes strictement identiques')
-  assert.ok(live>0)
-  console.log('Direct et Wi-Fi · '+live*2+' squelettes identiques aux films')
+  if(!effectsOnly){
+    console.log(films.length+' films · '+seeks+' sauts · '+positions*2+' squelettes strictement identiques')
+    assert.ok(live>0)
+    console.log('Direct et Wi-Fi · '+live*2+' squelettes identiques aux films')
+  }
   if(checkEffects){
     const examples=[[0,1,0,3],[1,2,1,3],[2,3,2,5],[3,0,3,4],[3,1,3,4]]
     for(const [a,b,stage,seed] of examples){

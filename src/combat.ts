@@ -50,6 +50,15 @@ export class Combat extends ClassicControls{
     return this.cpu?this.cpu.think(me,foe,this.waves):super.pilot(me,foe)
   }
 
+  /** Uniquement au Dojo. Le joueur peut vérifier la commande en attente
+   * sans exposer la file de son adversaire pendant une partie. */
+  trainingInput(side:Side){
+    if(this.mode!=='training')return
+    const b=this.bodies[side]
+    return {direction:b.movement,queued:b.queue.at(-1)?.key,landing:b.landing,
+      canJump:b.contact==='hit'&&launchCancel(b),canExtend:extendable(b)}
+  }
+
   protected override read(i:Side,input:Input){
     if(!this.current)return super.read(i,input)
     readIntent(this.bodies[i],input,this.activeFrame,i!==1||this.mode!=='training')

@@ -138,3 +138,25 @@ test('Même lecture pour J1 et J2 après transport, trames sans événement omis
     }
   }
 })
+test('Le bilan distingue les huit variantes par leur effet, sur place et à distance',()=>{
+  for(const hero of [0,1,2,3])for(const air of [true,false]){
+    const opponent=(hero+1)%4
+    const make=()=>new Combat({p1:hero,p2:opponent,mode:'local',intro:false})
+    const c=make(),remote=make(),a=new Coach(1),b=new Coach(1)
+    const gap=(air?[2.1,2.1,2.65,2.12]:[2.30,2.45,3.35,1.66])[hero]
+    c.fighters[0].x=-gap/2
+    c.fighters[1].x=gap/2
+    for(let n=0;n<75;n++){
+      const e=c.step(air&&n<7?{up:true,right:true}:{skill:n===(air?7:0),down:!air})
+      a.observe(c,e)
+      readFrame(remote,packFrame(c,1,e))
+      b.observe(remote,e)
+    }
+    assert.deepEqual(a.stats,b.stats)
+    const {lows,grabs,waves,jumps}=a.stats
+    const actual=[lows,grabs,waves,jumps]
+    const expected=air?[[0,0,0,1],[0,0,0,1],[0,0,1,0],[1,0,0,0]]:
+      [[1,0,0,0],[0,0,0,0],[1,0,0,0],[0,1,0,0]]
+    assert.deepEqual(actual,expected[hero],hero+' '+air)
+  }
+})

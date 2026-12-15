@@ -162,3 +162,18 @@ test('Les supers lointains et les deux types de saisie verrouillent l’évasion
     assert.equal(b.burst,100)
   }
 })
+test('Au relevé, une commande tenue après la chute reste active et un appui trop ancien est oublié',()=>{
+  for(const flip of [false,true])for(const intent of ['maintenir','relâcher','changer','garder','avant la chute']){
+    const c=arena(0,2,2.7,flip),[p]=c.fighters
+    const events:CombatEvent[]=[]
+    for(let i=0;i<99;i++){
+      const skill=intent==='avant la chute'?i>=24&&i<28:i>=51&&(intent!=='relâcher'||i<55)
+      const input={skill,heavy:intent==='changer'&&i>=60,guard:intent==='garder'&&i>=67}
+      events.push(...c.step(input,{skill:i===0}))
+      if(i===51)assert.equal(p.action,'down')
+    }
+    const strikes=events.filter(e=>e.player===0&&e.type==='swing')
+    if(intent==='maintenir'||intent==='changer')assert.deepEqual(strikes.map(e=>e.action),[intent==='changer'?'kick':'skill'])
+    else assert.equal(strikes.length,0)
+  }
+})

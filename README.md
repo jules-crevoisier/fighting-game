@@ -8,7 +8,7 @@ Télécharge [Fangshift.html](release/Fangshift.html) avec le bouton de téléch
 
 Sur Android, choisis [Fangshift hors ligne](release/Fangshift.apk) ou [Fangshift Wi-Fi](release/Fangshift-Wifi.apk) pour affronter un autre téléphone du même réseau. Ces deux APK sont signés avec une clé de développement locale. Chaque application possède ses propres sauvegardes. Lis les [instructions Android](docs/ANDROID.md) avant de changer d’édition.
 
-Dans le Dojo, choisis le mannequin immobile pour prendre les commandes en main. Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
+Dans le Dojo, choisis le mannequin immobile pour prendre les commandes en main. Appuie sur **Espace + J**, puis garde **J** enfoncé pour approcher et donner trois coups. Le suivi des coups indique la commande reçue, le geste en cours et ce que tu peux enchaîner. **R** replace les deux combattants en entraînement libre. Dans **Pause → Commandes → Clavier**, tu peux modifier les touches des deux joueurs.
 
 | Action | Joueur 1 | Joueur 2 local |
 | --- | --- | --- |

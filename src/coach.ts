@@ -97,7 +97,7 @@ export class Coach {
         if(e.action===this.pending?.action)this.pending=undefined
         if(e.type!=='hit')s.blocked++
         else if(e.action==='uppercut')s.launches++
-        else if(e.action==='airPunch'||e.action==='airKick')s.aerialHits++
+        else if(e.action==='airPunch'||e.action==='airKick'||e.variant==='air'&&c.fighters[e.player].onGround===false)s.aerialHits++
         if(e.action==='super'){
           if(e.type==='hit')s.superHits++
           else s.superBlocks++
@@ -116,10 +116,20 @@ export class Coach {
       // de vraies amorces de séries, même sur les quatre ondes d'Echo.
       const start=Number(e.combo===1)
       s.entries+=start
-      if(e.action==='airPunch'||e.action==='airKick'){s.jumps++;s.jumpStarts+=start}
+      const source=c.fighters[e.player]
+      if(e.action==='skill'&&e.variant==='low'){
+        // La glissade de Kiba frappe d'abord aux pieds, puis au buste.
+        // L'aspiration de Smog se bloque aux deux hauteurs.
+        if(source.id===3)s.grabs++
+        else if(source.id===2||source.id===0&&e.y<.85){s.lows++;s.lowStarts+=start}
+      }else if(e.action==='skill'&&e.variant==='air'){
+        if(source.id===2){s.waves++;s.waveStarts+=start}
+        else if(source.id===3&&source.onGround){s.lows++;s.lowStarts+=start}
+        else {s.jumps++;s.jumpStarts+=start}
+      }else if(e.action==='airPunch'||e.action==='airKick'){s.jumps++;s.jumpStarts+=start}
       else if(e.action==='throw')s.grabs++
-      else if(e.action==='sweep'||e.action==='skill'&&c.fighters[e.player].id===3){s.lows++;s.lowStarts+=start}
-      else if(move(c.fighters[e.player].id,e.action)?.hits[0].shot){s.waves++;s.waveStarts+=start}
+      else if(e.action==='sweep'||e.action==='skill'&&source.id===3){s.lows++;s.lowStarts+=start}
+      else if(move(source.id,e.action)?.hits[0].shot){s.waves++;s.waveStarts+=start}
     }
   }
 
@@ -151,7 +161,7 @@ export class Coach {
       'Pare juste avant le choc pour restaurer ta garde.')
     if(s.grabs>=2)lesson(threat(s.grabs)+1,'grabs',4,
       numberOf(s.grabs,'saisie subie','saisies subies'),
-      'Deux prises simultanées s’annulent. Essaie Avant + Pied.')
+      rival===3?'Saute pour éviter la prise, puis riposte avec Pied.':'Contre une prise normale, fais Avant + Pied au contact.')
     if(s.jumpStarts>=2)lesson(threat(s.jumpStarts)+1,'jump',5,
       numberOf(s.jumps,'attaque aérienne subie','attaques aériennes subies'),
       'Intercepte le saut avec Bas + Poing avant la frappe.')

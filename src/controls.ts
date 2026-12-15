@@ -1,5 +1,5 @@
 import type { Input, Side } from './combat-types'
-import {keyNames as keys,physicalKey as codeOf,resolveKey,detectLayout,inputBit as bit,keyName,shortcuts,formatKey} from './keys'
+import {keyNames as keys,physicalKey as codeOf,resolveKey,detectLayout,inputBit as bit,keyName,shortcuts,formatKey,compactKey} from './keys'
 
 type Key = typeof keys[number]
 type Command = Exclude<Key,'left'|'right'|'up'|'down'>
@@ -100,6 +100,7 @@ export class Controls {
   private buttons:Button[]=[]
   private contacts=new Map<number,Contact>()
   private pressed=new Map<string,[Side,number]>()
+  private caps:string[]=[]
   private sample=[new Sample(),new Sample()]
   private slots=[-1,-1]
   private game=[0,0]
@@ -189,6 +190,7 @@ export class Controls {
   }
   reset=()=>{
     this.pressed.clear()
+    this.caps=[]
     const active=Array.from(this.contacts)
     this.contacts.clear()
     for(const [id,c] of active)this.release(c.node,id)
@@ -220,6 +222,11 @@ export class Controls {
     if(!this.touchOnly&&this.poll(false))return {}
     return this.sample[side].next()
   }
+  /** Libellé de la touche réellement utilisée, y compris les raccourcis. */
+  cap(index:number){
+    if(!this.keyboard)return ''
+    return this.caps[index]??keyName(index,true)
+  }
   vibrate(ms:number){
     if(!Number.isFinite(ms)||ms<=0)return
     const duration=Math.max(1,Math.min(1000,Math.round(ms)))
@@ -250,6 +257,7 @@ export class Controls {
     }
     e.preventDefault()
     if(e.repeat||this.pressed.has(code))return
+    if(binding[0]===0)this.caps[Math.log2(binding[1])]=compactKey(formatKey(code))
     this.pressed.set(code,binding)
     this.combine(binding[0])
   }

@@ -36,9 +36,19 @@ class Travel {
   private pace=0
   private rest=0
   private airborneWin=false
+  private planted=false
   trace(h:Head,side:Side){
     const {frame,fighters,phase}=h.combat,f=fighters[side]
     const {action,x}=f
+    // Footwork conserve la cheville d'appui d'une attaque partie en
+    // mouvement tant que la semelle reste au sol. Un super entrecoupé
+    // de gels peut alors faire durer l'appui au-delà du cache ordinaire.
+    const sprint=action==='dash'||action==='backdash'
+    if(action!==this.action){
+      const driving=['walk','back','dash','backdash'].includes(this.action)
+      this.planted=f.airSteps!==undefined&&driving&&
+        ['jab','uppercut','kick','sweep','skill','super','throw'].includes(action)
+    }
     if(action!=='win')this.airborneWin=false
     if(action==='win'&&!f.onGround)this.airborneWin=true
     if(action==='walk'||action==='back'){
@@ -55,6 +65,9 @@ class Travel {
       // garde. Une poussée immobile de plusieurs minutes ne coûte rien.
       if(this.wall>=16)this.from=-1
       else if(this.from<0)this.from=Math.max(0,frame-20)
+    }else if(this.planted||sprint&&f.airSteps!==undefined){
+      this.rest=this.wall=0
+      if(this.from<0)this.from=Math.max(0,frame-20)
     }else if(this.airborneWin){
       // Le gagnant attend son atterrissage pour lancer sa célébration.
       this.from=Math.max(0,frame-f.age-8)

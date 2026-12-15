@@ -81,6 +81,10 @@ export function assignKey(b:Bindings,index:number,e:KeyboardEvent){
 export function keyName(idx:number,short=false,b=actual){
   const name=formatKey(b.codes[idx],b)
   if(!short)return name
+  return compactKey(name)
+}
+
+export function compactKey(name:string){
   return name.replace(/^Pavé /,'').replace(/^Maj (G|D)$/,'⇧$1').replace('Espace','ESP').replace('Entrée','↵').replace('Inser','Ins').replace('Suppr','Sup')
 }
 

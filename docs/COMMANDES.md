@@ -60,6 +60,19 @@ Dans **Réglages › Commandes › Clavier** ou **Pause › Commandes › Clavie
 - **Bas + Spécial** et **Spécial en vol** déclenchent les variantes propres au masque. Ouvre l’onglet à son nom pour voir les enchaînements conseillés.
 - **Super** consomme la jauge pleine. Le spécial propre à chaque personnage redevient disponible après un délai.
 
+## Vérifier une commande au Dojo
+
+En entraînement libre, ouvre **Pause › Entraînement › Suivi des coups**. Le suivi est actif par défaut au clavier. Les quatre dernières combinaisons apparaissent au-dessus du déplacement. Les flèches indiquent la direction et **ESP** désigne Espace. Le nombre suivi de **i** est le numéro de l’image dans le geste, à partir de 1. La simulation tourne à 60 images par seconde.
+
+- **En attente** signale un appui conservé jusqu’à la prochaine possibilité d’enchaîner.
+- **Préparation**, **Actif** et **Récupération** repèrent les phases d’un coup. Si la cible est hors de portée, l’attaque peut être active sans toucher.
+- **Relance possible** signale une touche permettant de repartir avec Dash. **Saute pour suivre** marque une projection à poursuivre.
+- **Recharge du spécial** signifie que les trois variantes se rechargent encore. Le temps restant est aussi visible sur le bouton.
+
+En jeu libre, **R** replace le duo, **P** suspend ou reprend la simulation et **Point** avance d’une image. Pendant une prise, **R** sert à terminer l’enregistrement ou à relancer sa lecture. Si tu attribues un de ces raccourcis à un coup, le coup devient prioritaire.
+
+Si tu veux riposter dès le relevé, appuie sur la touche pendant la chute et garde-la enfoncée. Un appui bref trop ancien est oublié. Une nouvelle garde ou un autre choix de frappe remplace la riposte en attente.
+
 ## Intégration
 
 `Controls.attach(root)` recherche sous la racine du HUD une zone `[data-stick]` avec un enfant `.knob`, ainsi que les boutons portant les attributs `data-pad` suivants.

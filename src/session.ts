@@ -141,6 +141,7 @@ export class Session {
     this.store=0
   }
   private resetView(keepInputs=false){
+    this.drill?.monitor.clear()
     this.lastStep=-1
     this.hud.reset()
     this.hud.update(this.combat,0)
@@ -159,6 +160,7 @@ export class Session {
     if(!p)this.controls.refreshKeys()
     this.controls.reset()
     this.drill?.sync()
+    if(!pref.trace)this.drill?.monitor.clear()
     this.store=0
     ui.classList.toggle('silent',!pref.assist)
   }
@@ -279,6 +281,7 @@ export class Session {
         const events=run?run.step(pair[0]):drill?drill.tick(pair[0]):c.step(pair[0],pair[1])
         if(drill?.locked)this.store=0
         if(!events)continue
+        if(this.drill&&pref.trace)this.drill.monitor.step(pair[0],this.drill.run.taking?1:0,events)
         if(run?.restarted){
           this.resetView()
           this.audio.sfx('resume')

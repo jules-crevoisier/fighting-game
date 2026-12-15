@@ -35,6 +35,45 @@ function blendTime(action:Action){
 const easeOut=(x:number)=>1-(1-Math.min(1,Math.max(0,x)))**3
 const smooth=(x:number)=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 
+// Pieds plantés : un pied qui touche le sol et ne bouge presque plus dans le
+// clip est verrouillé sur place dans le monde. Une IK à deux os (cuisse,
+// jambe) le maintient pendant que le bassin continue de bouger, puis le
+// relâche en douceur quand le clip le relève.
+/** Hauteur de la cheville au-dessus du sol, pied à plat (m). */
+const ANKLE=.085
+const GROUNDED=new Set(['idle','walk','back','guard','lowGuard','block','parry','crouch','jab','cross','hook','uppercut','kick','sweep','skill','super','throw','hit','stun','win','dash','backdash'])
+type Plant={locked:boolean,at:T.Vector3,weight:number,last:T.Vector3}
+const _m=new T.Matrix4(),_mi=new T.Matrix4(),_r=new T.Matrix4(),_q=new T.Quaternion(),_s=new T.Vector3(),_p=new T.Vector3()
+const _a=new T.Vector3(),_b=new T.Vector3(),_c=new T.Vector3(),_t=new T.Vector3(),_u=new T.Vector3(),_v=new T.Vector3()
+/** Tourne un os d'une rotation donnée dans le repère du monde. */
+function turnWorld(bone:T.Object3D,rot:T.Quaternion){
+  const parent=bone.parent!
+  parent.updateWorldMatrix(true,false)
+  _m.copy(parent.matrixWorld);_mi.copy(_m).invert()
+  _r.makeRotationFromQuaternion(rot)
+  _m.premultiply(_r).premultiply(_mi)
+  _m.decompose(_p,_q,_s)
+  bone.quaternion.premultiply(_q.normalize())
+  bone.updateWorldMatrix(false,true)
+}
+function twoBone(upper:T.Bone,lower:T.Bone,end:T.Bone,target:T.Vector3,weight:number){
+  upper.getWorldPosition(_a);lower.getWorldPosition(_b);end.getWorldPosition(_c)
+  const l1=_a.distanceTo(_b),l2=_b.distanceTo(_c)
+  _t.copy(_c).lerp(target,weight)
+  const d=Math.min(Math.max(_a.distanceTo(_t),Math.abs(l1-l2)+1e-3),l1+l2-1e-3)
+  // Plan de flexion : celui du genou actuel.
+  const axis=_u.subVectors(_t,_a).normalize()
+  const pole=_v.subVectors(_b,_a)
+  pole.sub(_s.copy(axis).multiplyScalar(pole.dot(axis))).normalize()
+  const cosA=(l1*l1+d*d-l2*l2)/(2*l1*d),sinA=Math.sqrt(Math.max(0,1-cosA*cosA))
+  const knee=_p.copy(_a).addScaledVector(axis,cosA*l1).addScaledVector(pole,sinA*l1)
+  const from=new T.Vector3().subVectors(_b,_a).normalize(),to=new T.Vector3().subVectors(knee,_a).normalize()
+  turnWorld(upper,new T.Quaternion().setFromUnitVectors(from,to))
+  lower.getWorldPosition(_b);end.getWorldPosition(_c)
+  const f2=new T.Vector3().subVectors(_c,_b).normalize(),t2=new T.Vector3().subVectors(_t,_b).normalize()
+  turnWorld(lower,new T.Quaternion().setFromUnitVectors(f2,t2))
+}
+
 export class ClipRig{
   readonly mixer:T.AnimationMixer
   readonly bones:T.Bone[]
@@ -50,6 +89,8 @@ export class ClipRig{
   private q=new T.Quaternion()
   private d=new T.Quaternion()
   private v=new T.Vector3()
+  private legs:{upper:T.Bone,lower:T.Bone,foot:T.Bone,plant:Plant}[]=[]
+  private sink=0
   constructor(readonly root:T.Object3D,clips:Map<number,T.AnimationClip>){
     this.mixer=new T.AnimationMixer(root)
     const bones:T.Bone[]=[]
@@ -58,6 +99,11 @@ export class ClipRig{
     this.hips=bones.find(b=>/Hips$/.test(b.name))
     if(this.hips)this.hipsRest.copy(this.hips.position)
     for(const b of bones){this.last.push(b.quaternion.clone());this.from.push(new T.Quaternion());this.spin.push(new T.Vector3())}
+    for(const side of ['Left','Right']){
+      const find=(n:string)=>bones.find(b=>b.name.endsWith(side+n))
+      const upper=find('UpLeg'),lower=find('Leg'),foot=find('Foot')
+      if(upper&&lower&&foot)this.legs.push({upper,lower,foot,plant:{locked:false,at:new T.Vector3(),weight:0,last:new T.Vector3()}})
+    }
     for(const [id,clip] of clips){
       // Le déplacement horizontal appartient au combat, pas au clip.
       const kept=clip.tracks.filter(t=>!(t.name.endsWith('.position')&&!/Hips/.test(t.name)))
@@ -77,6 +123,7 @@ export class ClipRig{
     if(!this.hips||!limbs.length)return
     const steps=48,hip=new T.Vector3(),p=new T.Vector3()
     let best=-Infinity,start=0,end=0
+    const feet=limbs.filter(l=>/Foot$/.test(l.name)),range=feet.map(()=>[Infinity,-Infinity])
     for(let i=0;i<=steps;i++){
       const time=t.clip.duration*i/steps
       this.pose(t,time,1)
@@ -84,6 +131,7 @@ export class ClipRig{
       this.root.worldToLocal(this.hips.getWorldPosition(hip))
       if(i===0)start=hip.z
       if(i===steps)end=hip.z
+      feet.forEach((l,k)=>{const z=this.root.worldToLocal(l.getWorldPosition(p)).z-hip.z;range[k][0]=Math.min(range[k][0],z);range[k][1]=Math.max(range[k][1],z)})
       for(const l of limbs){
         this.root.worldToLocal(l.getWorldPosition(p))
         const reach=p.z-hip.z
@@ -91,6 +139,8 @@ export class ClipRig{
       }
     }
     t.stride=Math.abs(end-start)/Math.max(.1,t.clip.duration)
+    // Clip sur place : la foulée se lit au balayage des pieds sous le bassin.
+    if(t.stride<.05&&range.length)t.stride=2*Math.max(...range.map(([a,b])=>b-a))/Math.max(.1,t.clip.duration)
     t.action.enabled=false
   }
   private pose(t:Track,time:number,weight:number){
@@ -100,6 +150,35 @@ export class ClipRig{
     t.action.time=time
     this.mixer.update(0)
   }
+  private plant(f:FighterState,dt:number){
+    if(!this.legs.length)return
+    this.root.updateMatrixWorld(true)
+    const grounded=f.onGround&&GROUNDED.has(f.action)
+    // Recaler le bassin pour que le pied le plus bas touche le sol : les
+    // clips capturés et le gabarit du modèle n'ont pas la même hauteur.
+    if(this.hips&&grounded){
+      const low=Math.min(...this.legs.map(l=>l.foot.getWorldPosition(_c).y))
+      const drop=low-ANKLE
+      this.sink+=(drop-this.sink)*Math.min(1,dt*20||1)
+    }else this.sink*=Math.max(0,1-dt*10)
+    if(this.hips&&Math.abs(this.sink)>1e-4){
+      const h=this.hips.getWorldPosition(_a)
+      h.y-=this.sink
+      this.hips.position.copy(this.hips.parent!.worldToLocal(h))
+      this.hips.updateWorldMatrix(false,true)
+    }
+    for(const leg of this.legs){
+      const p=leg.plant,foot=leg.foot.getWorldPosition(_c)
+      const speed=dt>1e-4?Math.hypot(foot.x-p.last.x,foot.z-p.last.z)/dt:0
+      p.last.copy(foot)
+      const low=foot.y<ANKLE+.05
+      if(grounded&&low&&!p.locked&&speed<1.5){p.locked=true;p.at.set(foot.x,Math.max(foot.y,ANKLE),foot.z)}
+      if(p.locked&&(!grounded||!low||foot.distanceTo(p.at)>.3))p.locked=false
+      const goal=p.locked?1:0
+      p.weight+=(goal-p.weight)*Math.min(1,dt*(p.locked?30:14))
+      if(p.weight>.01)twoBone(leg.upper,leg.lower,leg.foot,p.at,p.weight)
+    }
+  }
   /** Temps du clip pour l'âge du combat. */
   private warp(f:FighterState,spec:ClipSpec,t:Track,clock:number){
     const length=t.clip.duration
@@ -107,7 +186,10 @@ export class ClipRig{
     if(spec.loop){
       // Accorder la cadence des pas à la vitesse réelle du combattant.
       let rate=spec.rate??1
-      if((f.action==='walk'||f.action==='back'||f.action==='dash')&&t.stride>.05)rate=Math.abs(f.vx)/t.stride
+      if((f.action==='walk'||f.action==='back'||f.action==='dash')&&t.stride>.05){
+        const scale=this.root.matrixWorld.getMaxScaleOnAxis()
+        rate=Math.min(3,Math.abs(f.vx)/(t.stride*scale))
+      }
       return start+((clock*rate)%(end-start)+(end-start))%(end-start)
     }
     const data=move(f.id,f.action as any)
@@ -168,6 +250,7 @@ export class ClipRig{
     })
     else this.bones.forEach((b,i)=>this.last[i].copy(b.quaternion))
     this.lastTime=clock
+    this.plant(f,dt)
     return true
   }
 }

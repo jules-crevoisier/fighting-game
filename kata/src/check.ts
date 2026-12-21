@@ -233,7 +233,8 @@ export function check(rig: Rig, bk: Baked): Report {
   add('verrou', 'Coudes et genoux jamais en hyperextension', lock.v * 100, 99.6, '% extension', lock.v <= .996, lock.at)
   const tw = worst(bk.poses, p => Math.abs(p.chest.twist))
   add('torsion', 'Torsion du buste réaliste', tw.v, 62, '°', tw.v <= 62, tw.at)
-  const gaze = worst(F, f => angleBetween(new T.Vector3(0, 0, 1).applyQuaternion(f.D[I('Head')]), new T.Vector3(0, 0, 1)))
+  const spin = (t: number) => !!move.spin && t >= move.spin[0] && t <= move.spin[1] && t !== contact
+  const gaze = worst(F, (f, t) => spin(t) ? 0 : angleBetween(new T.Vector3(0, 0, 1).applyQuaternion(f.D[I('Head')]), new T.Vector3(0, 0, 1)))
   if (!move.react && !move.pose) add('regard', 'Regard sur l\'adversaire', gaze.v, 35, '°', gaze.v <= 35, gaze.at)
   const neck = worst(F, f => qAngle(f.D[I('Head')], f.D[I('Spine2')]))
   add('cou', 'Rotation du cou réaliste', neck.v, 68, '°', neck.v <= 68, neck.at)

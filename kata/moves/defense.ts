@@ -90,7 +90,7 @@ const plie = attach(vary(garde, {
   chest: { twist: -4, bend: 34, lean: -3 },
   head: { yaw: -8, pitch: 24, roll: 0 },
   armL: { space: 'world', hand: [.1, 1.08, .3], elbow: [.9, -.4, -.2], palm: [-.8, .3, -.5], clav: [-2, 10], fingers: HAND.fist },
-  armR: { space: 'world', hand: [-.08, 1.0, .2], elbow: [-.7, -.6, -.2], palm: [.7, .4, -.5], clav: [-2, 10], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.13, .97, .22], elbow: [-.7, -.6, -.2], palm: [.7, .4, -.5], clav: [-2, 10], fingers: HAND.fist },
   legR: { ...garde.legR, heel: 26 },
 }), 'chest')
 const plie2 = vary(plie, { pelvis: { pos: [-.05, .835, -.06], yaw: -39, pitch: 12, roll: 0 }, chest: { twist: -5, bend: 30, lean: -2 }, head: { yaw: -8, pitch: 20, roll: 0 } })
@@ -98,7 +98,7 @@ export const stun: Move = {
   name: 'stun',
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 4, pose: plie, label: 'plié', ease: 'out', shift: { head: 1, armL: 1, armR: 1 } },
+    { f: 4, pose: plie, label: 'plié', ease: 'out', shift: { head: 1, armL: 1, armR: 2 } },
     { f: 11, pose: plie2, label: 'souffle coupé', ease: 'sine' },
     { f: 22, pose: garde, label: 'garde', ease: 'sine' },
   ],

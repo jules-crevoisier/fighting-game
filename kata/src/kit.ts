@@ -30,3 +30,12 @@ export function extend(p: Pose, side: 'L' | 'R', ext: number, onlyIfBeyond = fal
 }
 /** Ramène la cible d'une main à portée si le corps s'en est éloigné (le coude ne se verrouille jamais). */
 export const within = (p: Pose, side: 'L' | 'R', ext = .99) => extend(p, side, ext, true)
+/** Règle l'extension d'une jambe (1 = tendue) en déplaçant le pied sur la ligne hanche → pied. */
+export function extendLeg(p: Pose, side: 'L' | 'R', ext: number): Pose {
+  const key = side === 'L' ? 'legL' : 'legR', hip = solve(ref, poseToFrame(p)).P[ref.idx.get((side === 'L' ? 'Left' : 'Right') + 'UpLeg')!]
+  const h = [hip.x / ref.scale, (hip.y - ref.floor) / ref.scale, hip.z / ref.scale], b = p[key].ball
+  let lo = .2, hi = 2.5
+  const at = (k: number): Pose => ({ ...p, [key]: { ...p[key], ball: [0, 1, 2].map(i => h[i] + (b[i] - h[i]) * k) as any } })
+  for (let i = 0; i < 24; i++) { const k = (lo + hi) / 2; if (solve(ref, poseToFrame(at(k))).reach[key] > ext) hi = k; else lo = k }
+  return at(lo)
+}

@@ -116,7 +116,7 @@ const etendu: Pose = bras({
   pelvis: { pos: [-.04, .24, -.42], yaw: -24, pitch: -80, roll: 0 },
   chest: { twist: 4, bend: -4, lean: 0 },
   head: { yaw: -30, pitch: -70, roll: 0 },
-  armL: { space: 'world', hand: [.46, .13, -.6], elbow: [.5, .3, -1], palm: [-.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  armL: { space: 'world', hand: [.46, .142, -.6], elbow: [.5, .3, -1], palm: [-.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.52, .13, -.76], elbow: [-.3, .2, -1], palm: [.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
   legL: { ball: [.2, .2, .52], yaw: 24, heel: -50, knee: [.4, 1, .1] },
   legR: { ball: [-.26, .19, .34], yaw: -40, heel: -40, knee: [-.6, .7, .2] },

@@ -107,6 +107,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
   const hips = I('Hips')
   P[hips].set(f.pelvis.pos[0] * s, rig.floor + f.pelvis.pos[1] * s, f.pelvis.pos[2] * s)
   D[hips].copy(ypr(f.pelvis.yaw, f.pelvis.pitch, f.pelvis.roll)); done[hips] = true
+  P[hips].add(rig.hipOff.clone().applyQuaternion(D[hips]))
   const share = [.22, .33, .45]
   let q = D[hips].clone()
   ;['Spine', 'Spine1', 'Spine2'].forEach((n, k) => { q = q.clone().multiply(ypr(f.chest.twist * share[k], f.chest.bend * share[k], f.chest.lean * share[k])); set(n, q) })

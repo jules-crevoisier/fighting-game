@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Salle d'essai du mannequin</title>
+<meta name="claude:search" content="Visionneuse 3D d'animations de jeu de combat. On choisit un coup dans une liste, on le voit joué par un mannequin articulé face à un adversaire, avec ou sans effets, à vitesse réelle, au ralenti ou image par image. Dessin en aplats et contours à l'encre sur fond bleu pétrole. Autres noms : training mode, move viewer, frame data viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--mur:#123f4d;--fond:#0d303b;--creme:#fff1cf;--doux:#a9cdd0;--braise:#ff5130;--trait:#2d6c7a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--creme);font:500 16px/1.4 Barlow,system-ui,sans-serif;display:grid;grid-template-columns:264px minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
+nav{overflow-y:auto;padding:18px 12px 24px 16px;background:var(--mur)}
+h1{font:400 32px/1.05 Anton,Impact,sans-serif;margin:0 0 14px}
+h2{font:700 14px/1 Barlow,sans-serif;color:var(--doux);margin:20px 0 6px 10px}
+button{font:inherit;font-weight:600;color:inherit;background:none;border:0;border-radius:4px;min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:#1d5a69}button:focus-visible{outline:3px solid var(--creme);outline-offset:-3px}
+nav button{display:block;width:100%;text-align:left;min-height:40px;padding:0 10px}
+button[aria-pressed=true],button[aria-current=true]{background:var(--creme);color:#10262d}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%}
+.vue{position:relative;overflow:hidden;background:#1b5867}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.nom{position:absolute;left:20px;top:16px;right:20px;pointer-events:none}
+.nom b{display:block;font:400 clamp(32px,5vw,52px)/1.05 Anton,Impact,sans-serif}
+.nom span{display:block;max-width:44ch;font-weight:600}
+.bas{background:var(--mur);padding:12px 18px 14px}
+.piste{position:relative;height:44px;touch-action:none;cursor:pointer;outline-offset:2px}
+.piste i{position:absolute;top:14px;height:16px;background:var(--trait)}
+.piste i.d{background:#58a9b3}.piste i.a{background:var(--braise)}.piste i.r{background:#3a8290}
+.piste u{position:absolute;top:6px;width:4px;height:32px;margin-left:-2px;background:var(--creme);border-radius:2px}
+.lu{display:flex;flex-wrap:wrap;gap:2px 18px;font-variant-numeric:tabular-nums;font-size:15px;min-height:22px}
+.lu s{text-decoration:none;display:inline-flex;align-items:center;gap:6px}.lu s::before{content:"";width:11px;height:11px;background:var(--c)}
+.cmd{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.cmd div{display:flex;gap:2px;background:var(--fond);border-radius:6px;padding:2px}
+#attente{position:absolute;inset:auto 20px 20px;font-weight:600}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}nav{display:flex;align-items:center;gap:4px;overflow-x:auto;padding:8px 12px}h1{display:none}h2{flex:none;margin:0 6px 0 8px}nav div{display:flex;flex:none}nav button{width:auto;white-space:nowrap;flex:none;min-height:44px}.bas{padding:8px 12px 12px}.cmd{gap:6px}.cmd button{padding:0 10px}}
+</style></head><body>
+<nav aria-label="Mouvements"><h1>Salle d'essai</h1><h2>Arsenal</h2><div id="arsenal"></div><h2>Coups de base</h2><div id="base"></div><h2>Mouvements</h2><div id="mouv"></div></nav>
+<main><div class="vue"><canvas id="c"></canvas><div class="nom"><b id="titre">Mannequin</b><span id="note"></span></div><div id="attente">Chargement du mannequin…</div></div>
+<div class="bas"><div class="lu" id="lu"></div><div class="piste" id="piste" role="slider" tabindex="0" aria-label="Image" aria-valuemin="0"></div>
+<div class="cmd"><div><button id="moins" aria-label="Image précédente">−1</button><button id="jouer">Pause</button><button id="plus" aria-label="Image suivante">+1</button></div>
+<div id="vit"></div><div id="vues"></div><div><button id="vfx" aria-pressed="true">Effets</button><button id="adv" aria-pressed="true">Adversaire</button></div></div></div></main>
+<script>/*CODE*/</script></body></html>

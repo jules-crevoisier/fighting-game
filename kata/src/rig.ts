@@ -24,6 +24,7 @@ export type Rig = {
   capsules: Capsule[]     // volumes de collision, exprimés au repos (monde)
   mass: Map<number, number>
   floor: number           // hauteur de la semelle au repos
+  hipOff: T.Vector3       // écart entre l'os du bassin et le bassin de référence (squelettes Unreal : l'os est sous les hanches)
   ref?: Rig               // corps de référence sur lequel les poses sont écrites (reciblage automatique)
 }
 
@@ -95,13 +96,18 @@ export function loadRig(file: string): Rig {
   // Vérifie la convention : pose en T, face à +Z, bras gauche vers +X.
   if (J('LeftArm').p0.x < J('RightArm').p0.x) throw new Error('le rig ne regarde pas vers +Z')
   const floor = Math.min(J('LeftToeBase').p0.y, J('RightToeBase').p0.y)
-  const scale = (J('Hips').p0.y - floor) / 1.04
+  // Squelette de type Mixamo : l'os du bassin est au-dessus des hanches. Type Unreal : il est
+  // dessous ; on mesure alors la taille sur l'articulation des hanches et on retient l'écart de l'os.
+  const hip = J('LeftUpLeg').p0.clone().add(J('RightUpLeg').p0).multiplyScalar(.5)
+  const low = J('Hips').p0.y < hip.y
+  const scale = low ? (hip.y - floor) / .972 : (J('Hips').p0.y - floor) / 1.04
+  const hipOff = low ? J('Hips').p0.clone().sub(hip).sub(new T.Vector3(0, .068, .016).multiplyScalar(scale)) : new T.Vector3()
   const mass = new Map<number, number>()
   joints.forEach((j, i) => {
     const k = j.name.replace(/^(Left|Right)/, '')
     if (MASS[k] != null) mass.set(i, MASS[k])
   })
-  const rig: Rig = { file, json, bin, joints, idx, rootM, rootQ, rootScale: rs.x, scale, capsules: [], mass, floor }
+  const rig: Rig = { file, json, bin, joints, idx, rootM, rootQ, rootScale: rs.x, scale, capsules: [], mass, floor, hipOff }
   rig.capsules = fitCapsules(rig, world)
   return rig
 }

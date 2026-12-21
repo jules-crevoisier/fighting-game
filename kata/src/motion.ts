@@ -18,6 +18,7 @@ export type Key = {
   offBalance?: boolean                        // pose volontairement hors d'équilibre (chute, élan) : pas de rééquilibrage
   ease?: Ease | Partial<Record<Group, Ease>>  // courbe d'arrivée sur cette pose
   shift?: Partial<Record<Group, number>>      // avance (-) ou retard (+) en images, par groupe
+  lift?: { legL?: number, legR?: number }     // pas : hauteur (m) à laquelle le pied passe en allant vers cette pose
 }
 export type FrameData = { startup: number, active: number, recovery: number, limb: 'armL' | 'armR' | 'legL' | 'legR', power?: boolean, range?: number }
 export type Move = {
@@ -30,6 +31,7 @@ export type Move = {
   travel?: number | ((t: number) => number)   // déplacement appliqué par le moteur : vitesse (m/s) ou distance (m) à l'image t, vers l'avant
   react?: boolean                             // le personnage subit (projeté, chute, KO) : ni équilibre ni regard à tenir
   pose?: boolean                              // hors combat (victoire) : le regard est libre
+  spin?: [number, number]                     // vrille : images où le corps tourne le dos ; le regard y est libre, mais doit être revenu à l'impact
   free?: ('legL' | 'legR')[]                  // pieds qui glissent volontairement au sol (balayage, glissade)
   note?: string
 }
@@ -105,7 +107,11 @@ export function evaluate(m: Move, t: number): FramePose {
       if (g === 'pelvis') out.pelvis = { pos: val.slice(0, 3), yaw: val[3], pitch: val[4], roll: val[5] }
       else if (g === 'chest') out.chest = { twist: val[0], bend: val[1], lean: val[2] }
       else if (g === 'head') out.head = { yaw: val[0], pitch: val[1], roll: val[2] }
-      else out[g] = unflatLeg(val)
+      else {
+        const h = K[i + 1].lift?.[g as 'legL' | 'legR'], raw = span > 1e-6 ? Math.max(0, Math.min(1, (t - times[i]) / span)) : 1
+        if (h) val[1] += 4 * raw * (1 - raw) * h
+        out[g] = unflatLeg(val)
+      }
     }
   }
   return out as FramePose

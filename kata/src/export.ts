@@ -5,16 +5,12 @@ import type { Rig } from './rig.ts'
 import { locals } from './pose.ts'
 import { FPS, type Baked } from './motion.ts'
 
-/** `full` : garde le maillage du rig dans le fichier (aperçu, conversion FBX). */
-export function exportGlb(rig: Rig, bk: Baked, out: string, full = false) {
-  const src = rig.json, move = bk.move
+/** Pistes d'un clip, à ajouter à un fichier dont `offset`, `v0` et `a0` donnent la taille actuelle. */
+export function clipParts(rig: Rig, bk: Baked, offset: number, v0: number, a0: number) {
+  const move = bk.move, start = offset
   const frames = move.loop ? [...bk.frames, bk.frames[0]] : bk.frames
   const n = frames.length, L = frames.map(f => locals(rig, f))
   const chunks: Buffer[] = [], views: any[] = [], accessors: any[] = []
-  const pad = (4 - rig.bin.length % 4) % 4
-  let offset = full ? rig.bin.length + pad : 0
-  const v0 = full ? src.bufferViews.length : 0, a0 = full ? src.accessors.length : 0
-  if (full) chunks.push(Buffer.from(rig.bin), Buffer.alloc(pad))
   const push = (arr: Float32Array, type: string, minmax = false) => {
     const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength)
     views.push({ buffer: 0, byteOffset: offset, byteLength: b.length }); chunks.push(b); offset += b.length
@@ -44,19 +40,31 @@ export function exportGlb(rig: Rig, bk: Baked, out: string, full = false) {
   channels.push({ sampler: samplers.length - 1, target: { node: rig.joints[0].node, path: 'translation' } })
   const d = move.data
   const extras = { fps: FPS, frames: bk.frames.length, loop: !!move.loop, ...(d ? { contact: d.startup, startup: d.startup, active: d.active, recovery: d.recovery, limb: d.limb } : {}), keys: move.keys.map(k => ({ f: k.f, label: k.label })) }
-  const nodes = src.nodes.map((nd: any) => { const { mesh, skin, ...rest } = nd; return rest })
-  const json = full ? { ...src, animations: [{ name: move.name, samplers, channels, extras }], accessors: [...src.accessors, ...accessors], bufferViews: [...src.bufferViews, ...views], buffers: [{ byteLength: offset }] } : {
-    asset: { version: '2.0', generator: 'Kata (outil d\'animation de combat)' },
-    scene: src.scene ?? 0, scenes: src.scenes, nodes,
-    animations: [{ name: move.name, samplers, channels, extras }],
-    accessors, bufferViews: views, buffers: [{ byteLength: offset }],
-  }
+  return { chunks, views, accessors, animation: { name: move.name, samplers, channels, extras }, bytes: offset - start }
+}
+
+/** Écrit un GLB : une partie JSON, une partie binaire. */
+export function writeGlb(out: string, json: any, chunks: Buffer[]) {
   let jb = Buffer.from(JSON.stringify(json)); while (jb.length % 4) jb = Buffer.concat([jb, Buffer.from(' ')])
   let bb = Buffer.concat(chunks); while (bb.length % 4) bb = Buffer.concat([bb, Buffer.alloc(1)])
   const head = Buffer.alloc(12); head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + jb.length + 8 + bb.length, 8)
   const jh = Buffer.alloc(8); jh.writeUInt32LE(jb.length, 0); jh.writeUInt32LE(0x4e4f534a, 4)
   const bh = Buffer.alloc(8); bh.writeUInt32LE(bb.length, 0); bh.writeUInt32LE(0x004e4942, 4)
   writeFileSync(out, Buffer.concat([head, jh, jb, bh, bb]))
+}
+
+/** `full` : garde le maillage du rig dans le fichier (aperçu, conversion FBX). */
+export function exportGlb(rig: Rig, bk: Baked, out: string, full = false) {
+  const src = rig.json, pad = (4 - rig.bin.length % 4) % 4
+  const base = full ? rig.bin.length + pad : 0
+  const c = clipParts(rig, bk, base, full ? src.bufferViews.length : 0, full ? src.accessors.length : 0)
+  const chunks = full ? [Buffer.from(rig.bin), Buffer.alloc(pad), ...c.chunks] : c.chunks, buffers = [{ byteLength: base + c.bytes }]
+  const nodes = src.nodes.map((nd: any) => { const { mesh, skin, ...rest } = nd; return rest })
+  writeGlb(out, full ? { ...src, animations: [c.animation], accessors: [...src.accessors, ...c.accessors], bufferViews: [...src.bufferViews, ...c.views], buffers } : {
+    asset: { version: '2.0', generator: 'Kata (outil d\'animation de combat)' },
+    scene: src.scene ?? 0, scenes: src.scenes, nodes, animations: [c.animation],
+    accessors: c.accessors, bufferViews: c.views, buffers,
+  }, chunks)
 }
 
 /** Export pour un moteur qui anime par positions (le jeu d'origine) : pour chaque image, la position de chaque

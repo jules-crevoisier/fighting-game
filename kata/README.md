@@ -56,4 +56,32 @@ Chaque action sort aussi en `<nom>.json` pour un moteur qui anime par positions 
 
 **Tissu** : ce qui pend sous l'entrejambe (manteau, tablier) ne compte pas dans le volume du bassin, c'est le moteur du jeu qui le fait glisser autour des jambes. La visionneuse en donne seulement un aperçu (points repoussés hors des cuisses et des tibias, jamais sous le sol).
 
+## Mannequin : toutes les actions sur un corps libre de droits
+`kata/rigs/mannequin.glb` est le mannequin de la [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) (Standard) de Quaternius, licence **CC0 1.0** : squelette de type Unreal (pelvis, spine_01, upperarm_l…), 64 os. `kata/tools/ual2rig.py` renomme les os pour Kata, garde le nom Unreal dans `extras.ue` et retire les animations d'origine : aucune n'est utilisée.
+
+`moves/arsenal.ts` ajoute 8 mouvements originaux : revers, percee, pointe, couperet, vrille, faille (spécial), archer (super) et la réaction pliure. Ils sont réglés sur le mannequin ; sur xbot et echo, plusieurs demandent encore un ajustement.
+
+```
+npx tsx kata/kata.ts kata/moves/arsenal.ts --rig kata/rigs/mannequin.glb --sortie mannequin
+npx tsx kata/pack.ts --rig kata/rigs/mannequin.glb sortie.glb [--ue] kata/moves/arsenal.ts …   # tout dans un GLB ; --ue : noms d'os Unreal
+```
+`pack.ts` n'écrit rien si un seul mouvement échoue à un contrôle.
+
+Deux options de plus : `spin: [a, b]` sur un mouvement (tour complet : le regard est libre entre ces images, il doit être revenu à l'impact) et `lift: { legL, legR }` sur une pose clé (hauteur du pas).
+
+## VFX
+Effets three.js calés sur les images de coup, sans état accumulé : chaque effet est une fonction du temps, donc pause, ralenti et retour en arrière donnent toujours la même image.
+
+| Fichier | Rôle |
+|---|---|
+| `vfx/effets.ts` | éclat, anneau, copeaux, traînée, poussière, fissure, arc, lance ; ne dépend que de three.js |
+| `vfx/table.ts` | quel effet, à quelle image, pour chaque coup |
+| `vfx/scene.ts` | salle d'essai : adversaire, arrêts d'impact, recul, caméra |
+
+```
+npx tsx kata/vfx/page.ts pack.glb salle.html                          # salle d'essai en une page
+npx tsx kata/vfx/film.ts pack.glb sortie/ planche vrille:30,38,42      # planche d'images
+npx tsx kata/vfx/film.ts pack.glb sortie/ film montage.json            # film 1280 × 720
+```
+
 `npx tsx kata/diag.ts <fichier> <nom>` affiche image par image le centre de masse, la marge d'équilibre, l'élan, les appuis et l'extension des membres.

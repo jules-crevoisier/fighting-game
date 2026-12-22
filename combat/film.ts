@@ -10,7 +10,7 @@ import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,BRAISE,GLACE,LE
 
 const q=(window as any).demande as {w:number,h:number,source:boolean,carteA:boolean,carteB:boolean,persoB:boolean,clipsB:boolean,suite:string,encre:string}
 /** Les couleurs des coups appartiennent au combattant qui frappe. */
-const froid=q.encre==='glace',ENCRE=froid?GLACE:BRAISE,LAME:[string,string]=froid?['#2a8cff','#7df5e6']:['#ff7a1e','#ffd23c'],ARC:[string,string,string]=froid?['#effffb','#38c6ff','#0c1140']:['#fff3dc','#ff5a48','#2a0a30'],LUEUR=froid?'#5ad8ff':'#ff8a3c'
+const froid=q.encre==='glace',lourd=q.encre==='terre',ENCRE=froid?GLACE:BRAISE,LAME:[string,string]=froid?['#2a8cff','#7df5e6']:['#ff7a1e','#ffd23c'],ARC:[string,string,string]=froid?['#effffb','#38c6ff','#0c1140']:['#fff3dc','#ff5a48','#2a0a30'],LUEUR=froid?'#5ad8ff':'#ff8a3c'
 const rad=Math.PI/180,GARDE=80,FRAPPE=82,FACE=-14,ECART=2.05,V=(x:number,y:number,z=0)=>new T.Vector3(x,y,z)
 const lisse=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Reaction='haut'|'ventre'|'envol'
@@ -55,7 +55,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     const P=u.keys?.find(k=>k.label==='pas')?.f;if(P!==undefined&&!sup&&P>E){s.pas=f<.5?3:4;while(s.elan.length&&s.elan[s.elan.length-1][0]>E)s.elan.pop();for(let i=1;i<=s.pas;i++)s.elan.push([mix(E,P,i/s.pas),1])}
     const V0=s.traverse,pas=sup?.5:f<.8?2:(u.frames-1-C-2)/s.sortie!;s.retour=Array.from({length:s.sortie!},(_,i)=>[Math.min(u.frames-1,C+2+i*Math.min(pas,1.8)),1] as [number,number])
     // Geste qui traverse sa cible : il va au bout à vitesse réelle, puis revient.
-    if(V0){const p=f<.5?1.6:1.3;s.retour=[...Array.from({length:Math.max(2,Math.ceil((V0-C)*.6))},(_,i,)=>[C+(V0-C)*(.4+.6*(i+1)/Math.max(2,Math.ceil((V0-C)*.6))),1] as [number,number]),...Array.from({length:Math.ceil((u.frames-1-V0)/p*(f<.5?.6:.85))},(_,i)=>[Math.min(u.frames-1,V0+(i+1)*p),1] as [number,number])];s.sortie=s.retour.length}
+    if(V0){const p=f<.5?1.6:1.3;s.retour=[...Array.from({length:Math.max(2,Math.ceil((V0-C)*.6))},(_,i,)=>[C+(V0-C)*(.4+.6*(i+1)/Math.max(2,Math.ceil((V0-C)*.6))),1] as [number,number]),...(sup?[[V0,lourd?12:5] as [number,number]]:[]),...Array.from({length:Math.ceil((u.frames-1-V0)/p*(f<.5?.6:.85))},(_,i)=>[Math.min(u.frames-1,V0+(i+1)*p),1] as [number,number])];s.sortie=s.retour.length}
   }
   S.forEach((s,g)=>{let ag=0;const met=(l:[number,number][],ph:Image['ph'])=>{let a=0;for(const [i,n] of l)for(let k=0;k<n;k++)T0.push({g,i,ph,a:a++,ag:ag++})}
     met(s.elan,'elan');if(s.coup){touche.push({n:T0.length,g});const n=s.coup.tenue,C=s.contact!,v=s.traverse;met(v?Array.from({length:n},(_,k)=>[C+(v-C)*.4*lisse(3,n,k),1] as [number,number]):[[C,n]],'tenue')}met(s.retour??[],'retour')})
@@ -63,9 +63,10 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   const CHARGE=SUP<0?Infinity:deb[SUP]+9,GP=CHARGE+4,GPF=GP+PLAN
   const r=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(q.w,q.h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.NoToneMapping;document.body.style.margin='0';document.body.append(r.domElement)
   const sc=new Scene('match'),as=q.w/q.h,W=sc.scene,K=sc.camera,o=q.source?{source:'/source.glb'}:{};reglages.contour.value=.0024
-  const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger(q.persoB?'/persoB.glb':'/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{}),...(q.clipsB?{clips:'/clipsB/'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set(froid?'#04263f':'#170a45');voile.u.d.value.set(froid?'#12a3c9':'#6a49f2')
+  const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger(q.persoB?'/persoB.glb':'/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{}),...(q.clipsB?{clips:'/clipsB/'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set(froid?'#04263f':lourd?'#30040f':'#170a45');voile.u.d.value.set(froid?'#12a3c9':lourd?'#c4202c':'#6a49f2')
   // La ninja frappe au froid : aura, silhouettes et image d'impact passent au bleu glacé.
   if(froid){A.aura.a.value.set('#9df6ff');A.aura.b.value.set('#2273ff');sortie.u.encreA.value.set('#1668ff');for(const o of [A,B]){o.u.e0.value.set('#050f3d');o.u.e1.value.set('#1450d8');o.u.e2.value.set('#35c6ff');o.u.e3.value.set('#ecffff')}}
+  if(lourd){A.aura.a.value.set('#ffe25a');A.aura.b.value.set('#ff9416')}
   W.add(voile.o)
   // Garde pied gauche devant : A montre sa poitrine à la caméra. B est vue en miroir pour la montrer aussi.
   const caler=(o:Combattant,x:number,y:number,ry:number,m:boolean,rz=0)=>{const s=o.root,b=s.position.y;s.position.set(0,b,0);s.rotation.set(0,ry*rad,0);s.scale.x=m?-1:1;if(rz){s.updateMatrixWorld(true);const h=o.lieu('Hips');s.applyMatrix4(new T.Matrix4().makeTranslation(h.x,h.y,0).multiply(new T.Matrix4().makeRotationZ(rz)).multiply(new T.Matrix4().makeTranslation(-h.x,-h.y,0)))}s.position.x+=x;s.position.y+=y;s.updateMatrixWorld(true)}
@@ -102,18 +103,20 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   if(SUP>=0){const t=touche[touche.length-1],p=pts[pts.length-1].clone();p.y=1.1;p.z=.05
     const h=new Onde(ENCRE,.3,1.9,24,V(0,1,.0001),8,.12);h.o.position.set(xA[UP],.04,0);suivre(deb[SUP]+4,h);suivre(deb[SUP]+4,new Bouffee(V(xA[UP],0,.1),9,.3,21,34,1.6))
     suivre(t.n-4,new Biseau(V(xA[SUP]-1.3,0,.2),1,2.3,44,26));suivre(t.n-3,new Biseau(V(xA[SUP]-1,0,-.3),1,2.6,45,28))
-    suivre(t.n+30,new Fourche(2.8,.05,GRANDE,12,...LAME));suivre(t.n+30,new Gerbe(ENCRE,110,p.clone().add(V(.2,0)),V(1,.1),7,78,1));W.children[W.children.length-2].position.copy(p)
+    const bas=lourd?-1.1:.05;suivre(t.n+30,new Fourche(2.8,bas,GRANDE,12,...LAME));suivre(t.n+30,new Gerbe(ENCRE,110,p.clone().add(V(.2,0)),lourd?V(.3,1):V(1,.1),7,78,1));W.children[W.children.length-2].position.copy(p)
     suivre(t.n+31,new Bouffee(V(p.x+.5,0,.2),12,.42,90,46,2.6));suivre(t.n+34,new Bouffee(V(p.x+1.9,0,.1),10,.46,91,46,2.2))}
   // ── Vol de B après l'uppercut. Le temps du jeu s'arrête pendant le gros plan. ──
   const kU=touche.findIndex(t=>t.g===UP),nU=kU<0?Infinity:touche[kU].n+S[UP].coup!.tenue,nS=SUP<0?Infinity:touche[touche.length-1].n,aS=SUP<0?0:S[SUP].coup!.tenue
   // Projection : images du clip launch (5 décollage, 14 sommet, 23 retombée, 27 dos au sol, 38 couché). Le bassin du clip est à 0,60 m en l'air.
-  const VOL=48,jeu=(n:number)=>n-Math.min(PLAN+6,Math.max(0,n-(GP-3))),duree=SUP<0?VOL:jeu(nS)-jeu(nU),xU=kU<0?0:xB[kU],xS=SUP<0?xU+1.7:xB[kU+1]
+  const CHUTE=4,REBOND=26,VOL=48,jeu=(n:number)=>n-Math.min(PLAN+6,Math.max(0,n-(GP-3))),duree=SUP<0?VOL:jeu(nS)-jeu(nU),xU=kU<0?0:xB[kU],xS=SUP<0?xU+1.7:xB[kU+1]
   const courbe=(p:[number,number][],t:number)=>{let i=0;while(i<p.length-2&&t>p[i+1][0])i++;return mix(p[i][1],p[i+1][1],Math.min(1,Math.max(0,(t-p[i][0])/(p[i+1][0]-p[i][0]))))}
   const vol=(n:number)=>{const t=Math.min(1,(jeu(n)-jeu(nU))/duree),h=1.35*(1-(2*Math.min(.5,t)-1)**2);return SUP<0?{x:mix(xU+.05,xS,t),y:t<.5?.32*(1-t*2)+h:1.35*(1-(2*t-1)**2),im:courbe([[0,5],[.45,14],[.85,23],[1,27]],t)}:{x:mix(xU+.05,xS,1-(1-t)**1.6),y:t<.5?.32*(1-t*2)+h:1.35-.95*((t-.5)*2)**1.7,im:courbe([[0,5],[.5,14],[1,19]],t)}},nSol=SUP<0?nU+VOL:Infinity
   // L'élan est poussé plus loin que le geste : chaque os continue dans le sens où il quitte la garde.
   await A.poser('garde',0);const repos=etat(A),AMPLE:Record<string,number>={Hips:.35,Spine:.7,Spine1:.7,Spine2:.7,LeftShoulder:.4,RightShoulder:.4,LeftArm:.35,RightArm:.35}
   const amplifier=(k:number)=>{for(const [n,a] of Object.entries(AMPLE)){const b=A.os.get(n),g=repos.get(n);if(b&&g)b.quaternion.copy(g.clone().slerp(b.quaternion,1+a*k))}A.root.updateMatrixWorld(true)}
   if(isFinite(nSol)){suivre(nSol,new Bouffee(V(xS+.1,0,.2),9,.34,61,34,1.5));suivre(nSol,new Biseau(V(xS-.5,0,.25),1,1.9,62,22));suivre(nSol+4,new Bouffee(V(xS+.5,0,.1),5,.22,63,28,1.2))}
+  if(lourd&&SUP>=0){const m=nS+aS+CHUTE,x0=xS+.35,o=new Onde(ENCRE,.3,2.6,26,V(0,1,.0001),9,.12);o.o.position.set(x0,.04,0);suivre(m,o)
+    suivre(m,new Bouffee(V(x0,0,.25),14,.5,71,44,2.4));suivre(m,new Gerbe(ENCRE,60,V(x0,.1,.1),V(.2,1),5,72,1));suivre(m,new Biseau(V(x0-.8,0,.25),1,2.4,73,24));suivre(m+REBOND,new Bouffee(V(x0+1.35,0,.2),8,.3,74,32,1.5))}
   let gA=-1,dA=etat(A),gB='',dB=etat(B),nB=0,cx=0,cy=0,xPrec=debutA
   const CADRE=2.78*Math.max(1,Math.max(A.taille(),B.taille())/1.82);const cam={x:debutA+ECART/2,y:1.12,h:CADRE,o:1.2};
   ;(window as any).duree=FIN;(window as any).contacts=touche.map(t=>[S[t.g].clip,t.n]);(window as any).charge=CHARGE
@@ -140,7 +143,11 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
       if(c.reaction!=='envol')bx+=c.recul*(1-(1-Math.min(1,ap/11))**3)+.10*Math.min(1,.5+c.fort)*(age?1-(1-Math.min(1,age/c.tenue))**2:0)*(1-Math.min(1,ap/11));else{by=.06+.02*age/c.tenue}}
     if(c?.reaction==='envol'&&n<nU){cl='launch';im=3+2*lisse(0,3,age);sol=false;by=.30;fond=0}
     if(n>=nU&&n<nS){const v=vol(n),g=n-nSol;cl='launch';im=g<0?v.im:Math.min(52,27+g);bx=v.x+(g>0?.35*(1-Math.exp(-g/7)):0);by=g<0?v.y:0;sol=false;fond=0}
-    if(n>=nS){const v=vol(nS),u=Math.min(1,ap/30);cl='launch';im=mix(v.im,27,u)+(u<1?0:Math.min(25,ap-30));bx=v.x+3.6*(1-(1-u)**2.2);by=v.y*(1-u*u);sol=false;fond=0}
+    if(n>=nS&&lourd){
+      // Marteau : écrasée au sol en quatre images, elle rebondit puis retombe plus loin.
+      const v=vol(nS),d=Math.min(1,ap/CHUTE),w=Math.min(1,Math.max(0,(ap-CHUTE)/REBOND)),f=ap-CHUTE-REBOND
+      cl='launch';im=d<1?mix(v.im,27,d):w<1?mix(27,23,Math.sin(w*Math.PI)):Math.min(52,27+f);bx=v.x+.35*d+1.25*w+(f>0?.3*(1-Math.exp(-f/7)):0);by=d<1?v.y*(1-d*d):2.2*w*(1-w);sol=false;fond=0
+    }else if(n>=nS){const v=vol(nS),u=Math.min(1,ap/30);cl='launch';im=mix(v.im,27,u)+(u<1?0:Math.min(25,ap-30));bx=v.x+3.6*(1-(1-u)**2.2);by=v.y*(1-u*u);sol=false;fond=0}
     const cg=cl+(cl.startsWith('hit')?k:'');if(cg!==gB){if(n)dB=etat(B);gB=cg;nB=n}await B.poser(cl,im,sol);if(n&&fond)fondre(B,dB,Math.min(1,(n-nB+1)/fond))
     caler(B,bx,by,-GARDE,true,brz)
     if(c&&n<nU&&c.reaction!=='envol'){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1:c.reaction==='ventre'?.25:.55+c.fort*.6);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
@@ -153,11 +160,11 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     // Corps électrisés pendant les gros contacts : une image sur deux au début, puis tenus.
     A.u.electro.value=el*((c?.fort??0)>1?.55:0);B.u.electro.value=el*((c?.fort??0)>1?1:age<9?1:0);B.u.blanc.value=c&&age===c.attente&&c.fort>.5?.28:0;B.u.flash.value.set('#fff3cf')
     // ── Caméra : cadre fixe, elle suit seulement ; le gros plan coupe franchement ──
-    const mil=(ax+Math.min(bx,ax+2.2))/2,haut=n>=nU&&n<GP?.24*lisse(.15,.9,by):0,cb={x:mil,y:CADRE*.403+haut,h:CADRE,o:1.2};if(n>=nS+aS){cb.x=ax+.95;cb.h=2.95}
+    const mil=(ax+Math.min(bx,ax+2.2))/2,haut=n>=nU&&n<GP?.24*lisse(.15,.9,by):0,cb={x:mil,y:CADRE*.403+haut,h:CADRE,o:1.2};if(n>=nS+aS){cb.x=ax+(lourd?1.3:.95);cb.h=2.95}
     if(fin){const e=lisse(4,40,t.a);cb.x=mix(ax+.9,A.lieu('Head').x,e);cb.h=mix(2.95,.9,e);cb.y=mix(1.12,1.45,e);cb.o=mix(1.2,1.38,e)}
     const vit=n===0||n===GPF?1:fin?.14:.10;if(!plan)for(const a of ['x','y','h','o'] as const)cam[a]=mix(cam[a],cb[a],vit)
-    const sec=c&&ae>=0&&c.fort>=.6?.016*c.fort*Math.exp(-ae/4):0;cx=Math.sin(ae*2.7)*sec;cy=Math.cos(ae*3.4)*sec;if(n>=nSol)cy-=.03*Math.exp(-(n-nSol)/4)*Math.cos((n-nSol)*2.2)
-    if(plan){const e=lisse(0,PLAN,ap0);const v=A.lieu('Head');sc.viser(as,v.x+.17,v.y+mix(-.15,-.06,e),mix(1.28,.96,e),mix(1.0,1.12,e));K.rotateZ(-.07)}else sc.viser(as,cam.x+cx,cam.y+cy,cam.h,cam.o);K.updateMatrixWorld(true)
+    const sec=c&&ae>=0&&c.fort>=.6?.016*c.fort*Math.exp(-ae/4):0;cx=Math.sin(ae*2.7)*sec;cy=Math.cos(ae*3.4)*sec;const nC=lourd?nS+aS+4:Infinity;if(n>=nC)cy-=.07*Math.exp(-(n-nC)/6)*Math.cos((n-nC)*1.9);if(n>=nSol)cy-=.03*Math.exp(-(n-nSol)/4)*Math.cos((n-nSol)*2.2)
+    if(plan){const e=lisse(0,PLAN,ap0);const v=A.lieu('Head');const g=lourd?1.24:1;sc.viser(as,v.x+(lourd?.04:.17),v.y+mix(-.15,-.06,e)*(lourd?2:1),mix(1.28,.96,e)*g,mix(1.0,1.12,e));K.rotateZ(-.07)}else sc.viser(as,cam.x+cx,cam.y+cy,cam.h,cam.o);K.updateMatrixWorld(true)
     for(const f of fx)f.m(n-f.n)
     // ── Dernière passe ──
     const u=sortie.u,P=k>=0?pts[k].clone().project(K):V(0,0);u.centre.value.set(P.x*.5+.5,P.y*.5+.5);u.graine.value=Math.floor(n/2)%7

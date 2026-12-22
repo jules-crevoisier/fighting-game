@@ -270,7 +270,10 @@ export function solve(rig: Rig, f: FramePose): Solved {
       const ph = Ix[2].clone().sub(Ix[1]).normalize()
       const dehors = mid.clone().sub(centre); dehors.addScaledVector(ph, -dehors.dot(ph)).normalize()
       const ep = p0(side + 'HandIndex2').distanceTo(p0(side + 'HandIndex3'))
-      const cible = mid.clone().addScaledVector(dehors, ep * .62)
+      // Écart au dos des doigts : au moins la vraie épaisseur du doigt et du pouce de ce corps (gros gants, gantelet).
+      const rayon = (n: string) => Math.max(0, ...rig.capsules.filter(c => rig.joints[c.joint].name.endsWith(n)).map(c => c.r))
+      const epais = Math.max(rayon(side + 'HandIndex2'), rayon(side + 'HandMiddle2')) + Math.max(rayon(side + 'HandThumb3'), rayon(side + 'HandThumb2')) - .004 * rig.scale
+      const cible = mid.clone().addScaledVector(dehors, Math.max(ep * .62, epais))
       const J3 = [1, 2, 3].map(q => p0(`${side}HandThumb${q}`).clone())
       let bout = has(`${side}HandThumb4`) ? p0(`${side}HandThumb4`).clone() : J3[2].clone().add(J3[2].clone().sub(J3[1]).multiplyScalar(.9))
       const R = [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()], max = [55, 70, 80]

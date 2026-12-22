@@ -88,5 +88,11 @@
  },
  "rayon_bras": 0.16,
  "rayon_poignet": 0.12,
- "rayon_jambe": 0.22
+ "rayon_jambe": 0.22,
+ "pouce_aligne": 0.75,
+ "palmure": 0,
+ "doigt_colle": 0.02,
+ "axe_main": "auto",
+ "pouce_lisse": 6,
+ "pouce_base": 0.15
 }

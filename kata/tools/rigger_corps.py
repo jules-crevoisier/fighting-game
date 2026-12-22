@@ -84,6 +84,12 @@ for S, sg in (('Left', 1), ('Right', -1)):
     for c in composantes(main):
         if pres[c].any(): garde[c] = True
     main = garde
+    if C.get('axe_main') == 'auto':
+        # Main cassée par rapport à l'avant-bras : on remonte la main le long de son propre axe (du poignet vers le bout
+        # des doigts), sinon les coupes traversent les doigts en biais et le bas d'un doigt reste collé à la paume.
+        loin = Pw[main][np.argsort(s[main])[-max(20, int(main.sum() * .08)):]].mean(0)
+        ax = unit(loin - w)
+        s = (Pw - w) @ ax; r = np.linalg.norm((Pw - w) - np.outer(s, ax), axis=1)
     long_main = s[main].max()
     # On remonte la main du poignet vers le bout des doigts : chaque fois qu'un morceau se sépare en deux, ses
     # parties naissent à cette hauteur. Un doigt est un morceau qui ne se sépare plus ; le pouce naît le premier.
@@ -107,6 +113,17 @@ for S, sg in (('Left', 1), ('Right', -1)):
     cp = Pw[pouce[1]].mean(0)
     lat = unit(np.cross(ax, np.cross(cp - w, ax)))            # du poignet vers le pouce, perpendiculaire à l'axe
     fingers.sort(key=lambda c: -(Pw[c].mean(0) - w) @ lat)
+    # Gant à doigts coupés : le bout nu du pouce est un morceau à part, et lui seul était pris pour le pouce. Si le
+    # pouce trouvé est bien plus petit que les doigts, on prend tout ce qui dépasse du bord de la main côté pouce.
+    if len(pouce[1]) < .4 * np.mean([len(c) for c in fingers]):
+        dl = (Pw - w) @ lat; pris = np.zeros(nw, bool)
+        for c in fingers: pris[c] = True
+        bord = dl[fingers[0]].max()
+        cand = main & ~pris & (dl > bord + C.get('pouce_marge', .004))
+        gros = max(composantes(cand), key=len) if cand.any() else pouce[1]
+        tout = np.zeros(nw, bool); tout[gros] = True; tout[pouce[1]] = True
+        print(f'main {S} : pouce repris par le bord de la main, {len(pouce[1])} → {int(tout.sum())} sommets')
+        pouce = (pouce[0], np.nonzero(tout)[0])
     def ligne(c, depart):
         """Ligne médiane d'un doigt : centres de tranches le long de son axe principal."""
         pts = Pw[c]; m0 = pts.mean(0)
@@ -144,6 +161,10 @@ for S, sg in (('Left', 1), ('Right', -1)):
     # la paume, sinon elle tombe là où se replie le bout de l'index et le pouce traverse les doigts du poing fermé.
     pb = C.get('pouce_base', .15); base = sur(line, -pb * lv)
     J[S + 'HandThumb1'] = w + (base - w) * .35 + lat * .012
+    # Pouce très écarté de la paume (gros gant) : sa racine recule dans son propre prolongement, sinon le premier os part
+    # de travers et le pouce se replie sous la main.
+    pa = C.get('pouce_aligne', 0)
+    if pa: J[S + 'HandThumb1'] = (1 - pa) * J[S + 'HandThumb1'] + pa * (base - unit(line[min(2, len(line) - 1)] - line[0]) * .8 * lv)
     J[S + 'HandThumb2'] = base; J[S + 'HandThumb3'] = sur(line, .5 * lv); J[S + 'HandThumb4'] = line[-1]
     chaines[S + 'Thumb'] = (comp, line, pb * lv, np.array([-np.linalg.norm(base - J[S + 'HandThumb1']), 0, (pb + .5) * lv, (pb + 1) * lv]) + 0)
     seg = np.diff(line, axis=0); sl = np.linalg.norm(seg, axis=1); c0 = np.concatenate([[0], np.cumsum(sl)])
@@ -152,6 +173,7 @@ for S, sg in (('Left', 1), ('Right', -1)):
         d = np.linalg.norm(Pw[i] - (line[:-1] + seg * k[:, None]), axis=1); j = np.argmin(d)
         abscisse[i] = .55 * lv + c0[j] + k[j] * sl[j]
     doigt_de[comp] = len(chaines) - 1
+    if '--dump' in sys.argv: np.savez(f'/tmp/main-{S}.npz', P=Pw[main], d=doigt_de[main], w=w, ax=ax, lat=lat, line=line, J=np.array([J[S + 'HandThumb' + q] for q in '1234']), F=np.array([J[S + 'Hand' + f + q] for f in DOIGTS for q in '1234']))
     # Ongles, plis et petits morceaux détachés : ce qui touche un doigt sans lui être relié le suit quand même.
     debut = len(chaines) - 5
     for _ in range(4):
@@ -159,9 +181,11 @@ for S, sg in (('Left', 1), ('Right', -1)):
         kd = kdtree.KDTree(len(pris))
         for i in pris: kd.insert(Pw[i], int(i))
         kd.balance()
-        for i in np.nonzero(main & (doigt_de < 0) & (s > pouce[0]))[0]:
+        volume = (r < .17 * max(1, long_main / .17)) & (Pw[:, 0] * sg > 0) & (s > cut) if C.get('doigt_colle', 0) else np.zeros(nw, bool)   # morceaux non reliés au poignet
+        for i in np.nonzero((main | volume) & (doigt_de < 0) & (s > pouce[0]))[0]:
             _, j, d = kd.find(Pw[i])
-            if d < .006: doigt_de[i] = doigt_de[j]; abscisse[i] = abscisse[j]
+            if d < .006 or (d < C.get('doigt_colle', 0) and s[i] > cut): doigt_de[i] = doigt_de[j]; abscisse[i] = abscisse[j]   # doigt_colle : gants à doigts coupés, le bout nu est un morceau à part
+    if C.get('doigt_colle', 0): print(f'main {S} : volume {int(volume.sum())}, hors main {int((volume & ~main).sum())}, restés sans doigt {int((volume & (doigt_de < 0)).sum())}')
     for k, nom in enumerate(DOIGTS + ['Thumb']):
         c0, line, back, cum = chaines[S + nom]; chaines[S + nom] = (np.nonzero(doigt_de == debut + k)[0], line, back, cum)
     print(f'main {S} : longueur {long_main:.3f}, doigts séparés à {cut:.3f}, pouce à {pouce[0]:.3f}, sommets par doigt', [len(c) for c in fingers], len(comp))
@@ -354,6 +378,20 @@ for S, sg in (('Left', 1), ('Right', -1)):
     f1 = lisse(np.clip(1 - dseg(T1, T2) / (C.get('thenar', .55) * lv_), 0, 1)) * paume * (1 - f2)
     h0 = Wt[:, hand].copy()
     Wt[:, c2] += h0 * f2; Wt[:, c1] += h0 * f1; Wt[:, hand] = h0 * (1 - f2 - f1)
+    # Pouce loin de sa position de référence (gros gant) : la peau entre pouce et paume se déchirait. On adoucit les poids
+    # de proche en proche le long des arêtes, sur quelques rangs autour de la frontière du pouce.
+    if C.get('pouce_lisse', 0):
+        dans = np.zeros(nw, bool); dans[comp] = True
+        zone = np.zeros(nw, bool); fr = Ew[dans[Ew[:, 0]] != dans[Ew[:, 1]]]; zone[fr.ravel()] = True
+        for _ in range(C.get('pouce_rangs', 3)):
+            e = Ew[zone[Ew[:, 0]] | zone[Ew[:, 1]]]; zone[e.ravel()] = True
+        zone &= (doigt_de < 0) | dans
+        e = Ew[zone[Ew[:, 0]] | zone[Ew[:, 1]]]
+        for _ in range(C['pouce_lisse']):
+            acc = np.zeros_like(Wt); cnt = np.zeros(nw)
+            np.add.at(acc, e[:, 0], Wt[e[:, 1]]); np.add.at(acc, e[:, 1], Wt[e[:, 0]]); np.add.at(cnt, e[:, 0], 1); np.add.at(cnt, e[:, 1], 1)
+            Wt[zone] = .5 * Wt[zone] + .5 * acc[zone] / np.maximum(cnt[zone], 1)[:, None]
+        print(f'pouce {S} : {int(zone.sum())} sommets adoucis autour de sa base')
     print(f'base du pouce {S} : {int((f1 + f2 > .3).sum())} sommets de paume suivent le pouce')
     # Os de torsion : le poids de l'os se répartit le long du membre en « chapeaux » aux nœuds 0, 1/3, 2/3, 1
     for seg, nxt in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg')):

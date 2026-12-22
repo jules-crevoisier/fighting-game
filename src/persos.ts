@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {teindre,carte,laque,type Encre,type Laque} from './laque'
-import {SOLEIL,ombreGLSL,fondGLSL,fondUniforms} from './decor'
+import {SOLEIL,ombreSol,ombreGLSL,fondGLSL,fondUniforms} from './decor'
 import {move,type FighterState} from './combat'
 import drisseGlb from '../assets/persos/drisse.glb'
 import drisseAnim from '../assets/persos/drisse-anim.glb'
@@ -75,9 +75,8 @@ export function mimique(f?:Readonly<FighterState>,phase?:string):readonly [numbe
 }
 
 /** Ombre d'un seul ton, couchée au sol par le soleil du décor. */
-export function ombreAuSol(mesh:T.SkinnedMesh,couleur='#7f9799'){
-  const c=new T.Color().setStyle(couleur,T.LinearSRGBColorSpace)
-  const o=new T.SkinnedMesh(mesh.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:{value:c},...fondUniforms()},
+export function ombreAuSol(mesh:T.SkinnedMesh){
+  const o=new T.SkinnedMesh(mesh.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:ombreSol,...fondUniforms()},
     vertexShader:`#include <common>
 #include <skinning_pars_vertex>
 uniform vec3 soleil;${ombreGLSL}

@@ -15,8 +15,8 @@ export const cast=[
 export type FighterData=typeof cast[number]
 export const stages=[
   {name:'La cale sèche',region:'Port de pêche',time:'10:20',colors:['#c3d6cd','#d9563f','#4f8596']},
-  {name:'Temple des ondes',region:'Haute ville',time:'02:10',colors:['#77e4fd','#574fbd','#131736']},
-  {name:'Quai 93',region:'Sous-sol',time:'05:36',colors:['#e4ffaf','#25998f','#244057']},
-  {name:'Mât 88',region:'Tour relais',time:'06:12',colors:['#e1f8ff','#72b5db','#224769']}
+  {name:'La passe du phare',region:'Bout de la jetée',time:'20:47',colors:['#edc497','#d4604c','#335a74']},
+  {name:'La criée',region:'Halle aux poissons',time:'05:10',colors:['#dfe6dc','#cf5f4e','#5f9aa0']},
+  {name:'Le bal du port',region:'Quai des Fêtes',time:'23:30',colors:['#f3c867','#d6523f','#35598a']}
 ]
 export const pad=(n:number)=>String(n).padStart(2,'0')

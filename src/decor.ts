@@ -10,14 +10,16 @@ export const SOLEIL=new T.Vector3(-.46,.72,.52).normalize()
 
 /** Fond à deux encres : pendant un Super ou un K.-O., tout le décor passe en
  * deux aplats à l'intérieur d'un cercle (x, y, rayon en pixels). */
-export const fond={rond:{value:new T.Vector3()},a:{value:new T.Color()},b:{value:new T.Color()}}
+export const fond={rond:{value:new T.Vector3()},a:{value:new T.Color()},b:{value:new T.Color()},seuil:{value:.56}}
+/** Ton des ombres portées de l'arène affichée. */
+export const ombreSol={value:new T.Color().setStyle('#7f9799',T.LinearSRGBColorSpace)}
 export const fondGLSL=`
-uniform vec3 rond,fondA,fondB;
+uniform vec3 rond,fondA,fondB;uniform float seuil;
 vec3 encrer(vec3 c){
   if(rond.z<=0.||distance(gl_FragCoord.xy,rond.xy)>rond.z)return c;
-  return dot(c,vec3(.299,.587,.114))>.56?fondA:fondB;
+  return dot(c,vec3(.299,.587,.114))>seuil?fondA:fondB;
 }`
-export const fondUniforms=()=>({rond:fond.rond,fondA:fond.a,fondB:fond.b})
+export const fondUniforms=()=>({rond:fond.rond,fondA:fond.a,fondB:fond.b,seuil:fond.seuil})
 
 const vertex=`
 attribute vec3 jour,ombre;
@@ -143,9 +145,8 @@ vec4 aplatir(vec4 monde,vec3 s){
   float h=max(0.,monde.y);
   return vec4(monde.x-s.x/s.y*h,.0035,monde.z-s.z/s.y*h,1.);
 }`
-export function ombrePortee(m:T.Mesh,couleur='#7f9799'){
-  const c=new T.Color().setStyle(couleur,T.LinearSRGBColorSpace)
-  const o=new T.Mesh(m.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:{value:c},...fondUniforms()},
+export function ombrePortee(m:T.Mesh){
+  const o=new T.Mesh(m.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:ombreSol,...fondUniforms()},
     vertexShader:`uniform vec3 soleil;${ombreGLSL}void main(){gl_Position=projectionMatrix*viewMatrix*aplatir(modelMatrix*vec4(position,1.),soleil);}`,
     fragmentShader:`uniform vec3 c;${fondGLSL}void main(){gl_FragColor=vec4(encrer(c),1.);}`}))
   o.name='Ombre portée';o.frustumCulled=false;m.parent!.add(o);return o

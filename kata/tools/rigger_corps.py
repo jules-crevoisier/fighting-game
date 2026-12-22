@@ -140,10 +140,12 @@ for S, sg in (('Left', 1), ('Right', -1)):
     for nom, comp in zip(DOIGTS, fingers): pose_chaine(nom, comp, C.get('phalanges', [.45, .27, .28]), C.get('doigt_visible', .68))
     # pouce : sa partie libre est la dernière phalange et la moitié de la précédente ; sa base est près du poignet
     comp = pouce[1]; line = ligne(comp, None); lv = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
-    base = sur(line, -.55 * lv)
+    # L'articulation à la base du pouce libre est juste sous la palmure, sur le bord de la main : pas plus loin dans
+    # la paume, sinon elle tombe là où se replie le bout de l'index et le pouce traverse les doigts du poing fermé.
+    pb = C.get('pouce_base', .15); base = sur(line, -pb * lv)
     J[S + 'HandThumb1'] = w + (base - w) * .35 + lat * .012
-    J[S + 'HandThumb2'] = base; J[S + 'HandThumb3'] = sur(line, .42 * lv); J[S + 'HandThumb4'] = line[-1]
-    chaines[S + 'Thumb'] = (comp, line, .55 * lv, np.array([-np.linalg.norm(base - J[S + 'HandThumb1']), 0, .97 * lv, 1.55 * lv]) + 0)
+    J[S + 'HandThumb2'] = base; J[S + 'HandThumb3'] = sur(line, .5 * lv); J[S + 'HandThumb4'] = line[-1]
+    chaines[S + 'Thumb'] = (comp, line, pb * lv, np.array([-np.linalg.norm(base - J[S + 'HandThumb1']), 0, (pb + .5) * lv, (pb + 1) * lv]) + 0)
     seg = np.diff(line, axis=0); sl = np.linalg.norm(seg, axis=1); c0 = np.concatenate([[0], np.cumsum(sl)])
     for i in comp:
         k = np.clip(((Pw[i] - line[:-1]) * seg).sum(1) / sl ** 2, 0, 1)
@@ -326,6 +328,33 @@ for S, sg in (('Left', 1), ('Right', -1)):
         w3 = lisse(ramp(a, cum[2] - .22 * L[2], cum[2] + .22 * L[2]))                                 # 2e → 3e
         Wt[comp] = 0
         Wt[comp, hand] = 1 - w1; Wt[comp, cols[0]] = w1 * (1 - w2); Wt[comp, cols[1]] = w2 * (1 - w3); Wt[comp, cols[2]] = w3
+    # Palmures : entre deux doigts, la peau qui ne fait partie d'aucun doigt restait entièrement sur la main, collée à des
+    # voisins entièrement sur un doigt ; poing fermé, elle pointait en épines sur les jointures. Autour de cette frontière,
+    # chaque sommet prend la moyenne de ses voisins proches (noyau de 5 mm, trois passes).
+    dgt = np.nonzero((doigt_de >= 0) & (Pw[:, 0] * sg > 0))[0]
+    if len(dgt):
+        pres = np.nonzero((Wt[:, hand] > .5) & (doigt_de < 0))[0]
+        pres = pres[np.linalg.norm(Pw[pres] - Pw[dgt].mean(0), axis=1) < .12]
+        dmin = np.array([np.linalg.norm(Pw[dgt] - Pw[i], axis=1).min() for i in pres])
+        bord = pres[dmin < C.get('palmure', .012)]
+        if len(bord):
+            tous = np.r_[pres, dgt]
+            zone = np.array([i for i in tous if np.linalg.norm(Pw[bord] - Pw[i], axis=1).min() < .016])
+            D2 = ((Pw[zone][:, None] - Pw[tous][None]) ** 2).sum(2); G = np.exp(-D2 / (2 * .005 ** 2)); G /= G.sum(1, keepdims=True)
+            for _ in range(3): Wt[zone] = G @ Wt[tous]
+            print(f'palmures {S} : {len(bord)} sommets de frontière, {len(zone)} adoucis')
+    # Base du pouce : la chair de la paume autour du métacarpien et de la première phalange (cachée dans la main) suit
+    # le pouce, en fondu avec la distance. Sinon le pouce libre tourne seul et la peau s'étire entre lui et la paume.
+    comp, line, back, cum = chaines[S + 'Thumb']
+    T1, T2, T3 = J[S + 'HandThumb1'], J[S + 'HandThumb2'], line[0]; lv_ = cum[3] - back; c1, c2 = ensure(S + 'HandThumb1'), ensure(S + 'HandThumb2')
+    def dseg(a_, b_):
+        u = np.clip((Pw - a_) @ (b_ - a_) / np.dot(b_ - a_, b_ - a_), 0, 1); return np.linalg.norm(Pw - (a_ + np.outer(u, b_ - a_)), axis=1)
+    paume = (Wt[:, hand] > .05) & (doigt_de < 0)
+    f2 = lisse(np.clip(1 - dseg(T2, T3) / (C.get('thenar', .55) * lv_), 0, 1)) * paume
+    f1 = lisse(np.clip(1 - dseg(T1, T2) / (C.get('thenar', .55) * lv_), 0, 1)) * paume * (1 - f2)
+    h0 = Wt[:, hand].copy()
+    Wt[:, c2] += h0 * f2; Wt[:, c1] += h0 * f1; Wt[:, hand] = h0 * (1 - f2 - f1)
+    print(f'base du pouce {S} : {int((f1 + f2 > .3).sum())} sommets de paume suivent le pouce')
     # Os de torsion : le poids de l'os se répartit le long du membre en « chapeaux » aux nœuds 0, 1/3, 2/3, 1
     for seg, nxt in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg')):
         A, B = J[S + seg], J[S + nxt]; axs = B - A; L = np.linalg.norm(axs); axs /= L
@@ -369,16 +398,44 @@ if not POSE_A:
                 for q in (2, 3):     # doigts dépliés : chaque phalange dans le prolongement de la première
                     p1 = arm.pose.bones[f'{PRE}{S}Hand{f}1']; bpy.context.view_layer.update()
                     viser(f'{S}Hand{f}{q}', (p1.tail - p1.head))
+    # La peau suit la pose par notre propre calcul (mêmes matrices que celles qui deviennent le repos juste après) :
+    # appliquer le modificateur laissait les doigts à 1 cm de leurs os.
+    bpy.context.view_layer.update()
+    Mb = {pb.name: np.array(pb.matrix @ arm.data.bones[pb.name].matrix_local.inverted()) for pb in arm.pose.bones}
+    DBG = {pb.name: (np.array(pb.matrix.to_translation()), np.array(pb.head), np.array(arm.data.bones[pb.name].head_local)) for pb in arm.pose.bones}
     bpy.ops.object.mode_set(mode='OBJECT')
-    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
-    bpy.ops.object.modifier_apply(modifier='Armature')
+    gn = {g.index: g.name for g in body.vertex_groups}
+    for mod_ in [m_ for m_ in body.modifiers if m_.type == 'ARMATURE']: body.modifiers.remove(mod_)
+    if '--dbg' in sys.argv:
+        gi = body.vertex_groups[PRE + 'LeftHandIndex2'].index
+        vs = [v.index for v in body.data.vertices if any(g.group == gi and g.weight > .99 for g in v.groups)]
+        c0 = np.mean([np.array(body.data.vertices[i].co) for i in vs], axis=0)
+        print('DBG avant : n', len(vs), 'dist centroïde → tête I2', np.linalg.norm(c0 - DBG[PRE + 'LeftHandIndex2'][2]).round(4), 'groupes du 1er', [(gn[g.group], round(g.weight, 3)) for g in body.data.vertices[vs[0]].groups], 'monde corps', np.array(body.matrix_world).round(3).tolist(), 'monde arm', np.array(arm.matrix_world).round(3).tolist())
+    for v in body.data.vertices:
+        co = np.array([*v.co, 1.]); acc = np.zeros(4); tot = 0.
+        for g in v.groups:
+            if g.weight > 0 and gn[g.group] in Mb: acc += g.weight * (Mb[gn[g.group]] @ co); tot += g.weight
+        if tot > 0: v.co = Vector(acc[:3] / tot)
+    body.data.update()
+    if '--dbg' in sys.argv:
+        c1 = np.mean([np.array(body.data.vertices[i].co) for i in vs], axis=0)
+        print('DBG après : dist centroïde → tête I2', np.linalg.norm(c1 - DBG[PRE + 'LeftHandIndex2'][0]).round(4))
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode='POSE'); bpy.ops.pose.armature_apply(selected=False); bpy.ops.object.mode_set(mode='OBJECT')
     mod = body.modifiers.new('Armature', 'ARMATURE'); mod.object = arm
+    if '--dbg' in sys.argv:
+        for k in ('LeftHand', 'LeftHandIndex1', 'LeftHandIndex2', 'LeftHandIndex3', 'LeftForeArm'):
+            d = DBG[PRE + k]; print('DBG', k, 'pose', d[0].round(4), 'repos avant', d[2].round(4), 'repos après', np.array(arm.data.bones[PRE + k].head_local).round(4))
     # pieds au sol
+    # On déplace les données elles-mêmes, peau et os du même pas. Déplacer les deux objets décalait la peau deux fois
+    # (elle est enfant de l'armature) : tout le squelette se retrouvait 1 cm sous le corps, énorme pour des doigts.
     dz = -min(v.co.z for v in body.data.vertices)
-    for o in (body, arm): o.location.z += dz
-    bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+    for v in body.data.vertices: v.co.z += dz
+    body.data.update()
+    bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    for eb in arm.data.edit_bones: eb.head.z += dz; eb.tail.z += dz
+    bpy.ops.object.mode_set(mode='OBJECT')
 tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
 print(f'{C["nom"]} : {len(body.data.vertices)} sommets, {tris} triangles, {len(arm.data.bones)} os')
 bpy.ops.object.select_all(action='SELECT')

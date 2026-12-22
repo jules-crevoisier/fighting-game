@@ -248,7 +248,46 @@ export function solve(rig: Rig, f: FramePose): Solved {
     pad0.addScaledVector(t0, -pad0.dot(t0)).normalize()
     const flexAxis = t0.clone().cross(pad0).normalize()
     let tq = hq.clone().multiply(rot(oppAxis, fingers[13])).multiply(rot(palm0, sg * fingers[14]))
-    for (let seg = 0; seg < 3; seg++) { tq = tq.clone().multiply(rot(flexAxis, fingers[15 + seg])); set(`${side}HandThumb${seg + 1}`, tq.clone().multiply(thumbRest)) }
+    const tqs: T.Quaternion[] = []
+    for (let seg = 0; seg < 3; seg++) { tq = tq.clone().multiply(rot(flexAxis, fingers[15 + seg])); tqs.push(tq.clone().multiply(thumbRest)) }
+    // Poing fermé : les angles ci-dessus supposent une main faite comme celle du corps de référence. Sur une autre main
+    // le pouce part à côté. On le pose donc par sa cible : le bout du pouce vient en travers de la deuxième phalange de
+    // l'index et du majeur repliés, chaque articulation tournant vers cette cible dans ses limites.
+    const poing = Math.max(0, Math.min(1, (fingers[0] - 45) / 30))
+    if (poing > 0) {
+      const has = (n: string) => idx.has(n)
+      const replie = (nm: string, fi: number) => {
+        const j = [1, 2, 3].map(q => p0(`${side}Hand${nm}${q}`).clone())
+        j.push(has(`${side}Hand${nm}4`) ? p0(`${side}Hand${nm}4`).clone() : j[2].clone().add(j[2].clone().sub(j[1]).multiplyScalar(.8)))
+        const axis = j[1].clone().sub(j[0]).normalize().cross(palm0).normalize()
+        const out = [j[0].clone()]; let q = new T.Quaternion()
+        for (let seg = 0; seg < 3; seg++) { q = q.clone().multiply(rot(axis, fingers[fi * 3 + seg])); out.push(out[seg].clone().add(j[seg + 1].clone().sub(j[seg]).applyQuaternion(q))) }
+        return out
+      }
+      const Ix = replie('Index', 0), Md = replie('Middle', 1)
+      const mid = Ix[1].clone().add(Ix[2]).multiplyScalar(.3).add(Md[1].clone().add(Md[2]).multiplyScalar(.2))
+      const centre = p0(side + 'Hand').clone().lerp(p0(side + 'HandMiddle1'), .6).addScaledVector(palm0, .01)
+      const ph = Ix[2].clone().sub(Ix[1]).normalize()
+      const dehors = mid.clone().sub(centre); dehors.addScaledVector(ph, -dehors.dot(ph)).normalize()
+      const ep = p0(side + 'HandIndex2').distanceTo(p0(side + 'HandIndex3'))
+      const cible = mid.clone().addScaledVector(dehors, ep * .62)
+      const J3 = [1, 2, 3].map(q => p0(`${side}HandThumb${q}`).clone())
+      let bout = has(`${side}HandThumb4`) ? p0(`${side}HandThumb4`).clone() : J3[2].clone().add(J3[2].clone().sub(J3[1]).multiplyScalar(.9))
+      const R = [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()], max = [55, 70, 80]
+      for (let it = 0; it < 6; it++) for (let k = 2; k >= 0; k--) {
+        const v1 = bout.clone().sub(J3[k]).normalize(), v2 = cible.clone().sub(J3[k]).normalize()
+        let dq = new T.Quaternion().setFromUnitVectors(v1, v2)
+        // limite : la rotation propre de cette articulation (par rapport à son parent) reste dans son amplitude
+        const parent = k > 0 ? R[k - 1] : new T.Quaternion()
+        let own = parent.clone().invert().multiply(dq.clone().multiply(R[k]))
+        const ang = 2 * Math.acos(Math.min(1, Math.abs(own.w))) / DEG
+        if (ang > max[k]) { own = new T.Quaternion().slerp(own, max[k] / ang); dq = parent.clone().multiply(own).multiply(R[k].clone().invert()) }
+        for (let m = k; m < 3; m++) { R[m] = dq.clone().multiply(R[m]); if (m > k) J3[m].sub(J3[k]).applyQuaternion(dq).add(J3[k]) }
+        bout.sub(J3[k]).applyQuaternion(dq).add(J3[k])
+      }
+      for (let seg = 0; seg < 3; seg++) tqs[seg] = tqs[seg].clone().slerp(hq.clone().multiply(R[seg]), poing)
+    }
+    tqs.forEach((q, seg) => set(`${side}HandThumb${seg + 1}`, q))
 
     // ---- Jambe
     const leg = side === 'Left' ? f.legL : f.legR

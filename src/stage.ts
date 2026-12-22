@@ -7,6 +7,7 @@ import {viaduct} from './stage-viaduc'
 import {temple} from './stage-temple'
 import {dock} from './stage-quai'
 import {mast} from './stage-mast'
+import {cale} from './stage-cale'
 import {sideSets} from './stage-sides'
 import {atmosphere} from './stage-air'
 import {Impulse,lightSides,reflections} from './stage-light'
@@ -27,6 +28,7 @@ export class Stage {
     root.name='Arène '+index
     root.userData.surface=index
     scene.add(root)
+    if(index===0){cale({root,updates,motion:this.motion});return}
     const density=preferences.quality===0?.625:1
     sky(root,index,density)
     deck(root,index,density)

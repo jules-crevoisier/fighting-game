@@ -198,7 +198,7 @@ export class SelfShadow {
       const geo=proxy??gameGeometry(model(hero.index),!printing||eco)
       const bias=printing?.0065:proxy?(eco?.025:.021):.012
       const c=this.actor(hero,i,bias,eco&&mode==='game'&&!close)
-      if(!hero.root.visible){c.valid=false;continue}
+      if(!hero.root.visible||hero.peint){c.valid=false;continue}
       const cam=Array.isArray(camera)?camera[i]:camera
       if(c.project(cam,geo,close?1.185:1.77,close?hero.joints.head:undefined,lamps?.[i]))dirty=true
     }

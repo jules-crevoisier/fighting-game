@@ -14,6 +14,7 @@ import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
 import {ClipRig} from './clip-player'
 import {loadClips,loadKata} from './clips'
+import {gestes} from './persos'
 import {clamp,mix} from './mesh'
 import {preferences as pref} from './preferences'
 import {viewport as v,fx} from './viewport'
@@ -528,13 +529,14 @@ export class Animator {
     const r=hero.rig
     if(r&&!this.clipsAsked&&!clipsOff){
       this.clipsAsked=true
-      Promise.all([loadClips(hero.index),hero.index===0?loadKata():Promise.resolve([])]).then(([list,kata])=>{
+      ;(hero.peint?gestes(hero.index).then(g=>[[],g] as T.AnimationClip[][]):Promise.all([loadClips(hero.index),hero.index===0?loadKata():Promise.resolve([])])).then(([list,kata])=>{
         this.clips=new ClipRig(r.root,new Map(list.map(c=>[Number(c.userData.meshyAction),c])),kata)
-      }).catch(()=>{})
+      }).catch(e=>console.error(e))
     }
-    if(r&&this.clips&&arrival===undefined){
+    if(r&&this.clips&&(arrival===undefined||hero.peint)){
       r.driven=false
       this.clips.update(visual,t)
+      if(hero.peint)hero.relever()
     }
     hero.express(t+this.side*.56,pref.reduced,visual,arrival!==undefined?'intro':'fight',arrival,round)
   }

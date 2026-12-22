@@ -308,7 +308,7 @@ export class Contact {
     let start=Infinity,end=-Infinity,near=-Infinity,far=Infinity
     for(let i=0;i<2;i++){
       const actor=team[i]
-      if(!actor||!actor.root.visible){
+      if(!actor||!actor.root.visible||actor.peint){
         const c=this.shadows[i]
         if(c)c.mesh.visible=false
         this.body[i].set(1e4,0,1,0)

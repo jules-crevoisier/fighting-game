@@ -5,6 +5,7 @@ import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { projection } from './projection.ts'
+import { dashDe } from './elan.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.03, .83, -.03], yaw: -58, pitch: 8, roll: 0 },
@@ -212,3 +213,37 @@ export const superMove: Move = {
 
 // Projetée par un coup qui soulève : voir projection.ts.
 export const launch = projection(garde)
+
+// Dash avant : voir elan.ts.
+export const dash = dashDe(brut)
+
+// --- Victoire (110 images) : elle se redresse sans hâte, se tourne vers la caméra, remet sa capuche en place
+// d'une main, tête penchée, l'autre bras le long du corps. Froide, déjà ailleurs.
+const winDebout = attach(vary(brut, {
+  pelvis: { pos: [-.03, .87, -.03], yaw: -64, pitch: 2, roll: 0 },
+  chest: { twist: -6, bend: 5, lean: 0 },
+  head: { yaw: -30, pitch: 6, roll: 0 },
+  armL: { space: 'world', hand: [.06, .9, .26], elbow: [.4, -.4, .6], palm: [-.6, -.3, -.7], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.3, .92, -.06], elbow: [-.4, -.5, -.6], palm: [.6, -.5, .5], clav: [0, 0], fingers: HAND.relaxed },
+  legR: { ...brut.legR, heel: 4 },
+}), 'chest')
+const winCapuche = attach(vary(brut, {
+  pelvis: { pos: [-.04, .885, -.02], yaw: -76, pitch: 0, roll: -4 },
+  chest: { twist: -8, bend: 0, lean: 4 },
+  head: { yaw: -74, pitch: 2, roll: -9 },
+  armL: { space: 'world', hand: [-.08, .8, .3], elbow: [.3, -.3, .8], palm: [.3, -.2, -.9], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.2, 1.49, -.18], elbow: [.1, -.5, -1], palm: [.3, .1, .95], clav: [8, 0], fingers: HAND.relaxed },
+  legL: { ...brut.legL, yaw: -40, heel: 0 },
+  legR: { ...brut.legR, yaw: -78, heel: 0 },
+}), 'chest')
+const winCapuche2 = vary(winCapuche, { pelvis: { pos: [-.04, .879, -.02], yaw: -76, pitch: 0, roll: -4 }, chest: { twist: -8, bend: 1.6, lean: 4 } })
+export const win: Move = {
+  name: 'win', pose: true, pivots: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 20, pose: winDebout, label: 'se redresse', ease: 'sine', shift: { armL: 2, armR: 3, head: 3 } },
+    { f: 44, pose: winCapuche, label: 'capuche', ease: 'inOut', shift: { head: 3 } },
+    { f: 76, pose: winCapuche2, label: 'respire', ease: 'sine' },
+    { f: 110, pose: winCapuche, label: 'capuche', ease: 'sine' },
+  ],
+}

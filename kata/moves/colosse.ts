@@ -5,6 +5,7 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
+import { dashDe } from './elan.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.03, .9, -.02], yaw: -40, pitch: 3, roll: 0 },
@@ -225,3 +226,36 @@ export const superMove: Move = {
   ],
 }
 
+
+// Dash avant : voir elan.ts. Pour son poids, un pas glissé : les pieds restent au sol, tout le corps plonge.
+export const dash = dashDe(brut, .8, 0)
+
+// --- Victoire (110 images) : elle se redresse de toute sa hauteur, se tourne vers la caméra et monte les deux
+// bras en équerre, poings serrés, grand sourire. Puis elle tient la pose en respirant fort.
+const winDebout = attach(vary(brut, {
+  pelvis: { pos: [-.03, .96, -.02], yaw: -56, pitch: 1, roll: 0 },
+  chest: { twist: -6, bend: 4, lean: 0 },
+  head: { yaw: -30, pitch: 5, roll: 0 },
+  armL: { space: 'world', hand: [.06, 1.0, .5], elbow: [.4, -.5, .6], palm: [-.6, -.3, -.7], clav: [0, 0], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.4, 1.0, -.1], elbow: [-.5, -.5, -.6], palm: [.6, -.5, .5], clav: [0, 0], fingers: HAND.fist },
+}), 'chest')
+const winBiceps = attach(vary(brut, {
+  pelvis: { pos: [-.04, .945, -.02], yaw: -76, pitch: -2, roll: 0 },
+  chest: { twist: -8, bend: -5, lean: 0 },
+  head: { yaw: -80, pitch: -4, roll: 0 },
+  armL: { space: 'world', hand: [-.14, 1.7, .5], elbow: [.1, -.4, 1], palm: [0, 0, -1], clav: [10, 0], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.14, 1.7, -.54], elbow: [.1, -.4, -1], palm: [0, 0, 1], clav: [10, 0], fingers: HAND.fist },
+  legL: { ...brut.legL, yaw: -44 },
+  legR: { ...brut.legR, yaw: -74 },
+}), 'chest')
+const winBiceps2 = vary(winBiceps, { pelvis: { pos: [-.04, .938, -.02], yaw: -76, pitch: -2, roll: 0 }, chest: { twist: -8, bend: -3, lean: 0 } })
+export const win: Move = {
+  name: 'win', pose: true, pivots: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 20, pose: winDebout, label: 'se redresse', ease: 'sine', shift: { armL: 2, armR: 3, head: 3 } },
+    { f: 42, pose: winBiceps, label: 'biceps', ease: 'inOut', shift: { head: 2 } },
+    { f: 76, pose: winBiceps2, label: 'respire', ease: 'sine' },
+    { f: 110, pose: winBiceps, label: 'biceps', ease: 'sine' },
+  ],
+}

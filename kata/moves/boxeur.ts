@@ -5,6 +5,7 @@ import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { projection } from './projection.ts'
+import { dashDe } from './elan.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.02, .93, -.01], yaw: -42, pitch: 4, roll: 0 },
@@ -323,5 +324,41 @@ export const superMove: Move = {
     { f: 25, pose: superTenue, label: 'tenue', ease: 'out' },
     { f: 30, pose: superTraverse, label: 'traverse', ease: 'out' },
     { f: 47, pose: garde, label: 'garde', ease: 'inOut', shift: { armR: -2 } },
+  ],
+}
+
+// Dash avant : voir elan.ts.
+export const dash = dashDe(brut)
+
+// --- Victoire (110 images) : il se redresse, se tourne vers la caméra, pose le poing droit dans la paume gauche
+// devant la poitrine et incline la tête. Puis il relève les yeux et reste là, calme.
+const winDebout = attach(vary(brut, {
+  pelvis: { pos: [-.03, .97, -.02], yaw: -58, pitch: 2, roll: 0 },
+  chest: { twist: -8, bend: 6, lean: 0 },
+  head: { yaw: -30, pitch: 6, roll: 0 },
+  armL: { space: 'world', hand: [.0, 1.12, .26], elbow: [.4, -.6, .5], palm: [-.6, -.3, -.7], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.31, 1.08, .0], elbow: [-.4, -.6, -.6], palm: [.6, -.5, .5], clav: [0, 0], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 6 },
+}), 'chest')
+const winSalut = attach(vary(brut, {
+  pelvis: { pos: [-.04, .985, -.03], yaw: -74, pitch: 5, roll: 0 },
+  chest: { twist: -10, bend: 10, lean: 0 },
+  head: { yaw: -76, pitch: 16, roll: 0 },
+  armL: { space: 'world', hand: [-.34, 1.34, .05], elbow: [-.2, -.4, 1], palm: [0, -.1, -1], clav: [4, 6], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.34, 1.34, -.07], elbow: [-.2, -.4, -1], palm: [0, -1, .2], clav: [4, 6], fingers: HAND.fist },
+  legL: { ...brut.legL, yaw: -40, heel: 0 },
+  legR: { ...brut.legR, yaw: -76, heel: 0 },
+}), 'chest')
+const winRegard = vary(winSalut, { pelvis: { pos: [-.04, .99, -.03], yaw: -74, pitch: 1, roll: 0 }, chest: { twist: -10, bend: 3, lean: 0 }, head: { yaw: -72, pitch: -2, roll: 0 } })
+const winRegard2 = vary(winRegard, { pelvis: { pos: [-.04, .984, -.03], yaw: -74, pitch: 1, roll: 0 }, chest: { twist: -10, bend: 4.6, lean: 0 } })
+export const win: Move = {
+  name: 'win', pose: true, pivots: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 18, pose: winDebout, label: 'se redresse', ease: 'sine', shift: { armL: 2, armR: 3, head: 3 } },
+    { f: 40, pose: winSalut, label: 'salut', ease: 'inOut', shift: { head: 3 } },
+    { f: 62, pose: winRegard, label: 'regard', ease: 'sine' },
+    { f: 86, pose: winRegard2, label: 'respire', ease: 'sine' },
+    { f: 110, pose: winRegard, label: 'regard', ease: 'sine' },
   ],
 }

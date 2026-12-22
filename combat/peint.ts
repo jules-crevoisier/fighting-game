@@ -190,6 +190,12 @@ export class Combattant {
       l.forEach((L,i)=>{const u=a[i*2]*3,w=a[i*2+1]*3,d=Math.hypot(p[u]-p[w],p[u+1]-p[w+1],p[u+2]-p[w+2]);if(d-L>seuil&&d>L*2)r.push([d-L,d/L,[o[u/3],o[w/3]].sort().join(' ')])})})
     return r.sort((x,y)=>y[0]-x[0])
   }
+  private tronc?:[T.SkinnedMesh,number[]][]
+  /** Abscisse de la surface du tronc (ou de la tête) tournée vers -x, à la hauteur y, dans la pose en cours. */
+  surface(y:number,marge=.07){
+    this.tronc??=this.mailles.map(m=>{const J=m.geometry.getAttribute('skinIndex'),W=m.geometry.getAttribute('skinWeight'),l:number[]=[];for(let i=0;i<J.count;i+=2){let w=0;for(let k=0;k<4;k++)if(/^(Head|Neck|Spine\d?|Hips)$/.test(nom(m.skeleton.bones[J.getComponent(i,k)])))w+=W.getComponent(i,k);if(w>.6)l.push(i)}return [m,l]})
+    let x=Infinity;const v=new T.Vector3();for(const [m,l] of this.tronc){m.skeleton.update();for(const i of l){m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);if(Math.abs(v.y-y)<marge&&v.x<x)x=v.x}}return x
+  }
   private echelle(m:T.SkinnedMesh){const b=new T.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as T.BufferAttribute);return (b.max.y-b.min.y)/1.74}
   /** Prépare la copie des gestes d'un rig vers celui-ci : même orientation des membres dans l'espace. */
   private async transposer(url:string){

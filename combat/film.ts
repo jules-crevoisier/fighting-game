@@ -22,10 +22,10 @@ const suite=(a:number,b:number,pas=1):[number,number][]=>Array.from({length:Math
 const COMBO:Geste[]=[
   {clip:'garde',elan:suite(0,17)},
   {clip:'dash',elan:suite(1,10)},
-  {clip:'jab',elan:[],sortie:3,coup:{tenue:9,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.20,angle:.12,taille:.62,lames:LEGERE,attente:3,fort:.2}},
-  {clip:'cross',elan:[],sortie:4,coup:{tenue:9,os:'RightHandMiddle1',pivot:'RightArm',cible:'Head',reaction:'haut',recul:.26,angle:-.05,taille:.74,lames:LEGERE,attente:3,fort:.35}},
-  {clip:'hook',elan:[],sortie:5,coup:{tenue:12,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.30,angle:.75,taille:1.25,lames:FRANCHE,attente:2,trace:[185,V(-.12,1,.40),.46],fort:.6}},
-  {clip:'kick',elan:[],sortie:10,coup:{tenue:13,os:'RightToeBase',pivot:'RightUpLeg',cible:'Spine1',reaction:'ventre',recul:.75,angle:.10,taille:1.7,lames:FRANCHE,attente:2,trace:[160,V(-.35,1,.42),.40],fort:.85}},
+  {clip:'jab',elan:[],sortie:3,coup:{tenue:9,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.32,angle:.12,taille:.62,lames:LEGERE,attente:3,fort:.2}},
+  {clip:'cross',elan:[],sortie:4,coup:{tenue:9,os:'RightHandMiddle1',pivot:'RightArm',cible:'Head',reaction:'haut',recul:.42,angle:-.05,taille:.74,lames:LEGERE,attente:3,fort:.35}},
+  {clip:'hook',elan:[],sortie:5,coup:{tenue:12,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.55,angle:.75,taille:1.25,lames:FRANCHE,attente:2,trace:[185,V(-.12,1,.40),.46],fort:.6}},
+  {clip:'kick',elan:[],sortie:10,coup:{tenue:13,os:'RightToeBase',pivot:'RightUpLeg',cible:'Spine1',reaction:'ventre',recul:1.15,angle:.10,taille:1.7,lames:FRANCHE,attente:2,trace:[160,V(-.35,1,.42),.40],fort:.85}},
   {clip:'dash',elan:suite(1,8)},
   {clip:'uppercut',elan:[],sortie:15,coup:{tenue:14,os:'RightHandMiddle1',pivot:'RightArm',cible:'Head',reaction:'envol',recul:.55,angle:1.25,taille:1.75,lames:GRANDE,attente:3,trace:[205,V(.0,.12,1),.40],fort:1}},
   {clip:'super',elan:[],sortie:34,coup:{tenue:30,os:'RightHandMiddle1',pivot:'RightArm',cible:'Hips',reaction:'envol',recul:3.4,angle:.05,taille:2.4,lames:GRANDE,attente:2,fort:2}},
@@ -33,6 +33,9 @@ const COMBO:Geste[]=[
 ]
 /** --suite garde,jab,cross,garde : un enchaînement plus court, pour un combattant qui n'a pas encore tous ses coups. */
 const S:Geste[]=q.suite?q.suite.split(',').map((n,i)=>{const g=COMBO.find(x=>x.clip===n)!;return {...g,...(g.coup?{coup:{...g.coup}}:{}),...(n==='garde'&&i?{elan:suite(0,39)}:{})}}):COMBO
+const PERCE=.07 // le coup vise derrière la cible, il ne s'arrête pas à la peau
+// Un colosse n'a pas de petit coup : son direct pèse comme un gros.
+if(q.encre==='terre')for(const s of S)if(s.coup)Object.assign(s.coup,s.clip==='jab'?{tenue:11,recul:.55,taille:1.05,fort:.55,lames:FRANCHE,attente:2}:s.clip==='cross'?{tenue:16,recul:1.5,taille:2.1,fort:.95,lames:FRANCHE,attente:2,trace:[150,V(-.10,1,.25),.42]}:{}),s.sortie=Math.round(s.sortie!*(s.clip==='cross'?4:1.6))
 const HIT=5 // image des clips de réaction où la pose de choc est prise
 const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
 ;(async()=>{
@@ -58,13 +61,15 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   const caler=(o:Combattant,x:number,y:number,ry:number,m:boolean,rz=0)=>{const s=o.root,b=s.position.y;s.position.set(0,b,0);s.rotation.set(0,ry*rad,0);s.scale.x=m?-1:1;if(rz){s.updateMatrixWorld(true);const h=o.lieu('Hips');s.applyMatrix4(new T.Matrix4().makeTranslation(h.x,h.y,0).multiply(new T.Matrix4().makeRotationZ(rz)).multiply(new T.Matrix4().makeTranslation(-h.x,-h.y,0)))}s.position.x+=x;s.position.y+=y;s.updateMatrixWorld(true)}
   const etat=(o:Combattant)=>new Map([...o.os].map(([k,b])=>[k,b.quaternion.clone()])),fondre=(o:Combattant,de:Map<string,T.Quaternion>,k:number)=>{if(k>=1)return;for(const [n,b] of o.os)b.quaternion.copy(de.get(n)!.clone().slerp(b.quaternion,k));o.root.updateMatrixWorld(true)}
   const Z=V(0,0,1),Y=V(0,1,0),plier=(o:Combattant,n:string,axe:T.Vector3,a:number)=>{const b=o.os.get(n)!,q=b.parent!.getWorldQuaternion(new T.Quaternion()),t=new T.Quaternion().setFromAxisAngle(axe,a);b.quaternion.premultiply(q.clone().invert().multiply(t).multiply(q));b.updateMatrixWorld(true)}
+  const jeter=(s:Geste,k:number)=>{const c=s.coup!;if(c.fort>1||c.reaction==='envol')return;const e=k*(.08+.08*c.fort)*(s.clip==='kick'?-1:1);for(const o of ['Spine','Spine1'])plier(A,o,Z,-e*.5);plier(A,'Head',Z,e*.6)}
   // ── Mise en place : B recule de coup en coup, A vient se placer pour que le poing traverse la cible ──
   await B.poser('garde',0);caler(B,0,0,-GARDE,true);const dec=new Map(['Head','Spine1','Hips'].map(n=>[n,B.lieu(n).x]))
-  const portee=(p:T.Vector3,c:Coup)=>p.x-dec.get(c.cible)!-.04,xB:number[]=[],xA:number[]=S.map(()=>0),pts:T.Vector3[]=[],chemins:T.Vector3[][]=[],pivots:T.Vector3[]=[]
+  // Le poing s'arrête sur la surface du corps déjà déformé par le choc, un peu enfoncé : un corps épais tient l'autre à distance.
+  const portee=async(p:T.Vector3,c:Coup)=>{let x=dec.get(c.cible)!+.04;if(c.reaction!=='envol'){await B.poser(c.reaction==='ventre'?'hit_ventre':'hit_haut',HIT);caler(B,0,0,-GARDE,true);const f=B.surface(p.y);if(isFinite(f))x=f}return p.x-x-PERCE*1.2*Math.min(1,c.fort)},xB:number[]=[],xA:number[]=S.map(()=>0),pts:T.Vector3[]=[],chemins:T.Vector3[][]=[],pivots:T.Vector3[]=[]
   // Entre deux tailles différentes, le poing vise le visage d'en face : le bras tourne à l'épaule.
   const vise:number[]=S.map(()=>0),visage=B.lieu('Head').y+.05
-  let x=.55;for(const [k,t] of touche.entries()){const s=S[t.g],c=s.coup!;await A.poser(s.clip,s.contact!);caler(A,0,0,FRAPPE,false);if(c.cible==='Head'&&c.reaction==='haut'){const o=A.lieu(c.pivot),m=A.lieu(c.os),R=Math.hypot(m.x-o.x,m.y-o.y),h=(y:number)=>Math.asin(Math.max(-.95,Math.min(.95,(y-o.y)/R)));vise[t.g]=Math.max(-.5,Math.min(.5,h(visage)-h(m.y)));plier(A,c.pivot,Z,vise[t.g])}const p=A.lieu(c.os);pivots.push(A.lieu(c.pivot));const ch:T.Vector3[]=[];if(c.trace){const axe=c.trace[1].clone().normalize(),v=p.clone().sub(pivots[k]),R=Math.max(.66,v.length());v.setLength(R);pivots[k].copy(p).sub(v);for(let i=0;i<=14;i++)ch.push(v.clone().multiplyScalar(1.12-.10*(1-i/14)).applyAxisAngle(axe,-c.trace[0]*rad*(1-i/14)).add(pivots[k]))}
-    xB.push(x);xA[t.g]=x-portee(p,c);const dx=xA[t.g];p.x+=dx;pivots[k].x+=dx;ch.forEach(v=>v.x+=dx);pts.push(p);chemins.push(ch);x+=c.recul}
+  let x=.55;for(const [k,t] of touche.entries()){const s=S[t.g],c=s.coup!;await A.poser(s.clip,s.contact!);caler(A,0,0,FRAPPE,false);jeter(s,1);if(c.cible==='Head'&&c.reaction==='haut'){const o=A.lieu(c.pivot),m=A.lieu(c.os),R=Math.hypot(m.x-o.x,m.y-o.y),h=(y:number)=>Math.asin(Math.max(-.95,Math.min(.95,(y-o.y)/R)));vise[t.g]=Math.max(-.6,Math.min(.6,h(visage)-h(m.y)));plier(A,c.pivot,Z,vise[t.g])}const p=A.lieu(c.os);pivots.push(A.lieu(c.pivot));const ch:T.Vector3[]=[];if(c.trace){const axe=c.trace[1].clone().normalize(),v=p.clone().sub(pivots[k]),R=Math.max(.66,v.length());v.setLength(R);pivots[k].copy(p).sub(v);for(let i=0;i<=14;i++)ch.push(v.clone().multiplyScalar(1.12-.10*(1-i/14)).applyAxisAngle(axe,-c.trace[0]*rad*(1-i/14)).add(pivots[k]))}
+    xB.push(x);xA[t.g]=x-await portee(p,c);const dx=xA[t.g];p.x+=dx;pivots[k].x+=dx;ch.forEach(v=>v.x+=dx);pts.push(p);chemins.push(ch);x+=c.recul}
   const debutA=S[1].clip==='dash'?xB[0]-ECART:xA[1]-.35;xA[0]=debutA;S.forEach((s,g)=>{if(g&&!s.coup)xA[g]=s.clip==='win'||g===S.length-1?xA[g-1]:xA[g+1]-.45})
   // ── Les effets ──
   const fx:{n:number,m:(age:number)=>void}[]=[],suivre=(n:number,e:{o:T.Object3D,maj:(a:number,k:T.Camera)=>void})=>{W.add(e.o);fx.push({n,m:a=>e.maj(a,K)})}
@@ -94,22 +99,26 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     await A.poser(s.clip,fin?(t.i<24?t.i:24+(t.i-24)*.08):t.i)
     // L'élan se fond depuis la pose d'avant ; le contact, lui, arrive d'un coup.
     if(t.g&&t.ph==='elan')fondre(A,dA,Math.min(1,(t.ag+1)/(fin?16:s.clip==='super'?6:s.clip==='garde'?12:3)))
-    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:lisse(-1,lE-1,t.a),pas=s.coup&&t.g!==SUP&&t.ph==='elan'?.30:0,ax=mix(xPrec,xA[t.g]-pas,s.clip==='garde'?1:av)
+    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:lisse(-1,lE-1,t.a),pas=s.coup&&t.g!==SUP&&t.ph==='elan'?.42+.22*Math.min(1,s.coup.fort):0,
+      // Pendant la tenue, le poids continue d'entrer dans l'adversaire.
+      pousse=s.coup&&t.g!==SUP?(t.ph==='tenue'?1-(1-Math.min(1,t.a/s.coup.tenue))**2:t.ph==='retour'?1-lisse(0,s.sortie!,t.a):0)*(.06+.07*Math.min(1,s.coup.fort)):0,ax=mix(xPrec,xA[t.g]-pas,s.clip==='garde'?1:av)+pousse
     const ang=fin?mix(FRAPPE,FACE,lisse(2,30,t.a)):plan?mix(22,34,lisse(0,PLAN,ap0)):s.coup?(t.ph==='elan'?mix(GARDE,FRAPPE,lisse(0,lE-1,t.a)):t.ph==='retour'?mix(FRAPPE,GARDE,lisse(0,14,t.a)):FRAPPE):GARDE
     caler(A,ax,0,ang,false)
     if(fin){const e=lisse(12,38,t.a);plier(A,'Neck',Y,.12*e);plier(A,'Head',Y,.30*e);plier(A,'Head',Z,.05*e)}
     if(plan){plier(A,'Neck',Y,-.12);plier(A,'Head',Y,-.24);plier(A,'Head',V(1,0,0),.10)}
+    // Le buste se jette dans le coup : penché en arrière à l'élan, engagé au contact.
+    if(s.coup)jeter(s,t.ph==='elan'?-lisse(0,lE*.6,t.a)*.8:t.ph==='tenue'?1:1-lisse(0,s.sortie!*.8,t.a))
     if(vise[t.g])plier(A,s.coup!.pivot,Z,vise[t.g]*(t.ph==='elan'?.6*lisse(lE*.5,lE,t.a+1):t.ph==='tenue'?1:1-lisse(-1,s.sortie!,t.a)))
     // ── La victime ──
     let k=-1;touche.forEach((c,i)=>{if(n>=c.n)k=i});const c=k<0?null:S[touche[k].g].coup!,age=k<0?0:n-touche[k].n,tenu=!!c&&age<c.tenue,ap=c?Math.max(0,age-c.tenue+1):0
     let bx=xB[Math.max(0,k)],by=0,brz=0,cl='garde',im=(n+13)%40,sol=true,fond=9
     if(c&&n<nU){cl=c.reaction==='ventre'?'hit_ventre':'hit_haut';im=age?Math.min(24,HIT+ap*.8):HIT;fond=0;if(ap>24){cl='garde';im=n%40;fond=10}
-      if(c.reaction!=='envol')bx+=c.recul*(1-(1-Math.min(1,ap/14))**2.4);else{by=.06+.02*age/c.tenue}}
+      if(c.reaction!=='envol')bx+=c.recul*(1-(1-Math.min(1,ap/11))**3)+.10*Math.min(1,.5+c.fort)*(age?1-(1-Math.min(1,age/c.tenue))**2:0)*(1-Math.min(1,ap/11));else{by=.06+.02*age/c.tenue}}
     if(n>=nU&&n<nS){const v=vol(n);cl='launch';im=(jeu(n)-jeu(nU))*.8%24;bx=v.x;by=v.y;brz=v.rz+1.05;sol=false;fond=4}
     if(n>=nS){const v=vol(nS),u=Math.min(1,ap/34);cl='launch';im=6;bx=v.x+3.6*(1-(1-u)**2.2);by=Math.max(-.2,v.y+.25*u-1.25*u*u*1.1);brz=v.rz+1.05-1.6*u;sol=false}
     const cg=cl+(cl.startsWith('hit')?k:'');if(cg!==gB){if(n)dB=etat(B);gB=cg;nB=n}await B.poser(cl,im,sol);if(n&&fond)fondre(B,dB,Math.min(1,(n-nB+1)/fond))
     caler(B,bx,by,-GARDE,true,brz)
-    if(c&&n<nU){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1:c.fort*.45);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
+    if(c&&n<nU){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1:c.reaction==='ventre'?.25:.55+c.fort*.6);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
     const dt=n===0?0:tenu?1/240:t.ph==='tenue'?1/240:plan?1/90:1/60;A.secouer(dt);B.secouer(dt);B.root.visible=!plan
     // ── Lumière : une lueur brève à l'éclat, le décor ne s'assombrit que pour les gros coups ──
     const sup=t.g===SUP,ae=c?age-c.attente:-1,ec=c&&ae>=0?Math.exp(-ae/5):0,el=c&&c.fort>=1&&n<nS+aS+6&&tenu?1:0

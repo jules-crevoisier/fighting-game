@@ -121,8 +121,10 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
       for (let k = 0; k < P.count; k++) {
         let best = 0
         for (let c = 1; c < 4; c++) if (W.data[k * 4 + c] > W.data[k * 4 + best]) best = c
-        const sj = Jn.data[k * 4 + best], node = skin.joints[sj], ji = byNode.get(node)
+        const sj = Jn.data[k * 4 + best], node = skin.joints[sj]
+        let ji = byNode.get(node)
         if (ji == null) continue
+        if (/Twist\d*$/.test(joints[ji].name)) ji = joints[ji].parent      // os de torsion : même segment que son parent
         m.fromArray(Array.prototype.slice.call(ibm, sj * 16, sj * 16 + 16))
         v.set(P.data[k * 3], P.data[k * 3 + 1], P.data[k * 3 + 2]).applyMatrix4(m).applyMatrix4(world[node])
         pts[ji].push(v.clone())
@@ -134,7 +136,7 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
   const X = new T.Vector3(1, 0, 0)
   joints.forEach((j, i) => {
     const n = j.name, P = pts[i]
-    if (P.length < 12 || /End$|Eye/.test(n)) return
+    if (P.length < 12 || /End$|Eye|Twist/.test(n)) return
     const side = /^Left/.test(n) ? 'L' : /^Right/.test(n) ? 'R' : 'C'
     const base = n.replace(/^(Left|Right)/, '')
     const torso = /^(Hips|Spine\d?)$/.test(n)
@@ -143,7 +145,7 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
     if (torso) { axis = X.clone(); origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) }
     else if (n === 'Head') { axis = new T.Vector3(0, 1, 0); origin = P.reduce((s, p) => s.add(p), new T.Vector3()).multiplyScalar(1 / P.length) }
     else {
-      const mid = j.children.find(c => /Middle1$|ToeBase$/.test(joints[c].name))   // main : vers le majeur ; pied : vers les orteils, pas vers le talon
+      const mid = j.children.find(c => /Middle1$|ToeBase$/.test(joints[c].name)) ?? j.children.find(c => !/Twist/.test(joints[c].name))   // main : vers le majeur ; pied : vers les orteils, pas vers le talon
       const ch = j.children.length ? joints[mid ?? j.children[0]].p0 : null
       if (!ch) return
       axis = ch.clone().sub(j.p0).normalize(); origin = j.p0.clone()

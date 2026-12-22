@@ -3,13 +3,14 @@
 // (IK), l'appui de chaque pied (IK) et la forme des mains (doigts complets).
 import * as T from 'three'
 import type { Rig } from './rig.ts'
+import { armAngles, legAngles, armRest, legRest, excess } from './anatomy.ts'
 
 export type V3 = [number, number, number]
 export type Space = 'world' | 'chest' | 'pelvis' | 'head'
 /** Doigts : index, majeur, annulaire, auriculaire × (base, milieu, bout), écartement, puis pouce (opposition, écart, base, milieu, bout). Degrés. */
 export type Fingers = number[]
 export const HAND = {
-  fist: [84, 102, 62, 86, 104, 62, 88, 104, 62, 90, 104, 62, 0, 44, -6, 12, 34, 58],
+  fist: [84, 102, 62, 86, 104, 62, 88, 104, 62, 90, 104, 62, 0, 58, -16, 24, 50, 58],
   open: [4, 6, 4, 2, 5, 4, 4, 6, 4, 8, 8, 6, 8, 0, 14, 0, 4, 4],
   relaxed: [22, 30, 18, 28, 36, 22, 34, 40, 24, 40, 44, 26, 3, 14, 6, 4, 14, 18],
   knife: [0, 2, 2, 0, 2, 2, 0, 2, 2, 2, 4, 2, -3, 30, -14, 6, 22, 26],
@@ -92,6 +93,25 @@ function twistAbout(q: T.Quaternion, axis: T.Vector3) {
   return t
 }
 
+/** Cherche, autour de la direction demandée pour le coude ou le genou, l'orientation la plus proche qui respecte
+ * les amplitudes de l'articulation (rotation de l'épaule ou de la hanche, torsion de l'avant-bras ou du tibia).
+ * `cost(pôle)` = dépassement total en degrés. Renvoie le pôle retenu. */
+function anatomicPole(axis: T.Vector3, pole: T.Vector3, cost: (p: T.Vector3) => number) {
+  const c0 = cost(pole)
+  if (c0 < .01) return pole
+  const at = (deg: number) => pole.clone().applyAxisAngle(axis, deg * DEG)
+  let best = 0, bc = c0, found: number | null = null
+  for (let a = 4; a <= 120 && found == null; a += 4) for (const sgn of [1, -1]) {
+    const c = cost(at(sgn * a))
+    if (c < .01) { found = sgn * a; break }
+    if (c < bc - 1e-6) { bc = c; best = sgn * a }
+  }
+  if (found == null) return at(best)          // aucune orientation ne convient : la pose elle-même est à revoir, le contrôle le dira
+  let lo = found - Math.sign(found) * 4, hi = found      // frontière exacte, pour que le résultat varie sans saut
+  for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (cost(at(mid)) < .01) hi = mid; else lo = mid }
+  return at(hi)
+}
+
 export function solve(rig: Rig, f: FramePose): Solved {
   const { joints, idx } = rig, s = rig.scale
   const D = joints.map(() => new T.Quaternion()), P = joints.map(() => new T.Vector3())
@@ -148,26 +168,53 @@ export function solve(rig: Rig, f: FramePose): Solved {
       cu += w * (v.clav?.[0] ?? 0); cf += w * (v.clav?.[1] ?? 0)
       v.fingers.forEach((x, k) => fingers[k] += w * x)
     }
-    set(side + 'Shoulder', chestQ.clone().multiply(rot(AZ, sg * cu)).multiply(rot(AY, -sg * cf)))
+    const girdle = (up: number, fw: number) => set(side + 'Shoulder', chestQ.clone().multiply(rot(AZ, sg * up)).multiply(rot(AY, -sg * fw)))
+    girdle(cu, cf)
+    {
+      // Ceinture scapulaire : l'omoplate et la clavicule accompagnent le bras (rythme scapulo-huméral, environ
+      // un tiers de l'élévation). L'épaule monte quand le bras se lève, avance quand il part devant ou croise
+      // le buste, recule quand le coude est tiré en arrière. La valeur écrite dans la pose s'y ajoute.
+      const s0 = pos(A).clone(), tgt = viaRef ? hand.clone().add(s0) : hand
+      const uc = ik2(s0, tgt, l1, l2, elbow).mid.sub(s0).normalize().applyQuaternion(chestQ.clone().invert())
+      const c = (x: number) => Math.max(0, Math.min(1, x))
+      const elev = Math.acos(Math.max(-1, Math.min(1, -uc.y))) / DEG
+      const up = 30 * c((elev - 30) / 130), fw = 24 * c(uc.z) - 16 * c(-uc.z) + 8 * c(-uc.x * sg)
+      girdle(Math.max(-9, Math.min(36, cu + up)), Math.max(-22, Math.min(26, cf + fw)))
+    }
     const sh = pos(A)
     if (viaRef) hand.add(sh)     // la main reciblée se place par rapport à l'épaule du personnage
     arms[side[0]] = { space: 'world', raw: true, hand: [hand.x / s, (hand.y - rig.floor) / s, hand.z / s], elbow: elbow.toArray(), palm: palm.toArray(), fwd: fwdW > .5 ? fwd.toArray() : undefined, clav: [cu, cf], fingers: [...fingers] }
-    const k = ik2(sh, hand, l1, l2, elbow)
-    reach[side === 'Left' ? 'armL' : 'armR'] = k.ext
-    if (k.miss > .01 * s) issues.push(`main ${side === 'Left' ? 'gauche' : 'droite'} hors de portée de ${(k.miss * 100).toFixed(1)} cm`)
     const aim0 = p0(F).clone().sub(p0(A)).normalize(), n0 = new T.Vector3(0, 0, -1).cross(aim0).normalize()
-    set(A, delta(k.mid.clone().sub(sh), k.n, aim0, n0))
-    const fore = k.end.clone().sub(k.mid).normalize()
-    const f0 = delta(fore, k.n, aim0, n0)
-    // Main : phalanges dans l'axe de l'avant-bras sauf indication contraire
     const hf0 = p0(side + 'HandMiddle1').clone().sub(p0(H)).normalize()
     // paume au repos : perpendiculaire au plan index–auriculaire (vaut pour une pose en T comme en A)
     const palm0 = p0(side + 'HandIndex1').clone().sub(p0(H)).cross(p0(side + 'HandPinky1').clone().sub(p0(H))).normalize().multiplyScalar(-sg)
     palm0.addScaledVector(hf0, -palm0.dot(hf0)).normalize()
-    const hfwd = fore.clone().multiplyScalar(1 - fwdW).add(fwd).normalize()
-    const hq = delta(hfwd, palm, hf0, palm0)
+    const aRest = armRest(rig, side, sg), chestI = chestQ.clone().invert()
+    const handQ = (fore: T.Vector3) => delta(fore.clone().multiplyScalar(1 - fwdW).add(fwd).normalize(), palm, hf0, palm0)
+    if (sh.distanceTo(hand) > 1e-4) elbow.copy(anatomicPole(hand.clone().sub(sh).normalize(), elbow, pole => {
+      const q = ik2(sh, hand, l1, l2, pole), u = q.mid.clone().sub(sh).normalize(), fo = q.end.clone().sub(q.mid).normalize()
+      const m = armAngles(chestI, delta(u, q.n, aim0, n0), handQ(fo), u, fo, aRest, sg)
+      return excess({ e: m['épaule'].slice(3), a: m['avant-bras'] })
+    }))
+    const k = ik2(sh, hand, l1, l2, elbow)
+    reach[side === 'Left' ? 'armL' : 'armR'] = k.ext
+    if (k.miss > .01 * s) issues.push(`main ${side === 'Left' ? 'gauche' : 'droite'} hors de portée de ${(k.miss * 100).toFixed(1)} cm`)
+    set(A, delta(k.mid.clone().sub(sh), k.n, aim0, n0))
+    // Os de torsion (s'ils existent) : la rotation du membre autour de son axe se répartit sur sa longueur.
+    // Près de l'articulation d'origine la peau ne tourne pas, près de l'articulation suivante elle tourne entièrement.
+    const spreadTwist = (bone: string, base: T.Quaternion, axis0: T.Vector3) => {
+      if (!idx.has(bone + 'Twist1')) return
+      const L = base.clone().invert().multiply(D[I(bone)]), tw = twistAbout(L, axis0), swing = L.clone().multiply(tw.clone().invert())
+      ;[0, 1 / 3, 2 / 3].forEach((fr, q) => set(`${bone}Twist${q + 1}`, base.clone().multiply(swing).multiply(new T.Quaternion().slerp(tw, fr))))
+    }
+    spreadTwist(A, D[I(side + 'Shoulder')], aim0)
+    const fore = k.end.clone().sub(k.mid).normalize()
+    const f0 = delta(fore, k.n, aim0, n0)
+    // Main : phalanges dans l'axe de l'avant-bras sauf indication contraire
+    const hq = handQ(fore)
     const tw = twistAbout(f0.clone().invert().multiply(hq), aim0)
-    set(F, f0.clone().multiply(new T.Quaternion().slerp(tw, .7)))
+    if (idx.has(F + 'Twist1')) { set(F, f0); [1 / 3, 2 / 3, 1].forEach((fr, q) => set(`${F}Twist${q + 1}`, f0.clone().multiply(new T.Quaternion().slerp(tw, fr)))) }
+    else set(F, f0.clone().multiply(new T.Quaternion().slerp(tw, .7)))
     set(H, hq)
     // Doigts
     const names = ['Index', 'Middle', 'Ring', 'Pinky']
@@ -196,12 +243,19 @@ export function solve(rig: Rig, f: FramePose): Solved {
     const hip = pos(U)
     const t1 = p0(Lg).distanceTo(p0(U)), t2 = p0(Ft).distanceTo(p0(Lg))
     const kneeDir = leg.knee ? v3(leg.knee) : new T.Vector3(0, 0, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)).add(new T.Vector3(0, .15, 0))
+    const la0 = p0(Lg).clone().sub(p0(U)).normalize(), ln0 = new T.Vector3(0, 0, 1).cross(la0).normalize()
+    const lRest = legRest(rig, side), pelvisI = D[hips].clone().invert()
+    if (hip.distanceTo(ankle) > 1e-4) kneeDir.copy(anatomicPole(ankle.clone().sub(hip).normalize(), kneeDir, pole => {
+      const q = ik2(hip, ankle, t1, t2, pole), th = q.mid.clone().sub(hip).normalize(), shn = q.end.clone().sub(q.mid).normalize()
+      const m = legAngles(pelvisI, delta(th, q.n, la0, ln0), footQ, th, shn, lRest, sg)
+      return excess({ h: m['hanche'].slice(1), g: m['genou'].slice(1) })
+    }))
     const kk = ik2(hip, ankle, t1, t2, kneeDir)
     reach[side === 'Left' ? 'legL' : 'legR'] = kk.ext
     if (kk.miss > .008 * s) issues.push(`pied ${side === 'Left' ? 'gauche' : 'droit'} hors de portée de ${(kk.miss * 100).toFixed(1)} cm`)
-    const la0 = p0(Lg).clone().sub(p0(U)).normalize(), ln0 = new T.Vector3(0, 0, 1).cross(la0).normalize()
     const sa0 = p0(Ft).clone().sub(p0(Lg)).normalize()
     set(U, delta(kk.mid.clone().sub(hip), kk.n, la0, ln0))
+    spreadTwist(U, D[hips], la0)
     set(Lg, delta(kk.end.clone().sub(kk.mid), kk.n, sa0, new T.Vector3(0, 0, 1).cross(sa0).normalize()))
     set(Ft, footQ)
     const te = rig.idx.get(side + 'Toe_End'), toeLen = te != null ? rig.joints[te].p0.distanceTo(p0(Tb)) / s * 1.25 : .1

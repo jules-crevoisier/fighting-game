@@ -4,6 +4,7 @@ import * as T from 'three'
 import type { Rig, Capsule } from './rig.ts'
 import { HAND, type Solved } from './pose.ts'
 import { FPS, type Baked, type Move } from './motion.ts'
+import { anatomyReport } from './anatomy.ts'
 
 export type Result = { id: string, label: string, ok: boolean, value: number, limit: number, unit: string, frame?: number, detail?: string }
 export type Report = { name: string, ok: boolean, results: Result[], frames: number, contact?: number }
@@ -231,8 +232,9 @@ export function check(rig: Rig, bk: Baked): Report {
   // 5. Coudes et genoux : jamais verrouillés en hyperextension, torsions réalistes
   const lock = worst(F, f => Math.max(f.reach.armL, f.reach.armR, f.reach.legL, f.reach.legR))
   add('verrou', 'Coudes et genoux jamais en hyperextension', lock.v * 100, 99.6, '% extension', lock.v <= .996, lock.at)
-  const tw = worst(bk.poses, p => Math.abs(p.chest.twist))
-  add('torsion', 'Torsion du buste réaliste', tw.v, 62, '°', tw.v <= 62, tw.at)
+  // 5 bis. Anatomie : chaque articulation reste dans l'amplitude d'un corps humain (voir anatomy.ts)
+  const NOM: Record<string, string> = { 'colonne': 'Colonne', 'nuque': 'Nuque', 'clavicule': 'Ceinture scapulaire', 'épaule': 'Épaule', 'coude': 'Coude', 'avant-bras': 'Avant-bras', 'poignet': 'Poignet', 'hanche': 'Hanche', 'genou': 'Genou', 'cheville': 'Cheville', 'orteils': 'Orteils' }
+  for (const [region, w] of anatomyReport(rig, F)) add('anat-' + region, `${NOM[region] ?? region} : amplitude humaine respectée`, w.over, .5, '° de dépassement', w.over <= .5, w.frame, w.detail)
   const gaze = worst(F, f => angleBetween(new T.Vector3(0, 0, 1).applyQuaternion(f.D[I('Head')]), new T.Vector3(0, 0, 1)))
   if (!move.react && !move.pose) add('regard', 'Regard sur l\'adversaire', gaze.v, 35, '°', gaze.v <= 35, gaze.at)
   const neck = worst(F, f => qAngle(f.D[I('Head')], f.D[I('Spine2')]))

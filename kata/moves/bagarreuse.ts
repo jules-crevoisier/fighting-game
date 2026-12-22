@@ -153,3 +153,151 @@ export const uppercut: Move = {
     { f: 36, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }
+
+// --- Coup de pied circulaire, jambe avant, après un pas chassé : le pied arrière vient se poser sous le corps,
+// puis la jambe avant fouette. Le bassin s'ouvre vers la caméra et se couche, le buste part à l'opposé du pied :
+// vue de côté, on lit la hanche, la jambe tendue et le dos penché.
+// La garde suit le buste quand le bassin se déplace (les mains sont données dans le monde).
+const brasKick = (dx: number, dz: number) => ({
+  armL: { ...brut.armL, hand: [.17 + dx, 1.13, .46 + dz] as [number, number, number] },
+  armR: { ...brut.armR, hand: [-.22 + dx, 1.36, .12 + dz] as [number, number, number] },
+})
+const APPUI: [number, number, number] = [-.03, 0, .05]
+const kickCharge = attach(vary(brut, {
+  pelvis: { pos: [-0.015, .89, .012], yaw: -48, pitch: 6, roll: 0 },
+  ...brasKick(0.015, .03),
+  legR: { ...brut.legR, heel: 44 },
+}), 'chest')
+const kickPas = attach(vary(brut, {
+  pelvis: { pos: [-0.005, .9, .022], yaw: -46, pitch: 5, roll: 0 },
+  ...brasKick(0.025, .05),
+  legR: { ball: [-.15, .09, -.22], yaw: -58, heel: 40 },
+}), 'chest')
+const kickSurvol = attach(vary(brut, {
+  pelvis: { pos: [-0.018, .9, 0.009], yaw: -42, pitch: 5, roll: 2 },
+  ...brasKick(0.012, 0.044),
+  legR: { ball: [APPUI[0], .05, APPUI[2]], yaw: -52, heel: 0 },
+}), 'chest')
+const kickAppui = attach(vary(brut, {
+  pelvis: { pos: [-0.03, .91, 0.025], yaw: -38, pitch: 4, roll: 4 },
+  chest: { twist: 4, bend: 8, lean: -3 },
+  armL: { ...brut.armL, hand: [0.26, 1.2, .38] },
+  armR: { ...brut.armR, hand: [-0.18, 1.36, .1] },
+  legR: { ball: APPUI, yaw: -52, heel: 0 },
+}), 'chest')
+const kickArme = attach(vary(brut, {
+  pelvis: { pos: [-0.005, .95, 0.055], yaw: -26, pitch: 0, roll: 20 },
+  chest: { twist: 22, bend: -2, lean: -13 },
+  head: { yaw: -2, pitch: 6, roll: 0 },
+  armL: { ...brut.armL, hand: [0.27, 1.36, .19] },
+  armR: { ...brut.armR, hand: [-0.17, 1.2, .23] },
+  legR: { ball: APPUI, yaw: -52, heel: 0 },
+  legL: { ball: [0.2, .54, .2], yaw: -20, heel: 30, roll: 40, knee: [-.25, .45, .8] },
+}), 'chest')
+const kickImpact = attach(vary(brut, {
+  pelvis: { pos: [0.015, 1.0, 0.12], yaw: -76, pitch: 0, roll: 44 },
+  chest: { twist: 30, bend: 3, lean: -23 },
+  head: { yaw: -10, pitch: 4, roll: 0 },
+  armL: { ...brut.armL, hand: [0.29, 1.34, .055] },
+  armR: { ...brut.armR, hand: [-0.25, 1.14, -.005] },
+  legR: { ball: APPUI, yaw: -100, heel: 0 },
+  legL: { ball: [0.03, 1.1, .925], yaw: -42, heel: 0, roll: 90, toe: 0, knee: [-1, -.1, .3] },
+}), 'chest')
+const kickTenue = vary(kickImpact, { pelvis: { pos: [0.013, 1.0, 0.122], yaw: -80, pitch: 0, roll: 45 }, legL: { ...kickImpact.legL, ball: [.01, 1.1, .92] } })
+const kickRetour = attach(vary(brut, {
+  pelvis: { pos: [0.018, .95, 0.052], yaw: -30, pitch: 1, roll: 18 },
+  chest: { twist: 24, bend: -6, lean: -24 },
+  armL: { ...brut.armL, hand: [0.27, 1.36, .19] },
+  armR: { ...brut.armR, hand: [-0.17, 1.2, .23] },
+  legR: { ball: APPUI, yaw: -54, heel: 0 },
+  legL: { ball: [0.18, .42, .28], yaw: -16, heel: 30, roll: 40, knee: [-.3, .3, .8] },
+}), 'chest')
+const kickSurvolG = attach(vary(brut, {
+  pelvis: { pos: [0.002, .9, 0.003], yaw: -40, pitch: 4, roll: 3 },
+  ...brasKick(0.014, 0.023),
+  legR: { ball: APPUI, yaw: -52, heel: 0 },
+  legL: { ball: [.14, .06, .44], yaw: -12, heel: 10 },
+}), 'chest')
+const kickPose = attach(vary(brut, {
+  pelvis: { pos: [-0.012, .9, 0.002], yaw: -42, pitch: 5, roll: 0 },
+  ...brasKick(0.006, 0.022),
+  legR: { ball: APPUI, yaw: -52, heel: 0 },
+}), 'chest')
+const kickTransfert = attach(vary(brut, {
+  pelvis: { pos: [-.01, .89, -.008], yaw: -44, pitch: 6, roll: 0 },
+  ...brasKick(.02, .012),
+  legR: { ball: APPUI, yaw: -52, heel: 30 },
+}), 'chest')
+const kickRecule = attach(vary(brut, {
+  pelvis: { pos: [-0.012, .89, -0.015], yaw: -47, pitch: 5, roll: 0 },
+  ...brasKick(0.018, 0.005),
+  legR: { ball: [-.15, .08, -.2], yaw: -58, heel: 34 },
+}), 'chest')
+const kickSurvolD = attach(vary(brut, {
+  pelvis: { pos: [-0.022, .895, -0.01], yaw: -49, pitch: 5, roll: 0 },
+  ...brasKick(0.008, 0.01),
+  legR: { ball: [-.2, .04, -.44], yaw: -62, heel: 28 },
+}), 'chest')
+export const kick: Move = {
+  name: 'kick',
+  data: { startup: 18, active: 3, recovery: 25, limb: 'legL' },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: kickCharge, label: 'pousse', ease: 'sine', offBalance: true },
+    { f: 6, pose: kickPas, label: 'pas chassé', ease: 'sine', offBalance: true },
+    { f: 8, pose: kickSurvol, label: 'pas chassé', ease: 'linear', offBalance: true },
+    { f: 10, pose: kickAppui, label: 'appui', ease: 'out', offBalance: true },
+    { f: 14, pose: kickArme, label: 'armé', ease: 'sine', offBalance: true },
+    { f: 18, pose: kickImpact, label: 'impact', ease: { legL: late(1.35), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: lead(1.15) }, offBalance: true },
+    { f: 21, pose: kickTenue, label: 'tenue', ease: 'out', offBalance: true },
+    { f: 29, pose: kickRetour, label: 'repli', ease: { legL: lead(1.45), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' }, offBalance: true },
+    { f: 32, pose: kickSurvolG, label: 'redescend', ease: 'sine', offBalance: true },
+    { f: 34, pose: kickPose, label: 'pose le pied', ease: 'out', offBalance: true },
+    { f: 38, pose: kickTransfert, label: 'poids au milieu', ease: 'sine', offBalance: true },
+    { f: 41, pose: kickRecule, label: 'recule', ease: 'sine', offBalance: true },
+    { f: 44, pose: kickSurvolD, label: 'recule', ease: 'linear', offBalance: true },
+    { f: 46, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}
+
+// --- Réactions : la silhouette change d'un coup avec le contact, puis elle revient lentement en garde.
+// Touchée en haut : la tête part la première, le buste est rejeté en arrière, les bras s'ouvrent.
+const touchHaut = attach(vary(brut, {
+  pelvis: { pos: [-.05, .885, -.1], yaw: -56, pitch: -8, roll: 0 },
+  chest: { twist: -14, bend: -14, lean: 4 },
+  head: { yaw: -26, pitch: -26, roll: 8 },
+  armL: { space: 'world', hand: [.34, 1.16, .36], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [0, -4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.42, 1.2, -.16], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [0, -6], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 6 },
+}), 'chest')
+const touchHaut2 = vary(touchHaut, { pelvis: { pos: [-.05, .88, -.115], yaw: -57, pitch: -9, roll: 0 }, chest: { twist: -15, bend: -15.5, lean: 4 }, head: { yaw: -28, pitch: -29, roll: 9 } })
+export const hitHaut: Move = {
+  name: 'hit_haut', react: true,
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: touchHaut, label: 'touchée', ease: 'out', shift: { armL: 1, armR: 1 } },
+    { f: 8, pose: touchHaut2, label: 'encaisse', ease: 'out' },
+    { f: 28, pose: garde, label: 'garde', ease: 'inOut', shift: { head: -2 } },
+  ],
+}
+// Touchée au ventre : pliée en deux autour du coup, tête en avant, bras qui se referment, talons décollés.
+const touchVentre = attach(vary(brut, {
+  pelvis: { pos: [-.05, .8, -.15], yaw: -46, pitch: 20, roll: 0 },
+  chest: { twist: -4, bend: 40, lean: -3 },
+  head: { yaw: -8, pitch: 26, roll: 0 },
+  armL: { space: 'world', hand: [.12, .98, .22], elbow: [.9, -.4, -.2], palm: [-.8, .3, -.5], clav: [-2, 10], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.12, .94, .12], elbow: [-.7, -.6, -.2], palm: [.8, -.1, .4], clav: [-2, 10], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 18 },
+  legR: { ...brut.legR, heel: 36 },
+}), 'chest')
+const touchVentre2 = vary(touchVentre, { pelvis: { pos: [-.05, .79, -.165], yaw: -47, pitch: 21.5, roll: 0 }, chest: { twist: -4, bend: 42, lean: -3 }, head: { yaw: -8, pitch: 29, roll: 0 } })
+export const hitVentre: Move = {
+  name: 'hit_ventre', react: true,
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: touchVentre, label: 'pliée', ease: 'out', shift: { head: 1 } },
+    { f: 10, pose: touchVentre2, label: 'souffle coupé', ease: 'out' },
+    { f: 30, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}

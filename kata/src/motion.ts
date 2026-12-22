@@ -232,12 +232,14 @@ function steady(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], limit =
     if (m.travel || m.react) xlimit = -Infinity      // foulée : l'équilibre se juge sur le cycle, pas image par image
     const ok = (q: [number, number][]) => peakAccel(q, loop, rig.scale) <= limit * .92 && xcom(q) >= xlimit
     if (peakAccel(c, loop, rig.scale) <= limit && xcom(c) >= xlimit - .01) break
-    let lo = 1e-4, hi = 50, best: [number, number][] | null = null
-    for (let k = 0; k < 20; k++) {
-      const lam = Math.sqrt(lo * hi)
+    // Le lissage le plus léger qui suffit. Trop lisser fait traîner le corps derrière ses appuis : la réussite n'est pas
+    // monotone, on essaie donc chaque force du plus léger au plus fort au lieu d'une dichotomie.
+    let best: [number, number][] | null = null
+    for (let k = 0; k <= 26 && !best; k++) {
+      const lam = 50 * 10 ** (-k / 4.5)
       const xs = smoothPath(c.map(p => p[0]), lam, loop), zs = smoothPath(c.map(p => p[1]), lam, loop)
       const cand = xs.map((x, t) => [x, zs[t]] as [number, number])
-      if (ok(cand)) { best = cand; lo = lam } else hi = lam
+      if (ok(cand)) best = cand
     }
     if (!best) break          // rien à faire par le seul bassin : le contrôle le signalera
     poses.forEach((p, t) => { p.pelvis = { ...p.pelvis, pos: [p.pelvis.pos[0] + (best![t][0] - c[t][0]) / rig.scale, p.pelvis.pos[1], p.pelvis.pos[2] + (best![t][1] - c[t][1]) / rig.scale] } })

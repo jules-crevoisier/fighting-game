@@ -306,6 +306,8 @@ export function check(rig: Rig, bk: Baked): Report {
     let jerk = Math.abs(v1 - v0)
     // le membre qui frappe a le droit d'être sec pendant le coup ; un vrai saut d'IK dépasse 60°
     if (data && contact != null && t <= contact + data.active && rig.joints[j].name.startsWith(limbSide!)) jerk /= 3
+    // un corps qui encaisse un coup est mis en mouvement par ce coup : jusqu'à sa première pose, la secousse est voulue
+    if (move.react && t <= move.keys[1].f) jerk /= 3
     if (jerk > pop) { pop = jerk; popAt = t; popJ = rig.joints[j].name }
   }
   add('fluidite', 'Pas de saut ni d\'à-coup d\'articulation', pop, 30, '°/image²', pop <= 30, popAt, popJ)

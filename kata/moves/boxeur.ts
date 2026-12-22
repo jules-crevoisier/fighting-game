@@ -2,7 +2,7 @@
 // la Bagarreuse, les deux poings hauts près du menton, menton rentré. Il rebondit en permanence, ses coups sont
 // courts, droits et reviennent tout de suite en garde.
 import { HAND, type Pose } from '../src/pose.ts'
-import { attach, extend, vary } from '../src/kit.ts'
+import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { projection } from './projection.ts'
 
@@ -69,6 +69,7 @@ const crossArme = attach(vary(brut, {
   chest: { twist: -16, bend: 12, lean: 4 },
   head: { yaw: -7, pitch: 10, roll: 0 },
   armR: { space: 'world', hand: [-.28, 1.34, -.08], elbow: [-.6, -.7, -.5], palm: [.9, -.2, .3], clav: [4, -5], fingers: HAND.fist },
+  legL: { ...brut.legL, ball: [.12, .07, 0.3] },   // le pied avant se lève : pas d'approche
 }), 'chest')
 const crossMonde = extend(vary(brut, {
   pelvis: { pos: [-.008, .875, .08], yaw: 10, pitch: 13, roll: 0 },
@@ -79,16 +80,20 @@ const crossMonde = extend(vary(brut, {
   legR: { ...brut.legR, yaw: -8, heel: 62 },
 }), 'R', .97)
 const crossImpact = attach(crossMonde, 'chest', 'L')
-const crossTenue = vary(crossImpact, { pelvis: { pos: [-.007, .872, .098], yaw: 10.7, pitch: 13.3, roll: 0 }, chest: { twist: 30, bend: 19, lean: 4.2 }, legR: { ...brut.legR, yaw: -7, heel: 64 } })
+const crossTenue = vary(crossImpact, { pelvis: { pos: [-.0075, .8735, .089], yaw: 10.35, pitch: 13.15, roll: 0 }, chest: { twist: 29.5, bend: 18.5, lean: 4.1 }, legR: { ...brut.legR, yaw: -7, heel: 64 } })
 const crossTraverse = vary(crossImpact, { pelvis: { pos: [-.002, .858, .16], yaw: 15, pitch: 16, roll: 0 }, chest: { twist: 33, bend: 22, lean: 5 }, legR: { ...brut.legR, yaw: -3, heel: 70 } })
+// Le pied avant retombe : le corps est déjà engagé, le poing encore armé.
+const crossMi = between(crossArme, attach(crossImpact, 'chest', 'R'), { pelvis: .5, armR: .22 })
+const crossPas = vary(crossMi, { legL: { ...crossMi.legL, ball: crossImpact.legL.ball } })
 export const cross: Move = {
   name: 'cross',
   data: { startup: 7, active: 3, recovery: 17, limb: 'armR', power: true, range: .76 },
   pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 2, pose: crossArme, label: 'élan', ease: 'sine' },
-    { f: 7, pose: crossImpact, label: 'impact', ease: { armR: late(1.35), pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' } },
+    { f: 2, pose: crossArme, label: 'élan', ease: 'sine', offBalance: true },
+    { f: 4, pose: crossPas, label: 'pas', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' }, offBalance: true },
+    { f: 7, pose: crossImpact, label: 'impact', ease: { armR: 'in', pelvis: 'out', chest: 'out', head: 'out', armL: 'out', legL: 'out', legR: 'out' } },
     { f: 9, pose: crossTenue, label: 'tenue', ease: 'out' },
     { f: 13, pose: crossTraverse, label: 'traverse', ease: 'out' },
     { f: 27, pose: garde, label: 'garde', ease: 'inOut', shift: { armR: -2 } },
@@ -103,6 +108,7 @@ const hookArme = attach(vary(brut, {
   head: { yaw: -2, pitch: 9, roll: 0 },
   armL: { space: 'world', hand: [.45, 1.2, .12], elbow: [.9, -.2, -.5], palm: [-.3, -1, 0], clav: [0, -8], fingers: HAND.fist },
   armR: { ...brut.armR, hand: [-.2, 1.38, .16] },
+  legL: { ...brut.legL, ball: [.12, .08, .34] },   // le pied avant se lève : pas d'approche
 }), 'chest')
 const hookMonde = vary(brut, {
   pelvis: { pos: [-.03, .87, -.01], yaw: -68, pitch: 7, roll: 0 },
@@ -116,14 +122,18 @@ const hookMonde = vary(brut, {
 const hookImpact = attach(hookMonde, 'chest', 'R')
 const hookTenue = vary(hookImpact, { pelvis: { pos: [-.034, .868, -.016], yaw: -70.5, pitch: 7, roll: 0 }, chest: { twist: -15.5, bend: 13, lean: -4 }, armL: { ...hookMonde.armL, hand: [-.155, 1.398, .57] } })
 const hookTraverse = vary(hookImpact, { pelvis: { pos: [-.04, .86, -.02], yaw: -73, pitch: 8, roll: 0 }, chest: { twist: -18, bend: 15, lean: -6 }, head: { yaw: -30, pitch: 10, roll: 0 }, armL: { ...hookMonde.armL, hand: [-.26, 1.38, .46] }, legL: { ...brut.legL, yaw: -54, heel: 28 } })
+// Le pied avant retombe : le corps est déjà engagé, le poing encore armé.
+const hookMi = between(hookArme, hookImpact, { pelvis: .6, armL: 0 })
+const hookPas = vary(hookMi, { legL: { ...hookMi.legL, ball: hookImpact.legL.ball } })
 export const hook: Move = {
   name: 'hook',
   data: { startup: 10, active: 3, recovery: 22, limb: 'armL', power: true },
   pivots: ['legL'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 5, pose: hookArme, label: 'élan', ease: 'sine' },
-    { f: 10, pose: hookImpact, label: 'impact', ease: { armL: late(1.3), pelvis: 'inOut', chest: 'inOut', head: 'inOut', armR: 'inOut', legL: 'inOut', legR: 'inOut' } },
+    { f: 5, pose: hookArme, label: 'élan', ease: 'sine', offBalance: true },
+    { f: 8, pose: hookPas, label: 'pas', ease: { armL: 'sine', pelvis: 'in', chest: 'in', head: 'in', armR: 'in', legL: 'in', legR: 'in' }, offBalance: true },
+    { f: 10, pose: hookImpact, label: 'impact', ease: { armL: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armR: 'linear', legL: 'linear', legR: 'linear' } },
     { f: 12, pose: hookTenue, label: 'tenue', ease: 'out' },
     { f: 16, pose: hookTraverse, label: 'traverse', ease: 'out' },
     { f: 35, pose: garde, label: 'garde', ease: 'inOut' },
@@ -136,9 +146,10 @@ const upperArme = attach(vary(brut, {
   pelvis: { pos: [-.04, .66, -.03], yaw: -58, pitch: 16, roll: 0 },
   chest: { twist: -4, bend: 26, lean: 6 },
   head: { yaw: -16, pitch: 2, roll: 0 },
-  armR: { space: 'world', hand: [-.34, .62, -.06], elbow: [-.6, -.3, -.8], palm: [.3, .2, .9], clav: [-4, -6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.41, .62, -.06], elbow: [-.6, -.3, -.8], palm: [.3, .2, .9], clav: [-4, -6], fingers: HAND.fist },
   armL: { space: 'world', hand: [.16, 1.0, .42], elbow: [.6, -.7, -.3], palm: [-.8, -.3, -.5], clav: [0, 2], fingers: HAND.fist },
   legR: { ...brut.legR, heel: 40 },
+  legL: { ...brut.legL, ball: [.12, .05, .34] },   // le pied avant se lève : pas d'approche
 }), 'chest')
 const upperMonde = extend(vary(brut, {
   pelvis: { pos: [-.02, .9, .02], yaw: 0, pitch: 4, roll: 0 },
@@ -151,14 +162,18 @@ const upperMonde = extend(vary(brut, {
 }), 'R', .96)
 const upperImpact = attach(upperMonde, 'chest', 'L')
 const upperTenue = vary(upperImpact, { pelvis: { pos: [-.018, .91, .03], yaw: 2, pitch: 4, roll: 0 }, chest: { twist: 21.5, bend: -13.5, lean: 2 }, legL: { ...brut.legL, heel: 32 }, legR: { ...brut.legR, yaw: -12, heel: 62 } })
+// Le pied avant retombe : le corps est déjà engagé, le poing encore armé.
+const upperMi = between(upperArme, upperImpact, { pelvis: .6, armR: 0 })
+const upperPas = vary(upperMi, { legL: { ...upperMi.legL, ball: upperImpact.legL.ball } })
 export const uppercut: Move = {
   name: 'uppercut',
   data: { startup: 12, active: 3, recovery: 21, limb: 'armR', power: true },
   pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 7, pose: upperArme, label: 'élan', ease: 'sine' },
-    { f: 12, pose: upperImpact, label: 'impact', ease: { armR: late(1.3), pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' } },
+    { f: 7, pose: upperArme, label: 'élan', ease: 'sine', offBalance: true },
+    { f: 10, pose: upperPas, label: 'pas', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' }, offBalance: true },
+    { f: 12, pose: upperImpact, label: 'impact', ease: { armR: 'linear', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'linear', legR: 'linear' } },
     { f: 14, pose: upperTenue, label: 'tenue', ease: 'out' },
     { f: 36, pose: garde, label: 'garde', ease: 'inOut' },
   ],

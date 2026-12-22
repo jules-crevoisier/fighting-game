@@ -30,3 +30,19 @@ export function extend(p: Pose, side: 'L' | 'R', ext: number, onlyIfBeyond = fal
 }
 /** Ramène la cible d'une main à portée si le corps s'en est éloigné (le coude ne se verrouille jamais). */
 export const within = (p: Pose, side: 'L' | 'R', ext = .99) => extend(p, side, ext, true)
+
+/** Pose intermédiaire entre deux poses (0 = a, 1 = b), avec un dosage par partie du corps si besoin.
+ *  Une main qui n'est pas dans le même repère des deux côtés reste celle de a. */
+export function between(a: Pose, b: Pose, t: number | Partial<Record<keyof Pose, number>>): Pose {
+  const mix = (x: any, y: any, k: number): any =>
+    typeof x === 'number' && typeof y === 'number' ? x + (y - x) * k
+      : Array.isArray(x) && Array.isArray(y) && x.length === y.length ? x.map((v, i) => mix(v, y[i], k))
+        : x && y && typeof x === 'object' && typeof y === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).map(n => [n, n in y ? mix(x[n], y[n], k) : x[n]]))
+          : x
+  const out: any = {}
+  for (const g of Object.keys(a) as (keyof Pose)[]) {
+    const k = typeof t === 'number' ? t : t[g] ?? t.pelvis ?? .5, x: any = a[g], y: any = b[g]
+    out[g] = x?.space !== undefined && x.space !== y?.space ? x : mix(x, y, k)
+  }
+  return out
+}

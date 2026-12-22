@@ -6,9 +6,11 @@ import * as T from 'three'
 import {Scene} from '../perso/scene'
 import {reglages} from '../perso/rendu'
 import {Combattant,clip,eclair} from './peint'
-import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,BRAISE,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
+import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,BRAISE,GLACE,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
 
-const q=(window as any).demande as {w:number,h:number,source:boolean,carteA:boolean,carteB:boolean,persoB:boolean,clipsB:boolean,suite:string}
+const q=(window as any).demande as {w:number,h:number,source:boolean,carteA:boolean,carteB:boolean,persoB:boolean,clipsB:boolean,suite:string,encre:string}
+/** Les couleurs des coups appartiennent au combattant qui frappe. */
+const froid=q.encre==='glace',ENCRE=froid?GLACE:BRAISE,LAME:[string,string]=froid?['#2a8cff','#7df5e6']:['#ff7a1e','#ffd23c'],ARC:[string,string,string]=froid?['#effffb','#38c6ff','#0c1140']:['#fff3dc','#ff5a48','#2a0a30'],LUEUR=froid?'#5ad8ff':'#ff8a3c'
 const rad=Math.PI/180,GARDE=80,FRAPPE=82,FACE=-14,ECART=2.05,V=(x:number,y:number,z=0)=>new T.Vector3(x,y,z)
 const lisse=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Reaction='haut'|'ventre'|'envol'
@@ -68,17 +70,17 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   const fx:{n:number,m:(age:number)=>void}[]=[],suivre=(n:number,e:{o:T.Object3D,maj:(a:number,k:T.Camera)=>void})=>{W.add(e.o);fx.push({n,m:a=>e.maj(a,K)})}
   touche.forEach((t,k)=>{const c=S[t.g].coup!,p=pts[k].clone(),n=t.n+c.attente,sens=V(Math.cos(c.angle),Math.sin(c.angle));p.addScaledVector(sens,.10);p.z+=.15
     if(t.g===SUP)p.y=Math.max(p.y,1.05)
-    const e=new Fourche(c.taille,c.angle,c.lames,c.fort>=1?14:c.fort>.5?11:9);e.o.position.copy(p);suivre(n,e)
-    suivre(n,new Gerbe(BRAISE,Math.round(5+c.fort*22),p,sens,2+c.fort*2.4,k*17+5,.35))
-    if(c.trace)suivre(t.n,new Croissant(chemins[k],pivots[k],c.trace[2],c.tenue-2,8,k*3+1))
+    const e=new Fourche(c.taille,c.angle,c.lames,c.fort>=1?14:c.fort>.5?11:9,...LAME);e.o.position.copy(p);suivre(n,e)
+    suivre(n,new Gerbe(ENCRE,Math.round(5+c.fort*22),p,sens,2+c.fort*2.4,k*17+5,.35))
+    if(c.trace)suivre(t.n,new Croissant(chemins[k],pivots[k],c.trace[2],c.tenue-2,8,k*3+1,...ARC))
     if(c.fort>.5&&t.g!==SUP){suivre(t.n-3,new Biseau(V(xA[t.g]-.75,.0,.25),1,1.7,k*5+2,20))}
     if(c.fort===1)suivre(t.n+c.attente,new Bouffee(V(xB[k],0,.15),6,.26,k,30))
   })
   for(const [g,s] of S.entries())if(s.clip==='dash')suivre(deb[g]+2,new Biseau(V((g===1?debutA:xA[g-1])-.5,0,.2),1,1.6,g,18))
   if(SUP>=0){const t=touche[touche.length-1],p=pts[pts.length-1].clone();p.y=1.1;p.z=.05
-    const h=new Onde(BRAISE,.3,1.9,24,V(0,1,.0001),8,.12);h.o.position.set(xA[UP],.04,0);suivre(deb[SUP]+4,h);suivre(deb[SUP]+4,new Bouffee(V(xA[UP],0,.1),9,.3,21,34,1.6))
+    const h=new Onde(ENCRE,.3,1.9,24,V(0,1,.0001),8,.12);h.o.position.set(xA[UP],.04,0);suivre(deb[SUP]+4,h);suivre(deb[SUP]+4,new Bouffee(V(xA[UP],0,.1),9,.3,21,34,1.6))
     suivre(t.n-4,new Biseau(V(xA[SUP]-1.3,0,.2),1,2.3,44,26));suivre(t.n-3,new Biseau(V(xA[SUP]-1,0,-.3),1,2.6,45,28))
-    suivre(t.n+30,new Fourche(2.8,.05,GRANDE,12));suivre(t.n+30,new Gerbe(BRAISE,110,p.clone().add(V(.2,0)),V(1,.1),7,78,1));W.children[W.children.length-2].position.copy(p)
+    suivre(t.n+30,new Fourche(2.8,.05,GRANDE,12,...LAME));suivre(t.n+30,new Gerbe(ENCRE,110,p.clone().add(V(.2,0)),V(1,.1),7,78,1));W.children[W.children.length-2].position.copy(p)
     suivre(t.n+31,new Bouffee(V(p.x+.5,0,.2),12,.42,90,46,2.6));suivre(t.n+34,new Bouffee(V(p.x+1.9,0,.1),10,.46,91,46,2.2))}
   // ── Vol de B après l'uppercut. Le temps du jeu s'arrête pendant le gros plan. ──
   const kU=touche.findIndex(t=>t.g===UP),nU=kU<0?Infinity:touche[kU].n+S[UP].coup!.tenue,nS=SUP<0?Infinity:touche[touche.length-1].n,aS=SUP<0?0:S[SUP].coup!.tenue
@@ -112,7 +114,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     // ── Lumière : une lueur brève à l'éclat, le décor ne s'assombrit que pour les gros coups ──
     const sup=t.g===SUP,ae=c?age-c.attente:-1,ec=c&&ae>=0?Math.exp(-ae/5):0,el=c&&c.fort>=1&&n<nS+aS+6&&tenu?1:0
     voile.u.k.value=c&&c.fort>=1?(c.fort>1?.62:.40)*(tenu?1:Math.exp(-ap/6)):0;voile.u.plein.value=plan?1:0;voile.u.g.value=Math.floor(n/3)%5
-    eclair.force.value=Math.max(ec*(.9+(c?.fort??0)*1.1),plan?1.1+.3*Math.sin(n*.7):0);if(plan)eclair.lieu.value.set(ax+.5,1.05,.55);else if(k>=0)eclair.lieu.value.copy(pts[k]).add(V(.05,0,.3));eclair.teinte.value.set('#ff8a3c')
+    eclair.force.value=Math.max(ec*(.9+(c?.fort??0)*1.1),plan?1.1+.3*Math.sin(n*.7):0);if(plan)eclair.lieu.value.set(ax+.5,1.05,.55);else if(k>=0)eclair.lieu.value.copy(pts[k]).add(V(.05,0,.3));eclair.teinte.value.set(LUEUR)
     A.flammes(sup||n<nS+aS?(n>=CHARGE-6&&n<nS+aS?lisse(CHARGE-6,CHARGE+4,n):0):0,n,plan?.016:.03)
     // Corps électrisés pendant les gros contacts : une image sur deux au début, puis tenus.
     A.u.electro.value=el*((c?.fort??0)>1?.55:0);B.u.electro.value=el*((c?.fort??0)>1?1:age<9?1:0);B.u.blanc.value=c&&age===c.attente&&c.fort>.5?.28:0;B.u.flash.value.set('#fff3cf')

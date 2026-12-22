@@ -1,0 +1,72 @@
+// Projection : touchée par un coup qui soulève, elle décolle cambrée (menton et poitrine vers le ciel), flotte au
+// sommet bras et jambes à la traîne, retombe sur le dos, rebondit un peu et reste couchée. Sur place : la hauteur et
+// le recul sont donnés par le moteur, sauf la hauteur du bassin une fois au sol. Clés lues par le film : « sommet »,
+// « sol », « couché ».
+import { HAND, type Pose } from '../src/pose.ts'
+import { attach, vary, within } from '../src/kit.ts'
+import type { Move } from '../src/motion.ts'
+const bras = (p: Pose): Pose => attach(within(within(p, 'L', .94), 'R', .94), 'chest')   // mains à portée, bras portés par le buste
+
+const decolle: Pose = bras({
+  pelvis: { pos: [-.04, 0.6, -.08], yaw: -34, pitch: -28, roll: 0 },
+  chest: { twist: 4, bend: -22, lean: 0 },
+  head: { yaw: -20, pitch: -66, roll: 0 },
+  armL: { space: 'world', hand: [.42, 1.1, .34], elbow: [.8, -.4, .2], palm: [0, -.6, .8], clav: [4, -6], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.52, 1.04, .26], elbow: [-.8, -.4, .2], palm: [0, -.6, .8], clav: [4, -6], fingers: HAND.relaxed },
+  legL: { ball: [.16, -0.2, .36], yaw: 0, heel: -40, knee: [.2, .4, 1] },
+  legR: { ball: [-.22, -0.28, .16], yaw: -20, heel: -40, knee: [-.4, .3, 1] },
+})
+const sommet: Pose = bras({
+  pelvis: { pos: [-.04, 0.6, -.08], yaw: -30, pitch: -68, roll: 0 },
+  chest: { twist: 6, bend: -24, lean: 0 },
+  head: { yaw: -24, pitch: -104, roll: 0 },
+  armL: { space: 'world', hand: [.52, 1.12, .0], elbow: [.8, -.2, .3], palm: [0, -.4, .9], clav: [6, -8], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.6, 1.06, -.06], elbow: [-.8, -.2, .3], palm: [0, -.4, .9], clav: [6, -8], fingers: HAND.relaxed },
+  legL: { ball: [.18, 0.62, .78], yaw: 0, heel: -50, knee: [.2, 1, .2] },
+  legR: { ball: [-.24, 0.44, .74], yaw: -10, heel: -40, knee: [-.3, 1, .3] },
+})
+const retombe: Pose = bras({
+  pelvis: { pos: [-.04, 0.6, -.08], yaw: -28, pitch: -92, roll: 0 },
+  chest: { twist: 4, bend: -14, lean: 0 },
+  head: { yaw: -28, pitch: -96, roll: 0 },
+  armL: { space: 'world', hand: [.5, 1.02, -.1], elbow: [.8, .2, -.4], palm: [-.3, -.3, 1], clav: [0, -6], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.56, .98, -.18], elbow: [-.8, .2, -.4], palm: [.3, -.3, 1], clav: [0, -6], fingers: HAND.relaxed },
+  legL: { ball: [.2, 0.9, .66], yaw: 10, heel: -50, knee: [.3, 1, .1] },
+  legR: { ball: [-.26, 0.76, .6], yaw: -16, heel: -40, knee: [-.4, 1, .2] },
+})
+const sol: Pose = bras({
+  pelvis: { pos: [-.04, .24, -.1], yaw: -24, pitch: -80, roll: 0 },
+  chest: { twist: 4, bend: 6, lean: 0 },
+  head: { yaw: -28, pitch: -50, roll: 0 },
+  armL: { space: 'world', hand: [.5, .16, -.34], elbow: [.5, .3, -1], palm: [-.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.56, .16, -.48], elbow: [-.3, .2, -1], palm: [.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  legL: { ball: [.2, .56, .78], yaw: 20, heel: -50, knee: [.4, 1, .1] },
+  legR: { ball: [-.26, .44, .64], yaw: -24, heel: -40, knee: [-.45, .8, .2] },
+})
+const rebond = bras(vary(sol, {
+  pelvis: { pos: [-.04, .31, -.09], yaw: -24, pitch: -76, roll: 0 }, chest: { twist: 4, bend: -6, lean: 0 }, head: { yaw: -28, pitch: -60, roll: 0 },
+  legL: { ...sol.legL, ball: [.2, .5, .8] }, legR: { ...sol.legR, ball: [-.26, .42, .66] },
+}))
+const couche: Pose = bras({
+  pelvis: { pos: [-.04, .24, -.1], yaw: -24, pitch: -80, roll: 0 },
+  chest: { twist: 4, bend: -4, lean: 0 },
+  head: { yaw: -30, pitch: -70, roll: 0 },
+  armL: { space: 'world', hand: [.46, .13, -.28], elbow: [.5, .3, -1], palm: [-.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.52, .13, -.44], elbow: [-.3, .2, -1], palm: [.3, -1, 0], clav: [0, -6], fingers: HAND.relaxed },
+  legL: { ball: [.2, .2, .84], yaw: 24, heel: -50, knee: [.4, 1, .1] },
+  legR: { ball: [-.26, .19, .66], yaw: -24, heel: -40, knee: [-.45, .8, .2] },
+})
+const inerte = vary(couche, { chest: { twist: 4, bend: -3, lean: 0 } })
+export const projection = (garde: Pose): Move => ({
+  name: 'launch', react: true, air: [1, 26], free: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 5, pose: decolle, label: 'décollage', ease: 'out', shift: { armL: 2, armR: 3, legL: 2, legR: 3 } },
+    { f: 14, pose: sommet, label: 'sommet', ease: 'sine', shift: { armL: 2, armR: 3, legL: 2, legR: 3, head: 1 } },
+    { f: 23, pose: retombe, label: 'retombée', ease: 'sine', shift: { armL: 2, armR: 3 } },
+    { f: 27, pose: sol, label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'in', legR: 'in' }, shift: { armL: 2, armR: 3 } },
+    { f: 31, pose: rebond, label: 'rebond', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'sine', armR: 'sine', legL: 'out', legR: 'out' } },
+    { f: 38, pose: couche, label: 'couché', ease: 'sine' },
+    { f: 52, pose: inerte, label: 'inerte', ease: 'sine' },
+  ],
+})

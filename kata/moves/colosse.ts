@@ -224,3 +224,4 @@ export const superMove: Move = {
     { f: 59, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }
+

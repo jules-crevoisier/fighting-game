@@ -57,16 +57,21 @@ const couche: Pose = bras({
   legR: { ball: [-.26, .19, .66], yaw: -24, heel: -40, knee: [-.45, .8, .2] },
 })
 const inerte = vary(couche, { chest: { twist: 4, bend: -3, lean: 0 } })
-export const projection = (garde: Pose): Move => ({
+/** `ecart` écarte les jambes (corps larges), `sol` relève le bassin et les mains une fois couchée (corps épais). */
+export const projection = (garde: Pose, { ecart = 0, sol: h = 0 } = {}): Move => {
+  const jambe = (l: Pose['legL'], sg: number) => ({ ...l, ball: [l.ball[0] + sg * ecart, l.ball[1], l.ball[2]] as [number, number, number], ...(l.knee ? { knee: [l.knee[0] + sg * ecart * 5, l.knee[1], l.knee[2]] as [number, number, number] } : {}) })
+  const large = (q: Pose, bas = false): Pose => ({ ...q, pelvis: { ...q.pelvis, pos: [q.pelvis.pos[0], q.pelvis.pos[1] + (bas ? h : 0), q.pelvis.pos[2]] }, legL: jambe(q.legL, 1), legR: jambe(q.legR, -1) })
+  return {
   name: 'launch', react: true, air: [1, 26], free: ['legL', 'legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 5, pose: decolle, label: 'décollage', ease: 'out', shift: { armL: 2, armR: 3, legL: 2, legR: 3 } },
-    { f: 14, pose: sommet, label: 'sommet', ease: 'sine', shift: { armL: 2, armR: 3, legL: 2, legR: 3, head: 1 } },
-    { f: 23, pose: retombe, label: 'retombée', ease: 'sine', shift: { armL: 2, armR: 3 } },
-    { f: 27, pose: sol, label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'in', legR: 'in' }, shift: { armL: 2, armR: 3 } },
-    { f: 31, pose: rebond, label: 'rebond', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'sine', armR: 'sine', legL: 'out', legR: 'out' } },
-    { f: 38, pose: couche, label: 'couché', ease: 'sine' },
-    { f: 52, pose: inerte, label: 'inerte', ease: 'sine' },
+    { f: 5, pose: large(decolle), label: 'décollage', ease: 'out', shift: { armL: 2, armR: 3, legL: 2, legR: 3 } },
+    { f: 14, pose: large(sommet), label: 'sommet', ease: 'sine', shift: { armL: 2, armR: 3, legL: 2, legR: 3, head: 1 } },
+    { f: 23, pose: large(retombe), label: 'retombée', ease: 'sine', shift: { armL: 2, armR: 3 } },
+    { f: 27, pose: large(sol, true), label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'in', legR: 'in' }, shift: { armL: 2, armR: 3 } },
+    { f: 31, pose: large(rebond, true), label: 'rebond', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'sine', armR: 'sine', legL: 'out', legR: 'out' } },
+    { f: 38, pose: large(couche, true), label: 'couché', ease: 'sine' },
+    { f: 52, pose: large(inerte, true), label: 'inerte', ease: 'sine' },
   ],
-})
+}
+}

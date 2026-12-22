@@ -287,3 +287,41 @@ export const kick: Move = {
     { f: 35, pose: garde, label: 'garde', ease: 'out' },
   ],
 }
+
+// --- Spécial « Coup au corps » : il s'ouvre vers la caméra, poing arrière armé bas contre la hanche, main avant
+// haute qui mesure la distance. Il tient, puis toute la hanche arrière passe et le poing part droit au ventre,
+// buste presque à l'horizontale derrière le bras.
+const superCharge = attach(vary(brut, {
+  pelvis: { pos: [-.045, .82, -.12], yaw: -68, pitch: 10, roll: 0 },
+  chest: { twist: -14, bend: 16, lean: 5 },
+  head: { yaw: -24, pitch: 6, roll: 0 },
+  armR: { space: 'world', hand: [-.36, 1.0, -.2], elbow: [-.7, -.2, -.7], palm: [.8, -.1, .6], clav: [0, -8], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.12, 1.36, .4], elbow: [.5, -.9, -.2], palm: [-.9, -.1, -.3], clav: [3, 6], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 40 },
+}), 'chest')
+const superCharge2 = vary(superCharge, { pelvis: { pos: [-.047, .81, -.13], yaw: -69, pitch: 10.5, roll: 0 }, chest: { twist: -15, bend: 17, lean: 5 } })
+const superMonde = extend(vary(brut, {
+  pelvis: { pos: [.0, .82, .18], yaw: 12, pitch: 13, roll: 0 },
+  chest: { twist: 30, bend: 24, lean: 4 },
+  head: { yaw: 2, pitch: 4, roll: 0 },
+  armR: { space: 'world', hand: [-.02, 1.14, 1.04], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [6, 6], fingers: HAND.fist },
+  armL: { ...brut.armL, hand: [.2, 1.36, .38] },
+  legR: { ...brut.legR, yaw: -8, heel: 66 },
+}), 'R', .95)
+const superImpact = vary(attach(superMonde, 'chest', 'L'), { armL: garde.armL })   // la main avant reste en garde contre lui
+const superTenue = vary(superImpact, { pelvis: { pos: [.002, .817, .2], yaw: 13, pitch: 13.4, roll: 0 }, chest: { twist: 31, bend: 25, lean: 4.2 }, legR: { ...brut.legR, yaw: -7, heel: 68 } })
+const superTraverse = vary(superImpact, { pelvis: { pos: [.006, .808, .25], yaw: 17, pitch: 15, roll: 0 }, chest: { twist: 34, bend: 27, lean: 5 }, legR: { ...brut.legR, yaw: -3, heel: 74 } })
+export const superMove: Move = {
+  name: 'super',
+  data: { startup: 22, active: 3, recovery: 22, limb: 'armR', power: true },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 9, pose: superCharge, label: 'charge', ease: 'out' },
+    { f: 16, pose: superCharge2, label: 'charge tenue', ease: 'sine' },
+    { f: 22, pose: superImpact, label: 'impact', ease: { armR: late(1.35), pelvis: lead(1.25), chest: lead(1.1), head: 'inOut', armL: 'sine', legL: 'inOut', legR: 'inOut' } },
+    { f: 25, pose: superTenue, label: 'tenue', ease: 'out' },
+    { f: 30, pose: superTraverse, label: 'traverse', ease: 'out' },
+    { f: 47, pose: garde, label: 'garde', ease: 'inOut', shift: { armR: -2 } },
+  ],
+}

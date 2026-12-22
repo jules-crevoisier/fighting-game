@@ -29,6 +29,7 @@ const S:Geste[]=[
   {clip:'super',elan:[[1,3],[2,3],[3,3],[4,3],[5,70],[18,1],[19,1],[20,2],[21,2]],contact:23,coup:{tenue:30,os:'RightHandMiddle1',pivot:'RightArm',cible:'Hips',reaction:'envol',recul:3.4,angle:.05,taille:2.4,lames:GRANDE,attente:2,fort:2},retour:suite(24,42,.5)},
   {clip:'win',elan:suite(0,78)},
 ]
+const HIT=5 // image des clips de réaction où la pose de choc est prise
 const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
 // ── Table des images : à l'image n du film, quel geste, quelle image du geste, quelle phase ──
 type Image={g:number,i:number,ph:'elan'|'tenue'|'retour',a:number,ag:number}
@@ -40,7 +41,7 @@ const CHARGE=T0.findIndex(t=>t.g===SUP&&t.i===5),GP=CHARGE+4,GPF=GP+PLAN
 ;(async()=>{
   const r=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(q.w,q.h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.NoToneMapping;document.body.style.margin='0';document.body.append(r.domElement)
   const sc=new Scene('match'),as=q.w/q.h,W=sc.scene,K=sc.camera,o=q.source?{source:'/source.glb'}:{};reglages.contour.value=.0024
-  const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger('/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set('#4a0526');voile.u.d.value.set('#ff5a3a');W.add(voile.o)
+  const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger('/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set('#170a45');voile.u.d.value.set('#6a49f2');W.add(voile.o)
   // Garde pied gauche devant : A montre sa poitrine à la caméra. B est vue en miroir pour la montrer aussi.
   const caler=(o:Combattant,x:number,y:number,ry:number,m:boolean,rz=0)=>{const s=o.root,b=s.position.y;s.position.set(0,b,0);s.rotation.set(0,ry*rad,0);s.scale.x=m?-1:1;if(rz){s.updateMatrixWorld(true);const h=o.lieu('Hips');s.applyMatrix4(new T.Matrix4().makeTranslation(h.x,h.y,0).multiply(new T.Matrix4().makeRotationZ(rz)).multiply(new T.Matrix4().makeTranslation(-h.x,-h.y,0)))}s.position.x+=x;s.position.y+=y;s.updateMatrixWorld(true)}
   const etat=(o:Combattant)=>new Map([...o.os].map(([k,b])=>[k,b.quaternion.clone()])),fondre=(o:Combattant,de:Map<string,T.Quaternion>,k:number)=>{if(k>=1)return;for(const [n,b] of o.os)b.quaternion.copy(de.get(n)!.clone().slerp(b.quaternion,k));o.root.updateMatrixWorld(true)}
@@ -83,16 +84,17 @@ const CHARGE=T0.findIndex(t=>t.g===SUP&&t.i===5),GP=CHARGE+4,GPF=GP+PLAN
     const ang=fin?mix(FRAPPE,FACE,lisse(2,30,t.a)):plan?mix(22,34,lisse(0,PLAN,ap0)):s.coup?(t.ph==='elan'?mix(GARDE,FRAPPE,lisse(0,lE-1,t.a)):t.ph==='retour'?mix(FRAPPE,GARDE,lisse(0,14,t.a)):FRAPPE):GARDE
     caler(A,ax,0,ang,false)
     if(fin){const e=lisse(12,38,t.a);plier(A,'Neck',Y,.12*e);plier(A,'Head',Y,.30*e);plier(A,'Head',Z,.05*e)}
+    if(plan){plier(A,'Neck',Y,-.12);plier(A,'Head',Y,-.24);plier(A,'Head',V(1,0,0),.10)}
     // ── La victime ──
     let k=-1;touche.forEach((c,i)=>{if(n>=c.n)k=i});const c=k<0?null:S[touche[k].g].coup!,age=k<0?0:n-touche[k].n,tenu=!!c&&age<c.tenue,ap=c?Math.max(0,age-c.tenue+1):0
     let bx=xB[Math.max(0,k)],by=0,brz=0,cl='garde',im=(n+13)%40,sol=true,fond=9
-    if(c&&n<nU){cl='hit';im=Math.min(17,3+ap*.62);fond=0;if(ap>24){cl='garde';im=n%40;fond=10}
+    if(c&&n<nU){cl=c.reaction==='ventre'?'hit_ventre':'hit_haut';im=age?Math.min(24,HIT+ap*.8):HIT;fond=0;if(ap>24){cl='garde';im=n%40;fond=10}
       if(c.reaction!=='envol')bx+=c.recul*(1-(1-Math.min(1,ap/14))**2.4);else{by=.06+.02*age/c.tenue}}
     if(n>=nU&&n<nS){const v=vol(n);cl='launch';im=(jeu(n)-jeu(nU))*.8%24;bx=v.x;by=v.y;brz=v.rz+1.05;sol=false;fond=4}
     if(n>=nS){const v=vol(nS),u=Math.min(1,ap/34);cl='launch';im=6;bx=v.x+3.6*(1-(1-u)**2.2);by=Math.max(-.2,v.y+.25*u-1.25*u*u*1.1);brz=v.rz+1.05-1.6*u;sol=false}
-    const cg=cl+(cl==='hit'?k:'');if(cg!==gB){if(n)dB=etat(B);gB=cg;nB=n}await B.poser(cl,im,sol);if(n&&fond)fondre(B,dB,Math.min(1,(n-nB+1)/fond))
+    const cg=cl+(cl.startsWith('hit')?k:'');if(cg!==gB){if(n)dB=etat(B);gB=cg;nB=n}await B.poser(cl,im,sol);if(n&&fond)fondre(B,dB,Math.min(1,(n-nB+1)/fond))
     caler(B,bx,by,-GARDE,true,brz)
-    if(c&&n<nU){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1.6:.9+c.fort*.6);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
+    if(c&&n<nU){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1:c.fort*.45);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
     const dt=n===0?0:tenu?1/240:t.ph==='tenue'?1/240:plan?1/90:1/60;A.secouer(dt);B.secouer(dt);B.root.visible=!plan
     // ── Lumière : une lueur brève à l'éclat, le décor ne s'assombrit que pour les gros coups ──
     const sup=t.g===SUP,ae=c?age-c.attente:-1,ec=c&&ae>=0?Math.exp(-ae/5):0,el=c&&c.fort>=1&&n<nS+aS+6&&tenu?1:0

@@ -1,5 +1,5 @@
 import bpy,sys,time,numpy as np
-haut,bas,dst,R=sys.argv[-4],sys.argv[-3],sys.argv[-2],int(sys.argv[-1]);t=time.time();H=1.74
+haut,bas,dst,R,H=sys.argv[-5],sys.argv[-4],sys.argv[-3],int(sys.argv[-2]),float(sys.argv[-1]);t=time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def imp(f):
   a=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=f,merge_vertices=True);o=[x for x in set(bpy.data.objects)-a if x.type=='MESH'][0]
@@ -39,5 +39,5 @@ for ty,no in(('EMIT',tc),('NORMAL',tn)):
   N.nodes.active=no;bpy.ops.object.bake(type=ty,use_selected_to_active=True,cage_extrusion=.006,max_ray_distance=.02,margin=6);print(ty,round(time.time()-t))
 N.links.new(tc.outputs[0],bs.inputs['Base Color']);nm=N.nodes.new('ShaderNodeNormalMap');N.links.new(tn.outputs[0],nm.inputs['Color']);N.links.new(nm.outputs[0],bs.inputs['Normal']);bs.inputs['Metallic'].default_value=0;bs.inputs['Roughness'].default_value=.8
 for i,p in((ic,'couleur'),(inn,'relief')):i.filepath_raw=dst.replace('.glb','-'+p+'.png');i.file_format='PNG';i.save()
-bpy.data.objects.remove(h);b.name='bagarreuse';b.select_set(True)
+bpy.data.objects.remove(h);b.name='corps';b.select_set(True)
 bpy.ops.export_scene.gltf(filepath=dst,export_format='GLB',export_image_format='JPEG',export_jpeg_quality=93,export_tangents=False);print('fini',round(time.time()-t))

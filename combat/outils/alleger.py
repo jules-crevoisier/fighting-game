@@ -22,7 +22,7 @@ d=o.modifiers.new('d','DECIMATE');d.ratio=cible/len(m.polygons);d.vertex_group='
 bpy.ops.object.modifier_apply(modifier='d')
 k=np.empty(len(m.vertices)*3);m.vertices.foreach_get('co',k);k=k.reshape(-1,3);f=np.array([p.vertices[:] for p in m.polygons]);cc=k[f].mean(1)
 X=np.abs(cc[:,0])/H;Z=cc[:,2]/H;print('triangles',len(f),'main G',int(((cc[:,0]>0)&(X>xm-.075)&(Z>.38)&(Z<.62)).sum()),'main D',int(((cc[:,0]<0)&(X>xm-.075)&(Z>.38)&(Z<.62)).sum()),'tete',int((Z>.875).sum()))
-o.vertex_groups.clear();o.name='bagarreuse'
+o.vertex_groups.clear();o.name="corps"
 for p in m.polygons:p.use_smooth=True
 for i in bpy.data.images:
   if i.size[0]>2048:i.scale(2048,2048)

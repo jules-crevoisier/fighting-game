@@ -12,6 +12,7 @@ const vertex=`
 #include <common>
 #include <skinning_pars_vertex>
 #include <shadowmap_pars_vertex>
+attribute vec4 rond;varying vec4 vF;
 varying vec3 N,vP,vW;varying vec2 vU;
 void main(){
   #include <beginnormal_vertex>
@@ -23,7 +24,7 @@ void main(){
   #include <project_vertex>
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
-  N=normalize(transformedNormal);vP=-mvPosition.xyz;vU=uv;vW=(modelMatrix*vec4(transformed,1.)).xyz;
+  N=normalize(transformedNormal);vF=vec4(normalMatrix*(skinMatrix*vec4(rond.xyz,0.)).xyz,rond.w);vP=-mvPosition.xyz;vU=uv;vW=(modelMatrix*vec4(transformed,1.)).xyz;
 }`
 const fragment=`
 #include <common>
@@ -31,7 +32,7 @@ const fragment=`
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 uniform mat4 projectionMatrix;uniform sampler2D carte,relief;uniform vec3 ambiance,sol,bord,lieu,teinte,flash;uniform float force,largeur,taille,forceE,blanc,sens,electro;uniform vec3 e0,e1,e2,e3;uniform vec2 cote;
-varying vec3 N,vP,vW;varying vec2 vU;
+varying vec4 vF;varying vec3 N,vP,vW;varying vec2 vU;
 ${PROF}
 float net(float s,float x,float d){float a=max(fwidth(x)*.75,d)+1e-4;return smoothstep(s-a,s+a,x);}
 float portee(){
@@ -50,7 +51,9 @@ vec3 bosse(vec3 n){
 }
 void main(){
   vec3 g=normalize(N)*(gl_FrontFacing?1.:-1.),n=bosse(g),v=normalize(vP),l=directionalLights[0].direction,h=normalize(l+v),up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
-  float z=vP.z,nl=dot(n,l),gl=dot(g,l),p=portee();
+  // Visage : ombre dessinée sur une forme simple, sinon le relief tord la bouche et le nez dès que la lumière tourne.
+  float vi=clamp(vF.w,0.,1.);vec3 ro=normalize(vF.xyz+1e-5);n=normalize(mix(n,ro,vi*.86));g=normalize(mix(g,ro,vi*.80));
+  float z=vP.z,nl=dot(n,l),gl=dot(g,l),p=mix(portee(),1.,vi*.65);
   vec3 t=texture2D(carte,vU).rgb;float y=clamp(vW.y/taille,0.,1.),lu=dot(t,vec3(.3,.6,.1));
   // La peau et les rouges gardent une ombre chaude ; les noirs sont relevés pour rester lisibles sur la rue sombre.
   float chaud=smoothstep(.06,.26,t.r-t.b)*smoothstep(.10,.3,lu);
@@ -64,7 +67,7 @@ void main(){
   float hn=max(dot(n,h),0.);c+=t*(.5*net(.93,hn,.02)+.0)*s*(1.-chaud*.6)+vec3(.05)*net(.965,hn,.008)*s*(1.-chaud);
   vec2 dir=normalize(cote),uvb=gl_FragCoord.xy*ecran.zw;float k=dot(g.xy,dir),lb=largeur*clamp(pow(projectionMatrix[1][1]/z,.7),.5,1.4)*smoothstep(.12,.75,k);
   float bo=0.;if(k>.12)bo=libre(uvb+dir*lb*vec2(ecran.y*ecran.z,1.),z+.14)*smoothstep(.12,.2,k);
-  c=mix(c,t*.5+bord*.72,bo*force);
+  c=mix(c,t*.5+bord*.72,bo*force*(1.-vi));
   // Lueur de l'effet : un second jour, coloré, avec la même limite nette.
   vec3 d=(viewMatrix*vec4(lieu,1.)).xyz+vP;float r=length(d),e=net(.12,dot(n,d/r),.05)*forceE/(1.+r*r*3.2);c+=(t*.9+.09)*teinte*e;
   // Corps électrisé : le dessin reste lisible, en quatre encres, avec un liseré brûlant.
@@ -112,6 +115,7 @@ const fAura=`uniform float temps,vie;uniform vec3 a,b;varying vec3 vW,vN;${RUIT}
 void main(){float f=fb(vec2(vW.x*6.+vW.z*4.,vW.y*4.5-temps*.16)),k=f+vie*.62-.62;if(k<.0)discard;gl_FragColor=vec4(mix(mix(b*.55,b*1.5,step(.10,k)),a*1.7,step(.56,k)),1.);
 #include <colorspace_fragment>
 }`
+const lissage=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 type Souple={os:T.Bone,repos:T.Quaternion,axe:T.Vector3,p:T.Vector3,v:T.Vector3,raideur:number,frein:number,max:number}
 type Source={racine:T.Object3D,os:Map<string,T.Object3D>,q0:Map<string,T.Quaternion>,h0:T.Vector3,mix:T.AnimationMixer}
 const nom=(o:T.Object3D)=>o.name.replace(/^mixamorig:?/,'')
@@ -140,6 +144,7 @@ export class Combattant {
       const P=G.getAttribute('position'),Q=G.getAttribute('normal'),som=new Map<string,number[]>(),cle=(i:number)=>`${Math.round(P.getX(i)*2e4)},${Math.round(P.getY(i)*2e4)},${Math.round(P.getZ(i)*2e4)}`
       for(let i=0;i<P.count;i++){const k=cle(i),a=som.get(k)??[0,0,0];a[0]+=Q.getX(i);a[1]+=Q.getY(i);a[2]+=Q.getZ(i);som.set(k,a)}
       const l=new Float32Array(P.count*3);for(let i=0;i<P.count;i++){const a=som.get(cle(i))!,n=Math.hypot(...a)||1;l[i*3]=a[0]/n;l[i*3+1]=a[1]/n;l[i*3+2]=a[2]/n}G.setAttribute('lisse',new T.BufferAttribute(l,3))
+      G.setAttribute('rond',p.visage(m))
       m.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,lights:true,side:T.DoubleSide,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),carte:{value:carte},relief:{value:relief},prof,ecran,...reglages,lieu:eclair.lieu,teinte:eclair.teinte,forceE:eclair.force,sens:N(1),...p.u}})
       m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.layers.enable(COUCHE);p.mailles.push(m)
       const coque=(mt:T.Material)=>{const t=new T.SkinnedMesh(G,mt);t.bind(m.skeleton,m.bindMatrix);t.frustumCulled=false;m.parent!.add(t);return t}
@@ -154,6 +159,16 @@ export class Combattant {
     d.frustumCulled=false;d.renderOrder=-1e6;d.onBeforeRender=(r,s,k)=>{if(derniere===r.info.render.frame)return;profondeur(r,s as T.Scene,k);derniere=r.info.render.frame};p.root.add(d)
     p.root.add(g.scene);p.mix=new T.AnimationMixer(g.scene);if(o.source)await p.transposer(o.source);return p
   }
+  /** Repère le visage dans la pose de repos et lui donne les normales d'un oeuf (poids dans w). */
+  private visage(m:T.SkinnedMesh){
+    this.root.updateMatrixWorld(true);m.updateMatrixWorld(true);const G=m.geometry,P=G.getAttribute('position'),J=G.getAttribute('skinIndex'),W=G.getAttribute('skinWeight'),o=new Float32Array(P.count*4),h=m.skeleton.bones.findIndex(b=>nom(b)==='Head'),v=new T.Vector3(),pts:[number,T.Vector3][]=[]
+    for(let i=0;i<P.count;i++){let w=0;for(let k=0;k<4;k++)if(J.getComponent(i,k)===h)w+=W.getComponent(i,k);if(w>.6){m.getVertexPosition(i,v);pts.push([i,v.clone()])}}
+    // Le menton est le point bas à l'avant de la tête ; tout se mesure depuis lui et l'os de la tête.
+    const t=m.skeleton.bones[h],c=m.worldToLocal(t.getWorldPosition(new T.Vector3())),e=this.echelle(m),s=lissage
+    c.y+=.055*e;c.z+=.012*e;for(const [i,p] of pts){const x=(p.x-c.x)/e,y=(p.y-c.y)/e,z=(p.z-c.z)/e,w=s(.0,.035,z)*(1-s(.070,.085,Math.abs(x)))*(1-s(.075,.10,y))*s(-.105,-.085,y),n=new T.Vector3(x/.0068,y/.019,z/.0072).normalize();o.set([n.x,n.y,n.z,w],i*4)}
+    return new T.BufferAttribute(o,4)
+  }
+  private echelle(m:T.SkinnedMesh){const b=new T.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as T.BufferAttribute);return (b.max.y-b.min.y)/1.74}
   /** Prépare la copie des gestes d'un rig vers celui-ci : même orientation des membres dans l'espace. */
   private async transposer(url:string){
     const g=(await L.loadAsync(url)).scene,S:Source={racine:g,os:new Map(),q0:new Map(),h0:new T.Vector3(),mix:new T.AnimationMixer(g)};g.updateMatrixWorld(true);this.root.updateMatrixWorld(true)

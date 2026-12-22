@@ -6,8 +6,8 @@
 
 Préparer un modèle Meshy (dossier `travail/` à côté de l'endroit où l'on lance) :
 1. `outils/alleger.py brut.glb travail/bas.glb 60000 1.74` : allège, visage et mains denses.
-2. `outils/cuire.py brut.glb travail/bas.glb travail/bag.glb 4096` : nouvelles UV, couleur et relief cuits depuis le modèle d'origine.
-3. `outils/texel.py` puis `outils/yeux.py` : yeux redessinés dans la texture (repères mesurés pour la bagarreuse, à refaire pour un autre visage).
+2. `outils/cuire.py brut.glb travail/bas.glb travail/bag.glb 4096 1.74` : nouvelles UV, couleur et relief cuits depuis le modèle d'origine.
+3. `outils/texel.py` puis `outils/yeux.py` : yeux redessinés dans la texture. Les repères de chaque visage (coins, paupières, iris) sont en tête de `yeux.py`.
 4. `outils/textures.py modele.glb couleur.png relief.png sortie.glb` : change les textures d'un GLB, riggé ou non.
 
 Les modèles ne sont pas dans le dépôt : ils sont dans les fichiers du projet, `persos/bagarreuse/`.

@@ -61,6 +61,11 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   const caler=(o:Combattant,x:number,y:number,ry:number,m:boolean,rz=0)=>{const s=o.root,b=s.position.y;s.position.set(0,b,0);s.rotation.set(0,ry*rad,0);s.scale.x=m?-1:1;if(rz){s.updateMatrixWorld(true);const h=o.lieu('Hips');s.applyMatrix4(new T.Matrix4().makeTranslation(h.x,h.y,0).multiply(new T.Matrix4().makeRotationZ(rz)).multiply(new T.Matrix4().makeTranslation(-h.x,-h.y,0)))}s.position.x+=x;s.position.y+=y;s.updateMatrixWorld(true)}
   const etat=(o:Combattant)=>new Map([...o.os].map(([k,b])=>[k,b.quaternion.clone()])),fondre=(o:Combattant,de:Map<string,T.Quaternion>,k:number)=>{if(k>=1)return;for(const [n,b] of o.os)b.quaternion.copy(de.get(n)!.clone().slerp(b.quaternion,k));o.root.updateMatrixWorld(true)}
   const Z=V(0,0,1),Y=V(0,1,0),plier=(o:Combattant,n:string,axe:T.Vector3,a:number)=>{const b=o.os.get(n)!,q=b.parent!.getWorldQuaternion(new T.Quaternion()),t=new T.Quaternion().setFromAxisAngle(axe,a);b.quaternion.premultiply(q.clone().invert().multiply(t).multiply(q));b.updateMatrixWorld(true)}
+  /** Garde un pied planté là où il était quand le bassin avance de dx : la jambe absorbe, le pied ne glisse pas. */
+  const planter=(o:Combattant,c:string,dx:number)=>{
+    const p=o.os.get(c+'Foot')!,but=o.lieu(c+'Foot');but.x-=dx;const sens=p.getWorldQuaternion(new T.Quaternion())
+    for(let i=0;i<10;i++)for(const n of ['Leg','UpLeg']){const b=o.os.get(c+n)!,h=o.lieu(c+n),a=o.lieu(c+'Foot').sub(h).normalize(),d=but.clone().sub(h).normalize(),q=b.parent!.getWorldQuaternion(new T.Quaternion()),t=new T.Quaternion().setFromUnitVectors(a,d);b.quaternion.premultiply(q.clone().invert().multiply(t).multiply(q));b.updateMatrixWorld(true)}
+    p.quaternion.copy(p.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(sens));p.updateMatrixWorld(true)}
   const jeter=(s:Geste,k:number)=>{const c=s.coup!;if(c.fort>1||c.reaction==='envol')return;const e=k*(.08+.08*c.fort)*(s.clip==='kick'?-1:1);for(const o of ['Spine','Spine1'])plier(A,o,Z,-e*.5);plier(A,'Head',Z,e*.6)}
   // ── Mise en place : B recule de coup en coup, A vient se placer pour que le poing traverse la cible ──
   await B.poser('garde',0);caler(B,0,0,-GARDE,true);const dec=new Map(['Head','Spine1','Hips'].map(n=>[n,B.lieu(n).x]))
@@ -99,7 +104,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     await A.poser(s.clip,fin?(t.i<24?t.i:24+(t.i-24)*.08):t.i)
     // L'élan se fond depuis la pose d'avant ; le contact, lui, arrive d'un coup.
     if(t.g&&t.ph==='elan')fondre(A,dA,Math.min(1,(t.ag+1)/(fin?16:s.clip==='super'?6:s.clip==='garde'?12:3)))
-    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:lisse(-1,lE-1,t.a),pas=s.coup&&t.g!==SUP&&t.ph==='elan'?.42+.22*Math.min(1,s.coup.fort):0,
+    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:s.clip==='kick'?lisse(-1,lE*.55,t.a):lisse(-1,lE-1,t.a),pas=s.coup&&t.g!==SUP&&t.ph==='elan'?.42+.22*Math.min(1,s.coup.fort):0,
       // Pendant la tenue, le poids continue d'entrer dans l'adversaire.
       pousse=s.coup&&t.g!==SUP?(t.ph==='tenue'?1-(1-Math.min(1,t.a/s.coup.tenue))**2:t.ph==='retour'?1-lisse(0,s.sortie!,t.a):0)*(.06+.07*Math.min(1,s.coup.fort)):0,ax=mix(xPrec,xA[t.g]-pas,s.clip==='garde'?1:av)+pousse
     const ang=fin?mix(FRAPPE,FACE,lisse(2,30,t.a)):plan?mix(22,34,lisse(0,PLAN,ap0)):s.coup?(t.ph==='elan'?mix(GARDE,FRAPPE,lisse(0,lE-1,t.a)):t.ph==='retour'?mix(FRAPPE,GARDE,lisse(0,14,t.a)):FRAPPE):GARDE
@@ -107,6 +112,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     if(fin){const e=lisse(12,38,t.a);plier(A,'Neck',Y,.12*e);plier(A,'Head',Y,.30*e);plier(A,'Head',Z,.05*e)}
     if(plan){plier(A,'Neck',Y,-.12);plier(A,'Head',Y,-.24);plier(A,'Head',V(1,0,0),.10)}
     // Le buste se jette dans le coup : penché en arrière à l'élan, engagé au contact.
+    if(pousse>1e-4)for(const c of ['Left','Right'])if(A.lieu(c+'ToeBase').y<.12)planter(A,c,pousse)
     if(s.coup)jeter(s,t.ph==='elan'?-lisse(0,lE*.6,t.a)*.8:t.ph==='tenue'?1:1-lisse(0,s.sortie!*.8,t.a))
     if(vise[t.g])plier(A,s.coup!.pivot,Z,vise[t.g]*(t.ph==='elan'?.6*lisse(lE*.5,lE,t.a+1):t.ph==='tenue'?1:1-lisse(-1,s.sortie!,t.a)))
     // ── La victime ──
@@ -142,6 +148,8 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     let i=0;for(const f of [A,B])for(const m of ['LeftFoot','LeftToeBase','RightFoot','RightToeBase']){const v=f.lieu(m);v.y=Math.max(0,v.y-(m.endsWith('Foot')?.13:.05));sc.pieds.value[i++].copy(v)}
     if(rendre)sortie.dessiner(W,K)
   }
+  // Les pieds de l'attaquant qui touchent le sol : leur glissement d'une image à l'autre, selon la phase du geste.
+  ;(window as any).pieds=(n:number)=>[S[T0[n].g].clip+' '+T0[n].ph,...['Left','Right'].map(c=>{const f=A.lieu(c+'ToeBase');return [f.x,f.y]})]
   ;(window as any).mesurer=()=>[A.etirements(),B.etirements()]
   ;(window as any).fini=true
 })()

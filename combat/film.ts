@@ -49,6 +49,8 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   // L'élan s'installe vite, reste lisible, puis passe au contact sans image intermédiaire.
     s.elan=sup?[[E*.25,3],[E*.5,3],[E*.75,3],[E,PLAN+13],[mix(E,C,.55),1],[mix(E,C,.7),1],[mix(E,C,.82),2],[mix(E,C,.92),1]]:f<.5?[[E*.5,1],[E*.85,1],[E,f<.3?3:4]]:[...(E>9?[[E*.2,1],[E*.4,1]] as [number,number][]:[]),[E*.6,1],[E*.8,1],[E*.93,2],[E,f<.8||E>9?4:6],[mix(E,C,.12),1]]
     s.traverse=u.keys?.find(k=>/travers/.test(k.label))?.f
+    // Coup de pied de face : le genou monte d'abord, la jambe se détend ensuite.
+    const M=u.keys?.find(k=>k.label==='armé')?.f;if(M!==undefined&&M>E&&!sup){while(s.elan.length&&s.elan[s.elan.length-1][0]>E)s.elan.pop();s.elan.push([mix(E,M,.5),1],[M,3]);const r=s.coup.trace;if(r)s.coup.trace=[80,r[1],r[2]]}
     // Pas d'approche : le pied avant se lève à l'élan et retombe à la clé « pas ». Tout le déplacement tient dans ces images.
     const P=u.keys?.find(k=>k.label==='pas')?.f;if(P!==undefined&&!sup&&P>E){s.pas=f<.5?3:4;while(s.elan.length&&s.elan[s.elan.length-1][0]>E)s.elan.pop();for(let i=1;i<=s.pas;i++)s.elan.push([mix(E,P,i/s.pas),1])}
     const V0=s.traverse,pas=sup?.5:f<.8?2:(u.frames-1-C-2)/s.sortie!;s.retour=Array.from({length:s.sortie!},(_,i)=>[Math.min(u.frames-1,C+2+i*Math.min(pas,1.8)),1] as [number,number])

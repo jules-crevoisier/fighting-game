@@ -172,5 +172,43 @@ export const uppercut: Move = {
   ],
 }
 
+// --- Spécial « Percée » : elle se tasse très bas, poing arrière ramené à la hanche, bras avant tendu qui vise.
+// Elle tient une demi-seconde, puis se détend d'un seul trait : fente très basse, tout le corps en ligne du
+// talon arrière au poing.
+const superCharge = attach(vary(brut, {
+  pelvis: { pos: [-.05, .71, -.14], yaw: -63, pitch: 14, roll: 0 },
+  chest: { twist: -12, bend: 22, lean: 4 },
+  head: { yaw: -20, pitch: 4, roll: 0 },
+  armR: { space: 'world', hand: [-.34, .9, -.28], elbow: [-.6, -.3, -.8], palm: [.6, -.5, .6], clav: [0, -8], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.12, 1.1, .44], elbow: [.5, -.9, -.2], palm: [-.8, -.3, -.5], clav: [0, 8], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 34 },
+}), 'chest')
+const superCharge2 = vary(superCharge, { pelvis: { pos: [-.052, .7, -.15], yaw: -64, pitch: 14.5, roll: 0 }, chest: { twist: -13, bend: 23, lean: 4 } })
+const superMonde = extend(vary(brut, {
+  pelvis: { pos: [.0, .72, .2], yaw: 10, pitch: 17, roll: 0 },
+  chest: { twist: 30, bend: 24, lean: 4 },
+  head: { yaw: 2, pitch: 4, roll: 0 },
+  armR: { space: 'world', hand: [-.02, 1.14, 1.1], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [6, 6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.24, 1.06, .26], elbow: [.6, -.6, -.5], palm: [-.8, -.4, -.2], clav: [0, -6], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -10, heel: 66 },
+}), 'R', .95)
+const superImpact = attach(superMonde, 'chest', 'L')
+const superTenue = vary(superImpact, { pelvis: { pos: [.002, .717, .222], yaw: 11, pitch: 17.4, roll: 0 }, chest: { twist: 31, bend: 25, lean: 4.2 }, legR: { ...brut.legR, yaw: -9, heel: 68 } })
+const superTraverse = vary(superImpact, { pelvis: { pos: [.006, .705, .27], yaw: 15, pitch: 19, roll: 0 }, chest: { twist: 34, bend: 27, lean: 5 }, legR: { ...brut.legR, yaw: -5, heel: 74 } })
+export const superMove: Move = {
+  name: 'super',
+  data: { startup: 21, active: 3, recovery: 23, limb: 'armR', power: true },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 9, pose: superCharge, label: 'charge', ease: 'out' },
+    { f: 15, pose: superCharge2, label: 'charge tenue', ease: 'sine' },
+    { f: 21, pose: superImpact, label: 'impact', ease: { armR: late(1.35), pelvis: lead(1.25), chest: lead(1.1), head: 'inOut', armL: 'sine', legL: 'inOut', legR: 'inOut' } },
+    { f: 24, pose: superTenue, label: 'tenue', ease: 'out' },
+    { f: 29, pose: superTraverse, label: 'traverse', ease: 'out' },
+    { f: 47, pose: garde, label: 'garde', ease: 'inOut', shift: { armR: -2 } },
+  ],
+}
+
 // Projetée par un coup qui soulève : voir projection.ts.
 export const launch = projection(garde)

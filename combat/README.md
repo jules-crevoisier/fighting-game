@@ -16,3 +16,8 @@ Les modèles ne sont pas dans le dépôt : ils sont dans les fichiers du projet,
 Élan court, contact en une seule image, pose tenue 9 images (léger) à 14 (lourd), 30 pour le spécial. L'éclat (`Fourche`) part 2 à 3 images
 après le contact, dans le sens du coup ; la trace (`Croissant`) reste figée puis se défait. Caméra fixe sur les coups normaux.
 Lignes de vitesse et image d'impact sont gardées pour le spécial. Les gestes ont le pied gauche devant : l'attaquante est posée telle quelle, l'adversaire en miroir.
+
+## Jeu jouable (à côté du jeu actuel, qui n'est pas touché)
+- `duel.ts` : les règles, sans rendu (60 images par seconde, mètres) : coups, garde, chutes, jauge, manches, adversaire.
+- `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, menu, tactile ; `son.ts` : sons synthétisés.
+- `node combat/jeu.mjs <sortie.html> --perso x.glb --carteA a.webp --carteB b.webp --clips <dossier> [--test]` fabrique une seule page qui s'ouvre d'un double clic. La page contient les modèles : ne jamais la committer. `--test` expose `window.essai` pour avancer image par image.

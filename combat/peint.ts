@@ -124,7 +124,9 @@ for(const k of Object.keys(SUITE))SUITE[k.replace('Left','Right')]=SUITE[k].repl
 for(const s of ['Left','Right'])for(const d of ['Thumb','Index','Middle','Ring','Pinky'])for(const i of [1,2])SUITE[`${s}Hand${d}${i}`]=`${s}Hand${d}${i+1}`
 const clips=new Map<string,Promise<T.AnimationClip>>()
 /** dossier : là où sont les gestes de ce combattant. userData garde les repères de Kata (contact, keys). */
-export const clip=(n:string,dossier='/clips/')=>{const u=dossier+n+'.glb';let k=clips.get(u);if(!k)clips.set(u,k=L.loadAsync(u).then(g=>g.animations[0]));return k}
+export const clip=(n:string,dossier='/clips/')=>{const u=dossier+n+'.glb';let k=clips.get(u);if(!k)clips.set(u,k=L.loadAsync(u).then(g=>{prets.set(u,g.animations[0]);return g.animations[0]}));return k}
+/** Gestes déjà chargés : le jeu en direct les pose sans attendre. */
+const prets=new Map<string,T.AnimationClip>(),sols=new Map<string,number>()
 let derniere=-1
 
 export class Combattant {
@@ -206,7 +208,16 @@ export class Combattant {
   }
   /** sol : pose les pieds par terre. Sinon la hauteur du geste est gardée. */
   async poser(geste:string,image=0,sol=true){
-    const c=await clip(geste,this.dossier),m=this.src?.mix??this.mix;m.stopAllAction();const a=m.clipAction(c);a.play();a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1);m.setTime(Math.min(c.duration-.001,Math.max(0,image/60)))
+    this.placer(await clip(geste,this.dossier),image);if(sol)this.poserAuSol()
+  }
+  charger(gestes:string[]){return Promise.all(gestes.map(g=>clip(g,this.dossier)))}
+  /** Même chose sans attendre, pour le jeu en direct. La hauteur du sol, longue à mesurer, est retenue pour chaque image du geste. */
+  poserPret(geste:string,image=0,sol=true){
+    this.placer(prets.get(this.dossier+geste+'.glb')!,image);if(!sol)return
+    const k=this.dossier+geste+Math.round(image*2),b=sols.get(k);if(b===undefined){this.poserAuSol();sols.set(k,this.root.position.y)}else{this.root.position.y=b;this.root.updateMatrixWorld(true)}
+  }
+  private placer(c:T.AnimationClip,image:number){
+    const m=this.src?.mix??this.mix;m.stopAllAction();const a=m.clipAction(c);a.play();a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1);m.setTime(Math.min(c.duration-.001,Math.max(0,image/60)))
     this.root.position.set(0,0,0);this.root.rotation.set(0,0,0);this.root.scale.set(1,1,1)
     if(this.src){
       const S=this.src,M=new Map<T.Object3D,T.Quaternion>(),q=new T.Quaternion();S.racine.updateMatrixWorld(true)
@@ -214,7 +225,7 @@ export class Combattant {
         if(A){S.os.get(n)!.getWorldQuaternion(q);const w=q.clone().multiply(S.q0.get(n)!.clone().invert()).multiply(A);o.quaternion.copy(pa.clone().invert().multiply(w));M.set(o,w)}else M.set(o,pa.clone().multiply(o.quaternion))}
       this.root.updateMatrixWorld(true);const h=this.os.get('Hips')!,d=S.os.get('Hips')!.getWorldPosition(new T.Vector3()).multiplyScalar(this.hanche);h.position.copy(h.parent!.worldToLocal(d))
     }
-    this.root.updateMatrixWorld(true);if(sol)this.poserAuSol()
+    this.root.updateMatrixWorld(true)
   }
   private poserAuSol(){let bas=9;const v=new T.Vector3();for(const m of this.mailles){m.skeleton.update();const p=m.geometry.getAttribute('position');for(let i=0;i<p.count;i+=7){m.getVertexPosition(i,v);bas=Math.min(bas,v.applyMatrix4(m.matrixWorld).y)}}this.root.position.y-=bas;this.root.updateMatrixWorld(true)}
   secouer(dt:number){

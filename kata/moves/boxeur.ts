@@ -344,8 +344,8 @@ const winSalut = attach(vary(brut, {
   pelvis: { pos: [-.04, .985, -.03], yaw: -74, pitch: 5, roll: 0 },
   chest: { twist: -10, bend: 10, lean: 0 },
   head: { yaw: -76, pitch: 16, roll: 0 },
-  armL: { space: 'world', hand: [-.34, 1.34, .05], elbow: [-.2, -.4, 1], palm: [0, -.1, -1], clav: [4, 6], fingers: HAND.open },
-  armR: { space: 'world', hand: [-.34, 1.34, -.07], elbow: [-.2, -.4, -1], palm: [0, -1, .2], clav: [4, 6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [-.31, 1.33, .075], elbow: [-.2, -.4, 1], palm: [-.5, -.1, -.85], clav: [4, 6], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.36, 1.34, -.1], elbow: [-.2, -.4, -1], palm: [0, -1, .2], clav: [4, 6], fingers: HAND.fist },
   legL: { ...brut.legL, yaw: -40, heel: 0 },
   legR: { ...brut.legR, yaw: -76, heel: 0 },
 }), 'chest')

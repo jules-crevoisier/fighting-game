@@ -79,7 +79,7 @@ for S, sg in (('Left', 1), ('Right', -1)):
     s = (Pw - w) @ ax; r = np.linalg.norm((Pw - w) - np.outer(s, ax), axis=1)
     main = (s > -.02) & (r < .17) & (Pw[:, 0] * sg > 0)
     # la main pend contre la cuisse : on ne garde que ce qui tient au poignet
-    pres = (s > -.01) & (s < .03) & (r < .03)
+    pres = (s > -.01) & (s < .03) & (r < C.get('rayon_poignet', .03))
     garde = np.zeros(nw, bool)
     for c in composantes(main):
         if pres[c].any(): garde[c] = True
@@ -168,6 +168,12 @@ for S, sg in (('Left', 1), ('Right', -1)):
 PARENT = {'Spine': 'Hips', 'Spine1': 'Spine', 'Spine2': 'Spine1', 'Neck': 'Spine2', 'Head': 'Neck', 'HeadTop_End': 'Head'}
 queue = sorted(k for k in J if k.startswith('Queue'))
 for i, k in enumerate(queue): PARENT[k] = 'Head' if i == 0 else queue[i - 1]
+# Autres chaînes souples pilotées par le moteur (pans de ceinture, tresses…) : { préfixe: { parent, zone } } dans le .json.
+CHAINES = C.get('chaines', {})
+chaine_os = {}
+for pre_, ch_ in CHAINES.items():
+    ks = sorted(k for k in J if k.startswith(pre_) and k[len(pre_):len(pre_) + 1].isdigit()); chaine_os[pre_] = ks
+    for i, k in enumerate(ks): PARENT[k] = ch_['parent'] if i == 0 else ks[i - 1]
 for S in ('Left', 'Right'):
     PARENT.update({S + 'Shoulder': 'Spine2', S + 'Arm': S + 'Shoulder', S + 'ForeArm': S + 'Arm', S + 'Hand': S + 'ForeArm',
                    S + 'UpLeg': 'Hips', S + 'Leg': S + 'UpLeg', S + 'Foot': S + 'Leg', S + 'ToeBase': S + 'Foot', S + 'Toe_End': S + 'ToeBase'})
@@ -206,6 +212,8 @@ keep = keep[(keep[:, 0] != keep[:, 1]) & (keep[:, 1] != keep[:, 2]) & (keep[:, 0
 me.from_pydata(Pw.tolist(), [], keep.tolist()); me.update()
 tmp = bpy.data.objects.new('soude', me); bpy.context.scene.collection.objects.link(tmp)
 for b in arm.data.bones: b.use_deform = not any(s in b.name for s in ('Hand', 'Twist', '_End')) or b.name.endswith('Hand')
+for b in arm.data.bones:          # les chaînes à zone sont pesées à la main plus bas : elles ne prennent rien à la chaleur des os
+    if any(b.name == PRE + k for ks in chaine_os.values() for k in ks): b.use_deform = False
 bpy.ops.object.select_all(action='DESELECT'); tmp.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active = arm
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
 if not tmp.vertex_groups or not any(v.groups for v in tmp.data.vertices): raise SystemExit('poids automatiques impossibles sur ce maillage')
@@ -244,6 +252,31 @@ if queue_d:
         back = Wt[:, qc].sum(1) * hors
         for c in qc: Wt[hors, c] = 0
         Wt[:, hc] += back
+def sur_chaine(masque, os_):
+    """Donne entièrement les sommets du masque à la chaîne, selon leur place le long d'elle, avec un fondu aux articulations."""
+    global Wt
+    pts = np.array([J[k] for k in os_]); qc = [ensure(k) for k in os_ if not k.endswith('_End')]
+    for i in np.nonzero(masque)[0]:
+        best = None
+        for s_ in range(len(pts) - 1):
+            a_, b_ = pts[s_], pts[s_ + 1]; u = float(np.clip(np.dot(Pw[i] - a_, b_ - a_) / np.dot(b_ - a_, b_ - a_), 0, 1)); d_ = np.linalg.norm(Pw[i] - (a_ + (b_ - a_) * u))
+            if best is None or d_ < best[0]: best = (d_, s_, u)
+        _, s_, u = best
+        Wt[i] = 0
+        if s_ + 1 < len(qc) and u > .5: Wt[i, qc[s_]] = 1.5 - u; Wt[i, qc[s_ + 1]] = u - .5        # fondu autour de chaque articulation
+        elif s_ > 0 and u < .5: Wt[i, qc[s_]] = .5 + u; Wt[i, qc[s_ - 1]] = .5 - u
+        else: Wt[i, qc[s_]] = 1
+for pre_, ch_ in CHAINES.items():
+    ks = chaine_os[pre_]; cs = [ensure(k) for k in ks if not k.endswith('_End')]; pc = col(ch_['parent'])
+    z = ch_['zone']          # [x min, x max, y min, y max, z min, z max] : tout ce qui est dedans appartient à la chaîne, rien dehors
+    dedans = (Pw[:, 0] > z[0]) & (Pw[:, 0] < z[1]) & (Pw[:, 1] > z[2]) & (Pw[:, 1] < z[3]) & (Pw[:, 2] > z[4]) & (Pw[:, 2] < z[5])
+    Wt[:, pc] += Wt[:, cs].sum(1) * ~dedans
+    for c in cs: Wt[~dedans, c] = 0
+    sur_chaine(dedans, ks)
+    # en haut de la zone, la chaîne se raccorde à son parent sur 4 cm
+    haut = dedans & (Pw[:, 2] > z[5] - .04); f_ = ((z[5] - Pw[haut, 2]) / .04)[:, None]
+    Wt[haut] *= f_; Wt[haut, pc] += 1 - f_[:, 0]
+    print(f'{int(dedans.sum())} sommets donnés à la chaîne {pre_}')
 # Mèches longues : les sommets que le rig d'origine (Meshy) donnait aux cheveux et qui pendent sous le crâne suivent
 # la chaîne, même plaqués contre le dos. Sans ça la chaleur des os les donne au buste et ils s'étirent en fils.
 CH = C.get('cheveux')
@@ -265,17 +298,7 @@ if CH and queue_d:
     kq.balance()
     cheveu = np.array([part[kq.find(q)[1]] for q in Pw]) > CH.get('seuil', .3)
     meche = cheveu & (Pw[:, 2] < CH.get('sous', R.get('tete', 1.5))) & (Pw[:, 1] > CH.get('derriere', 0))
-    pts = np.array([J[k] for k in queue]); qc = [col(k) for k in queue_d]
-    for i in np.nonzero(meche)[0]:
-        best = None
-        for s_ in range(len(pts) - 1):
-            a_, b_ = pts[s_], pts[s_ + 1]; u = float(np.clip(np.dot(Pw[i] - a_, b_ - a_) / np.dot(b_ - a_, b_ - a_), 0, 1)); d_ = np.linalg.norm(Pw[i] - (a_ + (b_ - a_) * u))
-            if best is None or d_ < best[0]: best = (d_, s_, u)
-        _, s_, u = best
-        Wt[i] = 0
-        if s_ + 1 < len(qc) and u > .5: Wt[i, qc[s_]] = 1.5 - u; Wt[i, qc[s_ + 1]] = u - .5        # fondu autour de chaque articulation
-        elif s_ > 0 and u < .5: Wt[i, qc[s_]] = .5 + u; Wt[i, qc[s_ - 1]] = .5 - u
-        else: Wt[i, qc[s_]] = 1
+    sur_chaine(meche, queue)
     print(f'{int(meche.sum())} sommets de mèches rendus à la chaîne de cheveux')
 # Visage : tout ce qui est devant l'angle de la mâchoire et au-dessus de la ligne dessous du menton → angle de la mâchoire
 # suit la tête entièrement. Sinon le menton suit en partie le cou et se décale du visage quand la tête tourne.

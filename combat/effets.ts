@@ -69,7 +69,7 @@ export class Croissant {
     this.u={a:C(clair),b:C(vif),n:C(nuit),t:N(0),g:N(graine)};this.o=new T.Mesh(g,new T.ShaderMaterial({vertexShader:`varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,fragmentShader:`${RUIT}uniform vec3 a,b,n;uniform float t,g;varying vec2 u;
 void main(){float s=br(vec2(u.x*3.+g,u.y*16.)),k=br(vec2(u.x*7.-g,u.y*9.+g));float y=u.y+(s-.5)*.22;
   vec3 c=mix(a*1.35,b*1.25,smoothstep(.20,.24,y));c=mix(c,n,smoothstep(.46,.50,y));float o=mix(1.,.62,smoothstep(.46,.5,y));
-  float v=(1.-t*1.35)-(1.-u.x)*.55*t-k*t*.9-(u.y*.6)*t;o*=smoothstep(0.,.04,v)*(1.-smoothstep(.80,1.,y))*smoothstep(0.,.10,u.x);gl_FragColor=vec4(c,o);if(o<.01)discard;${FIN}`,uniforms:this.u,transparent:true,depthWrite:false,depthTest:false,side:T.DoubleSide}));this.o.frustumCulled=false;this.o.renderOrder=30;this.o.visible=false
+  float v=(1.-t*1.35)-(1.-u.x)*.55*t-k*t*.9-(u.y*.6)*t;o*=smoothstep(0.,.04,v)*(1.-smoothstep(.80,1.,y))*smoothstep(0.,.10,u.x);gl_FragColor=vec4(c,o);if(o<.01)discard;${FIN}`,uniforms:this.u,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide}));this.o.frustumCulled=false;this.o.renderOrder=30;this.o.visible=false
   }
   maj(age:number){this.o.visible=age>=0&&age<this.tenue+this.fin;if(this.o.visible)this.u.t.value=Math.max(0,age-this.tenue)/this.fin}
 }

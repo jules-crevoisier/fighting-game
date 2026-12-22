@@ -1,7 +1,7 @@
 {
  "encre":{"jour":"#17101c","ombre":"#17101c","plat":true},
- "peau":{"jour":"#d98f62","ombre":"#9c4f45","reflet":"#ffd0a0","brillant":0.18,"trait":"#2b1018","fini":"peau","doux":0.03},
- "levre":{"jour":"#b4544c","ombre":"#7d3238","reflet":"#ffb09a","brillant":0.4,"fini":"cuir"},
+ "peau":{"jour":"#dc9466","ombre":"#a8553f","reflet":"#ffd0a0","brillant":0.18,"trait":"#2b1018","fini":"peau","doux":0.03},
+ "levre":{"jour":"#bf4a45","ombre":"#8a2f38","reflet":"#ffb09a","brillant":0.4,"fini":"cuir"},
  "blanc_oeil":{"jour":"#fbf3ea","ombre":"#b9a3b5","plat":false},
  "iris":{"jour":"#e8a21f","ombre":"#a8601a","plat":true},
  "iris_clair":{"jour":"#ffd75a","ombre":"#ffd75a","plat":true},
@@ -25,5 +25,5 @@
  "chaussure_accent":{"jour":"#f0a12a","ombre":"#b2551f","reflet":"#ffe08a","brillant":0.5},
  "semelle":{"jour":"#2b2a3c","ombre":"#1b1928","reflet":"#6f7ba6","brillant":0.3},
  "ongle":{"jour":"#f0b48c","ombre":"#b8695a","reflet":"#ffe6d0","brillant":0.6,"fini":"cuir"},
- "fard":{"jour":"#7a3340","ombre":"#5c2632","plat":true}
+ "fard":{"jour":"#a3483c","ombre":"#7a2f33","plat":true}
 }

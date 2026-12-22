@@ -473,6 +473,12 @@ for G, d in ((Grille(Vk, Nk, Wk, nc, nr), 'veste'), (Grille(Vk - Nk * EC, -Nk, W
             ligne(G, S([(.03, .80), (.2, .82), (.35, .82), (.5, .82)]), [.9, .9, .9, .9], marge=.001, n=24)
         else: ligne(G, S([(.22, .05), (.20, .40), (.15, .70)]), [2.6, 2, 0], marge=.001); ligne(G, S([(.10, .08), (.09, .35), (.06, .55)]), [2, 1.6, 0], marge=.001)
 
+# Le col roulé monte d'un centimètre : le cou de la tête dessinée est plus fin et plus long.
+for p in P:
+    if p['matiere'] == 'haut':
+        V = np.array(p['V'], float); t = np.clip((V[:, 2] - 1.425) / .035, 0, 1); t = t * t * (3 - 2 * t); r = np.abs(V[:, 0]) < .085
+        V[:, 2] += .012 * t * r; V[:, 0] *= 1 - .13 * t * r; p['V'] = V
+
 if __name__ == '__main__':
     if 'compte' in sys.argv:
         for p in P: print(sum(len(f) - 2 for f in p['F']), p['matiere'], end=' ; ')

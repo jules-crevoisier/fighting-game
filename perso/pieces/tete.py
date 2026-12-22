@@ -21,20 +21,17 @@ def V2(*p): return np.array(p, float)
 
 # ── Dessin de l'oeil gauche, relatif à (0, ZO). Coin interne -> coin externe ──
 OEIL = {
- 'assuree': dict(haut=V2((.0168, -.0042), (.0205, .0022), (.0275, .0074), (.0365, .0090), (.0460, .0078), (.0545, .0042)),
-                 bas=V2((.0168, -.0042), (.0215, -.0066), (.0300, -.0078), (.0390, -.0068), (.0480, -.0028), (.0545, .0042))),
- 'effort': dict(haut=V2((.0168, -.0046), (.0210, .0004), (.0280, .0050), (.0365, .0070), (.0460, .0068), (.0545, .0042)),
-                bas=V2((.0168, -.0046), (.0215, -.0062), (.0300, -.0068), (.0390, -.0056), (.0480, -.0018), (.0545, .0042))),
+ 'assuree': dict(haut=V2((.0142, -.0062), (.0180, .0016), (.0260, .0066), (.0370, .0082), (.0490, .0078), (.0610, .0056)),
+                 bas=V2((.0142, -.0062), (.0200, -.0094), (.0300, -.0108), (.0420, -.0092), (.0530, -.0034), (.0610, .0052))),
+ 'effort': dict(haut=V2((.0142, -.0066), (.0185, -.0004), (.0265, .0040), (.0370, .0058), (.0490, .0062), (.0610, .0050)),
+                bas=V2((.0142, -.0066), (.0200, -.0090), (.0300, -.0098), (.0420, -.0080), (.0530, -.0026), (.0610, .0050))),
 }
-GRAND = V2(1.07, 1.13)          # agrandit l'oeil autour de son milieu
-for o in OEIL.values():
-    for k in o: o[k] = (o[k] - [.0365, 0]) * GRAND + [.0365, 0]
-IRIS = dict(c=(.0355, .0008), r=.0086)
+IRIS = dict(c=(.0362, .0010), r=.0116)
 # profondeur (y) du bord des paupières selon x
-def y_oeil(x): return np.interp(x, [.010, .0150, .024, .032, .040, .048, .0555, .062], [-.1385, -.1410, -.1450, -.1463, -.1447, -.1401, -.1326, -.1245])
+def y_oeil(x): return np.interp(x, [.010, .0150, .024, .032, .040, .048, .0555, .062, .068], [-.1385, -.1410, -.1450, -.1463, -.1447, -.1401, -.1326, -.1245, -.1160])
 SOURCIL = {
- 'assuree': V2((.0125, .0140, .0022), (.0160, .0162, .0052), (.0250, .0198, .0060), (.0360, .0242, .0056), (.0480, .0272, .0042), (.0615, .0225, .0006)),
- 'effort': V2((.0100, .0090, .0024), (.0135, .0110, .0056), (.0220, .0146, .0066), (.0350, .0215, .0060), (.0480, .0262, .0044), (.0615, .0232, .0006)),
+ 'assuree': V2((.0110, .0176, .0010), (.0150, .0190, .0044), (.0260, .0232, .0046), (.0380, .0278, .0040), (.0510, .0298, .0028), (.0660, .0232, .0004)),
+ 'effort': V2((.0085, .0112, .0012), (.0125, .0134, .0050), (.0240, .0188, .0052), (.0370, .0250, .0044), (.0510, .0290, .0030), (.0660, .0240, .0004)),
 }
 # Bouche : x, z (absolu) du contour haut, de la fente (haut, bas) et du contour bas, de SA droite à SA gauche.
 BOUCHE = {
@@ -60,6 +57,11 @@ MODELE = [
  ('creux de joue',      (50, -118, 1584), (15, 24, 14), (-2.5, 1.5, 0)),
  ('angle de machoire',  (56, -62, 1553), (16, 22, 13), (2.5, 0, -2.5)),
 ]
+
+for e_, k_ in (('assuree', V2(.98, .96)), ('effort', V2(.92, 1.))):
+    for n_, q_ in BOUCHE[e_].items(): BOUCHE[e_][n_] = (q_ - [.0015, 1.5700]) * k_ + [.0015, 1.5700]
+
+_a = BOUCHE['assuree']; _a['haut'] = _a['fh'] + (_a['haut'] - _a['fh']) * V2(1, .74)   # lèvre haute fine
 
 def adj(n, F):
     a = {(f[i], f[(i + 1) % len(f)]) for f in F for i in range(len(f))}; a |= {(b, c) for c, b in a}; i, j = np.array(sorted(a)).T
@@ -176,7 +178,22 @@ def bouchon(V, l):
         if len(set(t)) == 3: T.append(t if np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]])[1] < 0 else t[::-1])
     return T
 
+def proportions(X):
+    """Dernière étape, sur la peau et tout le dessin : bas du visage court, menton en pointe, cou fin, nez discret."""
+    X = np.array(X, float); x, y, z = X.T.copy(); devant = pas(-.02, -.07, y)
+    X[:, 2] = np.interp(z, [1.44, 1.48, 1.523, ZO - .012, 2], [1.44, 1.480, 1.5405, ZO - .012, 2])
+    k = np.interp(z, [1.43, 1.462, 1.485, 1.512, 1.523, 1.540, 1.560, 1.585, 1.615, 1.64, 1.67], [.84, .84, .84, .80, .74, .80, .87, .915, .945, .965, 1])
+    dos = np.interp(z, [1.43, 1.462, 1.485, 1.53, 1.56, 1.60], [.84, .84, .84, .84, .93, 1]); X[:, 0] = x * (devant * k + (1 - devant) * dos)
+    cou = pas(1.462, 1.485, z) * pas(1.545, 1.515, z) * pas(-.115, -.08, y); X[:, 1] += (-.022 - y) * .14 * cou
+    m = pas(1.548, 1.528, z) * pas(1.500, 1.518, z) * pas(-.10, -.135, y); X[:, 1] -= .0015 * m   # menton
+    lv = pas(1.550, 1.560, z) * pas(1.592, 1.580, z) * pas(-.12, -.15, y); X[:, 1] += .0022 * lv
+    nez = pas(.024, .006, np.abs(x)) * pas(1.590, 1.600, z) * pas(1.655, 1.625, z); X[:, 1] += np.maximum(0, -.158 - y) * .22 * nez
+    return X
 def visage(expr):
+    P = dessiner(expr)
+    for p in P: p['V'] = proportions(p['V'])
+    return P
+def dessiner(expr):
     V, F, A, yeux, bouche = modeler(expr); P = []; n = len(V)
     plein = arbre(V, F + [tuple(l[::-1]) for l in yeux.values()] + bouchon(V, bouche))
 
@@ -203,7 +220,7 @@ def visage(expr):
     N /= np.linalg.norm(N, axis=1, keepdims=True)
     ombre = np.full(n, .5); trait_ = np.ones(n)
     mach = np.interp(V[:, 1], [-.155, -.12, -.08, -.05, -.02], [1.5225, 1.522, 1.530, 1.545, 1.57])   # arête de la mâchoire
-    proche = cKDTree(V); ombre = .5 - .5 * pas(.008, -.008, V[:, 2] - mach) * pas(.006, -.006, V[:, 1] + .028 + (1.57 - V[:, 2]) * .35)
+    proche = cKDTree(V); ombre = .5 - .36 * pas(.008, -.008, V[:, 2] - mach) * pas(.030, -.006, V[:, 1] + .010 + (1.57 - V[:, 2]) * .35)
     for l in [*yeux.values(), bouche]:
         d = cKDTree(V[l]).query(V)[0]; trait_ *= pas(.004, .015, d)
     trait_ *= 1 - g(V, (0, -.172, 1.600), (.017, .016, .007)) ; trait_ = np.maximum(trait_, .03)   # jamais 0 au milieu d'une maille
@@ -220,8 +237,8 @@ def visage(expr):
         def globe(q, m=0.):
             x = q[:, 0] * s; r = (q[:, 1] - ZO) / .0135
             return np.column_stack([q[:, 0], y_oeil(x) + .0019 + .0020 * r * r - m, q[:, 1]])
-        gx, gz = np.meshgrid(np.linspace(.0135, .0585, 14), np.linspace(-.0120, .0135, 7)); q = np.column_stack([gx.ravel() * s, gz.ravel() + ZO]); Q = globe(q)
-        f = [(i * 14 + j, i * 14 + j + 1, (i + 1) * 14 + j + 1, (i + 1) * 14 + j) for i in range(6) for j in range(13)]; f = f if s > 0 else [x[::-1] for x in f]
+        gx, gz = np.meshgrid(np.linspace(.0115, .0650, 16), np.linspace(-.0135, .0140, 7)); q = np.column_stack([gx.ravel() * s, gz.ravel() + ZO]); Q = globe(q)
+        f = [(i * 16 + j, i * 16 + j + 1, (i + 1) * 16 + j + 1, (i + 1) * 16 + j) for i in range(6) for j in range(15)]; f = f if s > 0 else [x[::-1] for x in f]
         P.append(dict(V=Q, F=f, matiere='blanc_oeil', trait=np.zeros(len(Q)), ombre=np.ones(len(Q)), reflet=np.zeros(len(Q)), N=np.tile([s * .25, -.97, 0], (len(Q), 1))))
         def disque(c, r, mat, m, coupe=None, n=24):
             a = np.linspace(0, 2 * np.pi, n, endpoint=False); R = np.array([r]) if np.isscalar(r) else np.array(r)
@@ -240,21 +257,24 @@ def visage(expr):
         e = branches(V * [s, 1, 1], l)[0]; ht = {frozenset(x) for x in zip(e, e[1:])}; t = [(j, (j + 1) % m, m + (j + 1) % m, m + j) for j in range(m)]
         j = int(np.argmax(p[:, 2])); s_ = np.cross(p[(j + 1) % m] - p[j], i[j] - p[j])[2] < 0   # la tranche regarde l'intérieur de la fente
         for mat, c0 in (('encre', True), ('peau', False)): P.append(dict(V=np.vstack([p, i]), F=[f if s_ else f[::-1] for f in t if (frozenset((l[f[0]], l[f[1]])) in ht and p[f[0], 0] * s > .026) == c0], matiere=mat, trait=np.zeros(2 * m), ombre=np.zeros(2 * m), reflet=np.zeros(2 * m), N=np.tile([0, -1., 0], (2 * m, 1))))
-        # Ligne de cils haute, à pointe
-        lh = np.vstack([h[0] + k * [.0004, .0006], h[1:-1] + [0, -.0013], h[-1] + k * [.0005, .0004], h[-1] + k * [.0068, .0052]])
-        hh = np.vstack([h[0] + k * [.0005, .0010], h[1] + k * [-.0005, .0010], h[2] + k * [-.0002, .0022], h[3] + [0, .0030], h[4] + k * [.0004, .0034], h[-1] + k * [.0015, .0036], h[-1] + k * [.0068, .0053]])
-        P.append(bande(hh, lh, 'encre', .0012, 4, 34, lisse=6))
-        # Ligne basse, seulement vers l'extérieur
-        bb = courbe(b, 40); P.append(ruban(np.column_stack([bb[14:], np.interp(np.linspace(0, 1, 26), [0, .7, 1], [.0002, .0011, .0014])]), 'encre', .0006, 24))
-        # Pli de la paupière et ombre dessus
-        pl = h[1:] + V2((-.0005, .0016), (0, .0046), (0, .0058), (.0012, .0058), (.0045, .0040)) * k
-        P.append(ruban(np.column_stack([pl, [.0002, .0006, .0009, .0009, .0002]]), 'encre', .0005))
-        P.append(bande(pl, h[1:] + [0, .0005], 'peau', .0004, ombre=0, reflet=0))
-        # Creux entre le nez et l'oeil
-        P.append(bande(V2((.0130, .0128), (.0180, .0150), (.0275, .0185)) * k + [0, ZO], V2((.0108, -.0010), (.0165, .0082), (.0275, .0180)) * k + [0, ZO], 'peau', .0004, 5, 30, 4, ombre=0, reflet=0))
-        # Sourcil
-        S_ = SOURCIL[expr] * [s, 1, .94] + [0, ZO + .0012, 0]; c = courbe(S_, 60)
-        for a_, b_ in (((0, 37), (41, 60)) if s > 0 else ((0, 60),)): P.append(ruban(c[a_:b_], 'encre', .0008, b_ - a_))
+        # Fard : une forme franche du cil au pli, qui file vers la tempe, et un coin sous l'oeil
+        pl = h + V2((.0004, .0030), (-.0004, .0062), (0, .0086), (.0004, .0096), (.0030, .0098), (.0120, .0098)) * k
+        P.append(bande(pl, np.vstack([h[:-1], h[-1] + k * [.0030, .0004]]) + [0, .0002], 'fard', .0005, 5, 34, 4, ombre=1, reflet=0))
+        P.append(bande(b[3:] + V2((0, .0003), (0, .0003), (.0050, .0016)) * k, b[3:] + V2((.0004, -.0004), (.0024, -.0034), (.0050, .0014)) * k, 'fard', .0005, 3, 20, 3, ombre=1, reflet=0))
+        # Cils du haut : masse épaisse vers l'extérieur, terminée en aile
+        lh = np.vstack([h[0] + k * [-.0012, -.0012], h[1:-1] + [0, -.0014], h[-1] + k * [.0002, -.0010], h[-1] + k * [.0092, .0062]])
+        hh = np.vstack([h[0] + k * [-.0010, -.0002], h[1] + k * [-.0008, .0016], h[2] + k * [-.0002, .0028], h[3] + [0, .0036], h[4] + k * [.0006, .0042], h[-1] + k * [.0022, .0042], h[-1] + k * [.0092, .0064]])
+        P.append(bande(hh, lh, 'encre', .0013, 4, 40, lisse=6))
+        P.append(ruban(np.column_stack([h[-1] + V2((-.0060, .0050), (.0010, .0066), (.0062, .0104)) * k, [.0030, .0024, .0002]]), 'encre', .0014, 14))
+        # Ligne basse : fine, plus forte au coin externe
+        bb = courbe(b, 40); P.append(ruban(np.column_stack([bb[9:], np.interp(np.linspace(0, 1, 31), [0, .6, 1], [.0002, .0009, .0018])]), 'encre', .0007, 26))
+        # Pli de la paupière
+        P.append(ruban(np.column_stack([pl[1:-1], [.0002, .0008, .0009, .0002]]), 'encre', .0008))
+        # Sourcil : un seul coup de pinceau ; le gauche est coupé par une cicatrice
+        S_ = SOURCIL[expr] * [s, 1, 1] + [0, ZO, 0]; c = courbe(S_, 60)
+        for a_, b_ in (((0, 41), (45, 60)) if s > 0 else ((0, 60),)): P.append(ruban(c[a_:b_], 'encre', .0009, b_ - a_))
+    # Ombre d'un seul côté du nez, en lame
+    P.append(bande(V2((-.0052, 1.6420), (-.0050, 1.6250), (-.0066, 1.6120), (-.0062, 1.6040)), V2((-.0052, 1.6420), (-.0088, 1.6250), (-.0118, 1.6120), (-.0122, 1.6040)), 'peau', .0004, 5, 26, 6, ombre=0, reflet=0))
 
     # ── Bouche ──
     B = dict(BOUCHE[expr])
@@ -283,8 +303,6 @@ def visage(expr):
         for s in (1, -1):   # plis du froncement et des joues
             P.append(ruban(V2((.0052 * s, 1.6660, .0002), (.0042 * s, 1.6595, .0013), (.0060 * s, 1.6530, .0003)), 'encre', .0006, 14))
             P.append(ruban(V2((.0170 * s, 1.6040, .0002), (.0222 * s, 1.5985, .0008), (.0255 * s, 1.5910, .0002)), 'encre', .0006, 18, lisse=4))
-    # Tendons du cou
-    for s in (1, -1): P.append(ruban(V2((.0400 * s, 1.5010, .0002), (.0300 * s, 1.4720, .0013), (.0150 * s, 1.4420, .0004)), 'encre', .0006, 18, lisse=4))
     # ombre sous la lèvre
     P.append(bande(V2((-.0105, 1.5588), (0, 1.5576), (.0110, 1.5590)), V2((-.0105, 1.5588), (0, 1.5538), (.0110, 1.5590)), 'peau', .0004, ombre=0, reflet=0))
 

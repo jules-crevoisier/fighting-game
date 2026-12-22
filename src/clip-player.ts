@@ -95,6 +95,8 @@ export class ClipRig{
   private v=new T.Vector3()
   private legs:{upper:T.Bone,lower:T.Bone,foot:T.Bone,plant:Plant}[]=[]
   private sink=0
+  /** Hauteur de la cheville au repos, dans l'échelle du modèle. */
+  private ankle=0
   constructor(readonly root:T.Object3D,clips:Map<number,T.AnimationClip>,authored:T.AnimationClip[]=[]){
     this.mixer=new T.AnimationMixer(root)
     const bones:T.Bone[]=[]
@@ -113,6 +115,10 @@ export class ClipRig{
       const find=(n:string)=>bones.find(b=>b.name.endsWith(side+n))
       const upper=find('UpLeg'),lower=find('Leg'),foot=find('Foot')
       if(upper&&lower&&foot)this.legs.push({upper,lower,foot,plant:{locked:false,at:new T.Vector3(),weight:0,last:new T.Vector3()}})
+    }
+    if(this.legs.length){
+      root.updateMatrixWorld(true)
+      this.ankle=root.worldToLocal(this.legs[0].foot.getWorldPosition(_c)).y*.9
     }
     for(const [id,clip] of clips){
       // Le déplacement horizontal appartient au combat, pas au clip.
@@ -263,8 +269,9 @@ export class ClipRig{
     if(spec!==this.current){
       // Raccord avec élan : mémoriser la pose quittée et sa vitesse
       // angulaire, la prolonger en la freinant pendant le fondu.
+      // Première pose : aucune posture à quitter, donc aucun fondu.
+      this.changeAt=this.current?clock:-1e3
       this.current=spec
-      this.changeAt=clock
       for(let i=0;i<this.bones.length;i++)this.from[i].copy(this.last[i])
       this.fromHips.copy(this.lastHips)
     }
@@ -281,11 +288,20 @@ export class ClipRig{
       if(authored&&this.hips&&this.changeAt>0)this.hips.position.lerpVectors(this.fromHips,this.hips.position,k)
       this.bones.forEach((b,i)=>{
         const w=this.spin[i]
-        const angle=w.length()*coast
+        const angle=Math.min(w.length()*coast,authored?.3:9)
         this.q.copy(this.from[i])
         if(angle>1e-5){this.d.setFromAxisAngle(this.v.copy(w).normalize(),angle);this.q.premultiply(this.d)}
         b.quaternion.copy(this.q.slerp(b.quaternion,k))
       })
+      if(authored&&this.hips&&f.onGround&&this.legs.length){
+        // Le fondu plie les jambes hors des deux poses : garder les semelles au sol.
+        this.root.updateMatrixWorld(true)
+        const sole=Math.min(...this.legs.map(l=>l.foot.getWorldPosition(_c).y))-this.ankle*this.root.matrixWorld.getMaxScaleOnAxis()
+        if(sole<0){
+          const h=this.hips.getWorldPosition(_a);h.y-=sole
+          this.hips.position.copy(this.hips.parent!.worldToLocal(h))
+        }
+      }
     }
     // Vitesse angulaire de chaque os pour le prochain raccord.
     if(dt>1e-4)this.bones.forEach((b,i)=>{

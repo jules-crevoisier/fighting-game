@@ -141,7 +141,7 @@ export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=
 // os dans le repère du monde, d'où la matrice monde du groupe du Performer.
 const faceX=new T.Matrix4().makeRotationY(Math.PI/2)
 export const curlAxis=new T.Vector3(1,0,0)
-const rigid:T.Matrix4[]=Array.from({length:80},()=>new T.Matrix4())
+const rigid:T.Matrix4[]=Array.from({length:160},()=>new T.Matrix4())
 const posed=new T.Matrix4(),local=new T.Matrix4(),curl=new T.Quaternion(),pivot=new T.Vector3()
 /** Place un modèle piloté par clip dans le repère du combattant. */
 export function asseoir(r:Rig){

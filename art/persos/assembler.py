@@ -5,6 +5,7 @@
 Le maillage garde ses positions, ses normales peintes et ses UV. Les poids
 viennent du maillage du rig : moyenne des sommets les plus proches, orientés
 dans le même sens (une paume ne prend pas les poids de la cuisse voisine).
+Si le maillage a été relu du rig (depuis_rig.py), ses poids sont repris tels quels.
 """
 import json, struct, sys
 import numpy as np
@@ -56,7 +57,7 @@ def main():
     prims = j['meshes'][j['nodes'][ni]['mesh']]['primitives']
     lu = lambda c: np.concatenate([acc(p['attributes'][c]) for p in prims])
     v, n, uv, t = (m[c].astype(d) for c, d in (('v', np.float32), ('n', np.float32), ('uv', np.float32), ('t', np.uint32)))
-    J, W = poids(v, n, lu('POSITION'), lu('NORMAL'), lu('JOINTS_0').astype(int), lu('WEIGHTS_0'), len(peau['joints']))
+    J, W = (m['J'], m['W']) if 'J' in m else poids(v, n, lu('POSITION'), lu('NORMAL'), lu('JOINTS_0').astype(int), lu('WEIGHTS_0'), len(peau['joints']))
     vues, accs, corps = [], [], b''
 
     def met(a, typ, cible=None, borne=False):

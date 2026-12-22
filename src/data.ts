@@ -1,7 +1,7 @@
 export const cast=[
-  {name:'KIBA', id:'07',title:'Le loup blanc',role:'Polyvalent',emblem:'wolf',color:'#ff392d',alt:'#ffac31',light:'#ff5533',coat:'#f1f0eb',shade:'#b5b5c3',scale:1,body:1,speed:1,power:1,life:1000,stats:[4,4,3],
-    lore:'Coursier du viaduc, Kiba connaît toutes les sorties de la ville. Ce soir, il a choisi de rester. Sous son masque, un récepteur diffuse encore la voix de son frère disparu.',
-    skill:'Croc solaire',ult:'Lune écarlate',hint:'Enchaîne les frappes et coupe la retraite avec une onde.'},
+  {name:'DRISSE', id:'07',title:'La matelote',role:'Polyvalent',emblem:'wolf',color:'#ff392d',alt:'#ffac31',light:'#ff5533',coat:'#f1f0eb',shade:'#b5b5c3',scale:1,body:1,speed:1,power:1,life:1000,stats:[4,4,3],
+    lore:'Drisse embarque sur La Rogne depuis ses seize ans. Le patron lui doit trois mois de paie. Au port, ce genre de dette se règle sur la cale, devant tout le monde.',
+    skill:'Paquet de mer',ult:'Grande marée',hint:'Enchaîne les frappes et coupe la retraite avec un paquet de mer.'},
   {name:'SMOG',id:'93',title:'Le dernier souffle',role:'Pression',emblem:'gas',color:'#b9ff79',alt:'#45ffc9',light:'#cdff86',coat:'#343538',shade:'#25262a',scale:1.04,body:1.12,speed:.91,power:1.06,life:1060,stats:[5,3,4],
     lore:'Smog gardait les filtres à air des quartiers bas. Le jour où la Tour a coupé les turbines, il en a greffé deux sur son dos. Maintenant, c’est lui qui dicte le rythme.',
     skill:'Surpression',ult:'Point critique',hint:'Entre à pleine vitesse dans la garde et sors un crochet.'},
@@ -14,7 +14,7 @@ export const cast=[
 ]
 export type FighterData=typeof cast[number]
 export const stages=[
-  {name:'Viaduc Zéro',region:'Ligne Est',time:'18:47',colors:['#ffd796','#ed4f3d','#523b70']},
+  {name:'La cale sèche',region:'Port de pêche',time:'10:20',colors:['#c3d6cd','#d9563f','#4f8596']},
   {name:'Temple des ondes',region:'Haute ville',time:'02:10',colors:['#77e4fd','#574fbd','#131736']},
   {name:'Quai 93',region:'Sous-sol',time:'05:36',colors:['#e4ffaf','#25998f','#244057']},
   {name:'Mât 88',region:'Tour relais',time:'06:12',colors:['#e1f8ff','#72b5db','#224769']}

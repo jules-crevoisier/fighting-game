@@ -1,5 +1,5 @@
 {
- "nom":"DRISSE","taille":1.74,
+ "nom":"DRISSE","taille":1.74,"jet":"cire",
  "encres":[
   {"nom":"encre","jour":"#1b2b33","ombre":"#0f1a22"},
   {"nom":"peau","jour":"#e8a07a","ombre":"#b4524d","repere":[[205,150,125],[190,130,105],[215,140,115],[170,115,95]]},
@@ -11,15 +11,16 @@
   {"nom":"semelle","jour":"#1f6f78","ombre":"#114450","repere":[[165,25,20]]},
   {"nom":"bouton","jour":"#f2efe4","ombre":"#93abb6","repere":[[70,180,200],[120,150,150]]},
   {"nom":"marine","jour":"#1f5f8b","ombre":"#17375e"},
-  {"nom":"bande","jour":"#f2efe4","ombre":"#93abb6"}
+  {"nom":"bande","jour":"#f2efe4","ombre":"#93abb6"},
+  {"nom":"gant","jour":"#f2efe4","ombre":"#93abb6"},
+  {"nom":"revers","jour":"#e8472f","ombre":"#9c2440"}
  ],
- "tenues":[{},{"cire":["#3f8f7a","#1f5560"],"bonnet":["#f5b81c","#cf6f16"],"marine":["#e8472f","#9c2440"]},{"cire":["#e8472f","#9c2440"],"bonnet":["#f2efe4","#93abb6"]},{"cire":["#f2efe4","#93abb6"],"bonnet":["#1f5f8b","#17375e"]}],
+ "tenues":[{},{"cire":["#3f8f7a","#1f5560"],"bonnet":["#f5b81c","#cf6f16"],"revers":["#f5b81c","#cf6f16"],"marine":["#e8472f","#9c2440"]},{"cire":["#e8472f","#9c2440"],"bonnet":["#f2efe4","#93abb6"],"revers":["#1f5f8b","#17375e"]},{"cire":["#f2efe4","#93abb6"],"bonnet":["#1f5f8b","#17375e"],"revers":["#1f5f8b","#17375e"]}],
  "regles":[
   {"boite":{"y":[1.42,1.7]},"de":["bonnet","encre","maillot","bouton","botte"],"vers":"cheveux","plan":[0,-1,0.116,-1.6204]},
   {"boite":{"y":[1.55,1.8]},"vers":"bonnet","plan":[0,1,-0.116,1.6204]},
   {"boite":{"y":[1.36,1.70],"x":[0,0.082],"z":[0.05,0.3]},"de":["cheveux","maillot","bouton","botte","semelle","cire"],"vers":"peau","plan":[0,-1,0.116,-1.6204]},
   {"boite":{"x":[0.45,1]},"vers":"peau"},
-  {"boite":{"x":[0.655,0.735]},"vers":"bande"},
   {"boite":{"y":[0.36,1.0]},"de":["botte","bouton","bonnet","maillot","semelle"],"vers":"cire"},
   {"boite":{"y":[0,0.042]},"vers":"semelle"},
   {"boite":{"y":[0.05,0.27]},"de":["semelle","bouton","bonnet"],"vers":"botte"}

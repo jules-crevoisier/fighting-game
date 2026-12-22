@@ -7,14 +7,13 @@ import {Stage} from './stage'
 import {Lens} from './lens'
 import {Signature} from './signature'
 import {Faceoff,saluteFrames,split} from './faceoff'
-import {Effects} from './effects'
+import {Effects} from './eclats'
 import {Performer} from './performer'
 import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_FRAMES,KO_FRAMES,LIMIT,activeMove} from './combat'
 import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
 import {ClipRig} from './clip-player'
 import {loadClips,loadKata} from './clips'
-import {gestes} from './persos'
 import {clamp,mix} from './mesh'
 import {preferences as pref} from './preferences'
 import {viewport as v,fx} from './viewport'
@@ -527,9 +526,10 @@ export class Animator {
     hero.duelPose(pose,t,this.wind,facing)
     // Modèles générés : les clips capturés pilotent directement le squelette.
     const r=hero.rig
-    if(r&&!this.clipsAsked&&!clipsOff){
+    if(r&&hero.gestes&&!this.clips)this.clips=new ClipRig(r.root,new Map(),hero.gestes)
+    if(r&&!hero.peint&&!this.clipsAsked&&!clipsOff){
       this.clipsAsked=true
-      ;(hero.peint?gestes(hero.index).then(g=>[[],g] as T.AnimationClip[][]):Promise.all([loadClips(hero.index),hero.index===0?loadKata():Promise.resolve([])])).then(([list,kata])=>{
+      ;Promise.all([loadClips(hero.index),hero.index===0?loadKata():Promise.resolve([])]).then(([list,kata])=>{
         this.clips=new ClipRig(r.root,new Map(list.map(c=>[Number(c.userData.meshyAction),c])),kata)
       }).catch(e=>console.error(e))
     }

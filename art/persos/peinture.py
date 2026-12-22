@@ -13,6 +13,10 @@ S=2048
 src,seg,conf,out,png=sys.argv[1:6]
 C=json.load(open(conf)); H=C['taille']
 d=np.load(src); V,Tt,N=d['v'],d['t'],d['n']
+impose=np.full(len(Tt),-1)                      # encre fixée par le matériau du rig (gants, revers)
+if 'matiere' in d:
+    noms_=[k['nom'] for k in C['encres']]
+    impose=np.array([noms_.index(n) if n in noms_ else -1 for n in d['noms'].tolist()])[d['matiere']]
 
 # --- 1. couleurs de repérage, échantillonnées densément sur la sculpture
 g=trimesh.load(seg,process=False,force='mesh')
@@ -52,6 +56,7 @@ cen=V[Tt].mean(1); fn=np.cross(V[Tt[:,1]]-V[Tt[:,0]],V[Tt[:,2]]-V[Tt[:,0]]); fn/
 x0,y0,x1,y1=F['cadre']
 face=(fn[:,2]>.12)&(cen[:,2]>F['zmin'])&(cen[:,0]>x0)&(cen[:,0]<x1)&(cen[:,1]>y0)&(cen[:,1]<y1)
 face&=lab[tree.query(cen)[1]]==vis
+face&=impose<0
 bpy.ops.wm.read_factory_settings(use_empty=True)
 me=bpy.data.meshes.new('p'); me.from_pydata(V.tolist(),[],Tt.tolist()); o=bpy.data.objects.new('p',me)
 bpy.context.collection.objects.link(o); bpy.context.view_layer.objects.active=o; o.select_set(True)
@@ -67,7 +72,7 @@ c=V[Tt]; q=np.stack([(c[...,0]-x0)/(x1-x0),(c[...,1]-y0)/(y1-y0)],-1)
 u[face]=(q*[R[2]-R[0],R[3]-R[1]]+[R[0],R[1]])[face]
 
 # --- 3. encre de chaque texel
-ids=np.zeros((S,S),np.uint8); done=np.zeros((S,S),bool); pos=np.zeros((S,S,3),np.float32)
+ids=np.zeros((S,S),np.uint8); done=np.zeros((S,S),bool); pos=np.zeros((S,S,3),np.float32); fixe=np.full((S,S),-1,np.int16)
 for k in range(len(Tt)):
     a=u[k]*S-.5; l=np.maximum(np.floor(a.min(0)).astype(int)-1,0); e=np.minimum(np.ceil(a.max(0)).astype(int)+2,S)
     X,Y=np.meshgrid(np.arange(l[0],e[0]),np.arange(l[1],e[1]))
@@ -75,7 +80,7 @@ for k in range(len(Tt)):
     if abs(det)<1e-9: continue
     dx,dy=X-a[0,0],Y-a[0,1]; b1=(dx*t[1,1]-dy*t[0,1])/det; b2=(dy*t[0,0]-dx*t[1,0])/det; b0=1-b1-b2
     e_=.7/np.sqrt(abs(det)); ok=(b0>-e_)&(b1>-e_)&(b2>-e_)
-    yy,xx=Y[ok],X[ok]; pos[yy,xx]=b0[ok,None]*V[Tt[k,0]]+b1[ok,None]*V[Tt[k,1]]+b2[ok,None]*V[Tt[k,2]]; done[yy,xx]=True
+    yy,xx=Y[ok],X[ok]; pos[yy,xx]=b0[ok,None]*V[Tt[k,0]]+b1[ok,None]*V[Tt[k,1]]+b2[ok,None]*V[Tt[k,2]]; done[yy,xx]=True; fixe[yy,xx]=impose[k]
 yy,xx=np.nonzero(done); pt=pos[yy,xx]
 nn=tree.query(pt,k=16,workers=-1)[1]
 l=np.stack([(lab[nn]==i).sum(1) for i in range(len(names))],1).argmax(1)
@@ -88,7 +93,15 @@ def motifs(pt,l):                               # bandes, liserés : dessinés p
         k&=((ax-z.get('debut',0))%z['pas'])<z['trait']
         l[k]=names.index(z['vers'])
     return l
-ids[yy,xx]=motifs(pt,l)
+# Contours tirés au pinceau : chaque encre est adoucie dans l'atlas puis la plus
+# forte l'emporte, ce qui efface la dentelure des échantillons de couleur.
+from scipy.ndimage import gaussian_filter
+brut=np.full((S,S),255,np.uint8); brut[yy,xx]=l
+force=np.full(len(l),-1.,np.float32); doux=l.copy()
+for i in np.unique(l):
+    g=gaussian_filter((brut==i).astype(np.float32),6,truncate=2.5)[yy,xx]; m=g>force; force[m]=g[m]; doux[m]=i
+l=doux
+l=motifs(pt,l); k=fixe[yy,xx]; ids[yy,xx]=np.where(k>=0,k,l)
 from scipy.ndimage import distance_transform_edt
 ii=distance_transform_edt(~done,return_distances=False,return_indices=True); ids=ids[ii[0],ii[1]]
 Image.fromarray(ids[::-1]).save(png)
@@ -107,5 +120,5 @@ if F.get('boule'):                              # visage : normales d'une forme 
     b=V-[cx,cy,cz]; b[:,1]*=.55; b/=np.linalg.norm(b,axis=1,keepdims=True); n=n+(b-n)*(k*force)[:,None]; n/=np.linalg.norm(n,axis=1,keepdims=True)
 key=np.c_[Tt.ravel(),np.round(u.reshape(-1,2)*S*4).astype(int)]
 _,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True)
-o_=Tt.ravel()[first]; np.savez(out,v=V[o_],n=n[o_],uv=u.reshape(-1,2)[first],t=inv.reshape(-1,3),source=o_)
+o_=Tt.ravel()[first]; np.savez(out,v=V[o_],n=n[o_],uv=u.reshape(-1,2)[first],t=inv.reshape(-1,3),source=o_,**({'J':d['J'][o_],'W':d['W'][o_]} if 'J' in d else {}))
 print('sommets',len(o_),'visage',face.sum(),{names[i]:int((l==i).sum()) for i in range(len(names))})

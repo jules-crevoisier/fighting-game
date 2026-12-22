@@ -185,7 +185,7 @@ export class Hud {
         this.reset()
         this.announce('round',c.target>1&&c.round===3?'Dernière manche':'Manche '+c.round);break
       case 'fight':
-        if(c.mode!=='training'&&!c.overtime)this.announce('fight','Fight !')
+        if(c.mode!=='training'&&!c.overtime)this.announce('fight','Allez !')
         break
       case 'parry':shout(i,action==='throw'?'Dégagement':'Parade !');break
       case 'dash':

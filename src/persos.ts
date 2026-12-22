@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {teindre,carte,laque,type Encre,type Laque} from './laque'
-import {SOLEIL,ombreGLSL} from './decor'
+import {SOLEIL,ombreGLSL,fondGLSL,fondUniforms} from './decor'
 import {move,type FighterState} from './combat'
 import drisseGlb from '../assets/persos/drisse.glb'
 import drisseAnim from '../assets/persos/drisse-anim.glb'
@@ -11,7 +11,7 @@ import drisseEncres from '../assets/persos/drisse-encres.png'
 import drisseVisages from '../assets/persos/drisse-visages.png'
 import drisse from '../art/persos/drisse.json'
 
-type Conf={encres:Encre[],visage:{uv:number[]},tenues?:Record<string,string[]>[]}
+type Conf={jet?:string,encres:Encre[],visage:{uv:number[]},tenues?:Record<string,string[]>[]}
 type Fiche={glb:Uint8Array,anim:Uint8Array,encres:string,visages:string,conf:Conf}
 const fiches:(Fiche|undefined)[]=[
   {glb:drisseGlb,anim:drisseAnim,encres:drisseEncres,visages:drisseVisages,conf:drisse as unknown as Conf}
@@ -37,6 +37,14 @@ export async function habiller(id:number,tenue:number,u:Record<string,T.IUniform
   let v=visages.get(id)
   if(!v)visages.set(id,v=image(f.visages).then(carte))
   return laque({...u,keyLight:{value:SOLEIL}},await c,await v,f.conf.visage.uv)
+}
+
+/** Les deux encres que ce combattant projette en frappant. */
+export function jet(id:number,tenue:number):readonly [string,string]{
+  const c=fiches[id]?.conf
+  if(!c)return ['#f5b81c','#cf6f16']
+  const nom=c.jet??c.encres[2].nom,e=c.encres.find(e=>e.nom===nom)!
+  return c.tenues?.[tenue]?.[nom] as [string,string]|undefined??[e.jour,e.ombre]
 }
 
 const anims=new Map<number,Promise<T.AnimationClip[]>>()
@@ -69,7 +77,7 @@ export function mimique(f?:Readonly<FighterState>,phase?:string):readonly [numbe
 /** Ombre d'un seul ton, couchée au sol par le soleil du décor. */
 export function ombreAuSol(mesh:T.SkinnedMesh,couleur='#7f9799'){
   const c=new T.Color().setStyle(couleur,T.LinearSRGBColorSpace)
-  const o=new T.SkinnedMesh(mesh.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:{value:c}},
+  const o=new T.SkinnedMesh(mesh.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:{value:c},...fondUniforms()},
     vertexShader:`#include <common>
 #include <skinning_pars_vertex>
 uniform vec3 soleil;${ombreGLSL}
@@ -78,7 +86,7 @@ void main(){
   #include <begin_vertex>
   #include <skinning_vertex>
   gl_Position=projectionMatrix*viewMatrix*aplatir(modelMatrix*vec4(transformed,1.),soleil);
-}`,fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}'}))
+}`,fragmentShader:`uniform vec3 c;${fondGLSL}void main(){gl_FragColor=vec4(encrer(c),1.);}`}))
   o.bind(mesh.skeleton,mesh.bindMatrix)
   o.name='Ombre portée';o.frustumCulled=false;o.renderOrder=mesh.renderOrder+.5
   mesh.parent!.add(o)

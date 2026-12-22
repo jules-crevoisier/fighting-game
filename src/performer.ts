@@ -10,7 +10,7 @@ import {blend,oppositePose,type Pose} from './pose'
 import {expression,type FacePhase} from './expression'
 import type {FighterState} from './combat'
 import {hasRig,rig,drive,asseoir,inkMaterials,type Rig} from './rigged'
-import {peint,habiller,mimique,ombreAuSol} from './persos'
+import {peint,habiller,mimique,ombreAuSol,gestes} from './persos'
 import type {Laque} from './laque'
 const segmentLengths=[0,0,0,.403,.383,0,.563,.539,0,.403,.383,0,.563,.539,0]
 
@@ -113,6 +113,7 @@ export class Performer{
   rigReady?:Promise<void>
   /** Combattant peint : encres, visages dessinés et animations Kata. */
   readonly peint:boolean
+  gestes?:T.AnimationClip[]
   private laque?:Laque
   private grips=[0,0]
   constructor(public index:number,public skin=0){
@@ -149,12 +150,13 @@ export class Performer{
       this.root.add(mesh)
     }
     if(hasRig(index)){
-      this.rigReady=rig(index,this.bind,map=>this.peint?habiller(index,this.skin,this.mat.uniforms).then(l=>{this.laque=l;return {mat:l.mat}}):inkMaterials(this.mat.uniforms,map)).then(r=>{
+      this.rigReady=rig(index,this.bind,map=>this.peint?habiller(index,this.skin,this.mat.uniforms).then(l=>{this.laque=l;return {mat:l.mat}}):inkMaterials(this.mat.uniforms,map)).then(async r=>{
+        if(this.peint)this.gestes=await gestes(index)
         if(this.released)return
         this.rig=r
         for(const child of this.root.children)child.visible=false
         this.root.add(r.root)
-        if(this.peint){r.sens=this.lead;ombreAuSol(r.mesh)}
+        if(this.peint){r.sens=this.lead;r.driven=false;ombreAuSol(r.mesh)}
         r.mesh.onBeforeRender=()=>drive(r,this.bones,this.grips,this.root.matrixWorld)
       })
     }

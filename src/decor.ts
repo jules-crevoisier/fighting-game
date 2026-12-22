@@ -8,19 +8,30 @@ export type Encre2=[jour:string,ombre:string]
 /** Direction de la lumière du port, commune au décor, aux persos et aux ombres au sol. */
 export const SOLEIL=new T.Vector3(-.46,.72,.52).normalize()
 
+/** Fond à deux encres : pendant un Super ou un K.-O., tout le décor passe en
+ * deux aplats à l'intérieur d'un cercle (x, y, rayon en pixels). */
+export const fond={rond:{value:new T.Vector3()},a:{value:new T.Color()},b:{value:new T.Color()}}
+export const fondGLSL=`
+uniform vec3 rond,fondA,fondB;
+vec3 encrer(vec3 c){
+  if(rond.z<=0.||distance(gl_FragCoord.xy,rond.xy)>rond.z)return c;
+  return dot(c,vec3(.299,.587,.114))>.56?fondA:fondB;
+}`
+export const fondUniforms=()=>({rond:fond.rond,fondA:fond.a,fondB:fond.b})
+
 const vertex=`
 attribute vec3 jour,ombre;
 varying vec3 a,b,n;
 void main(){a=jour;b=ombre;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
 const fragment=`
 varying vec3 a,b,n;
-uniform vec3 soleil;
+uniform vec3 soleil;${fondGLSL}
 void main(){
   float l=dot(normalize(n),soleil),w=fwidth(l)*.75+.004;
-  gl_FragColor=vec4(mix(b,a,smoothstep(-w,w,l-.1)),1.);
+  gl_FragColor=vec4(encrer(mix(b,a,smoothstep(-w,w,l-.1))),1.);
 }`
 let commun:T.ShaderMaterial|undefined
-const matiere=()=>commun??=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL}}})
+const matiere=()=>commun??=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},...fondUniforms()}})
 
 const p=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3()
 export class Decor{
@@ -134,9 +145,9 @@ vec4 aplatir(vec4 monde,vec3 s){
 }`
 export function ombrePortee(m:T.Mesh,couleur='#7f9799'){
   const c=new T.Color().setStyle(couleur,T.LinearSRGBColorSpace)
-  const o=new T.Mesh(m.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:{value:c}},
+  const o=new T.Mesh(m.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{soleil:{value:SOLEIL},c:{value:c},...fondUniforms()},
     vertexShader:`uniform vec3 soleil;${ombreGLSL}void main(){gl_Position=projectionMatrix*viewMatrix*aplatir(modelMatrix*vec4(position,1.),soleil);}`,
-    fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}'}))
+    fragmentShader:`uniform vec3 c;${fondGLSL}void main(){gl_FragColor=vec4(encrer(c),1.);}`}))
   o.name='Ombre portée';o.frustumCulled=false;m.parent!.add(o);return o
 }
 /** Lettrage au pochoir, moulé sur une surface paramétrée (u, v de 0 à 1). */
@@ -158,8 +169,8 @@ export function lettrage(parent:T.Object3D,texte:string,couleur:string,police:st
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx)
-  const m=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{map:{value:t}},
+  const m=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{map:{value:t},...fondUniforms()},
     vertexShader:'varying vec2 c;void main(){c=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform sampler2D map;varying vec2 c;void main(){gl_FragColor=texture2D(map,c);}'}))
+    fragmentShader:`uniform sampler2D map;varying vec2 c;${fondGLSL}void main(){vec4 k=texture2D(map,c);gl_FragColor=vec4(encrer(k.rgb),k.a);}`}))
   m.name='Lettrage';m.renderOrder=1;parent.add(m);return m
 }

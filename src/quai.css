@@ -191,3 +191,5 @@ button.rank-line,.rec{background:#1d5a6b}
 .archive-mask .ic {color:#a9c3ca}
 .dispatch {background:#173f4e;border-left:8rem solid #f2efe4;clip-path:none}
 @media (hover:hover){.archive-mask:hover {background:#2a6d80}.archive-mask[aria-pressed=true]:hover {background:#ffca3f}}
+.archive-list .archive-mask .ic {display:none}
+.archive-mask b {font-size:30rem}

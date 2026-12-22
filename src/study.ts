@@ -122,5 +122,14 @@ export class Study {
       hero.duelPose(motion(f,t),t,0,hero.lead)
       hero.express(t,pref.reduced,f)
     }
+    if(hero.peint){
+      const f=this.model
+      if(cue==='pattern'||cue==='display'||cue==='portrait'||cue==='entrance'){
+        f.action=cue==='entrance'?'win':'idle';f.age=age;f.duration=0
+      }
+      hero.jouer(f,t)
+      // Les gestes sont écrits de profil, tournés vers l'adversaire.
+      hero.root.scale.x=hero.lead
+    }
   }
 }

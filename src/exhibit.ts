@@ -122,7 +122,7 @@ export class Exhibit {
         renderer.setViewport(left,0,width,h)
         renderer.setScissor(left,0,width,h)
       }
-      hero.root.rotation.y=this.angle+Math.PI*.5*i
+      hero.root.rotation.y=this.angle+Math.PI*.5*i-(hero.peint?.5:0)
       hero.root.updateMatrixWorld()
       const cam=ortho?this.flat:this.lens
       const dist=ortho?8:height*.5/Math.tan(cam instanceof T.PerspectiveCamera?cam.fov*Math.PI/360:.2269)

@@ -3,7 +3,7 @@
 // le gantelet attend armé contre la poitrine. Elle ne sautille pas, elle respire lourdement. Ses coups partent tard,
 // traversent tout, et elle encaisse en bougeant à peine.
 import { HAND, type Pose } from '../src/pose.ts'
-import { attach, extend, vary } from '../src/kit.ts'
+import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 
 const brut: Pose = {
@@ -135,5 +135,44 @@ export const hitVentre: Move = {
     { f: 3, pose: touchVentre, label: 'tassée', ease: 'out', shift: { head: 1 } },
     { f: 12, pose: touchVentre2, label: 'souffle coupé', ease: 'out' },
     { f: 32, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
+// --- Uppercut du gantelet : elle descend très bas, poing arrière près du sol, puis tout le corps se déplie vers le haut :
+// jambes, hanche arrière qui passe, dos qui se cambre, bras tendu au-dessus de la tête, talons décollés.
+const upperArme = attach(vary(brut, {
+  pelvis: { pos: [-.04, .73, -.03], yaw: -58, pitch: 16, roll: 0 },
+  chest: { twist: -4, bend: 26, lean: 6 },
+  head: { yaw: -16, pitch: 2, roll: 0 },
+  armR: { space: 'world', hand: [-.46, .72, -.04], elbow: [-.6, -.3, -.8], palm: [.3, .2, .9], clav: [-4, -6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.16, 1.0, .42], elbow: [.6, -.7, -.3], palm: [-.8, -.3, -.5], clav: [0, 2], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 16 },
+  // La Colosse reste ancrée : le pied avant ne quitte pas le sol (levé, il glisse sur ce corps).
+}), 'chest')
+const upperMonde = extend(vary(brut, {
+  pelvis: { pos: [-.02, .9, .02], yaw: 0, pitch: 4, roll: 0 },
+  chest: { twist: 20, bend: -12, lean: 2 },
+  head: { yaw: 4, pitch: -12, roll: 0 },
+  armR: { space: 'world', hand: [-.04, 1.76, .38], elbow: [-.6, -.2, .6], palm: [.3, .2, -.9], clav: [10, 4], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.3, 1.1, .08], elbow: [.6, -.5, -.7], palm: [-1, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 26 },
+  legR: { ...brut.legR, yaw: -14, heel: 58 },
+}), 'R', .96)
+const upperImpact = attach(upperMonde, 'chest', 'L')
+const upperTenue = vary(upperImpact, { pelvis: { pos: [-.018, .91, .03], yaw: 2, pitch: 4, roll: 0 }, chest: { twist: 21.5, bend: -13.5, lean: 2 }, legL: { ...brut.legL, heel: 32 }, legR: { ...brut.legR, yaw: -12, heel: 62 } })
+// Le pied avant retombe : le corps est déjà engagé, le poing encore armé.
+const upperMi = between(upperArme, upperImpact, { pelvis: .6, armR: 0 })
+const upperPas = vary(upperMi, { legL: { ...upperMi.legL, ball: upperImpact.legL.ball } })
+export const uppercut: Move = {
+  name: 'uppercut',
+  data: { startup: 15, active: 3, recovery: 21, limb: 'armR', power: true },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 9, pose: upperArme, label: 'élan', ease: 'sine', offBalance: true },
+    { f: 13, pose: upperPas, label: 'pas', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' }, offBalance: true },
+    { f: 15, pose: upperImpact, label: 'impact', ease: { armR: 'linear', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 17, pose: upperTenue, label: 'tenue', ease: 'out' },
+    { f: 39, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }

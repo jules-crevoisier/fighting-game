@@ -4,6 +4,7 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
+import { projection } from './projection.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.03, .83, -.03], yaw: -58, pitch: 8, roll: 0 },
@@ -131,3 +132,6 @@ export const hitVentre: Move = {
     { f: 27, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }
+
+// Projetée par un coup qui soulève : voir projection.ts.
+export const launch = projection(garde)

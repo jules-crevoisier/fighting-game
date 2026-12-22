@@ -379,3 +379,72 @@ export const superMove: Move = {
 
 // Projetée par un coup qui soulève : voir projection.ts.
 export const launch = projection(garde)
+
+// --- Dash avant (16 images) : elle se ramasse sur la jambe arrière, se jette au ras du sol buste en avant,
+// jambe avant lancée, bras arrière à la traîne, et se reçoit bas sur le pied avant. Sur place : le jeu déplace.
+const dashPousse = attach(vary(brut, {
+  pelvis: { pos: [-.035, .82, -.07], yaw: -52, pitch: 12, roll: 0 },
+  chest: { twist: -10, bend: 18, lean: 0 },
+  head: { yaw: -4, pitch: -6, roll: 0 },
+  armL: { ...brut.armL, hand: [.2, 1.02, .34] },
+  armR: { ...brut.armR, hand: [-.26, 1.2, .0] },
+  legR: { ...brut.legR, heel: 42 },
+}), 'chest')
+const dashVol = attach(vary(brut, {
+  pelvis: { pos: [-.02, .8, .08], yaw: -40, pitch: 22, roll: 0 },
+  chest: { twist: 8, bend: 22, lean: 0 },
+  head: { yaw: -8, pitch: -20, roll: 0 },
+  armL: { space: 'world', hand: [.2, 1.0, .56], elbow: [.6, -.7, -.3], palm: [-.8, -.3, -.5], clav: [0, 6], fingers: HAND.fist },
+  armR: { ...brut.armR, hand: [-.37, .98, .18], clav: [0, -8] },
+  legL: { ball: [.14, .12, .64], yaw: -8, heel: -10, knee: [.2, .3, 1] },
+  legR: { ball: [-.2, .1, -.62], yaw: -50, heel: 60 },
+}), 'chest')
+const dashRecep = attach(vary(brut, {
+  pelvis: { pos: [-.02, .8, .05], yaw: -46, pitch: 11, roll: 0 },
+  chest: { twist: -4, bend: 15, lean: 0 },
+  head: { yaw: -4, pitch: -4, roll: 0 },
+  armL: { ...brut.armL, hand: [.18, 1.06, .46] },
+  armR: { ...brut.armR, hand: [-.29, 1.27, .13] },
+  legR: { ...brut.legR, heel: 50 },
+}), 'chest')
+export const dash: Move = {
+  name: 'dash', air: [4, 10],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: dashPousse, label: 'poussée', ease: 'out' },
+    { f: 7, pose: dashVol, label: 'élan', ease: 'sine', shift: { armR: 1 }, offBalance: true },
+    { f: 11, pose: dashRecep, label: 'réception', ease: 'sine', shift: { armR: 2 }, offBalance: true },
+    { f: 16, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}
+
+// --- Victoire (110 images) : elle souffle, se tourne vers la caméra, plante un poing sur la hanche et
+// lève l'autre vers le ciel, hanche sortie, menton haut. Puis elle tient la pose en respirant.
+const winSouffle = attach(vary(brut, {
+  pelvis: { pos: [-.03, .93, -.02], yaw: -58, pitch: 2, roll: 0 },
+  chest: { twist: -8, bend: 8, lean: 0 },
+  head: { yaw: -20, pitch: 10, roll: 0 },
+  armL: { space: 'world', hand: [.12, .92, .28], elbow: [.5, -.6, -.5], palm: [-.8, -.3, -.5], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.26, .9, -.02], elbow: [-.5, -.6, -.5], palm: [.8, -.1, .6], clav: [0, 0], fingers: HAND.relaxed },
+  legR: { ...brut.legR, heel: 6 },
+}), 'chest')
+const winPose = attach(vary(brut, {
+  pelvis: { pos: [-.04, .955, -.04], yaw: -74, pitch: -2, roll: 5 },
+  chest: { twist: -10, bend: -4, lean: -5 },
+  head: { yaw: -68, pitch: -8, roll: 4 },
+  armL: { space: 'world', hand: [-.1, 1.0, .25], elbow: [.3, -.1, 1], palm: [.2, -.2, -1], clav: [4, 0], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.14, 1.92, -.3], elbow: [.1, -.4, -1], palm: [.2, 0, 1], clav: [14, 0], fingers: HAND.fist },
+  legL: { ...brut.legL, yaw: -40 },
+  legR: { ...brut.legR, yaw: -76, heel: 0 },
+}), 'chest')
+const winPose2 = vary(winPose, { pelvis: { pos: [-.04, .948, -.04], yaw: -74, pitch: -2, roll: 5 }, chest: { twist: -10, bend: -2.4, lean: -5 } })
+export const win: Move = {
+  name: 'win', pose: true, pivots: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 16, pose: winSouffle, label: 'souffle', ease: 'sine', shift: { armL: 2, armR: 3, head: 3 } },
+    { f: 40, pose: winPose, label: 'poing levé', ease: { armR: 'inOut', pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' }, shift: { head: 2 } },
+    { f: 72, pose: winPose2, label: 'respire', ease: 'sine' },
+    { f: 110, pose: winPose, label: 'poing levé', ease: 'sine' },
+  ],
+}

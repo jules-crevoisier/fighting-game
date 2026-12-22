@@ -30,7 +30,7 @@ const fragment=`
 #include <packing>
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
-uniform mat4 projectionMatrix;uniform sampler2D carte,relief;uniform vec3 ambiance,sol,bord,lieu,teinte,flash;uniform float force,largeur,taille,forceE,blanc,sens;uniform vec2 cote;
+uniform mat4 projectionMatrix;uniform sampler2D carte,relief;uniform vec3 ambiance,sol,bord,lieu,teinte,flash;uniform float force,largeur,taille,forceE,blanc,sens,electro;uniform vec3 e0,e1,e2,e3;uniform vec2 cote;
 varying vec3 N,vP,vW;varying vec2 vU;
 ${PROF}
 float net(float s,float x,float d){float a=max(fwidth(x)*.75,d)+1e-4;return smoothstep(s-a,s+a,x);}
@@ -67,6 +67,8 @@ void main(){
   c=mix(c,t*.5+bord*.72,bo*force);
   // Lueur de l'effet : un second jour, coloré, avec la même limite nette.
   vec3 d=(viewMatrix*vec4(lieu,1.)).xyz+vP;float r=length(d),e=net(.12,dot(n,d/r),.05)*forceE/(1.+r*r*3.2);c+=(t*.9+.09)*teinte*e;
+  // Corps électrisé : le dessin reste lisible, en quatre encres, avec un liseré brûlant.
+  if(electro>.001){float w=dot(c,vec3(.3,.6,.1)),a=.02;vec3 z=mix(e0,e1,smoothstep(.035-a,.035+a,w));z=mix(z,e2,smoothstep(.20-a,.20+a,w));z=mix(z,e3*1.5,smoothstep(.62,.40,abs(dot(g,v))));c=mix(c,z,electro);}
   c=mix(c,flash,blanc);gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`
@@ -122,7 +124,7 @@ let derniere=-1
 
 export class Combattant {
   root=new T.Group();os=new Map<string,T.Bone>();mailles:T.SkinnedMesh[]=[]
-  /** blanc : le corps vire à une couleur unie le temps d'une image. */ u={blanc:N(0),flash:C('#ffffff')}
+  /** blanc : le corps vire à une couleur unie le temps d'une image. */ u={blanc:N(0),flash:C('#ffffff'),electro:N(0),e0:C('#3a0524'),e1:C('#d3173c'),e2:C('#ff7a35'),e3:C('#ffe7a0')}
   aura={gros:N(.03),temps:N(0),vie:N(0),a:C('#ff8420'),b:C('#ff2436')};private auras:T.Mesh[]=[]
   private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private src?:Source;private align=new Map<string,T.Quaternion>();private ordre:T.Object3D[]=[];private repos=new Map<T.Object3D,[T.Vector3,T.Quaternion]>();private hanche=1
   /** source : le rig pour lequel les clips ont été faits, si ce n'est pas celui-ci. */

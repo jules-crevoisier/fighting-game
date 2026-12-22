@@ -11,3 +11,8 @@ Préparer un modèle Meshy (dossier `travail/` à côté de l'endroit où l'on l
 4. `outils/textures.py modele.glb couleur.png relief.png sortie.glb` : change les textures d'un GLB, riggé ou non.
 
 Les modèles ne sont pas dans le dépôt : ils sont dans les fichiers du projet, `persos/bagarreuse/`.
+
+## Règles du film (mesurées sur 2XKO)
+Élan court, contact en une seule image, pose tenue 9 images (léger) à 14 (lourd), 30 pour le spécial. L'éclat (`Fourche`) part 2 à 3 images
+après le contact, dans le sens du coup ; la trace (`Croissant`) reste figée puis se défait. Caméra fixe sur les coups normaux.
+Lignes de vitesse et image d'impact sont gardées pour le spécial. Les gestes ont le pied gauche devant : l'attaquante est posée telle quelle, l'adversaire en miroir.

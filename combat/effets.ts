@@ -35,6 +35,54 @@ void main(){vec2 p=u;float r=length(p),a=atan(p.y,p.x)+3.1416;float dir=mix(1.,.
   }
   maj(age:number,k:T.Camera){const t=age/this.vie;this.o.visible=t>=0&&t<1;if(!this.o.visible)return;this.u.t.value=t;this.o.quaternion.copy(k.quaternion);this.o.rotateZ(this.angle);this.o.scale.setScalar(this.taille*(1+.25*t))}
 }
+/** Fourche : l'éclat d'un coup. Quelques lames effilées qui partent dans le sens du coup,
+ *  pleines pendant deux images, puis qui s'amincissent en aiguilles et filent vers la pointe.
+ *  lames : [angle, longueur, largeur], longueurs en part de la taille. */
+export type Lame=[number,number,number]
+export const LEGERE:Lame[]=[[.05,1,.17],[.42,.72,.12],[-.38,.60,.10],[2.7,.22,.09]]
+export const FRANCHE:Lame[]=[[.0,1,.15],[.30,.86,.12],[.72,.58,.12],[-.34,.66,.10],[-.9,.34,.09],[2.8,.30,.09]]
+export const GRANDE:Lame[]=[[.04,1,.085],[3.10,.92,.085],[1.45,.42,.075],[-1.7,.36,.065],[.55,.50,.06],[-.45,.56,.06],[2.6,.44,.055],[-2.75,.50,.055]]
+export class Fourche {
+  o:T.Mesh;private u
+  constructor(private taille:number,private angle:number,lames:Lame[]=LEGERE,private vie=9,bord='#ff7a1e',milieu='#ffd23c'){
+    const l=[...lames];while(l.length<8)l.push([0,0,0]);this.u={L:{value:l.map(x=>new T.Vector3(...x))},t:N(0),b:C(bord),m:C(milieu)}
+    this.o=new T.Mesh(plan,mat(`uniform vec3 L[8],b,m;uniform float t;varying vec2 u;
+void main(){float v=-9.,f=pow(1.-t,1.7),bl=0.;
+  for(int i=0;i<8;i++){if(L[i].y<=0.)continue;vec2 d=vec2(cos(L[i].x),sin(L[i].x));float s=dot(u,d),c=abs(d.x*u.y-d.y*u.x),a=L[i].y*t*t*.62,q=(s-a)/(L[i].y-a);
+    // Base ventrue, pointe longue ; la base remonte vers la pointe avec l'âge.
+    float w=L[i].z*f*smoothstep(-.10,.16,q)*pow(max(0.,1.-q),1.15);v=max(v,q>-.1&&q<1.?w-c:-9.);bl=max(bl,exp(-max(0.,c-w)*14.)*smoothstep(-.3,.2,q)*smoothstep(1.15,.5,q)*f);}
+  // Noeud anguleux au point de contact, jamais rond.
+  {float an=atan(u.y,u.x),et=abs(fract(an*1.114+.2)-.5)*2.;v=max(v,(.045+.075*et*et)*f*(1.-smoothstep(0.,.5,t))-length(u));}
+  float a=min(fwidth(v),.012)+1e-4,k=smoothstep(-a,a,v);vec3 c=mix(b*1.25,m*1.25,smoothstep(.007-a,.007+a,v));c=mix(c,vec3(1.,.97,.70)*1.25,smoothstep(.022-a,.022+a,v));
+  gl_FragColor=vec4(mix(b*1.3,c,k),max(k,bl*.30*step(v,0.)));if(gl_FragColor.a<.01)discard;${FIN}`,this.u));this.o.renderOrder=40;(this.o.material as T.Material).depthTest=false;this.o.visible=false
+  }
+  maj(age:number,k:T.Camera){this.o.visible=age>=0&&age<this.vie;if(!this.o.visible)return;this.u.t.value=Math.max(0,age-1)/(this.vie-1);this.o.quaternion.copy(k.quaternion);this.o.rotateZ(this.angle);this.o.scale.setScalar(this.taille*(age<1?.86:1+.03*age))}
+}
+/** Croissant : la trace d'un membre. Une lame figée entre le chemin du poing et l'épaule, qui se défait. */
+export class Croissant {
+  o:T.Mesh;private u
+  /** chemin : du plus ancien au contact. pivot : l'épaule ou la hanche. large : part du rayon couverte. */
+  constructor(chemin:T.Vector3[],pivot:T.Vector3,large:number,private tenue:number,private fin:number,graine:number,clair='#fff3dc',vif='#ff5a48',nuit='#2a0a30'){
+    const M=64,c=new T.CatmullRomCurve3(chemin,false,'centripetal'),p=new Float32Array(M*6),q=new Float32Array(M*4),I:number[]=[],x=new T.Vector3(),y=new T.Vector3()
+    for(let i=0;i<M;i++){const s=i/(M-1),l=large*Math.sin(Math.PI*Math.pow(s,1.5))**.8;c.getPoint(s,x);y.copy(x).lerp(pivot,l);x.lerp(pivot,-.05*Math.sin(Math.PI*s));p.set([x.x,x.y,x.z,y.x,y.y,y.z],i*6);q.set([s,0,s,1],i*4);if(i<M-1)I.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2)}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('uv',new T.BufferAttribute(q,2));g.setIndex(I)
+    this.u={a:C(clair),b:C(vif),n:C(nuit),t:N(0),g:N(graine)};this.o=new T.Mesh(g,new T.ShaderMaterial({vertexShader:`varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,fragmentShader:`${RUIT}uniform vec3 a,b,n;uniform float t,g;varying vec2 u;
+void main(){float s=br(vec2(u.x*3.+g,u.y*16.)),k=br(vec2(u.x*7.-g,u.y*9.+g));float y=u.y+(s-.5)*.22;
+  vec3 c=mix(a*1.35,b*1.25,smoothstep(.20,.24,y));c=mix(c,n,smoothstep(.46,.50,y));float o=mix(1.,.62,smoothstep(.46,.5,y));
+  float v=(1.-t*1.35)-(1.-u.x)*.55*t-k*t*.9-(u.y*.6)*t;o*=smoothstep(0.,.04,v)*(1.-smoothstep(.80,1.,y))*smoothstep(0.,.10,u.x);gl_FragColor=vec4(c,o);if(o<.01)discard;${FIN}`,uniforms:this.u,transparent:true,depthWrite:false,depthTest:false,side:T.DoubleSide}));this.o.frustumCulled=false;this.o.renderOrder=30;this.o.visible=false
+  }
+  maj(age:number){this.o.visible=age>=0&&age<this.tenue+this.fin;if(this.o.visible)this.u.t.value=Math.max(0,age-this.tenue)/this.fin}
+}
+/** Biseau : la poussière chassée au ras du sol par un départ ou un appui, en longues lames. */
+export class Biseau {
+  o:T.Mesh;private u
+  constructor(private p:T.Vector3,private sens:number,private long:number,graine:number,private vie=20,clair='#e9dcef',sombre='#8f86b8'){
+    this.u={a:C(clair),b:C(sombre),t:N(0),g:N(graine)};this.o=new T.Mesh(plan,mat(`${RUIT}uniform vec3 a,b;uniform float t,g;varying vec2 u;
+void main(){float x=u.x*.5+.5,y=u.y*.5+.5,e=1.-pow(1.-min(1.,t*2.6),3.),q=br(vec2(x*7.+g,g))*.55+br(vec2(x*17.,g*2.))*.45;
+  float h=(.06+.94*(1.-x)*x*2.2)*(.45+.6*q)*smoothstep(0.,.12,x)*(1.-smoothstep(e-.10,e,x));float v=h*(1.-t*.75)-y-t*t*(.2+.6*br(u*4.+g));float w=fwidth(v)+1e-4;gl_FragColor=vec4(mix(b,a,smoothstep(.12,.16,v+(y-.3)*.25)),smoothstep(-w,w,v)*.85*(1.-smoothstep(.6,1.,t)));if(gl_FragColor.a<.01)discard;${FIN}`,this.u));this.o.renderOrder=26;this.o.visible=false
+  }
+  maj(age:number){const t=age/this.vie;this.o.visible=t>=0&&t<1;if(!this.o.visible)return;this.u.t.value=t;const h=this.long*.10;this.o.scale.set(this.long/2*this.sens,h,1);this.o.position.copy(this.p);this.o.position.x+=this.sens*this.long/2;this.o.position.y+=h}
+}
 /** Onde : un anneau d'encre vu de biais, perpendiculaire au coup. */
 export class Onde {
   o:T.Mesh;private u
@@ -100,9 +148,10 @@ void main(){float x=u.x*.5+.5,y=u.y,av=1.-pow(1.-min(1.,t*3.2),2.6);float q=fb(v
 }
 /** Voile posé sur le décor seul : la rue s'assombrit, les combattants restent en pleine lumière. */
 export class Voile {
-  o:T.Mesh;u={k:N(0),c:C('#0a0620'),prof,ecran}
-  constructor(){this.o=new T.Mesh(plan,new T.ShaderMaterial({vertexShader:`void main(){gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`uniform mat4 projectionMatrix;uniform float k;uniform vec3 c;${PROF}
-void main(){gl_FragColor=vec4(c,k*libre(gl_FragCoord.xy*ecran.zw,40.));${FIN}`,uniforms:this.u,transparent:true,depthWrite:false,depthTest:false}));this.o.frustumCulled=false;this.o.renderOrder=10
+  o:T.Mesh;u={k:N(0),c:C('#0a0620'),d:C('#ff3b3b'),plein:N(0),g:N(0),prof,ecran}
+  constructor(){this.o=new T.Mesh(plan,new T.ShaderMaterial({vertexShader:`void main(){gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`uniform mat4 projectionMatrix;uniform float k,plein,g;uniform vec3 c,d;${PROF}${RUIT}
+void main(){vec2 uv=gl_FragCoord.xy*ecran.zw,p=(uv-vec2(.42,.55))*vec2(1.78,1.);float a=atan(p.y,p.x)*14.,r=length(p),n=br(vec2(a,g)),l=smoothstep(.62,.70,n)*smoothstep(.12,.75,r);
+  vec3 z=mix(c,mix(mix(d*1.25,c*.9+d*.16,smoothstep(.05,1.05,r)),d*1.5,l*.5),plein);gl_FragColor=vec4(z,max(k,plein)*libre(uv,40.));${FIN}`,uniforms:this.u,transparent:true,depthWrite:false,depthTest:false}));this.o.frustumCulled=false;this.o.renderOrder=10
     this.o.onBeforeRender=(_r,_s,k)=>{(this.o.material as T.ShaderMaterial).uniforms.projectionMatrix={value:(k as T.PerspectiveCamera).projectionMatrix}}}
 }
 /** Dernière passe : lueur, lignes de vitesse, éclat blanc, et l'image d'impact en trois encres. */

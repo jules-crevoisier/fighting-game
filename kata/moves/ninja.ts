@@ -1,5 +1,5 @@
-// La Ninja : ses propres poses. Garde basse et de profil, appuis très larges, mains ouvertes en lame : la main avant
-// tendue bas devant elle mesure la distance, la main arrière attend près de la poitrine. Elle ne rebondit pas, elle
+// La Ninja : ses propres poses. Garde basse et de profil, appuis très larges, poings fermés : le poing avant
+// tendu bas devant elle mesure la distance, le poing arrière attend près de la poitrine. Elle ne rebondit pas, elle
 // reste ramassée et presque immobile, puis part d'un coup. Ses coups sont des piques courtes, sans élan visible.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, extend, vary } from '../src/kit.ts'
@@ -9,8 +9,8 @@ const brut: Pose = {
   pelvis: { pos: [-.03, .83, -.03], yaw: -58, pitch: 8, roll: 0 },
   chest: { twist: -2, bend: 14, lean: 0 },
   head: { yaw: -4, pitch: 8, roll: 0 },
-  armL: { space: 'world', hand: [.12, 1.1, .52], elbow: [.5, -.9, -.2], palm: [-.8, -.5, -.2], clav: [0, 3], fingers: HAND.knife },
-  armR: { space: 'world', hand: [-.2, 1.22, .1], elbow: [-.4, -1, -.3], palm: [.7, -.4, .5], clav: [2, 0], fingers: HAND.knife },
+  armL: { space: 'world', hand: [.12, 1.1, .5], elbow: [.5, -.9, -.2], palm: [-.8, -.3, -.5], clav: [0, 3], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.2, 1.22, .1], elbow: [-.4, -1, -.3], palm: [.7, -.4, .5], clav: [2, 0], fingers: HAND.fist },
   legL: { ball: [.12, 0, .5], yaw: -8, heel: 0 },
   legR: { ball: [-.2, 0, -.5], yaw: -70, heel: 18 },
 }
@@ -28,7 +28,7 @@ export const attente: Move = {
   ],
 }
 
-// --- Pique de la main avant : la main en lame part de sa place, sans recul, vers la gorge.
+// --- Pique du poing avant : il part de sa place, sans recul, vers la gorge.
 const jabArme = attach(vary(brut, {
   pelvis: { pos: [-.032, .825, -.04], yaw: -56, pitch: 8.5, roll: 0 },
   chest: { twist: 0, bend: 14.5, lean: 1 },
@@ -38,7 +38,7 @@ const jabMonde = extend(vary(brut, {
   pelvis: { pos: [-.022, .82, 0], yaw: -64, pitch: 10, roll: 0 },
   chest: { twist: -8, bend: 16, lean: -2 },
   head: { yaw: -8, pitch: 10, roll: 0 },
-  armL: { space: 'world', hand: [.04, 1.36, .82], elbow: [.5, -.85, 0], palm: [-.5, -.85, 0], clav: [5, 4], fingers: HAND.knife },
+  armL: { space: 'world', hand: [.04, 1.36, .82], elbow: [.5, -.85, 0], palm: [-.25, -1, 0], clav: [5, 4], fingers: HAND.fist },
   legR: { ...brut.legR, heel: 24 },
 }), 'L', .97)
 const jabImpact = attach(jabMonde, 'chest', 'R')
@@ -55,27 +55,27 @@ export const jab: Move = {
   ],
 }
 
-// --- Paume du bras arrière : elle se détend depuis sa garde basse, la hanche arrière passe devant, la paume frappe
-// au sternum, la main avant revient couvrir la poitrine.
+// --- Direct du bras arrière : elle se détend depuis sa garde basse, la hanche arrière passe devant, le poing frappe
+// loin devant, le poing avant revient couvrir la poitrine.
 const crossArme = attach(vary(brut, {
   pelvis: { pos: [-.036, .815, -.05], yaw: -62, pitch: 8, roll: 0 },
   chest: { twist: -5, bend: 15, lean: 2 },
   head: { yaw: -5, pitch: 9, roll: 0 },
-  armR: { space: 'world', hand: [-.27, 1.2, -.02], elbow: [-.6, -.7, -.5], palm: [.6, -.5, .6], clav: [3, -5], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.27, 1.2, -.02], elbow: [-.6, -.7, -.5], palm: [.6, -.5, .6], clav: [3, -5], fingers: HAND.fist },
 }), 'chest')
 const crossMonde = extend(vary(brut, {
-  pelvis: { pos: [-.015, .8, .02], yaw: -8, pitch: 12, roll: 0 },
+  pelvis: { pos: [-.012, .795, .1], yaw: -8, pitch: 12, roll: 0 },
   chest: { twist: 22, bend: 17, lean: 3 },
   head: { yaw: 2, pitch: 11, roll: 0 },
-  armR: { space: 'world', hand: [-.02, 1.28, .84], elbow: [-.55, -.8, 0], palm: [.15, -.55, .82], clav: [5, 5], fingers: HAND.open },
-  armL: { space: 'world', hand: [.2, 1.2, .22], elbow: [.5, -.9, -.3], palm: [-.8, -.4, -.2], clav: [3, -3], fingers: HAND.knife },
+  armR: { space: 'world', hand: [-.02, 1.3, .98], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [5, 5], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.2, 1.2, .3], elbow: [.5, -.9, -.3], palm: [-.8, -.4, -.2], clav: [3, -3], fingers: HAND.fist },
   legR: { ...brut.legR, yaw: -22, heel: 46 },
 }), 'R', .97)
 const crossImpact = attach(crossMonde, 'chest', 'L')
-const crossTenue = vary(crossImpact, { pelvis: { pos: [-.009, .794, .05], yaw: -6, pitch: 12.5, roll: 0 }, chest: { twist: 23.5, bend: 18, lean: 3.2 }, legR: { ...brut.legR, yaw: -20, heel: 50 } })
+const crossTenue = vary(crossImpact, { pelvis: { pos: [-.006, .789, .125], yaw: -6, pitch: 12.5, roll: 0 }, chest: { twist: 23.5, bend: 18, lean: 3.2 }, legR: { ...brut.legR, yaw: -20, heel: 50 } })
 export const cross: Move = {
   name: 'cross',
-  data: { startup: 7, active: 3, recovery: 12, limb: 'armR', power: true, range: .74 },
+  data: { startup: 7, active: 3, recovery: 12, limb: 'armR', power: true, range: .77 },
   pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },

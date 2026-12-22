@@ -301,3 +301,56 @@ export const hitVentre: Move = {
     { f: 30, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }
+
+// --- Spécial : la charge puis la double paume. La charge est une pose d'affiche, tenue en gros plan par le film :
+// corps bas et penché, main avant grande ouverte tendue vers la caméra et l'adversaire, poing arrière armé loin
+// derrière, tête basse, regard par en dessous. Puis les deux mains se rassemblent à la hanche arrière et partent
+// ensemble, paumes ouvertes, tout le corps derrière.
+const superCharge = attach(vary(brut, {
+  pelvis: { pos: [-.04, .8, -.06], yaw: -36, pitch: 12, roll: 0 },
+  chest: { twist: 10, bend: 20, lean: -4 },
+  head: { yaw: -10, pitch: 4, roll: 0 },
+  armL: { space: 'world', hand: [-.12, 1.2, .62], elbow: [.6, -.7, 0], palm: [-.45, -.55, .7], clav: [4, 8], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.36, 1.0, -.35], elbow: [-.5, .3, -1], palm: [.8, -.5, .2], clav: [2, -10], fingers: HAND.fist },
+  legL: { ...brut.legL, knee: [.25, .1, 1] },
+  legR: { ...brut.legR, heel: 30 },
+}), 'chest')
+const superCharge2 = vary(superCharge, { pelvis: { pos: [-.04, .79, -.07], yaw: -35, pitch: 12.5, roll: 0 }, chest: { twist: 11, bend: 21, lean: -4 } })
+const superArme = attach(vary(brut, {
+  pelvis: { pos: [-.045, .8, -.07], yaw: -58, pitch: 10, roll: 0 },
+  chest: { twist: -10, bend: 18, lean: 3 },
+  head: { yaw: -12, pitch: 8, roll: 0 },
+  armL: { space: 'world', hand: [.12, 1.1, .26], elbow: [.6, -.75, -.1], palm: [-.3, -.55, .8], clav: [4, 4], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.25, 1.03, .04], elbow: [-.6, -.5, -.7], palm: [.8, -.5, .25], clav: [2, -6], fingers: HAND.relaxed },
+  legR: { ...brut.legR, heel: 20 },
+}), 'chest')
+const superImpact = extend(extend(vary(brut, {
+  pelvis: { pos: [-.015, .8, .03], yaw: -8, pitch: 13, roll: 0 },
+  chest: { twist: 6, bend: 20, lean: 0 },
+  head: { yaw: 0, pitch: 4, roll: 0 },
+  armL: { space: 'world', hand: [.07, 1.3, .8], elbow: [.6, -.75, 0], palm: [-.2, -.5, .85], clav: [3, 6], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.07, 1.12, .84], elbow: [-.6, -.75, 0], palm: [.2, -.5, .85], clav: [3, 6], fingers: HAND.open },
+  legL: { ...brut.legL, knee: [.3, .1, 1] },
+  legR: { ...brut.legR, yaw: -28, heel: 44 },
+}), 'L', .95), 'R', .955)
+const superTenue = vary(superImpact, { pelvis: { pos: [-.012, .795, .04], yaw: -7, pitch: 13.5, roll: 0 } })
+const superSouffle = attach(vary(brut, {
+  pelvis: { pos: [-.03, .85, -.01], yaw: -32, pitch: 9, roll: 0 }, chest: { twist: -2, bend: 16, lean: 0 },
+  armL: { space: 'world', hand: [.14, 1.18, .5], elbow: [.6, -1, -.1], palm: [-.6, -.8, 0], clav: [2, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.17, 1.2, .34], elbow: [-.6, -1, -.2], palm: [.6, -.8, 0], clav: [6, 6], fingers: HAND.fist },
+}), 'chest')
+export const superMove: Move = {
+  name: 'super',
+  data: { startup: 27, active: 3, recovery: 19, limb: 'armL', power: true },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 10, pose: superCharge, label: 'charge', ease: { armR: 'sine', pelvis: 'out', chest: 'out', head: 'out', armL: 'out', legL: 'out', legR: 'out' } },
+    { f: 15, pose: superCharge2, label: 'charge tenue', ease: 'sine' },
+    { f: 21, pose: superArme, label: 'rassemble', ease: 'sine' },
+    { f: 27, pose: superImpact, label: 'double paume', ease: { armL: 'sine', armR: late(1.3), pelvis: lead(1.15), chest: lead(1.1), head: 'sine', legL: 'sine', legR: lead(1.15) } },
+    { f: 30, pose: superTenue, label: 'tenue', ease: 'out' },
+    { f: 38, pose: superSouffle, label: 'relâche', ease: 'sine' },
+    { f: 49, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

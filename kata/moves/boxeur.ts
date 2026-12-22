@@ -94,6 +94,75 @@ export const cross: Move = {
   ],
 }
 
+// --- Crochet : coup lourd du bras avant. Son corps se dévisse à l'opposé, bras loin derrière, puis tout tourne
+// d'un bloc : pied avant sur la plante, hanches, épaules, et le bras verrouillé à l'équerre traverse la cible.
+const hookArme = attach(vary(brut, {
+  pelvis: { pos: [-.035, .86, -.03], yaw: -30, pitch: 7, roll: 0 },
+  chest: { twist: 12, bend: 12, lean: 4 },
+  head: { yaw: -2, pitch: 9, roll: 0 },
+  armL: { space: 'world', hand: [.45, 1.2, .12], elbow: [.9, -.2, -.5], palm: [-.3, -1, 0], clav: [0, -8], fingers: HAND.fist },
+  armR: { ...brut.armR, hand: [-.2, 1.38, .16] },
+}), 'chest')
+const hookMonde = vary(brut, {
+  pelvis: { pos: [-.03, .87, -.01], yaw: -68, pitch: 7, roll: 0 },
+  chest: { twist: -14, bend: 13, lean: -4 },
+  head: { yaw: -24, pitch: 10, roll: 0 },
+  armL: { space: 'world', hand: [-.14, 1.4, .58], elbow: [.8, .05, .5], palm: [0, -1, 0], clav: [4, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.26, 1.34, -.02], elbow: [-.3, -1, -.4], palm: [.8, -.1, .6], clav: [3, -4], fingers: HAND.fist },
+  legL: { ...brut.legL, yaw: -46, heel: 22 },
+  legR: { ...brut.legR, heel: 8 },
+})
+const hookImpact = attach(hookMonde, 'chest', 'R')
+const hookTenue = vary(hookImpact, { pelvis: { pos: [-.034, .868, -.016], yaw: -70.5, pitch: 7, roll: 0 }, chest: { twist: -15.5, bend: 13, lean: -4 }, armL: { ...hookMonde.armL, hand: [-.155, 1.398, .57] } })
+const hookTraverse = vary(hookImpact, { pelvis: { pos: [-.04, .86, -.02], yaw: -73, pitch: 8, roll: 0 }, chest: { twist: -18, bend: 15, lean: -6 }, head: { yaw: -30, pitch: 10, roll: 0 }, armL: { ...hookMonde.armL, hand: [-.26, 1.38, .46] }, legL: { ...brut.legL, yaw: -54, heel: 28 } })
+export const hook: Move = {
+  name: 'hook',
+  data: { startup: 10, active: 3, recovery: 22, limb: 'armL', power: true },
+  pivots: ['legL'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 5, pose: hookArme, label: 'élan', ease: 'sine' },
+    { f: 10, pose: hookImpact, label: 'impact', ease: { armL: late(1.3), pelvis: 'inOut', chest: 'inOut', head: 'inOut', armR: 'inOut', legL: 'inOut', legR: 'inOut' } },
+    { f: 12, pose: hookTenue, label: 'tenue', ease: 'out' },
+    { f: 16, pose: hookTraverse, label: 'traverse', ease: 'out' },
+    { f: 35, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
+// --- Uppercut : il descend bas, poing arrière près du sol, puis tout le corps se déplie vers le haut :
+// jambes, hanche arrière qui passe, dos qui se cambre, bras tendu au-dessus de la tête, talons décollés.
+const upperArme = attach(vary(brut, {
+  pelvis: { pos: [-.04, .66, -.03], yaw: -58, pitch: 16, roll: 0 },
+  chest: { twist: -4, bend: 26, lean: 6 },
+  head: { yaw: -16, pitch: 2, roll: 0 },
+  armR: { space: 'world', hand: [-.34, .62, -.06], elbow: [-.6, -.3, -.8], palm: [.3, .2, .9], clav: [-4, -6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.16, 1.0, .42], elbow: [.6, -.7, -.3], palm: [-.8, -.3, -.5], clav: [0, 2], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 40 },
+}), 'chest')
+const upperMonde = extend(vary(brut, {
+  pelvis: { pos: [-.02, .9, .02], yaw: 0, pitch: 4, roll: 0 },
+  chest: { twist: 20, bend: -12, lean: 2 },
+  head: { yaw: 4, pitch: -12, roll: 0 },
+  armR: { space: 'world', hand: [-.04, 1.76, .38], elbow: [-.6, -.2, .6], palm: [.3, .2, -.9], clav: [10, 4], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.3, 1.1, .08], elbow: [.6, -.5, -.7], palm: [-1, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 26 },
+  legR: { ...brut.legR, yaw: -14, heel: 58 },
+}), 'R', .96)
+const upperImpact = attach(upperMonde, 'chest', 'L')
+const upperTenue = vary(upperImpact, { pelvis: { pos: [-.018, .91, .03], yaw: 2, pitch: 4, roll: 0 }, chest: { twist: 21.5, bend: -13.5, lean: 2 }, legL: { ...brut.legL, heel: 32 }, legR: { ...brut.legR, yaw: -12, heel: 62 } })
+export const uppercut: Move = {
+  name: 'uppercut',
+  data: { startup: 12, active: 3, recovery: 21, limb: 'armR', power: true },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 7, pose: upperArme, label: 'élan', ease: 'sine' },
+    { f: 12, pose: upperImpact, label: 'impact', ease: { armR: late(1.3), pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' } },
+    { f: 14, pose: upperTenue, label: 'tenue', ease: 'out' },
+    { f: 36, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
 // --- Réactions : la silhouette change d'un coup avec le contact, puis il revient en garde.
 // Touché en haut : la tête part, le buste est rejeté en arrière, la garde s'ouvre.
 const touchHaut = attach(vary(brut, {

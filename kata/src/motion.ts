@@ -254,6 +254,20 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
     const seen = new Map<Pose, Pose>()
     m = { ...m, keys: m.keys.map(k => { if (!seen.has(k.pose)) { const r = fit(rig, k.pose, m.air !== true && !k.offBalance && !m.travel && !m.react); seen.set(k.pose, r.pose); adapted = Math.max(adapted, r.moved) } return { ...k, pose: seen.get(k.pose)! } }) }
   }
+  {
+    // Un genou dirigé sur une pose et laissé libre sur la voisine sauterait d'une direction à l'autre à la pose clé :
+    // dès qu'une pose du mouvement dirige un genou, les autres reçoivent la direction par défaut (au-dessus des orteils).
+    const done = new Map<Pose, Pose>()
+    for (const side of ['legL', 'legR'] as const) if (m.keys.some(k => k.pose[side].knee) && m.keys.some(k => !k.pose[side].knee))
+      m = { ...m, keys: m.keys.map(k => {
+        if (k.pose[side].knee) return k
+        const key = k.pose
+        if (!done.has(key)) done.set(key, { ...key })
+        const q = done.get(key)!, a = (key[side].yaw * .7 + key.pelvis.yaw * .3) * Math.PI / 180
+        ;(q as any)[side] = { ...key[side], knee: [Math.sin(a), .15, Math.cos(a)] }
+        return { ...k, pose: q }
+      }) }
+  }
   const n = length(m) + (m.loop ? 0 : 1)
   const poses = Array.from({ length: n }, (_, t) => evaluate(m, t))
   let frames = poses.map(p => solve(rig, p))

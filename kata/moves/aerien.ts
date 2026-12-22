@@ -14,13 +14,13 @@ export const vol = vary(garde, {
   legR: { ball: [-.19, .4, -.3], yaw: -30, heel: 55, knee: [-.5, .25, .8] },
 })
 const appel = vary(garde, {
-  pelvis: { pos: [-.03, .93, 0], yaw: -40, pitch: 3, roll: 0 },
-  chest: { twist: -6, bend: 8, lean: 0 },
+  pelvis: { pos: [-.02, .88, 0], yaw: -38, pitch: 8, roll: 0 },
+  chest: { twist: -8, bend: 16, lean: 0 },
   legL: { ...garde.legL, heel: 28 }, legR: { ...garde.legR, heel: 36 },
 })
 const detente = vary(garde, {
-  pelvis: { pos: [-.01, 1.02, 0], yaw: -38, pitch: 0, roll: 0 },
-  chest: { twist: -6, bend: 4, lean: 0 },
+  pelvis: { pos: [-.01, 1.05, 0], yaw: -38, pitch: -1, roll: 0 },
+  chest: { twist: -8, bend: 2, lean: 0 },
   head: { yaw: -8, pitch: 4, roll: 0 },
   legL: { ball: [.1, .1, .2], yaw: -4, heel: 62, knee: [.2, .1, 1] },
   legR: { ball: [-.16, .13, -.17], yaw: -40, heel: 66, knee: [-.6, .1, .8] },
@@ -34,15 +34,15 @@ export const jump: Move = {
   ],
 }
 const tendu = vary(garde, {
-  pelvis: { pos: [-.02, .99, 0], yaw: -39, pitch: 4, roll: 0 },
+  pelvis: { pos: [-.02, 1.02, 0], yaw: -37, pitch: 4, roll: 0 },
   chest: { twist: -6, bend: 9, lean: 0 },
-  legL: { ball: [.13, .09, .29], yaw: -6, heel: 30, knee: [.22, .1, 1] },
-  legR: { ball: [-.2, .1, -.23], yaw: -48, heel: 40, knee: [-.75, .1, .65] },
+  legL: { ball: [.10, .09, .27], yaw: -14, heel: 30 },
+  legR: { ball: [-.17, .1, -.22], yaw: -48, heel: 40 },
 })
 const reception = vary(garde, {
-  pelvis: { pos: [-.03, .86, .0], yaw: -40, pitch: 8, roll: 0 },
-  chest: { twist: -6, bend: 17, lean: 0 },
-  legR: { ...garde.legR, heel: 22 },
+  pelvis: { pos: [-.02, .87, .0], yaw: -37, pitch: 9, roll: 0 },
+  chest: { twist: -8, bend: 18, lean: 0 },
+  legR: { ...garde.legR, heel: 30 },
 })
 export const fall: Move = {
   name: 'fall', air: true,
@@ -58,8 +58,8 @@ const apMonde = extend(vary(vol, {
   pelvis: { pos: [0, 1.0, .02], yaw: -4, pitch: 16, roll: 0 },
   chest: { twist: 22, bend: 20, lean: 3 },
   head: { yaw: 3, pitch: 14, roll: 0 },
-  armR: { space: 'world', hand: [-.02, 1.16, .7], elbow: [-.5, -.5, 0], palm: [.2, -1, 0], clav: [14, 24], fingers: HAND.fist },
-  armL: { space: 'world', hand: [.17, 1.42, .14], elbow: [.5, -1, -.3], palm: [-1, -.1, -.3], clav: [10, -4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.02, 1.16, .7], elbow: [-.5, -.5, 0], palm: [.2, -1, 0], clav: [3, 4], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.17, 1.45, .27], elbow: [.4, -1, -.3], palm: [-1, -.1, -.3], clav: [4, -4], fingers: HAND.fist },
   legL: { ball: [.12, .5, .3], yaw: 0, heel: 40, knee: [.2, .5, 1] },
   legR: { ball: [-.2, .42, -.5], yaw: -20, heel: 70, knee: [-.4, -.2, .9] },
 }), 'R', .95)
@@ -79,9 +79,9 @@ export const airPunch: Move = {
 // --- Coup de pied aérien : jambe arrière tendue vers l'avant et le bas, l'autre repliée dessous, buste en arrière.
 const akImpact = vary(vol, {
   pelvis: { pos: [0, 1.02, -.04], yaw: 26, pitch: -12, roll: -12 },
-  chest: { twist: -24, bend: 16, lean: 6 },
+  chest: { twist: -24, bend: 8, lean: 8 },
   head: { yaw: 4, pitch: 8, roll: 0 },
-  legR: { ball: [.0, .64, .8], yaw: 14, heel: 26, toe: 0, knee: [-.3, 1, .3] },
+  legR: { ball: [.0, .64, .8], yaw: 14, heel: 6, toe: 0, knee: [-.3, 1, .3] },
   legL: { ball: [.19, .5, .22], yaw: 20, heel: 55, knee: [.6, .3, 1] },
 })
 const akTenue = vary(akImpact, { pelvis: { pos: [0, 1.02, -.035], yaw: 29, pitch: -12, roll: -12 }, legR: { ...akImpact.legR, ball: [.015, .625, .805] } })

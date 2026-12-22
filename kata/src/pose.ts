@@ -189,6 +189,11 @@ export function solve(rig: Rig, f: FramePose): Solved {
     // paume au repos : perpendiculaire au plan index–auriculaire (vaut pour une pose en T comme en A)
     const palm0 = p0(side + 'HandIndex1').clone().sub(p0(H)).cross(p0(side + 'HandPinky1').clone().sub(p0(H))).normalize().multiplyScalar(-sg)
     palm0.addScaledVector(hf0, -palm0.dot(hf0)).normalize()
+    {
+      // Le coude ne se plie pas au-delà de 145° : une main demandée trop près de l'épaule est repoussée d'autant.
+      const dmin = Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * Math.cos(36.5 * DEG)), d = hand.distanceTo(sh)
+      if (d < dmin && d > 1e-5) hand.sub(sh).multiplyScalar(dmin / d).add(sh)
+    }
     const aRest = armRest(rig, side, sg), chestI = chestQ.clone().invert()
     const handQ = (fore: T.Vector3) => delta(fore.clone().multiplyScalar(1 - fwdW).add(fwd).normalize(), palm, hf0, palm0)
     if (sh.distanceTo(hand) > 1e-4) elbow.copy(anatomicPole(hand.clone().sub(sh).normalize(), elbow, pole => {
@@ -209,10 +214,12 @@ export function solve(rig: Rig, f: FramePose): Solved {
     }
     spreadTwist(A, D[I(side + 'Shoulder')], aim0)
     const fore = k.end.clone().sub(k.mid).normalize()
-    const f0 = delta(fore, k.n, aim0, n0)
+    // l'avant-bras a son propre axe de repos : sur un squelette dont le coude est un peu plié au repos, ce n'est pas celui du bras
+    const fa0 = p0(H).clone().sub(p0(F)).normalize(), nf0 = n0.clone().addScaledVector(fa0, -n0.dot(fa0)).normalize()
+    const f0 = delta(fore, k.n, fa0, nf0)
     // Main : phalanges dans l'axe de l'avant-bras sauf indication contraire
     const hq = handQ(fore)
-    const tw = twistAbout(f0.clone().invert().multiply(hq), aim0)
+    const tw = twistAbout(f0.clone().invert().multiply(hq), fa0)
     if (idx.has(F + 'Twist1')) { set(F, f0); [1 / 3, 2 / 3, 1].forEach((fr, q) => set(`${F}Twist${q + 1}`, f0.clone().multiply(new T.Quaternion().slerp(tw, fr)))) }
     else set(F, f0.clone().multiply(new T.Quaternion().slerp(tw, .7)))
     set(H, hq)

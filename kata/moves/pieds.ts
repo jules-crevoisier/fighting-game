@@ -10,14 +10,14 @@ import { garde } from './garde.ts'
 // du fouetté et c'est le cou-de-pied qui touche, pied dans le prolongement du tibia.
 const kickArme = attach(vary(garde, {
   pelvis: { pos: [.07, .97, .24], yaw: 26, pitch: 0, roll: -20 },
-  chest: { twist: -22, bend: 1, lean: 9 },
+  chest: { twist: -22, bend: -2, lean: 13 },
   head: { yaw: 2, pitch: 6, roll: 0 },
   legL: { ...garde.legL, yaw: 48, heel: 10 },
-  legR: { ball: [-.11, .54, .38], yaw: 20, heel: 30, roll: -40, knee: [.35, .4, .8] },
+  legR: { ball: [-.11, .54, .38], yaw: 20, heel: 30, roll: -40, knee: [.25, .45, .8] },
 }), 'chest')
 const kickImpact = attach(vary(garde, {
   pelvis: { pos: [.08, 1.0, .27], yaw: 76, pitch: 0, roll: -44 },
-  chest: { twist: -30, bend: 4, lean: 20 },
+  chest: { twist: -30, bend: 3, lean: 23 },
   head: { yaw: 10, pitch: 4, roll: 0 },
   legL: { ...garde.legL, yaw: 98, heel: 12 },
   legR: { ball: [.06, 1.07, 1.14], yaw: 42, heel: 0, roll: -90, toe: 0, knee: [1, -.1, .3] },
@@ -28,9 +28,9 @@ const kickTenue = vary(kickImpact, {
 })
 const kickRetour = attach(vary(garde, {
   pelvis: { pos: [.07, .97, .24], yaw: 30, pitch: 1, roll: -18 },
-  chest: { twist: -24, bend: -3, lean: 16 },
+  chest: { twist: -24, bend: -6, lean: 24 },
   legL: { ...garde.legL, yaw: 50, heel: 8 },
-  legR: { ball: [-.09, .42, .46], yaw: 16, heel: 30, roll: -40, knee: [.45, .25, .8] },
+  legR: { ball: [-.09, .42, .46], yaw: 16, heel: 30, roll: -40, knee: [.3, .3, .8] },
 }), 'chest')
 export const kick: Move = {
   name: 'kick',
@@ -41,7 +41,7 @@ export const kick: Move = {
     { f: 6, pose: kickArme, label: 'armé', ease: 'sine' },
     { f: 10, pose: kickImpact, label: 'impact', ease: { legR: late(1.35), pelvis: lead(1.15), chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legL: lead(1.15) } },
     { f: 13, pose: kickTenue, label: 'tenue', ease: 'out' },
-    { f: 20, pose: kickRetour, label: 'repli', ease: 'sine' },
+    { f: 20, pose: kickRetour, label: 'repli', ease: { legR: lead(1.3), pelvis: 'sine', chest: late(1.3), head: 'sine', armL: 'sine', armR: 'sine', legL: 'sine' } },
     { f: 29, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }

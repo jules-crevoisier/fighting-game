@@ -37,7 +37,7 @@ export const throwMove: Move = {
 }
 
 // Main qui émet une onde : bras tendu, main ouverte dans l'axe de l'avant-bras, doigts écartés.
-const emet = (side: 1 | -1, y: number, z: number, x = .03): Arm => ({ space: 'world', hand: [side * x, y, z], elbow: [side * .6, -.75, 0], palm: [-side * .5, -.85, 0], clav: [12, 24], fingers: large })
+const emet = (side: 1 | -1, y: number, z: number, x = .03): Arm => ({ space: 'world', hand: [side * x, y, z], elbow: [side * .6, -.75, 0], palm: [-side * .5, -.85, 0], clav: [3, 6], fingers: large })
 const replie = (side: 1 | -1, y = 1.22): Arm => ({ space: 'world', hand: [side * .2, y, .1], elbow: [side * .5, -.6, -.7], palm: [-side * .8, -.4, .3], clav: [6, -6], fingers: HAND.relaxed })
 
 // --- Onde double (30 images) : une onde basse de la main avant à l'image 8, une onde haute de la main arrière à l'image 14.
@@ -94,11 +94,11 @@ const bfGrandM = extend(extend(vary(garde, {
   pelvis: { pos: [-.01, .8, .05], yaw: -12, pitch: 12, roll: 0 }, chest: { twist: 8, bend: 18, lean: 0 }, head: { yaw: 0, pitch: 4, roll: 0 },
   armL: emet(1, 1.37, .8, .06), armR: emet(-1, 1.07, .86, .05),
   legL: { ...garde.legL, knee: [.3, .1, 1] }, legR: { ...garde.legR, yaw: -30, heel: 30 },
-}), 'L', .96), 'R', .98)
+}), 'L', .94), 'R', .955)
 const bfGrandT = vary(bfGrandM, { pelvis: { pos: [-.008, .795, .058], yaw: -11, pitch: 12.5, roll: 0 } })
 const bfSouffle = attach(vary(garde, {
   pelvis: { pos: [-.03, .84, -.01], yaw: -30, pitch: 9, roll: 0 }, chest: { twist: 0, bend: 17, lean: 0 },
-  armL: { space: 'world', hand: [.13, 1.2, .5], elbow: [.6, -1, -.1], palm: [-.6, -.8, 0], clav: [8, 10], fingers: HAND.relaxed },
+  armL: { space: 'world', hand: [.13, 1.2, .5], elbow: [.6, -1, -.1], palm: [-.6, -.8, 0], clav: [2, 4], fingers: HAND.fist },
   armR: { space: 'world', hand: [-.15, 1.14, .4], elbow: [-.6, -1, -.2], palm: [.6, -.8, 0], clav: [8, 8], fingers: HAND.relaxed },
 }), 'chest')
 export const superMove: Move = {

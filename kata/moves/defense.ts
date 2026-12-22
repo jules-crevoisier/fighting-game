@@ -10,8 +10,8 @@ export const bouclier = attach(vary(garde, {
   pelvis: { pos: [-.04, .89, -.02], yaw: -44, pitch: 4, roll: 0 },
   chest: { twist: -4, bend: 18, lean: 0 },
   head: { yaw: -8, pitch: 15, roll: 0 },
-  armL: { space: 'world', hand: [.03, 1.5, .31], elbow: [.25, -1, .1], palm: [-.9, 0, -.4], clav: [14, 14], fingers: HAND.fist },
-  armR: { space: 'world', hand: [-.13, 1.47, .2], elbow: [-.3, -1, 0], palm: [.9, 0, .1], clav: [14, 8], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.07, 1.49, .33], elbow: [.4, -1, .1], palm: [-.9, 0, -.4], clav: [4, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.13, 1.47, .2], elbow: [-.3, -1, 0], palm: [.9, 0, .1], clav: [4, 2], fingers: HAND.fist },
 }), 'chest')
 const bouclierBas = vary(bouclier, { pelvis: { ...bouclier.pelvis, pos: [-.04, .88, -.016] }, chest: { twist: -4.5, bend: 19.2, lean: 0 } })
 export const guard: Move = {
@@ -26,7 +26,7 @@ export const guard: Move = {
 export const bouclierAccroupi = attach(vary(accroupi, {
   chest: { twist: -8, bend: 28, lean: 0 },
   head: { yaw: -8, pitch: 4, roll: 0 },
-  armL: { space: 'world', hand: [.14, .95, .46], elbow: [.9, -.3, -.2], palm: [-.6, 0, -.8], clav: [6, 14], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.14, .95, .46], elbow: [.9, -.3, -.2], palm: [-.85, 0, -.5], clav: [2, 6], fingers: HAND.fist },
 }), 'chest')
 const bouclierAccroupiBas = vary(bouclierAccroupi, { pelvis: { ...bouclierAccroupi.pelvis, pos: [-.04, .55, -.016] }, chest: { twist: -8.5, bend: 29.2, lean: 0 } })
 export const lowGuard: Move = {

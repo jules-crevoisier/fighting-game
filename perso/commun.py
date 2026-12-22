@@ -102,6 +102,8 @@ def miroir(p):
     if p.get('W'): q['W'] = {('Right' + k[4:] if k.startswith('Left') else 'Left' + k[5:] if k.startswith('Right') else k): w for k, w in p['W'].items()}
     return q
 def sauver(nom, pieces):
+    if nom.startswith('tete'):
+        for p in pieces: p['visage'] = True
     for p in pieces:
         p['V'] = np.asarray(p['V'], np.float32); assert np.isfinite(p['V']).all(), 'sommet invalide'; assert p['matiere'] in PALETTE, 'matière absente de palette.json : ' + p['matiere']
     np.savez_compressed(f'{ICI}/parts/{nom}.npz', p=np.array(pieces, dtype=object))
@@ -173,6 +175,9 @@ def ecrire_glb(pieces, chemin):
             for k, w in p['W'].items(): W[:, NOMS.index(k)] = w
             W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
         else: W = poids(V, p.get('zone'))
+        # Le visage est d'un bloc : sans cela, le coin des lèvres suit un peu le cou et se déchire.
+        if p.get('visage'):
+            t = np.clip((V[:, 2] + .6 * np.maximum(0, -V[:, 1] - .02) - 1.5) / .05, 0, 1)[:, None]; W *= 1 - t; W[:, NOMS.index('Head')] += t[:, 0]
         W = vriller(V, W); o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
         at = {k: np.broadcast_to(np.asarray(p[k] if p.get(k) is not None else d, float), n) for k, d in (('ombre', .5), ('trait', 1.), ('reflet', 1.))}
         col = np.column_stack([at['ombre'], at['trait'], at['reflet'], np.ones(n)])[idx].astype(np.float32)

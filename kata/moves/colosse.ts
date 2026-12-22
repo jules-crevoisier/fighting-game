@@ -176,3 +176,46 @@ export const uppercut: Move = {
     { f: 39, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }
+
+// --- Spécial « Marteau » : elle monte le gantelet très haut derrière la tête, dos cambré, et le tient là.
+// Puis tout s'abat : les genoux plient, le buste se casse en avant et le gantelet écrase devant elle.
+const superCharge = attach(extend(vary(brut, {
+  pelvis: { pos: [-.04, .91, -.03], yaw: -30, pitch: -1, roll: 0 },
+  chest: { twist: -10, bend: -13, lean: 0 },
+  head: { yaw: -6, pitch: 2, roll: 0 },
+  armR: { space: 'world', hand: [-.3, 2.0, -.16], elbow: [-.9, .1, -.4], palm: [.3, .2, 1], clav: [14, -4], fingers: HAND.fist },
+  armL: { ...brut.armL, hand: [.2, 1.26, .46] },
+}), 'R', .9), 'chest')
+const superCharge2 = vary(superCharge, { pelvis: { pos: [-.042, .915, -.035], yaw: -31, pitch: -1.5, roll: 0 }, chest: { twist: -11, bend: -14.5, lean: 0 } })
+const superMonde = extend(vary(brut, {
+  pelvis: { pos: [-.01, .79, -.1], yaw: -2, pitch: 20, roll: 0 },
+  chest: { twist: 14, bend: 27, lean: 2 },
+  head: { yaw: 0, pitch: 4, roll: 0 },
+  armR: { space: 'world', hand: [-.08, .98, .74], elbow: [-.8, .3, -.2], palm: [.2, -1, .2], clav: [2, 6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.32, 1.02, .1], elbow: [.7, -.5, -.5], palm: [-.9, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -30, heel: 34 },
+}), 'R', .9)
+const superImpact = attach(superMonde, 'chest')   // le gantelet suit le buste : c'est le corps entier qui s'abat
+const superTenue = vary(superImpact, { pelvis: { pos: [-.01, .787, -.098], yaw: -1.8, pitch: 20.2, roll: 0 }, chest: { twist: 14.2, bend: 27.3, lean: 2 } })
+const superTraverse = vary(superImpact, { pelvis: { pos: [-.01, .772, -.1], yaw: -2, pitch: 20, roll: 0 }, chest: { twist: 14, bend: 27, lean: 2 } })
+const superRetour = attach(vary(brut, {
+  pelvis: { pos: [-.02, .87, .03], yaw: -24, pitch: 8, roll: 0 },
+  chest: { twist: 4, bend: 13, lean: 1 },
+  armR: { space: 'world', hand: [-.18, 1.2, .44], elbow: [-.7, -.6, -.2], palm: [.45, -.85, .2], clav: [3, 3], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -44, heel: 16 },
+}), 'chest')
+export const superMove: Move = {
+  name: 'super',
+  data: { startup: 27, active: 4, recovery: 28, limb: 'armR', power: true },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 12, pose: superCharge, label: 'charge', ease: 'out' },
+    { f: 20, pose: superCharge2, label: 'charge tenue', ease: 'sine' },
+    { f: 27, pose: superImpact, label: 'impact', ease: { armR: late(1.6), pelvis: 'inOut', chest: late(1.2), head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' }, offBalance: true },
+    { f: 31, pose: superTenue, label: 'tenue', ease: 'out', offBalance: true },
+    { f: 37, pose: superTraverse, label: 'traverse', ease: 'out', offBalance: true },
+    { f: 48, pose: superRetour, label: 'retour', ease: 'inOut' },
+    { f: 59, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}

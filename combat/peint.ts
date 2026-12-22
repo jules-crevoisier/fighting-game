@@ -178,6 +178,18 @@ export class Combattant {
     c.y+=.055*e;c.z+=.012*e;for(const [i,p] of pts){const x=(p.x-c.x)/e,y=(p.y-c.y)/e,z=(p.z-c.z)/e,w=s(.0,.035,z)*(1-s(.070,.085,Math.abs(x)))*(1-s(.075,.10,y))*s(-.105,-.085,y),n=new T.Vector3(x/.0068,y/.019,z/.0072).normalize();o.set([n.x,n.y,n.z,w],i*4)}
     return new T.BufferAttribute(o,4)
   }
+  private aretes?:{a:Uint32Array,l:Float32Array,p:Float32Array,o:string[]}[]
+  /** Cherche les arêtes trop étirées dans la pose en cours : [longueur en trop (m), rapport, os des deux bouts]. */
+  etirements(seuil=.035):[number,number,string][]{
+    const os=(m:T.SkinnedMesh,i:number)=>{const J=m.geometry.getAttribute('skinIndex'),W=m.geometry.getAttribute('skinWeight');let b=0;for(let k=1;k<4;k++)if(W.getComponent(i,k)>W.getComponent(i,b))b=k;return nom(m.skeleton.bones[J.getComponent(i,b)])}
+    this.aretes??=this.mailles.map(m=>{const G=m.geometry,P=G.getAttribute('position'),I=G.index!,e=this.taille()/(this.echelle(m)*1.74),vu=new Set<number>(),a:number[]=[],l:number[]=[]
+      for(let i=0;i<I.count;i+=3)for(const [x,y] of [[0,1],[1,2],[2,0]]){const u=I.getX(i+x),v=I.getX(i+y),c=Math.min(u,v)*P.count+Math.max(u,v);if(vu.has(c))continue;vu.add(c);a.push(u,v);l.push(Math.hypot(P.getX(u)-P.getX(v),P.getY(u)-P.getY(v),P.getZ(u)-P.getZ(v))*e)}
+      return {a:new Uint32Array(a),l:new Float32Array(l),p:new Float32Array(P.count*3),o:Array.from({length:P.count},(_,i)=>os(m,i))}})
+    const r:[number,number,string][]=[],v=new T.Vector3()
+    this.mailles.forEach((m,k)=>{const {a,l,p,o}=this.aretes![k];m.skeleton.update();for(let i=0;i<p.length/3;i++){m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);p.set([v.x,v.y,v.z],i*3)}
+      l.forEach((L,i)=>{const u=a[i*2]*3,w=a[i*2+1]*3,d=Math.hypot(p[u]-p[w],p[u+1]-p[w+1],p[u+2]-p[w+2]);if(d-L>seuil&&d>L*2)r.push([d-L,d/L,[o[u/3],o[w/3]].sort().join(' ')])})})
+    return r.sort((x,y)=>y[0]-x[0])
+  }
   private echelle(m:T.SkinnedMesh){const b=new T.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as T.BufferAttribute);return (b.max.y-b.min.y)/1.74}
   /** Prépare la copie des gestes d'un rig vers celui-ci : même orientation des membres dans l'espace. */
   private async transposer(url:string){

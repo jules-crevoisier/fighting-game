@@ -131,5 +131,6 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     let i=0;for(const f of [A,B])for(const m of ['LeftFoot','LeftToeBase','RightFoot','RightToeBase']){const v=f.lieu(m);v.y=Math.max(0,v.y-(m.endsWith('Foot')?.13:.05));sc.pieds.value[i++].copy(v)}
     if(rendre)sortie.dessiner(W,K)
   }
+  ;(window as any).mesurer=()=>[A.etirements(),B.etirements()]
   ;(window as any).fini=true
 })()

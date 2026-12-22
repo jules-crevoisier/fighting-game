@@ -21,15 +21,15 @@ type Geste={clip:string,elan:[number,number][],contact?:number,coup?:Coup,retour
 const suite=(a:number,b:number,pas=1):[number,number][]=>Array.from({length:Math.floor((b-a)/pas+1e-6)+1},(_,i)=>[a+i*pas,1])
 const COMBO:Geste[]=[
   {clip:'garde',elan:suite(0,17)},
-  {clip:'dash',elan:suite(1,10)},
+  {clip:'dash',elan:suite(1,15)},
   {clip:'jab',elan:[],sortie:3,coup:{tenue:9,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.32,angle:.12,taille:.62,lames:LEGERE,attente:3,fort:.2}},
   {clip:'cross',elan:[],sortie:4,coup:{tenue:9,os:'RightHandMiddle1',pivot:'RightArm',cible:'Head',reaction:'haut',recul:.42,angle:-.05,taille:.74,lames:LEGERE,attente:3,fort:.35}},
   {clip:'hook',elan:[],sortie:5,coup:{tenue:12,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.55,angle:.75,taille:1.25,lames:FRANCHE,attente:2,trace:[185,V(-.12,1,.40),.46],fort:.6}},
   {clip:'kick',elan:[],sortie:10,coup:{tenue:13,os:'RightToeBase',pivot:'RightUpLeg',cible:'Spine1',reaction:'ventre',recul:1.15,angle:.10,taille:1.7,lames:FRANCHE,attente:2,trace:[160,V(-.35,1,.42),.40],fort:.85}},
-  {clip:'dash',elan:suite(1,8)},
+  {clip:'dash',elan:suite(2,11)},
   {clip:'uppercut',elan:[],sortie:15,coup:{tenue:14,os:'RightHandMiddle1',pivot:'RightArm',cible:'Head',reaction:'envol',recul:.55,angle:1.25,taille:1.75,lames:GRANDE,attente:3,trace:[205,V(.0,.12,1),.40],fort:1}},
   {clip:'super',elan:[],sortie:34,coup:{tenue:30,os:'RightHandMiddle1',pivot:'RightArm',cible:'Hips',reaction:'envol',recul:3.4,angle:.05,taille:2.4,lames:GRANDE,attente:2,fort:2}},
-  {clip:'win',elan:suite(0,78)},
+  {clip:'win',elan:suite(0,110)},
 ]
 /** --suite garde,jab,cross,garde : un enchaînement plus court, pour un combattant qui n'a pas encore tous ses coups. */
 const S:Geste[]=q.suite?q.suite.split(',').map((n,i)=>{const g=COMBO.find(x=>x.clip===n)!;return {...g,...(g.coup?{coup:{...g.coup}}:{}),...(n==='garde'&&i?{elan:suite(0,q.suite.includes('uppercut')?69:39)}:{})}}):COMBO
@@ -114,16 +114,15 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   ;(window as any).duree=FIN;(window as any).contacts=touche.map(t=>[S[t.g].clip,t.n]);(window as any).charge=CHARGE
   ;(window as any).image=async(n:number,rendre:boolean)=>{
     const t=T0[n],s=S[t.g],fin=s.clip==='win',plan=n>=GP&&n<GPF,ap0=n-GP;if(gA!==t.g){if(n)dA=etat(A);gA=t.g;xPrec=t.g?xA[t.g-1]:debutA}
-    await A.poser(s.clip,fin?(t.i<24?t.i:24+(t.i-24)*.08):t.i)
+    await A.poser(s.clip,t.i)
     if(t.ph==='elan'&&s.coup&&t.g!==SUP)amplifier(lisse(0,4,t.a)*(s.clip==='kick'?.4:1))
     // L'élan se fond depuis la pose d'avant ; le contact, lui, arrive d'un coup.
     if(t.g&&t.ph==='elan')fondre(A,dA,Math.min(1,(t.ag+1)/(fin?16:s.clip==='super'?6:s.clip==='garde'?12:3)))
-    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:s.pas?lisse(lE-s.pas-1.5,lE-1,t.a):t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:s.clip==='kick'?lisse(-1,lE*.55,t.a):lisse(-1,lE-1,t.a),pas=s.coup&&!s.pas&&t.g!==SUP&&t.ph==='elan'?.42+.22*Math.min(1,s.coup.fort):0,
+    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:s.pas?lisse(lE-s.pas-1.5,lE-1,t.a):t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?lisse(3,11,t.i):s.clip==='kick'?lisse(-1,lE*.55,t.a):lisse(-1,lE-1,t.a),pas=s.coup&&!s.pas&&t.g!==SUP&&t.ph==='elan'?.42+.22*Math.min(1,s.coup.fort):0,
       // Pendant la tenue, le poids continue d'entrer dans l'adversaire.
       pousse=s.coup&&t.g!==SUP&&!s.traverse?(t.ph==='tenue'?1-(1-Math.min(1,t.a/s.coup.tenue))**2:t.ph==='retour'?1-lisse(0,s.sortie!,t.a):0)*(.06+.07*Math.min(1,s.coup.fort)):0,ax=mix(xPrec,xA[t.g]-pas,s.clip==='garde'?1:av)+pousse
-    const ang=fin?mix(FRAPPE,FACE,lisse(2,30,t.a)):plan?mix(22,34,lisse(0,PLAN,ap0)):s.coup?(t.ph==='elan'?mix(GARDE,FRAPPE,s.pas?av:lisse(0,lE-1,t.a)):t.ph==='retour'?mix(FRAPPE,GARDE,lisse(0,14,t.a)):FRAPPE):GARDE
+    const ang=fin?mix(FRAPPE,GARDE,lisse(2,16,t.a)):plan?mix(22,34,lisse(0,PLAN,ap0)):s.coup?(t.ph==='elan'?mix(GARDE,FRAPPE,s.pas?av:lisse(0,lE-1,t.a)):t.ph==='retour'?mix(FRAPPE,GARDE,lisse(0,14,t.a)):FRAPPE):GARDE
     caler(A,ax,0,ang,false)
-    if(fin){const e=lisse(12,38,t.a);plier(A,'Neck',Y,.12*e);plier(A,'Head',Y,.30*e);plier(A,'Head',Z,.05*e)}
     if(plan){plier(A,'Neck',Y,-.12);plier(A,'Head',Y,-.24);plier(A,'Head',V(1,0,0),.10)}
     // Le buste se jette dans le coup : penché en arrière à l'élan, engagé au contact.
     if(pousse>1e-4)for(const c of ['Left','Right'])if(A.lieu(c+'ToeBase').y<.12)planter(A,c,pousse)

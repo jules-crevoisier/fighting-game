@@ -103,3 +103,82 @@
 .instruction{transform:none;background:#14222bf0}
 
 .art{top:37%}
+
+/* --- Menus --- */
+body,html{background:#12323f}
+.lane:before,.lobbynav button:before,.switch,.hero-title,.hero-switch,.tile,.tile .portrait img,.rival-switch,.rival-switch .portrait img,.rival-switch span:not(.portrait),.aptitude>span,.palette>i,.line-up .portrait,.checkin .portrait,.passport .portrait,.passport .portrait img,.rec .portrait,.rec .portrait img,.score-final span,.toolbar .cash,.hero-switch .pips,.result-pane h1,.window:after{transform:none}
+.rec .portrait:nth-child(2) img{transform:scaleX(-1)}
+.logo{transform:none;filter:none;width:88%;height:36%}
+.small .logo{height:36%}
+.lobbynav{padding:0;gap:8rem}
+.lobbynav button,.lobbynav button:nth-child(n){margin:0;height:68rem;font:800 38rem Affiche;color:var(--fg)}
+.lobbynav button:before{background:#1d5a6b;border:0}
+.lobbynav button.play,.lobbynav button.play:nth-child(n){height:112rem;font:800 78rem/1 Affiche;color:var(--black)}
+.lobbynav button.play:before{clip-path:none;box-shadow:none}
+.lobbynav button.play:after{display:none}
+.lobbynav button .ic-next{color:var(--dim)}
+.profile .portrait,.rank-line .portrait{clip-path:none}
+.portrait{background:#1f5f8b}
+.toolbar .iconbtn,.iconbtn{background:var(--black)}
+.toolbar .iconbtn.alert:after{border-color:var(--black);background:var(--red)}
+.hero-switch{filter:none;gap:0}
+.hero-switch .iconbtn{background:var(--black)}
+.hero-title{background:var(--fg);color:var(--black)}
+.hero-title strong{font:800 60rem/1 Coque;letter-spacing:0}
+.hero-title em{font:800 19rem/1 Affiche;letter-spacing:.04em;font-style:normal}
+.hero-switch .pips{top:calc(100% + 7rem)}
+.lane,.lane:nth-child(n){margin-left:0;height:116rem}
+.lane:before,.lane:nth-child(n):before{background:#1d5a6b;border:0}
+.lane:first-child:before{background:var(--acid)}
+.lane b{font:800 46rem/1 Affiche}.lane small{font-size:23rem;color:#d7e5e3}
+.lane:first-child small{color:var(--black)}
+.modes{gap:10rem}
+@media(hover:hover){.lane:hover:before,.lobbynav button:hover:before{background:var(--fg)}}
+.top h1{font:800 60rem/1 Affiche;letter-spacing:0}
+.top .subline{font:800 27rem/1 Affiche;color:var(--acid)}
+.top .subline:before{margin:0}
+.roster .top .row:before,.result .top .row:before{transform:none;inset:-1rem -26rem 0 0;background:var(--black);border:0}
+.roster .top .row:after,.result .top .row:after{display:none}
+.tagline{letter-spacing:.03em;font:800 24rem/1 Affiche}
+.tile{border:0;border-bottom:7rem solid transparent;background:var(--black)}
+.tile .portrait{filter:none}
+.tile .portrait:after,.tile:not(.selected) .portrait{filter:none}
+.tile .fighter-name{font:800 26rem/34rem Affiche;letter-spacing:.02em}
+.tile.selected{background:var(--acid);box-shadow:none;border-color:#cf6f16}
+.tile.selected.second{background:var(--red);border-color:#9c2440;color:var(--fg)}
+.tile .flag{font:800 20rem/1 Affiche;background:var(--black);color:var(--fg)}
+.tile.selected .flag,.tile.second:not(.selected) .flag{background:var(--black);color:var(--fg)}
+.roster-name h1,.book-info h1{font:800 118rem/.95 Coque;letter-spacing:0}
+.rival-switch{background:var(--black);box-shadow:none;font:800 32rem/1 Affiche}
+.rival-switch small{font:800 18rem/1 Affiche;color:var(--dim)}
+.rival-switch.chosen{box-shadow:none}.rival-switch.chosen:after{display:none}
+.rival-switch .portrait{border:0}
+.line b,.field b{font:800 28rem/1 Affiche}
+.aptitude b,.mastery b{font:800 25rem/1 Affiche}
+.aptitude i{background:#2b5868;height:14rem}
+.book-copy p{color:#d7e5e3}
+.option,.action{font-family:Affiche;font-weight:800}
+.primary{font:800 42rem/1 Affiche;letter-spacing:.01em}
+.palette{border:0;background:#1d5a6b}.palette.chosen{background:var(--fg);color:var(--black)}
+.palette>i{box-shadow:none;background:linear-gradient(90deg,var(--cloth) 0 50%,var(--swatch) 50%)}
+.bar{border-radius:0}
+.arena-select{background:none}
+.stage-info{text-shadow:none;background:var(--black);padding:18rem 34rem 16rem;left:0;padding-left:var(--l);bottom:calc(var(--b) + 104rem)}
+.stage-info h2{font:800 92rem/1 Coque}
+.stages .top .row{background:var(--black);padding-right:28rem}
+.arena-select .option:not(.active):before{background:var(--black)}
+.window{background:#173f4e;box-shadow:none;border-top:0}
+.window:before,.window:after{display:none}
+.window h2{font:800 60rem/1 Affiche}
+.window p,.window ol{color:#dfeae7}
+.switch{background:var(--black);clip-path:none}
+.objective{background:#1d5a6b;border-left:0}.objective.valid{background:#1d5a6b;box-shadow:inset 10rem 0 var(--acid)}.objective.done{background:#173f4e}
+.seal{clip-path:none;border-radius:50%;height:70rem}
+button.rank-line,.rec{background:#1d5a6b}
+.road.done .portrait{filter:none}.road .ic{filter:none}
+.chapter h1{font:800 92rem/.98 Coque}
+.score-final span{background:var(--black)}
+.result-pane h1{font:800 130rem/.95 Coque;letter-spacing:0;text-shadow:none}
+.room input,input[type=text]{background:var(--black)}
+.small .portrait{background:#1f5f8b}
+.gallery .top .row{background:var(--black);padding-right:28rem}

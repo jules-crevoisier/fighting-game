@@ -7,7 +7,7 @@ import {icon} from './marks'
 import {lobby} from './home'
 import {collectWardrobe,model} from './wardrobe'
 import {GpuRelease} from './gpu-release'
-import {print,wakeInk} from './poster'
+import {print} from './poster'
 import {clamp} from './mesh'
 import {cast,stages} from './data'
 import {preferences as pref,savePreferences} from './preferences'
@@ -435,7 +435,6 @@ export class App {
   private greet(){
     if(this.panel||this.page!=='home'||!this.book.greet())return
     this.audio.sfx('salute',.185,this.hero,1)
-    wakeInk(this.hero,this.skin)
   }
   private keyDown=(e:KeyboardEvent)=>{
     if(e.defaultPrevented||!this.booted)return

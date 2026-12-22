@@ -18,11 +18,11 @@ const d:Record<string,string>={
   sound:'M2 11h6l8-7v24l-8-7H2zm18-2a11 11 0 0 1 0 14l-2-3q3-4 0-8zm4-5q13 12 0 24l-2-3q9-9 0-18z',
   fullscreen:'M3 3h10v4H7v6H3zm16 0h10v10h-4V7h-6zM3 19h4v6h6v4H3zm22 0h4v10H19v-4h6Z',
   missions:'M4 5h6v4h12V5h6v24H4zm8-3h8v5h-8ZM8 12h3v3H8zm6 0h10v3H14zM8 19h3v3H8zm6 0h10v3H14Z',
-  wolf:'M1 3 10 7h12l9-4-5 18-6 6 1-6-5 10-5-10 1 6-6-6Zm5 7 3 7 6 3-2-6zm20 0-7 4-2 6 6-3Z',
+  wolf:'M7 14Q7 3 16 3t9 11v2H7zM4 18h24v7H4zm4 9h16v3H8z',
   career:'M8 3h16v3h7v5q-1 8-11 8l-2 2v3h6v5H8v-5h6v-3l-2-2Q1 19 1 11V6h7zM5 9q0 6 5 6L8 9zm19 0-2 6q5 0 5-6ZM16 6l-1 3-3 .5 2 2-.4 3 2.4-1 2.4 1-.4-3 2-2-3-.5z',
-  dojo:'M1 4h30l-2 5H3zm7 6h4v3h8v-3h4v3h5v4h-5l2 12h-5l-1-12h-8l-1 12H6l2-12H3v-4h5zm6 0h4v3h-4z',
+  dojo:'M14 1h4v5h-4zM11 6h10l2 4v13q0 6-7 6t-7-6V10zm3 6v9h4v-9zM3 27h26v4H3z',
   fight:'M1 1l6 1 15 15-5 5L2 7zm19 21 5-5 3 2-2 2 5 5-5 5-5-5-2 2-2-3zM31 1l-1 6-8 8-5-5 8-8zM4 17l3 2 2-2 6 6-2 2 2 2-3 2-2-2-5 5-5-5 5-5-3-2z',
-  campaign:'M11 1h10v4H11zM8 7h16l3 5H5zm1 7h5v5h4v-5h5v5l7 7H2l7-7zM3 28h26v3H3z',
+  campaign:'M14 1h4v3h3v5h-2l3 17h5v5H5v-5h5l3-17h-2V4h3zm1 11-.8 5h3.6l-.8-5zM1 4l7 2v2l-7 2zm30 0v6l-7-2V6z',
   local:'M6 6h20l4 5 2 15-5 2-6-5H11l-6 5-5-2 2-15zm1 6v3H4v3h3v3h3v-3h3v-3h-3v-3zm16 0h3v3h-3zm-4 4h3v3h-3Z',
   lan:'M0 10Q16-5 32 10l-3 3Q16 1 3 13zm5 5q11-10 22 0l-3 4q-8-8-16 0zm6 6q5-5 10 0l-5 6z',
   challenge:'M13 0h6v5a12 12 0 0 1 8 8h5v6h-5a12 12 0 0 1-8 8v5h-6v-5a12 12 0 0 1-8-8H0v-6h5a12 12 0 0 1 8-8ZM16 8a8 8 0 1 0 .03 0zm0 4a4 4 0 1 1-.01 0Z',
@@ -52,9 +52,9 @@ const d:Record<string,string>={
   edit:'M2 30l3-10L24 1l7 7-19 19zm5-8-1 5 5-1zM20 5l7 7-2 2-7-7z',
   shuffle:'M1 7h8l4 5-3 4-3-4H1zm19-3 11 5-11 6v-3h-1L9 26H1v-5h5L17 7h3zm-2 14 2 3v-4l11 6-11 6v-3h-3l-3-4z',
   replay:'M2 4h28v24H2zm3 3v4h3V7zm0 7v4h3v-4zm0 7v4h3v-4zm19-14v4h3V7zm0 7v4h3v-4zm0 7v4h3v-4zm-12-11 10 6-10 6z',
-  gas:'M2 4 16 2l14 2-3 16-6-1-5 8-5-8-6 1Zm4 4 2 6h5l1-4zm12 2 2 4h5l1-6zM1 21h7v7H1zm23 0h7v7h-7Z',
-  soundwave:'M2 10h4v13H2zm6-5h4v20H8zm6-4h4v29h-4zm6 6h4v17h-4zm6 3h4v12h-4Z',
-  oni:'m0 1 11 6 5-5 5 5 11-6-4 14-3 10-9 6-9-6-3-10zm6 9 8 3v4L8 15zm12 3v4l6-2 2-5zM9 19l1 5h2v-3l4 4 4-4v3h2l1-5-7 2Z'
+  gas:'M2 20Q4 6 16 4q12 2 14 16l-4 6H6zm6-1 3 1 2-9zm7 1h2l-1-11zm6 0 3-1-5-8z',
+  soundwave:'M1 9q8-4 12 4l3 4 3-4q4-8 12-4-7 1-9 7-2 7-6 9-4-2-6-9-2-6-9-7z',
+  oni:'M10 2h12v4h3v7h4v10h-4v4h-5v3h-8v-3H7v-4H3V13h4V6h3zm6 6a7 7 0 1 0 .01 0Zm0 3a4 4 0 1 1-.01 0Z'
 }
 export function icon(name:string){
   return `<svg class="ic ic-${name}" viewBox="0 0 32 32" focusable="false" aria-hidden="true"><path fill-rule="evenodd" d="${d[name]||d.wolf}"/></svg>`
@@ -71,13 +71,10 @@ export function face(id:number,skin=0){
 export function cash(n:number){
   return `<span class="cash">${icon('coin')}${n.toLocaleString('fr-FR')}</span>`
 }
-// Original interlocked glyphs drawn as outlines, not a raster title.
+/** Le nom du jeu, au pochoir comme sur une étrave, avec sa marque de franc-bord. */
 export function logo(){
   return `<svg class="logo" role="img" aria-label="Fangshift" viewBox="0 0 400 205">
-  <g transform="translate(67 7) skewX(-14)">
-    <path d="M-19 1H90L84 21H25V39H72L63 59H25L-1 101V17Z M98 1h46l14 86h-31l-1-14h-29l-4 14H64zM104 54h20l-4-35Z M165 1h30l29 47V1h27V87h-30l-29-44V87h-27z M277 1h74l-10 21h-49l-6 5v34l5 6h25V51h-18V32h46v55h-69l-17-16V17Z" fill="#faf8ef" fill-rule="evenodd"/>
-    <path d="M-8 94h77l-9 20H8v12h48l12 10v32l-14 14h-84l12-21h56v-13h-47l-11-11v-32Z M75 94h29v32h25V94h29v88h-29v-33h-25v33H75Z M166 94h29v88h-29Z M203 94h77l-7 21h-41v14h37l-7 21h-30l-29 46z M288 94h72l-14 21h-17v62l-29 17v-79h-19Z" fill="var(--acid)"/>
-    <path d="M-25 34 56 31-4 36ZM173 167l142-10-118 13zM117 84l80-17-70 23zM276 39l82-15-64 17zM17 117l-46 6 76-5z" fill="#181720"/>
-    <path d="M-52 135H13l-48 5zM232 66l144-11-82 12zM293 132l77-10-91 4z" fill="#fcfcf6"/>
-  </g></svg>`
+    <g fill="#fdf8ea" font-family="Coque" font-weight="800"><text x="0" y="92" font-size="122" textLength="262" lengthAdjust="spacingAndGlyphs">FANG</text>
+    <text x="0" y="200" font-size="128" textLength="396" lengthAdjust="spacingAndGlyphs" fill="var(--acid)">SHIFT</text>
+    <path d="M334 8a43 43 0 1 0 .01 0Zm0 12a31 31 0 1 1-.01 0Z" fill-rule="evenodd"/><path d="M272 46h124v10H272z"/></g></svg>`
 }

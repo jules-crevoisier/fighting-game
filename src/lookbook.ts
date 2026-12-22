@@ -222,6 +222,19 @@ export class Lookbook {
       hero.express(t,pref.reduced,state)
       if(t>=this.until)this.action='idle'
     }
+    if(hero.peint){
+      const state=this.source.fighters[0],salue=elapsed<1.38
+      if(!deliberate){
+        const win=f.style==='win'||salue
+        state.action=win?'win':'idle';state.duration=0
+        state.age=pref.reduced?60:win?(salue?elapsed:t-this.start)*60:t*60
+      }
+      hero.jouer(state,t)
+      hero.express(t,pref.reduced,state,f.style==='win'||salue?'result':'fight')
+      // Les gestes sont écrits de profil : présenter le combattant de trois quarts.
+      hero.root.scale.x=hero.lead
+      hero.root.rotation.y-=deliberate?.35:.72
+    }
     if(this.reveal!==2)this.reveal=pref.reduced?0:Math.max(0,this.reveal-Math.min(dt,.034)*5.76)
     hero.mat.uniforms.printIn.value=this.reveal
     inkLight(hero,this.coverWeight,mark.light)

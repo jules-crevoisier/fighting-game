@@ -1,5 +1,5 @@
 export const cast=[
-  {name:'DRISSE', id:'07',title:'La matelote',role:'Polyvalent',emblem:'wolf',color:'#ff392d',alt:'#ffac31',light:'#ff5533',coat:'#f1f0eb',shade:'#b5b5c3',scale:1,body:1,speed:1,power:1,life:1000,stats:[4,4,3],
+  {name:'DRISSE', id:'07',title:'La matelote',role:'Polyvalent',emblem:'wolf',color:'#1f5f8b',alt:'#3f8f7a',light:'#f5b81c',coat:'#f1f0eb',shade:'#b5b5c3',scale:1,body:1,speed:1,power:1,life:1000,stats:[4,4,3],
     lore:'Drisse embarque sur La Rogne depuis ses seize ans. Le patron lui doit trois mois de paie. Au port, ce genre de dette se règle sur la cale, devant tout le monde.',
     skill:'Paquet de mer',ult:'Grande marée',hint:'Enchaîne les frappes et coupe la retraite avec un paquet de mer.'},
   {name:'SMOG',id:'93',title:'Le dernier souffle',role:'Pression',emblem:'gas',color:'#b9ff79',alt:'#45ffc9',light:'#cdff86',coat:'#343538',shade:'#25262a',scale:1.04,body:1.12,speed:.91,power:1.06,life:1060,stats:[5,3,4],

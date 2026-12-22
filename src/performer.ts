@@ -10,6 +10,7 @@ import {blend,oppositePose,type Pose} from './pose'
 import {expression,type FacePhase} from './expression'
 import type {FighterState} from './combat'
 import {hasRig,rig,drive,asseoir,inkMaterials,type Rig} from './rigged'
+import {ClipRig} from './clip-player'
 import {peint,habiller,mimique,ombreAuSol,gestes} from './persos'
 import type {Laque} from './laque'
 const segmentLengths=[0,0,0,.403,.383,0,.563,.539,0,.403,.383,0,.563,.539,0]
@@ -233,6 +234,17 @@ export class Performer{
     }
     this.source=a
     return out
+  }
+  private anim?:ClipRig
+  /** Joue un geste hors combat (menus, studio) sur un combattant peint. */
+  jouer(f:FighterState,t:number){
+    const r=this.rig
+    if(!r||!this.gestes)return
+    this.anim??=new ClipRig(r.root,new Map(),this.gestes)
+    r.driven=false
+    this.anim.update(f,t)
+    this.relever()
+    r.root.traverse(o=>{if(o.name==='Ombre portée')o.visible=false})
   }
   /** Les points de contact suivent le squelette réellement affiché. */
   relever(){

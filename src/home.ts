@@ -11,8 +11,8 @@ export function controls(){
   const showScreen=document.fullscreenEnabled&&!('FangshiftAndroid' in window)
   return `${ib('audio',pref.mute?'muted':'sound',pref.mute?'Activer le son':'Couper le son')}${showScreen?ib('fullscreen','fullscreen','Plein écran'):''}${ib('settings','settings','Réglages')}`
 }
-export function confetti(id:number){
-  return `<div class="skybits visual">${Array.from({length:28},(_,i)=>`<i style="left:${(i*23+31)%97}%;animation-delay:-${i*1.14}s;animation-duration:${9+i*13%9}s;scale:${.22+i%5*.18};background:${i%4===0?'#14131e':i%3===0?'#fff':cast[id].color}"></i>`).join('')}</div>`
+export function confetti(_:number){
+  return ''
 }
 export const dragzone=`<div class="dragzone" data-orbit="actor"></div>`
 export function switcher(id:number){

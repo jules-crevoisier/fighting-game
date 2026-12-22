@@ -1,0 +1,318 @@
+"""Kata : rigge un personnage complet (vraies mains, cheveux) livré en pose en A, et le rend en pose en T.
+   python3 kata/tools/rigger_corps.py kata/rigs/bagarreuse.json maillage.glb sortie.glb [--pose-a]
+
+ - le maillage n'est pas retouché : mêmes sommets, même ordre, mêmes UV et matériaux ;
+ - articulations du .json (repère Blender : x = gauche du personnage, y = arrière, z = haut), coude, poignet,
+   genou et cheville recentrés dans la section du membre ;
+ - doigts trouvés sur le maillage : là où la main se sépare en doigts, chaque doigt reçoit sa chaîne de trois os
+   le long de sa propre ligne, et ses sommets ne dépendent que de sa chaîne ;
+ - poids du corps par diffusion de chaleur sur une copie soudée, lissés, puis os de torsion (trois par bras,
+   avant-bras et cuisse) ;
+ - chaîne de cheveux (Queue1…) laissée au moteur, qui la pilote ;
+ - enfin bras levés à l'horizontale, jambes à la verticale, doigts dépliés : c'est la pose de repos qu'attend Kata.
+   Avec --pose-a, on s'arrête avant, pour contrôler les poids sur la pose d'origine."""
+import sys, json
+import bpy, bmesh
+import numpy as np
+from mathutils import Vector, Matrix, kdtree
+
+args = [a for a in sys.argv if not a.startswith('--')]
+cfg_file, src, dst = args[-3:]
+POSE_A = '--pose-a' in sys.argv
+C = json.load(open(cfg_file))
+PRE = 'mixamorig:'
+DOIGTS = ['Index', 'Middle', 'Ring', 'Pinky']
+unit = lambda v: v / np.linalg.norm(v)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=src)
+body = next(o for o in bpy.data.objects if o.type == 'MESH')
+bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for o in list(bpy.data.objects):
+    if o is not body: bpy.data.objects.remove(o)
+body.name = C['nom']
+n = len(body.data.vertices)
+P = np.array([v.co[:] for v in body.data.vertices])
+E = np.array([e.vertices[:] for e in body.data.edges])
+# sommets soudés par position (le fichier les dédouble le long des coutures de texture)
+_, inv = np.unique(np.round(P, 5), axis=0, return_inverse=True)
+inv = inv.ravel(); nw = inv.max() + 1
+Pw = np.zeros((nw, 3)); Pw[inv] = P
+Ew = np.unique(np.sort(inv[E], axis=1), axis=0); Ew = Ew[Ew[:, 0] != Ew[:, 1]]
+
+def composantes(mask):
+    """Composantes connexes des sommets soudés retenus, de la plus grande à la plus petite."""
+    par = np.arange(nw)
+    def f(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    for a, b in Ew[mask[Ew[:, 0]] & mask[Ew[:, 1]]]: par[f(a)] = f(b)
+    groups = {}
+    for i in np.nonzero(mask)[0]: groups.setdefault(f(i), []).append(i)
+    return sorted((np.array(g) for g in groups.values()), key=len, reverse=True)
+
+J = {k: np.array(v, float) for k, v in C['os'].items()}
+for k in [k for k in J if k.startswith('Left')]:
+    if 'Right' + k[4:] not in J: J['Right' + k[4:]] = J[k] * [-1, 1, 1]
+
+def centre(a, b, t, rayon):
+    """Centre de la section du membre a→b à la fraction t (milieu de la boîte englobante de la tranche)."""
+    ax = b - a; L = np.linalg.norm(ax); ax /= L
+    s = (Pw - a) @ ax; r = np.linalg.norm((Pw - a) - np.outer(s, ax), axis=1)
+    m = (np.abs(s - t * L) < .012) & (r < rayon)
+    if m.sum() < 8: return a + ax * t * L
+    u = unit(np.cross(ax, [0, 0, 1]) if abs(ax[2]) < .9 else np.cross(ax, [1, 0, 0])); v = np.cross(ax, u)
+    d = Pw[m] - (a + ax * t * L)
+    return a + ax * t * L + u * (np.min(d @ u) + np.max(d @ u)) / 2 + v * (np.min(d @ v) + np.max(d @ v)) / 2
+
+doigt_de = np.full(nw, -1); abscisse = np.zeros(nw); chaines = {}
+for S, sg in (('Left', 1), ('Right', -1)):
+    for (a, b, c), ray in ((('Arm', 'ForeArm', 'Hand'), C.get('rayon_bras', .06)), (('UpLeg', 'Leg', 'Foot'), C.get('rayon_jambe', .11))):
+        if C.get('recentrer', True):
+            A, B, Cc = J[S + a], J[S + b], J[S + c]
+            J[S + b] = centre(A, B, 1, ray); J[S + c] = centre(B, Cc, 1, ray * (.75 if c == 'Hand' else 1))
+    # ------------------------------------------------------------ main : axe, paume, doigts
+    w, el = J[S + 'Hand'], J[S + 'ForeArm']
+    ax = unit(w - el)
+    s = (Pw - w) @ ax; r = np.linalg.norm((Pw - w) - np.outer(s, ax), axis=1)
+    main = (s > -.02) & (r < .17) & (Pw[:, 0] * sg > 0)
+    # la main pend contre la cuisse : on ne garde que ce qui tient au poignet
+    pres = (s > -.01) & (s < .03) & (r < .03)
+    garde = np.zeros(nw, bool)
+    for c in composantes(main):
+        if pres[c].any(): garde[c] = True
+    main = garde
+    long_main = s[main].max()
+    # On remonte la main du poignet vers le bout des doigts : chaque fois qu'un morceau se sépare en deux, ses
+    # parties naissent à cette hauteur. Un doigt est un morceau qui ne se sépare plus ; le pouce naît le premier.
+    vivants = [(0., np.nonzero(main)[0])]; feuilles = []
+    for cut in np.arange(.2, .9, .015) * long_main:
+        suite = []
+        for naissance, c in vivants:
+            m = np.zeros(nw, bool); m[c] = True
+            subs = [x for x in composantes(m & (s > cut)) if len(x) > 6 and s[x].max() - cut > .08 * long_main]
+            if len(subs) >= 2: suite += [(cut, x) for x in subs]
+            elif len(subs) == 1: suite.append((naissance, c))
+            else: feuilles.append((naissance, c))
+        vivants = suite
+    feuilles += vivants
+    feuilles = [(b, c[s[c] > b]) for b, c in feuilles if b > 0]
+    feuilles = sorted(feuilles, key=lambda f: -len(f[1]))[:5]
+    if len(feuilles) < 5: raise SystemExit(f'main {S} : {len(feuilles)} doigts séparés sur le maillage, il en faut 5')
+    feuilles.sort(key=lambda f: f[0])
+    pouce = feuilles[0]; fingers = [c for _, c in feuilles[1:]]; cut = feuilles[-1][0]
+    # ordre des doigts : de l'index (côté pouce) à l'auriculaire
+    cp = Pw[pouce[1]].mean(0)
+    lat = unit(np.cross(ax, np.cross(cp - w, ax)))            # du poignet vers le pouce, perpendiculaire à l'axe
+    fingers.sort(key=lambda c: -(Pw[c].mean(0) - w) @ lat)
+    def ligne(c, depart):
+        """Ligne médiane d'un doigt : centres de tranches le long de son axe principal."""
+        pts = Pw[c]; m0 = pts.mean(0)
+        d = np.linalg.svd(pts - m0)[2][0]
+        if d @ ax < 0: d = -d
+        t = (pts - m0) @ d; ks = np.linspace(t.min(), t.max(), 9)
+        mid = [pts[(t >= ks[i]) & (t <= ks[i + 1])].mean(0) for i in range(8) if ((t >= ks[i]) & (t <= ks[i + 1])).any()]
+        tip = pts[np.argmax(t)]
+        return np.array(mid + [mid[-1] + d * ((tip - mid[-1]) @ d)])
+    def sur(line, dist):
+        """Point à la distance `dist` du début de la ligne (prolongée en ligne droite avant le début)."""
+        seg = np.linalg.norm(np.diff(line, axis=0), axis=1); cum = np.concatenate([[0], np.cumsum(seg)])
+        if dist <= 0: return line[0] + unit(line[0] - w) * dist      # avant la base du doigt : le long du métacarpe, vers le poignet
+        i = min(np.searchsorted(cum, dist) - 1, len(seg) - 1); i = max(i, 0)
+        return line[i] + (line[i + 1] - line[i]) * (dist - cum[i]) / seg[i]
+    def pose_chaine(nom, comp, parts, visible):
+        """`visible` : part du doigt (de sa base à son bout) qui dépasse de la paume."""
+        line = ligne(comp, None)
+        lv = np.linalg.norm(np.diff(line, axis=0), axis=1).sum(); tot = lv / visible; back = tot - lv
+        cum = np.concatenate([[0], np.cumsum(parts)]) * tot
+        pts = [sur(line, d - back) for d in cum]
+        for q in range(4): J[f'{S}Hand{nom}{q + 1}'] = pts[q]
+        chaines[S + nom] = (comp, line, back, cum)
+        # abscisse de chaque sommet du doigt le long de sa ligne, depuis la base du doigt
+        seg = np.diff(line, axis=0); sl = np.linalg.norm(seg, axis=1); c0 = np.concatenate([[0], np.cumsum(sl)])
+        for i in comp:
+            k = np.clip(((Pw[i] - line[:-1]) * seg).sum(1) / sl ** 2, 0, 1)
+            d = np.linalg.norm(Pw[i] - (line[:-1] + seg * k[:, None]), axis=1); j = np.argmin(d)
+            abscisse[i] = back + c0[j] + k[j] * sl[j]
+        doigt_de[comp] = len(chaines) - 1
+    for nom, comp in zip(DOIGTS, fingers): pose_chaine(nom, comp, C.get('phalanges', [.45, .27, .28]), C.get('doigt_visible', .68))
+    # pouce : sa partie libre est la dernière phalange et la moitié de la précédente ; sa base est près du poignet
+    comp = pouce[1]; line = ligne(comp, None); lv = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
+    base = sur(line, -.55 * lv)
+    J[S + 'HandThumb1'] = w + (base - w) * .35 + lat * .012
+    J[S + 'HandThumb2'] = base; J[S + 'HandThumb3'] = sur(line, .42 * lv); J[S + 'HandThumb4'] = line[-1]
+    chaines[S + 'Thumb'] = (comp, line, .55 * lv, np.array([-np.linalg.norm(base - J[S + 'HandThumb1']), 0, .97 * lv, 1.55 * lv]) + 0)
+    seg = np.diff(line, axis=0); sl = np.linalg.norm(seg, axis=1); c0 = np.concatenate([[0], np.cumsum(sl)])
+    for i in comp:
+        k = np.clip(((Pw[i] - line[:-1]) * seg).sum(1) / sl ** 2, 0, 1)
+        d = np.linalg.norm(Pw[i] - (line[:-1] + seg * k[:, None]), axis=1); j = np.argmin(d)
+        abscisse[i] = .55 * lv + c0[j] + k[j] * sl[j]
+    doigt_de[comp] = len(chaines) - 1
+    # Ongles, plis et petits morceaux détachés : ce qui touche un doigt sans lui être relié le suit quand même.
+    debut = len(chaines) - 5
+    for _ in range(4):
+        pris = np.nonzero(doigt_de >= debut)[0]
+        kd = kdtree.KDTree(len(pris))
+        for i in pris: kd.insert(Pw[i], int(i))
+        kd.balance()
+        for i in np.nonzero(main & (doigt_de < 0) & (s > pouce[0]))[0]:
+            _, j, d = kd.find(Pw[i])
+            if d < .006: doigt_de[i] = doigt_de[j]; abscisse[i] = abscisse[j]
+    for k, nom in enumerate(DOIGTS + ['Thumb']):
+        c0, line, back, cum = chaines[S + nom]; chaines[S + nom] = (np.nonzero(doigt_de == debut + k)[0], line, back, cum)
+    print(f'main {S} : longueur {long_main:.3f}, doigts séparés à {cut:.3f}, pouce à {pouce[0]:.3f}, sommets par doigt', [len(c) for c in fingers], len(comp))
+
+# ---------------------------------------------------------------- squelette
+PARENT = {'Spine': 'Hips', 'Spine1': 'Spine', 'Spine2': 'Spine1', 'Neck': 'Spine2', 'Head': 'Neck', 'HeadTop_End': 'Head'}
+queue = sorted(k for k in J if k.startswith('Queue'))
+for i, k in enumerate(queue): PARENT[k] = 'Head' if i == 0 else queue[i - 1]
+for S in ('Left', 'Right'):
+    PARENT.update({S + 'Shoulder': 'Spine2', S + 'Arm': S + 'Shoulder', S + 'ForeArm': S + 'Arm', S + 'Hand': S + 'ForeArm',
+                   S + 'UpLeg': 'Hips', S + 'Leg': S + 'UpLeg', S + 'Foot': S + 'Leg', S + 'ToeBase': S + 'Foot', S + 'Toe_End': S + 'ToeBase'})
+    for f in DOIGTS + ['Thumb']:
+        for q in (1, 2, 3, 4): PARENT[f'{S}Hand{f}{q}'] = S + 'Hand' if q == 1 else f'{S}Hand{f}{q - 1}'
+    for seg, nxt in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg')):
+        for q in (1, 2, 3):
+            PARENT[f'{S}{seg}Twist{q}'] = S + seg
+            t = (q - 1) / 3 if seg != 'ForeArm' else q / 3
+            J[f'{S}{seg}Twist{q}'] = J[S + seg] + (J[S + nxt] - J[S + seg]) * min(t, .9)
+V = lambda k: Vector(J[k])
+arm = bpy.data.objects.new('Armature', bpy.data.armatures.new('Armature')); bpy.context.scene.collection.objects.link(arm)
+bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT')
+order, todo = ['Hips'], [k for k in J if k != 'Hips']
+while todo:
+    for k in list(todo):
+        if PARENT[k] in order: order.append(k); todo.remove(k)
+kids = {}
+for k in order[1:]: kids.setdefault(PARENT[k], []).append(k)
+SUITE = {'Hips': 'Spine', 'Spine2': 'Neck', 'Head': 'HeadTop_End', 'LeftHand': 'LeftHandMiddle1', 'RightHand': 'RightHandMiddle1'}
+for k in order:
+    b = arm.data.edit_bones.new(PRE + k); b.head = V(k)
+    main_kid = SUITE.get(k) or next((c for c in kids.get(k, []) if 'Twist' not in c), None)
+    d = (V(main_kid) - V(k)) if main_kid else (V(k) - V(PARENT[k])) if k in PARENT else Vector((0, 0, .1))
+    if 'Twist' in k:
+        p = PARENT[k]; d = V(p.replace('UpLeg', 'Leg') if 'UpLeg' in p else p.replace('ForeArm', 'Hand') if 'ForeArm' in p else p.replace('Arm', 'ForeArm')) - V(p)
+    b.tail = V(k) + d.normalized() * (.05 if 'Twist' in k or not main_kid else max(.012, d.length))
+    if k in PARENT: b.parent = arm.data.edit_bones[PRE + PARENT[k]]
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---------------------------------------------------------------- poids : chaleur sur une copie soudée, sans doigts ni torsion
+me = bpy.data.meshes.new('soude')
+keep = np.unique(inv[np.array([p.vertices[:] for p in body.data.polygons if len(p.vertices) == 3])], axis=0)
+keep = keep[(keep[:, 0] != keep[:, 1]) & (keep[:, 1] != keep[:, 2]) & (keep[:, 0] != keep[:, 2])]
+me.from_pydata(Pw.tolist(), [], keep.tolist()); me.update()
+tmp = bpy.data.objects.new('soude', me); bpy.context.scene.collection.objects.link(tmp)
+for b in arm.data.bones: b.use_deform = not any(s in b.name for s in ('Hand', 'Twist', '_End')) or b.name.endswith('Hand')
+bpy.ops.object.select_all(action='DESELECT'); tmp.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+if not tmp.vertex_groups or not any(v.groups for v in tmp.data.vertices): raise SystemExit('poids automatiques impossibles sur ce maillage')
+bpy.ops.object.select_all(action='DESELECT'); tmp.select_set(True); bpy.context.view_layer.objects.active = tmp
+bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=C.get('lissage', 2))
+bpy.ops.object.mode_set(mode='OBJECT')
+names = [g.name for g in tmp.vertex_groups]
+Wt = np.zeros((nw, len(names)))
+for v in tmp.data.vertices:
+    for g in v.groups: Wt[v.index, g.group] = g.weight
+sans = Wt.sum(1) < 1e-6
+if sans.any():      # sommets isolés que la chaleur n'a pas atteints : poids du sommet pesé le plus proche
+    kd = kdtree.KDTree(int((~sans).sum())); ok = np.nonzero(~sans)[0]
+    for i in ok: kd.insert(Pw[i], int(i))
+    kd.balance()
+    for i in np.nonzero(sans)[0]: Wt[i] = Wt[kd.find(Pw[i])[1]]
+    print(f'{int(sans.sum())} sommets sans poids, repris sur leur voisin')
+bpy.data.objects.remove(tmp)
+col = lambda k: names.index(PRE + k)
+def ensure(k):
+    global Wt
+    if PRE + k not in names: names.append(PRE + k); Wt = np.hstack([Wt, np.zeros((nw, 1))])
+    return names.index(PRE + k)
+ramp = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
+lisse = lambda x: x * x * (3 - 2 * x)
+Wt /= Wt.sum(1, keepdims=True)
+# Cheveux : la chaîne ne tient que la mèche ; tout ce qui est ailleurs et qu'elle aurait attrapé revient à la tête.
+R = C.get('rigide', {})
+queue_d = [k for k in queue if not k.endswith('_End')]
+if queue_d:
+    qc = [col(k) for k in queue_d]; hc = col('Head')
+    zone = R.get('queue')          # [x min, x max, y min, z min] : boîte où la mèche pend
+    if zone:
+        hors = ~((Pw[:, 0] > zone[0]) & (Pw[:, 0] < zone[1]) & (Pw[:, 1] > zone[2]) & (Pw[:, 2] > zone[3]))
+        back = Wt[:, qc].sum(1) * hors
+        for c in qc: Wt[hors, c] = 0
+        Wt[:, hc] += back
+if 'tete' in R:     # au-dessus de la base du crâne, ce qui suit déjà surtout la tête la suit entièrement (visage, cheveux courts)
+    hc = col('Head'); m = (Pw[:, 2] > R['tete']) & (Wt[:, hc] > .5) & (Wt[:, [col(k) for k in queue_d]].sum(1) < .05 if queue_d else True)
+    Wt[m] = 0; Wt[m, hc] = 1
+for S, sg in (('Left', 1), ('Right', -1)):
+    # Doigts : chaque sommet d'un doigt ne dépend que de la main et de la chaîne de ce doigt.
+    hand = col(S + 'Hand')
+    for f in DOIGTS + ['Thumb']:
+        comp, line, back, cum = chaines[S + f]
+        cols = [ensure(f'{S}Hand{f}{q}') for q in (1, 2, 3)]
+        a = abscisse[comp]; L = cum[1:] - cum[:-1]
+        w1 = lisse(ramp(a, cum[0] + (.0 if f != 'Thumb' else -.2 * L[0]), cum[0] + .45 * L[0]))      # main → 1re phalange
+        w2 = lisse(ramp(a, cum[1] - .22 * L[1], cum[1] + .22 * L[1]))                                 # 1re → 2e
+        w3 = lisse(ramp(a, cum[2] - .22 * L[2], cum[2] + .22 * L[2]))                                 # 2e → 3e
+        Wt[comp] = 0
+        Wt[comp, hand] = 1 - w1; Wt[comp, cols[0]] = w1 * (1 - w2); Wt[comp, cols[1]] = w2 * (1 - w3); Wt[comp, cols[2]] = w3
+    # Os de torsion : le poids de l'os se répartit le long du membre en « chapeaux » aux nœuds 0, 1/3, 2/3, 1
+    for seg, nxt in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg')):
+        A, B = J[S + seg], J[S + nxt]; axs = B - A; L = np.linalg.norm(axs); axs /= L
+        t = np.clip((Pw - A) @ axs / L, 0, 1) * 3
+        w = Wt[:, col(S + seg)].copy()
+        nodes = [f'{seg}Twist1', f'{seg}Twist2', f'{seg}Twist3', seg] if seg != 'ForeArm' else [seg, f'{seg}Twist1', f'{seg}Twist2', f'{seg}Twist3']
+        Wt[:, col(S + seg)] = 0
+        for q, nm in enumerate(nodes):
+            c = ensure(S + nm); Wt[:, c] += w * np.clip(1 - np.abs(t - q), 0, 1)
+idx = np.argsort(-Wt, axis=1)[:, 4:]
+np.put_along_axis(Wt, idx, 0, axis=1)
+Wt /= Wt.sum(1, keepdims=True)
+Wo = Wt[inv]                                  # retour sur les sommets d'origine
+for k, nm in enumerate(names):
+    g = body.vertex_groups.new(name=nm)
+    for i in np.nonzero(Wo[:, k] > 1e-4)[0]: g.add([int(i)], float(Wo[i, k]), 'REPLACE')
+for b in arm.data.bones: b.use_deform = True
+body.parent = arm
+mod = body.modifiers.new('Armature', 'ARMATURE'); mod.object = arm
+
+# ---------------------------------------------------------------- de la pose en A à la pose en T
+if not POSE_A:
+    bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='POSE')
+    def viser(nom, cible):
+        """Tourne l'os (rotation la plus courte, en monde) pour que sa direction devienne `cible`."""
+        pb = arm.pose.bones[PRE + nom]; bpy.context.view_layer.update()
+        d = (pb.tail - pb.head).normalized(); q = d.rotation_difference(Vector(cible).normalized())
+        m = pb.matrix.copy(); loc = m.to_translation()
+        pb.matrix = Matrix.Translation(loc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-loc) @ m
+        bpy.context.view_layer.update()
+    for S, sg in (('Left', 1), ('Right', -1)):
+        viser(S + 'Arm', (sg, 0, 0)); viser(S + 'ForeArm', (sg, 0, 0)); viser(S + 'Hand', (sg, 0, 0))
+        viser(S + 'UpLeg', (0, 0, -1)); viser(S + 'Leg', (0, 0, -1))
+        # pied remis à plat : la jambe a tourné, le pied garde son orientation d'origine
+        pb = arm.pose.bones[PRE + S + 'Foot']; bpy.context.view_layer.update()
+        rest = arm.data.bones[PRE + S + 'Foot'].matrix_local.to_3x3().to_4x4()
+        pb.matrix = Matrix.Translation(pb.matrix.to_translation()) @ rest; bpy.context.view_layer.update()
+        if C.get('deplier', True):
+            for f in DOIGTS:
+                for q in (2, 3):     # doigts dépliés : chaque phalange dans le prolongement de la première
+                    p1 = arm.pose.bones[f'{PRE}{S}Hand{f}1']; bpy.context.view_layer.update()
+                    viser(f'{S}Hand{f}{q}', (p1.tail - p1.head))
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+    bpy.ops.object.modifier_apply(modifier='Armature')
+    bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='POSE'); bpy.ops.pose.armature_apply(selected=False); bpy.ops.object.mode_set(mode='OBJECT')
+    mod = body.modifiers.new('Armature', 'ARMATURE'); mod.object = arm
+    # pieds au sol
+    dz = -min(v.co.z for v in body.data.vertices)
+    for o in (body, arm): o.location.z += dz
+    bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
+print(f'{C["nom"]} : {len(body.data.vertices)} sommets, {tris} triangles, {len(arm.data.bones)} os')
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_yup=True, export_animations=False, export_skins=True, export_all_influences=False, export_apply=False)

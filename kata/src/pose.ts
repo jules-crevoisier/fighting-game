@@ -232,14 +232,23 @@ export function solve(rig: Rig, f: FramePose): Solved {
       let fq = hq.clone().multiply(rot(palm0, sg * spread))
       for (let seg = 0; seg < 3; seg++) { fq = fq.clone().multiply(rot(curlAxis, fingers[fi * 3 + seg])); set(`${side}Hand${nm}${seg + 1}`, fq) }
     })
-    const t0 = p0(side + 'HandThumb2').clone().sub(p0(side + 'HandThumb1')).normalize()
+    let t0 = p0(side + 'HandThumb2').clone().sub(p0(side + 'HandThumb1')).normalize()
+    // Les réglages du pouce supposent un pouce au repos écarté de la paume, comme sur le corps de référence.
+    // Sur une main livrée pouce collé le long de l'index, on le ramène d'abord à cette position de référence.
+    let thumbRest = new T.Quaternion()
+    {
+      const cote = p0(side + 'HandIndex1').clone().sub(p0(side + 'HandPinky1'))
+      cote.addScaledVector(hf0, -cote.dot(hf0)).addScaledVector(palm0, -cote.dot(palm0)).normalize()
+      const ref = hf0.clone().multiplyScalar(.77).addScaledVector(cote, .44).addScaledVector(palm0, .45).normalize()
+      if (t0.angleTo(ref) > 18 * DEG) { thumbRest = new T.Quaternion().setFromUnitVectors(t0, ref); t0 = ref }
+    }
     const sideDir = t0.clone().addScaledVector(hf0, -t0.dot(hf0)).addScaledVector(palm0, -t0.dot(palm0)).normalize()
     const oppAxis = sideDir.clone().cross(palm0).normalize()
     const pad0 = palm0.clone().multiplyScalar(.55).addScaledVector(sideDir, -.83)
     pad0.addScaledVector(t0, -pad0.dot(t0)).normalize()
     const flexAxis = t0.clone().cross(pad0).normalize()
     let tq = hq.clone().multiply(rot(oppAxis, fingers[13])).multiply(rot(palm0, sg * fingers[14]))
-    for (let seg = 0; seg < 3; seg++) { tq = tq.clone().multiply(rot(flexAxis, fingers[15 + seg])); set(`${side}HandThumb${seg + 1}`, tq) }
+    for (let seg = 0; seg < 3; seg++) { tq = tq.clone().multiply(rot(flexAxis, fingers[15 + seg])); set(`${side}HandThumb${seg + 1}`, tq.clone().multiply(thumbRest)) }
 
     // ---- Jambe
     const leg = side === 'Left' ? f.legL : f.legR

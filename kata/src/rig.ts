@@ -136,7 +136,7 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
   const X = new T.Vector3(1, 0, 0)
   joints.forEach((j, i) => {
     const n = j.name, P = pts[i]
-    if (P.length < 12 || /End$|Eye|Twist/.test(n)) return
+    if (P.length < 12 || /End$|Eye|Twist|^Queue/.test(n)) return   // cheveux (Queue…) : pilotés par le moteur, pas un volume du corps   // cheveux (Queue…) : pilotés par le moteur, pas un volume du corps
     const side = /^Left/.test(n) ? 'L' : /^Right/.test(n) ? 'R' : 'C'
     const base = n.replace(/^(Left|Right)/, '')
     const torso = /^(Hips|Spine\d?)$/.test(n)

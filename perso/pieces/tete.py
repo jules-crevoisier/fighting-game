@@ -1,6 +1,6 @@
 """La tête de Naya : visage, yeux, bouche, oreilles, crâne, cou, boucle d'oreille.
 
-  python3 perso/pieces/tete.py            -> parts/tete.npz et parts/tete_effort.npz
+  python3 perso/pieces/tete.py            -> parts/tete.npz, tete_effort.npz et tete_douleur.npz
 
 Le corps réaliste est restylisé en trois temps : narines et creux comblés, champs
 gaussiens nommés (MODELE), puis bords des paupières et des lèvres amenés sur des
@@ -13,7 +13,6 @@ from commun import *
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 
-EXPRESSION = 'assuree'          # expression de parts/tete.npz ; 'effort' va dans parts/tete_effort.npz
 ZO = 1.6415                     # hauteur de la ligne des yeux
 def g(P, c, r): return np.exp(-(((P - np.asarray(c)) / np.asarray(r)) ** 2).sum(1))
 def pas(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -26,12 +25,16 @@ OEIL = {
  'effort': dict(haut=V2((.0142, -.0066), (.0185, -.0004), (.0265, .0040), (.0370, .0058), (.0490, .0062), (.0610, .0050)),
                 bas=V2((.0142, -.0066), (.0200, -.0090), (.0300, -.0098), (.0420, -.0080), (.0530, -.0026), (.0610, .0050))),
 }
-IRIS = dict(c=(.0362, .0010), r=.0116)
+OEIL['douleur'] = dict(haut=V2((.0142, -.0066), (.0185, -.0036), (.0265, -.0008), (.0370, .0010), (.0490, .0020), (.0610, .0030)), bas=V2((.0142, -.0066), (.0200, -.0082), (.0300, -.0086), (.0420, -.0070), (.0530, -.0026), (.0610, .0030)))
+for o in OEIL.values():
+    for k in o: o[k] = (o[k] - [.0375, 0]) * [1.05, 1.16] + [.0375, 0]      # taille finale des yeux
+IRIS = dict(c=(.0362, .0010), r=.0118)
 # profondeur (y) du bord des paupières selon x
 def y_oeil(x): return np.interp(x, [.010, .0150, .024, .032, .040, .048, .0555, .062, .068], [-.1385, -.1410, -.1450, -.1463, -.1447, -.1401, -.1326, -.1245, -.1160])
 SOURCIL = {
  'assuree': V2((.0110, .0176, .0010), (.0150, .0190, .0044), (.0260, .0232, .0046), (.0380, .0278, .0040), (.0510, .0298, .0028), (.0660, .0232, .0004)),
  'effort': V2((.0085, .0112, .0012), (.0125, .0134, .0050), (.0240, .0188, .0052), (.0370, .0250, .0044), (.0510, .0290, .0030), (.0660, .0240, .0004)),
+ 'douleur': V2((.0070, .0200, .0010), (.0115, .0190, .0050), (.0240, .0178, .0052), (.0370, .0172, .0044), (.0510, .0166, .0030), (.0640, .0120, .0004)),
 }
 # Bouche : x, z (absolu) du contour haut, de la fente (haut, bas) et du contour bas, de SA droite à SA gauche.
 BOUCHE = {
@@ -49,16 +52,18 @@ BOUCHE = {
 MODELE = [
  ('pointe du nez haut', (0, -186, 1609), (9, 12, 9), (0, 2.5, 4.5)),
  ('arete du nez',       (0, -172, 1630), (9, 12, 12), (0, 2.5, 0)),
- ('racine du nez',      (0, -159, 1648), (12, 12, 10), (0, 1.0, 0)),
+ ('racine du nez',      (0, -159, 1648), (13, 14, 9), (0, 3.0, 0)),
+ ('front',              (0, -154, 1692), (45, 30, 13), (0, -3.0, 0)),
  ('sous le nez',        (0, -165, 1594), (14, 14, 8), (0, -1.0, 2.0)),
  ('levres en avant',    (0, -163, 1568), (20, 16, 13), (0, -2.2, 0)),
  ('menton en avant',    (0, -155, 1533), (20, 22, 15), (0, -5.0, 3.0)),
- ('pommette',           (56, -128, 1618), (18, 22, 14), (1.0, -2.5, 1.5)),
- ('creux de joue',      (50, -118, 1584), (15, 24, 14), (-2.5, 1.5, 0)),
- ('angle de machoire',  (56, -62, 1553), (16, 22, 13), (2.5, 0, -2.5)),
+ ('pommette',           (56, -128, 1618), (18, 22, 14), (3.0, -2.5, 1.5)),
+ ('creux de joue',      (50, -118, 1584), (15, 24, 14), (-3.6, 1.5, 0)),
+ ('angle de machoire',  (56, -62, 1553), (16, 22, 13), (4.0, 0, 0)),
 ]
 
-for e_, k_ in (('assuree', V2(.98, .96)), ('effort', V2(.92, 1.))):
+BOUCHE['douleur'] = {k: v.copy() for k, v in BOUCHE['effort'].items()}
+for e_, k_ in (('assuree', V2(.98, .96)), ('effort', V2(.92, 1.)), ('douleur', V2(.86, 1.))):
     for n_, q_ in BOUCHE[e_].items(): BOUCHE[e_][n_] = (q_ - [.0015, 1.5700]) * k_ + [.0015, 1.5700]
 
 _a = BOUCHE['assuree']; _a['haut'] = _a['fh'] + (_a['haut'] - _a['fh']) * V2(1, .74)   # lèvre haute fine
@@ -132,7 +137,7 @@ def modeler(expr):
     # Oreilles
     for s in (1, -1):
         o = pas(.066, .074, V[:, 0] * s) * pas(-.075, -.066, V[:, 1]) * pas(-.022, -.030, V[:, 1]) * pas(1.578, 1.586, V[:, 2]) * pas(1.652, 1.646, V[:, 2])
-        c = np.array([s * .072, -.055, 1.617]); V = V + ((V - c) * [-.25, -.06, -.08]) * o[:, None]
+        c = np.array([s * .072, -.055, 1.617]); V = V + ((V - c) * [-.18, .02, .04] + [0, 0, .006]) * o[:, None]
     # Paupières et lèvres sur leurs courbes
     src, dst = [], []
     for s, l in yeux.items():
@@ -182,12 +187,14 @@ def proportions(X):
     """Dernière étape, sur la peau et tout le dessin : bas du visage court, menton en pointe, cou fin, nez discret."""
     X = np.array(X, float); x, y, z = X.T.copy(); devant = pas(-.02, -.07, y)
     X[:, 2] = np.interp(z, [1.44, 1.48, 1.523, ZO - .012, 2], [1.44, 1.480, 1.5405, ZO - .012, 2])
-    k = np.interp(z, [1.43, 1.462, 1.485, 1.512, 1.523, 1.540, 1.560, 1.585, 1.615, 1.64, 1.67], [.84, .84, .84, .80, .74, .80, .87, .915, .945, .965, 1])
-    dos = np.interp(z, [1.43, 1.462, 1.485, 1.53, 1.56, 1.60], [.84, .84, .84, .84, .93, 1]); X[:, 0] = x * (devant * k + (1 - devant) * dos)
+    k = np.interp(z, [1.43, 1.462, 1.485, 1.505, 1.517, 1.523, 1.540, 1.555, 1.570, 1.585, 1.615, 1.64, 1.67], [.84, .86, .92, .93, .85, .85, .895, .945, .955, .95, .965, .972, 1])
+    dos = np.interp(z, [1.43, 1.462, 1.485, 1.53, 1.56, 1.60], [.84, .86, .90, .93, .97, 1]); X[:, 0] = x * (devant * k + (1 - devant) * dos)
+    # Mâchoire : le bord monte du menton vers l'angle, qui se trouve sous l'oreille, à hauteur de la bouche
+    X[:, 2] += .013 * pas(-.135, -.075, y) * pas(-.010, -.045, y) * pas(1.497, 1.515, z) * pas(1.575, 1.535, z)
     cou = pas(1.462, 1.485, z) * pas(1.545, 1.515, z) * pas(-.115, -.08, y); X[:, 1] += (-.022 - y) * .14 * cou
     m = pas(1.548, 1.528, z) * pas(1.500, 1.518, z) * pas(-.10, -.135, y); X[:, 1] -= .0015 * m   # menton
     lv = pas(1.550, 1.560, z) * pas(1.592, 1.580, z) * pas(-.12, -.15, y); X[:, 1] += .0022 * lv
-    nez = pas(.024, .006, np.abs(x)) * pas(1.590, 1.600, z) * pas(1.655, 1.625, z); X[:, 1] += np.maximum(0, -.158 - y) * .22 * nez
+    nez = pas(.024, .006, np.abs(x)) * pas(1.590, 1.600, z) * pas(1.655, 1.625, z); X[:, 1] += np.maximum(0, -.158 - y) * .12 * nez
     return X
 def visage(expr):
     P = dessiner(expr)
@@ -216,14 +223,14 @@ def dessiner(expr):
 
     # Normales du visage : lissées, pour une ombre en grandes formes.
     N = normales(V, F); av = np.maximum(pas(-.02, -.07, V[:, 1]), pas(1.53, 1.50, V[:, 2])) * pas(1.435, 1.45, V[:, 2])
-    for _ in range(60): N = N + (A @ N - N) * .5 * av[:, None]
+    for _ in range(38): N = N + (A @ N - N) * .5 * av[:, None]
     N /= np.linalg.norm(N, axis=1, keepdims=True)
     ombre = np.full(n, .5); trait_ = np.ones(n)
     mach = np.interp(V[:, 1], [-.155, -.12, -.08, -.05, -.02], [1.5225, 1.522, 1.530, 1.545, 1.57])   # arête de la mâchoire
     proche = cKDTree(V); ombre = .5 - .36 * pas(.008, -.008, V[:, 2] - mach) * pas(.030, -.006, V[:, 1] + .010 + (1.57 - V[:, 2]) * .35)
     for l in [*yeux.values(), bouche]:
         d = cKDTree(V[l]).query(V)[0]; trait_ *= pas(.004, .015, d)
-    trait_ *= 1 - g(V, (0, -.172, 1.600), (.017, .016, .007)) ; trait_ = np.maximum(trait_, .03)   # jamais 0 au milieu d'une maille
+    trait_ *= 1 - g(V, (0, -.172, 1.600), (.022, .030, .013)) ; trait_ = np.maximum(trait_, .03)   # jamais 0 au milieu d'une maille
     # Le dessus et l'arrière du crâne, sous les cheveux, sont très allégés ; le bord des fentes ne bouge pas.
     d = cKDTree(V[[*yeux[1], *yeux[-1], *bouche]]).query(V)[0]
     cache = np.maximum(pas(1.700, 1.715, V[:, 2]), pas(-.030, -.012, V[:, 1]) * pas(1.545, 1.560, V[:, 2]))
@@ -258,7 +265,7 @@ def dessiner(expr):
         j = int(np.argmax(p[:, 2])); s_ = np.cross(p[(j + 1) % m] - p[j], i[j] - p[j])[2] < 0   # la tranche regarde l'intérieur de la fente
         for mat, c0 in (('encre', True), ('peau', False)): P.append(dict(V=np.vstack([p, i]), F=[f if s_ else f[::-1] for f in t if (frozenset((l[f[0]], l[f[1]])) in ht and p[f[0], 0] * s > .026) == c0], matiere=mat, trait=np.zeros(2 * m), ombre=np.zeros(2 * m), reflet=np.zeros(2 * m), N=np.tile([0, -1., 0], (2 * m, 1))))
         # Fard : une forme franche du cil au pli, qui file vers la tempe, et un coin sous l'oeil
-        pl = h + V2((.0004, .0030), (-.0004, .0062), (0, .0086), (.0004, .0096), (.0030, .0098), (.0120, .0098)) * k
+        pl = h + V2((.0004, .0030), (-.0004, .0062), (0, .0086), (.0006, .0094), (.0036, .0084), (.0112, .0072)) * k
         P.append(bande(pl, np.vstack([h[:-1], h[-1] + k * [.0030, .0004]]) + [0, .0002], 'fard', .0005, 5, 34, 4, ombre=1, reflet=0))
         P.append(bande(b[3:] + V2((0, .0003), (0, .0003), (.0050, .0016)) * k, b[3:] + V2((.0004, -.0004), (.0024, -.0034), (.0050, .0014)) * k, 'fard', .0005, 3, 20, 3, ombre=1, reflet=0))
         # Cils du haut : masse épaisse vers l'extérieur, terminée en aile
@@ -271,7 +278,7 @@ def dessiner(expr):
         # Pli de la paupière
         P.append(ruban(np.column_stack([pl[1:-1], [.0002, .0008, .0009, .0002]]), 'encre', .0008))
         # Sourcil : un seul coup de pinceau ; le gauche est coupé par une cicatrice
-        S_ = SOURCIL[expr] * [s, 1, 1] + [0, ZO, 0]; c = courbe(S_, 60)
+        S_ = SOURCIL[expr] * [s, 1, 1] + [0, ZO, 0]; S_[:, 1] += np.linspace(0, .0028, 6) * (s < 0); c = courbe(S_, 60)
         for a_, b_ in (((0, 41), (45, 60)) if s > 0 else ((0, 60),)): P.append(ruban(c[a_:b_], 'encre', .0009, b_ - a_))
     # Ombre d'un seul côté du nez, en lame
     P.append(bande(V2((-.0052, 1.6420), (-.0050, 1.6250), (-.0066, 1.6120), (-.0062, 1.6040)), V2((-.0052, 1.6420), (-.0088, 1.6250), (-.0118, 1.6120), (-.0122, 1.6040)), 'peau', .0004, 5, 26, 6, ombre=0, reflet=0))
@@ -283,8 +290,8 @@ def dessiner(expr):
     P.append(bande(B['haut'], B['fh'], 'levre', .0007, 7, 30, 10, ombre=0, reflet=0))
     P.append(bande(B['fb'], B['bas'], 'levre', .0004, 7, 30, 10, reflet=0))
     if expr == 'assuree':
-        c = (B['fh'] + B['fb']) / 2; c[0] += [-.0012, .0004]; c[-1] += [.0030, .0022]
-        P.append(ruban(np.column_stack([c, [.0002, .0010, .0012, .0016, .0012, .0013, .0002]]), 'encre', .0019, 40, lisse=8))
+        c = (B['fh'] + B['fb']) / 2; c[0] += [-.0004, .0006]; c[-1] += [.0014, .0016]
+        P.append(ruban(np.column_stack([c, [.0003, .0010, .0011, .0014, .0011, .0011, .0003]]), 'encre', .0021, 40, lisse=8))
     else:
         # Dents serrées : une nappe derrière la fente, la ligne entre les rangées, les séparations.
         l = V[bouche]; o_ = np.argsort(l[:, 0]); lx = np.linspace(-.030, .032, 24); c = np.polyfit(l[:, 0], l[:, 1], 4); prof = lambda x, m: np.polyval(c, np.clip(x, -.0285, .0300)) + .0022 + m
@@ -308,11 +315,11 @@ def dessiner(expr):
 
     # ── Nez ──
     P.append(bande(V2((-.0120, 1.6040), (-.0060, 1.6046), (0, 1.6052), (.0060, 1.6046), (.0120, 1.6040)), V2((-.0120, 1.6032), (-.0065, 1.6002), (0, 1.5978), (.0065, 1.6002), (.0120, 1.6032)), 'peau', .0004, 7, lisse=10, ombre=0, reflet=0))
-    for s in (1, -1): P.append(ruban(V2((.0042 * s, 1.6010, .0004), (.0080 * s, 1.6022, .0014), (.0116 * s, 1.6030, .0004)), 'encre', .0010, 16, lisse=4))
+    for s in (1, -1): P.append(ruban(V2((.0046 * s, 1.6036, .0003), (.0078 * s, 1.6046, .0013), (.0108 * s, 1.6060, .0003)), 'encre', .0016, 18, lisse=14))
 
     # Éclats dessinés : bout du nez, lèvre basse (reflet > 1 : forme tenue par le rendu)
     for a, b in ((V2((-.0044, 1.6135), (-.0030, 1.6170), (-.0012, 1.6195)), V2((-.0044, 1.6135), (-.0010, 1.6145), (-.0012, 1.6195))), (V2((-.0080, 1.5668), (-.0030, 1.5676), (.0020, 1.5668)), V2((-.0080, 1.5668), (-.0030, 1.5656), (.0020, 1.5668)))):
-        if a[0, 1] < 1.6 and expr == 'effort': a, b = a - [0, .0098], b - [0, .0098]
+        if a[0, 1] < 1.6 and expr != 'assuree': a, b = a - [0, .0098], b - [0, .0098]
         P.append(bande(a, b, 'peau' if a[0, 1] > 1.6 else 'levre', .0009, 3, 12, 2, ombre=.69, reflet=5, N=np.tile([-.2, -.86, .47], (36, 1))))
 
     # ── Marques turquoise, pommette gauche ──
@@ -328,5 +335,5 @@ def dessiner(expr):
     return P
 
 if __name__ == '__main__':
-    autre = 'effort' if EXPRESSION == 'assuree' else 'assuree'
-    sauver('tete', visage(EXPRESSION)); sauver('tete_' + autre, visage(autre))
+    sauver('tete', visage('assuree'))
+    for e in ('effort', 'douleur'): sauver('tete_' + e, visage(e))

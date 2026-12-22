@@ -8,6 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import palette from './palette.json'
 
 export type Encre={jour:string,ombre:string,creux?:string,reflet?:string,brillant?:number,trait?:string,plat?:boolean
+  /** Sans assombrissement des creux : grandes surfaces propres. */ net?:boolean
   /** Forme du reflet. */ fini?:'tissu'|'peau'|'cheveux'|'metal'|'cuir'
   /** Largeur de la limite jour/ombre : 0 franche, .1 adoucie. */ doux?:number}
 export type Palette=Record<string,Encre>
@@ -97,6 +98,9 @@ void main(){
     for(int i=0;i<8;i++){float a=float(i)*.785398+.3,k=(i&1)==0?1.:.55;vec2 d=vec2(cos(a),sin(a))*k;
       float zz=z+dot(n.xy,d)/g*creux-creux*.28;cr+=(1.-libre(uv+d*e,zz))*libre(uv+d*e,z-creux*4.);}
     cr/=8.;
+#if FINI==2 // le visage (reflet 0) garde des ombres dessinées, sans taches
+    cr*=step(.01,C.b);
+#endif
   }
 #endif
   // Jour : la lumière éclaircit doucement ce qui lui fait face, et baisse de la tête aux pieds.
@@ -175,7 +179,7 @@ function matieres(nom:string,P:Palette){
   const e=P[nom]??{jour:'#ff00ff',ombre:'#880088'},o=new T.Color(e.ombre),h={h:0,s:0,l:0};o.getHSL(h)
   // À défaut : creux et trait se déduisent de l'ombre, plus foncés et plus saturés.
   const creux=e.creux?new T.Color(e.creux):o.clone().multiply(new T.Color('#c6b0ca')),trait=e.trait?new T.Color(e.trait):new T.Color().setHSL(h.h,Math.min(1,h.s*1.1),Math.min(.11,h.l*.35))
-  const a=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,lights:true,side:T.DoubleSide,defines:{CLAIR:e.fini==='peau'?'.40':'.26',FINI:FINI[e.fini??'tissu'],CREUX:1,...(e.plat?{PLAT:1}:{})},uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),
+  const a=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,lights:true,side:T.DoubleSide,defines:{CLAIR:e.fini==='peau'?'.40':e.fini==='cheveux'?'.10':'.26',FINI:FINI[e.fini??'tissu'],...(e.net?{}:{CREUX:1}),...(e.plat?{PLAT:1}:{})},uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),
     jour:C(e.jour),ombre:C(e.ombre),creuxC:{value:creux},reflet:C(e.reflet??e.jour),brillant:N(e.brillant??0),doux:N(e.doux??.012),avance:N(nom==='encre'?.0025:nom==='doublure'?-.004:.0015),prof,ecran,...reglages}})
   const b=new T.ShaderMaterial({vertexShader:vTrait,fragmentShader:fTrait,side:T.BackSide,uniforms:{trait:{value:trait},contour:reglages.contour,interieur:reglages.interieur,prof,ecran}})
   t.set(nom,m=[a,b]);return m
@@ -205,21 +209,44 @@ function fermerPouces(os:Map<string,T.Bone>){
     for(const n of [1,2,3]){const p=POUCE[n];os.get(s+'HandThumb'+n)!.quaternion.slerp(q.set(p[0],p[1]*m,p[2]*m,p[3]),k)}
   }
 }
+/** Mèches souples : chaque os est tiré vers sa pose par un ressort et freiné par l'air. Voir SOUPLES dans commun.py. */
+type Souple={os:T.Bone,repos:T.Quaternion,axe:T.Vector3,p:T.Vector3,v:T.Vector3,raideur:number,frein:number,max:number}
+const SOUPLES:Record<string,[string|null,number,number,number]>={Queue1:['Queue2',150,9,.55],Queue2:['Queue3',90,6.5,.6],Queue3:[null,60,5,.7],FrangeD:[null,240,13,.28],FrangeG:[null,240,13,.28],MecheD:[null,170,10,.45],MecheG:[null,170,10,.45]}
+const BOUT:Record<string,[number,number,number]>={Queue3:[0,-.13,-.07],FrangeD:[-.10,-.135,-.03],FrangeG:[.08,-.13,-.03],MecheD:[-.008,-.14,.031],MecheG:[.008,-.14,.031]}
+export type Expression='calme'|'effort'|'douleur'
 export class Perso {
   root=new T.Group();os=new Map<string,T.Bone>();mailles:T.SkinnedMesh[]=[];triangles=0
-  private mix!:T.AnimationMixer;private poseA!:T.AnimationClip
+  private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private poseA!:T.AnimationClip
   /** palette2 : autres encres, pour un double. Les matières absentes gardent celles d'origine. */
   static async charger(url:string,palette2?:Palette){
     const P=palette2??palette as Palette,p=new Perso(),g=await L.loadAsync(url);p.poseA=g.animations[0];const liste:T.SkinnedMesh[]=[]
     g.scene.traverse(o=>{if((o as T.Bone).isBone)p.os.set(o.name.replace('mixamorig',''),o as T.Bone);if((o as T.SkinnedMesh).isSkinnedMesh)liste.push(o as T.SkinnedMesh)})
     for(const m of liste){
-      const [a,b]=matieres((m.material as T.Material).name,P);m.material=a;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.layers.enable(COUCHE);p.mailles.push(m);p.triangles+=m.geometry.index!.count/3
-      const t=new T.SkinnedMesh(m.geometry,b);t.bind(m.skeleton,m.bindMatrix);t.frustumCulled=false;m.parent!.add(t)
+      const e=m.geometry.userData.expression as Expression|undefined;const [a,b]=matieres((m.material as T.Material).name,P);m.material=a;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.layers.enable(COUCHE);p.mailles.push(m);p.triangles+=m.geometry.index!.count/3
+      const t=new T.SkinnedMesh(m.geometry,b);t.bind(m.skeleton,m.bindMatrix);t.frustumCulled=false;m.parent!.add(t);if(e){p.visages.push([e,m],[e,t]);m.visible=t.visible=e==='calme'}
     }
+    for(const [n,[suite,raideur,frein,max]] of Object.entries(SOUPLES)){const os=p.os.get(n);if(os)p.souples.push({os,repos:os.quaternion.clone(),axe:suite?p.os.get(suite)!.position.clone():new T.Vector3(...BOUT[n]),p:new T.Vector3(),v:new T.Vector3(),raideur,frein,max})}
     // Dessiné en premier : déclenche la passe de profondeur, sans rien demander à l'appelant.
     const d=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Array(9).fill(0),3)),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
     d.frustumCulled=false;d.renderOrder=-1e6;d.onBeforeRender=(r,s,k)=>{if(enCours||derniere===r.info.render.frame)return;profondeur(r,s as T.Scene,k);derniere=r.info.render.frame};p.root.add(d)
     p.root.add(g.scene);p.mix=new T.AnimationMixer(g.scene);return p
+  }
+  private visages:[Expression,T.Object3D][]=[]
+  /** Change de visage d'un coup, comme un dessin remplacé. Il faut un modèle assemblé avec tete_effort et tete_douleur. */
+  visage(e:Expression){for(const [n,o] of this.visages)o.visible=n===e}
+  /** À appeler une fois le perso placé, à chaque image. dt en secondes ; 0 remet les mèches au repos. */
+  secouer(dt:number){
+    const but=new T.Vector3(),q=new T.Quaternion(),l=new T.Vector3(),n=new T.Vector3()
+    if(!dt)this.libre=false
+    for(const s of this.souples){
+      s.os.quaternion.copy(s.repos);s.os.updateMatrixWorld(true);but.copy(s.axe).applyMatrix4(s.os.matrixWorld)
+      if(!this.libre){s.p.copy(but);s.v.set(0,0,0);continue}
+      const pas=Math.max(1,Math.ceil(dt*240)),h=dt/pas;for(let i=0;i<pas;i++){s.v.addScaledVector(l.subVectors(but,s.p),s.raideur*h).multiplyScalar(Math.exp(-s.frein*h));s.p.addScaledVector(s.v,h)}
+      // Le bout, ramené dans le repère de l'os : on ne garde que la direction, bornée.
+      l.copy(s.p);s.os.worldToLocal(l).normalize();n.copy(s.axe).normalize();q.setFromUnitVectors(n,l);const a=2*Math.acos(Math.min(1,Math.abs(q.w)));if(a>s.max)q.slerp(new T.Quaternion(),1-s.max/a)
+      s.os.quaternion.multiply(q);s.os.updateMatrixWorld(true);l.copy(s.axe).applyMatrix4(s.os.matrixWorld);if(a>s.max)s.p.copy(l)
+    }
+    this.libre=true
   }
   /** geste='A' : la pose de modelage. Sinon un clip de clips/, à l'image donnée (60 par seconde). */
   async poser(geste:string,image=0){

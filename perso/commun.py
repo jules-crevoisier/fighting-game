@@ -159,6 +159,16 @@ def _sommets(p):
     T = np.array([(f[0], f[i], f[i + 1]) for f in C for i in range(1, len(f) - 1)])
     return idx, nor, lis[idx], T
 C3 = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0.]])   # Blender -> three (y haut, +z devant)
+# Os souples : nom -> (os porteur, articulation, bout), repère de Blender. Le rendu les anime comme des ressorts.
+SOUPLES = {'Queue1': ('Head', (0, .060, 1.795), (0, .222, 1.680)), 'Queue2': ('Queue1', (0, .222, 1.680), (0, .222, 1.480)), 'Queue3': ('Queue2', (0, .222, 1.480), (0, .292, 1.350)),
+           'FrangeD': ('Head', (-.030, -.120, 1.755), (-.130, -.090, 1.620)), 'FrangeG': ('Head', (.050, -.105, 1.755), (.130, -.075, 1.625)),
+           'MecheD': ('Head', (-.083, -.073, 1.677), (-.091, -.104, 1.537)), 'MecheG': ('Head', (.083, -.073, 1.677), (.091, -.104, 1.537))}
+def poids_souples(s, n):
+    a = np.asarray(s['a'], float); W = np.zeros((n, len(SOUPLES))); k = list(SOUPLES); pas = lambda x, y: (lambda t: t * t * (3 - 2 * t))(np.clip((a - x) / (y - x), 0, 1))
+    if s['nom'] == 'queue':
+        u, v, w = pas(0, .15), pas(.25, .62), pas(.60, .97); W[:, 0] = u * (1 - v); W[:, 1] = v * (1 - w); W[:, 2] = v * w
+    else: W[:, k.index({'frange_d': 'FrangeD', 'frange_g': 'FrangeG', 'meche_d': 'MecheD', 'meche_g': 'MecheG'}[s['nom']])] = a
+    return W
 def ecrire_glb(pieces, chemin):
     bin_, vues, acc, prims, mats = bytearray(), [], [], [], []
     def ajout(a, typ, ct, cible=None, bornes=False):
@@ -178,24 +188,29 @@ def ecrire_glb(pieces, chemin):
         # Le visage est d'un bloc : sans cela, le coin des lèvres suit un peu le cou et se déchire.
         if p.get('visage'):
             t = np.clip((V[:, 2] + .6 * np.maximum(0, -V[:, 1] - .02) - 1.5) / .05, 0, 1)[:, None]; W *= 1 - t; W[:, NOMS.index('Head')] += t[:, 0]
-        W = vriller(V, W); o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
+        W = np.hstack([vriller(V, W), np.zeros((n, len(SOUPLES)))])
+        if p.get('souple'): X = poids_souples(p['souple'], n); W *= 1 - X.sum(1, keepdims=True); W[:, len(NOMS):] = X
+        o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
         at = {k: np.broadcast_to(np.asarray(p[k] if p.get(k) is not None else d, float), n) for k, d in (('ombre', .5), ('trait', 1.), ('reflet', 1.))}
         col = np.column_stack([at['ombre'], at['trait'], at['reflet'], np.ones(n)])[idx].astype(np.float32)
         if p['matiere'] not in mats: mats.append(p['matiere'])
-        prims.append({'attributes': {'POSITION': ajout((V[idx] @ C3.T).astype(np.float32), 'VEC3', 5126, 34962, True), 'NORMAL': ajout((nor @ C3.T).astype(np.float32), 'VEC3', 5126, 34962), '_LISSE': ajout((lis @ C3.T).astype(np.float32), 'VEC3', 5126, 34962),
+        prims.append({**({'extras': {'expression': p['expression']}} if p.get('expression') else {}), 'attributes': {'POSITION': ajout((V[idx] @ C3.T).astype(np.float32), 'VEC3', 5126, 34962, True), 'NORMAL': ajout((nor @ C3.T).astype(np.float32), 'VEC3', 5126, 34962), '_LISSE': ajout((lis @ C3.T).astype(np.float32), 'VEC3', 5126, 34962),
             'COLOR_0': ajout(col, 'VEC4', 5126, 34962), 'JOINTS_0': ajout(o[idx].astype(np.uint16), 'VEC4', 5123, 34962), 'WEIGHTS_0': ajout(w[idx].astype(np.float32), 'VEC4', 5126, 34962)},
             'indices': ajout(T.astype(np.uint32).ravel(), 'SCALAR', 5125, 34963), 'material': mats.index(p['matiere'])})
-    par = [str(x) for x in S['parent']]; m = len(NOMS); RA = np.array([C3 @ r for r in S['RA']]); P = S['J'] @ C3.T; inv = np.tile(np.eye(4), (m, 1, 1))
+    noms = NOMS + list(SOUPLES); par = [str(x) for x in S['parent']] + [v[0] for v in SOUPLES.values()]; m = len(noms)
+    RA = np.array([C3 @ r for r in S['RA']] + [np.eye(3)] * len(SOUPLES)); P = np.vstack([S['J'], [v[1] for v in SOUPLES.values()]]) @ C3.T; inv = np.tile(np.eye(4), (m, 1, 1))
     for i in range(m): inv[i, :3, :3] = RA[i].T; inv[i, :3, 3] = -RA[i].T @ P[i]
     ibm = ajout(inv.transpose(0, 2, 1).reshape(m, 16).astype(np.float32), 'MAT4', 5126)
-    noeuds = [{'name': 'mixamorig:' + n, 'translation': S['T0'][i].tolist(), 'rotation': S['Q0'][i].tolist(), 'children': [j for j in range(m) if par[j] == n]} for i, n in enumerate(NOMS)]
-    for x in noeuds:
-        if not x['children']: del x['children']
     # La pose A de modelage, comme un geste d'une image.
     def q(R):
         w = np.sqrt(max(0, 1 + R[0, 0] + R[1, 1] + R[2, 2])) / 2
         if w > 1e-3: return [(R[2, 1] - R[1, 2]) / 4 / w, (R[0, 2] - R[2, 0]) / 4 / w, (R[1, 0] - R[0, 1]) / 4 / w, w]
         i = int(np.argmax(np.diag(R))); j, k = (i + 1) % 3, (i + 2) % 3; s = np.sqrt(max(1e-9, 1 + R[i, i] - R[j, j] - R[k, k])) * 2; r = [0, 0, 0, (R[k, j] - R[j, k]) / s]; r[i] = s / 4; r[j] = (R[j, i] + R[i, j]) / s; r[k] = (R[k, i] + R[i, k]) / s; return r
+    T0, Q0 = S['T0'].tolist(), S['Q0'].tolist()
+    for i in range(len(NOMS), m): j = noms.index(par[i]); T0.append((RA[j].T @ (P[i] - P[j])).tolist()); Q0.append([float(x) for x in q(RA[j].T @ RA[i])])
+    noeuds = [{'name': 'mixamorig:' + n, 'translation': T0[i], 'rotation': Q0[i], 'children': [j for j in range(m) if par[j] == n]} for i, n in enumerate(noms)]
+    for x in noeuds:
+        if not x['children']: del x['children']
     t = ajout(np.array([[0.], [1.]], np.float32), 'SCALAR', 5126, None, True); sa, ch = [], []
     for i, n in enumerate(NOMS):
         L = RA[i] if not par[i] else RA[NOMS.index(par[i])].T @ RA[i]; sa.append({'input': t, 'output': ajout(np.array([q(L)] * 2, np.float32), 'VEC4', 5126)}); ch.append({'sampler': len(sa) - 1, 'target': {'node': i, 'path': 'rotation'}})
@@ -211,6 +226,10 @@ if __name__ == '__main__':
     for n in sys.argv[2:]:
         if n == 'nu':
             V, F = corps(); P.append(dict(V=V, F=F, matiere='peau'))
-        elif os.path.exists(f'{ICI}/parts/{n}.npz'): P += charger(n)
+        elif os.path.exists(f'{ICI}/parts/{n}.npz'):
+            l = charger(n)
+            if n.startswith('tete') and 'tete' in sys.argv[2:]:
+                for p in l: p['expression'] = n[5:] or 'calme'
+            P += l
         else: print('absent :', n)
     ecrire_glb(P, sys.argv[1]); print(sys.argv[1], sum(len(f) - 2 for p in P for f in p['F']), 'triangles')

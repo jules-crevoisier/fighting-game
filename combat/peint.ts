@@ -105,7 +105,7 @@ void main(){
   #include <skinning_vertex>
   vec4 w=modelMatrix*vec4(transformed,1.);vec3 n=normalize(transpose(mat3(viewMatrix))*-transformedNormal);
   float f=.5+.5*sin(w.y*17.-temps*.9+w.x*23.)*sin(w.x*31.+temps*.6+w.z*19.);
-  w.xyz+=n*gros*(.35+f*.55)+vec3(0.,1.,0.)*gros*(.3+f*f*3.4)*smoothstep(-.2,.9,n.y);vW=w.xyz;vN=n;gl_Position=projectionMatrix*viewMatrix*w;gl_Position.z+=.004*gl_Position.w;
+  w.xyz+=n*gros*(.35+f*.55)+vec3(0.,1.,0.)*gros*(.3+f*f*3.4)*smoothstep(-.2,.9,n.y);vW=w.xyz;vN=n;gl_Position=projectionMatrix*viewMatrix*w;gl_Position.z+=.010*gl_Position.w;
 }`
 const RUIT=`float h1(float n){return fract(sin(n)*43758.5453);}float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}

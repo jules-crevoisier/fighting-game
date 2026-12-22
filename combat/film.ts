@@ -8,7 +8,7 @@ import {reglages} from '../perso/rendu'
 import {Combattant,clip,eclair} from './peint'
 import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,BRAISE,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
 
-const q=(window as any).demande as {w:number,h:number,source:boolean,carteA:boolean,carteB:boolean,persoB:boolean,clipsB:boolean}
+const q=(window as any).demande as {w:number,h:number,source:boolean,carteA:boolean,carteB:boolean,persoB:boolean,clipsB:boolean,suite:string}
 const rad=Math.PI/180,GARDE=80,FRAPPE=82,FACE=-14,ECART=2.05,V=(x:number,y:number,z=0)=>new T.Vector3(x,y,z)
 const lisse=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Reaction='haut'|'ventre'|'envol'
@@ -17,7 +17,7 @@ type Coup={tenue:number,os:string,pivot:string,cible:string,reaction:Reaction,re
 /** elan et retour : paires [image du geste, nombre d'images à l'écran]. */
 type Geste={clip:string,elan:[number,number][],contact?:number,coup?:Coup,retour?:[number,number][],sortie?:number}
 const suite=(a:number,b:number,pas=1):[number,number][]=>Array.from({length:Math.floor((b-a)/pas+1e-6)+1},(_,i)=>[a+i*pas,1])
-const S:Geste[]=[
+const COMBO:Geste[]=[
   {clip:'garde',elan:suite(0,17)},
   {clip:'dash',elan:suite(1,10)},
   {clip:'jab',elan:[],sortie:3,coup:{tenue:9,os:'LeftHandMiddle1',pivot:'LeftArm',cible:'Head',reaction:'haut',recul:.20,angle:.12,taille:.62,lames:LEGERE,attente:3,fort:.2}},
@@ -29,6 +29,8 @@ const S:Geste[]=[
   {clip:'super',elan:[],sortie:34,coup:{tenue:30,os:'RightHandMiddle1',pivot:'RightArm',cible:'Hips',reaction:'envol',recul:3.4,angle:.05,taille:2.4,lames:GRANDE,attente:2,fort:2}},
   {clip:'win',elan:suite(0,78)},
 ]
+/** --suite garde,jab,cross,garde : un enchaînement plus court, pour un combattant qui n'a pas encore tous ses coups. */
+const S:Geste[]=q.suite?q.suite.split(',').map((n,i)=>{const g=COMBO.find(x=>x.clip===n)!;return {...g,...(g.coup?{coup:{...g.coup}}:{}),...(n==='garde'&&i?{elan:suite(0,39)}:{})}}):COMBO
 const HIT=5 // image des clips de réaction où la pose de choc est prise
 const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
 ;(async()=>{
@@ -46,7 +48,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   S.forEach((s,g)=>{let ag=0;const met=(l:[number,number][],ph:Image['ph'])=>{let a=0;for(const [i,n] of l)for(let k=0;k<n;k++)T0.push({g,i,ph,a:a++,ag:ag++})}
     met(s.elan,'elan');if(s.coup){touche.push({n:T0.length,g});met([[s.contact!,s.coup.tenue]],'tenue')}met(s.retour??[],'retour')})
   const deb=S.map((_,g)=>T0.findIndex(t=>t.g===g)),FIN=T0.length,ix=(c:string)=>S.findIndex(s=>s.clip===c),SUP=ix('super'),UP=ix('uppercut')
-  const CHARGE=deb[SUP]+9,GP=CHARGE+4,GPF=GP+PLAN
+  const CHARGE=SUP<0?Infinity:deb[SUP]+9,GP=CHARGE+4,GPF=GP+PLAN
   const r=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(q.w,q.h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.NoToneMapping;document.body.style.margin='0';document.body.append(r.domElement)
   const sc=new Scene('match'),as=q.w/q.h,W=sc.scene,K=sc.camera,o=q.source?{source:'/source.glb'}:{};reglages.contour.value=.0024
   const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger(q.persoB?'/persoB.glb':'/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{}),...(q.clipsB?{clips:'/clipsB/'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set('#170a45');voile.u.d.value.set('#6a49f2');W.add(voile.o)
@@ -57,9 +59,11 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   // ── Mise en place : B recule de coup en coup, A vient se placer pour que le poing traverse la cible ──
   await B.poser('garde',0);caler(B,0,0,-GARDE,true);const dec=new Map(['Head','Spine1','Hips'].map(n=>[n,B.lieu(n).x]))
   const portee=(p:T.Vector3,c:Coup)=>p.x-dec.get(c.cible)!-.04,xB:number[]=[],xA:number[]=S.map(()=>0),pts:T.Vector3[]=[],chemins:T.Vector3[][]=[],pivots:T.Vector3[]=[]
-  let x=.55;for(const [k,t] of touche.entries()){const s=S[t.g],c=s.coup!;await A.poser(s.clip,s.contact!);caler(A,0,0,FRAPPE,false);const p=A.lieu(c.os);pivots.push(A.lieu(c.pivot));const ch:T.Vector3[]=[];if(c.trace){const axe=c.trace[1].clone().normalize(),v=p.clone().sub(pivots[k]),R=Math.max(.66,v.length());v.setLength(R);pivots[k].copy(p).sub(v);for(let i=0;i<=14;i++)ch.push(v.clone().multiplyScalar(1.12-.10*(1-i/14)).applyAxisAngle(axe,-c.trace[0]*rad*(1-i/14)).add(pivots[k]))}
+  // Entre deux tailles différentes, le poing vise le visage d'en face : le bras tourne à l'épaule.
+  const vise:number[]=S.map(()=>0),visage=B.lieu('Head').y+.05
+  let x=.55;for(const [k,t] of touche.entries()){const s=S[t.g],c=s.coup!;await A.poser(s.clip,s.contact!);caler(A,0,0,FRAPPE,false);if(c.cible==='Head'&&c.reaction==='haut'){const o=A.lieu(c.pivot),m=A.lieu(c.os),R=Math.hypot(m.x-o.x,m.y-o.y),h=(y:number)=>Math.asin(Math.max(-.95,Math.min(.95,(y-o.y)/R)));vise[t.g]=Math.max(-.5,Math.min(.5,h(visage)-h(m.y)));plier(A,c.pivot,Z,vise[t.g])}const p=A.lieu(c.os);pivots.push(A.lieu(c.pivot));const ch:T.Vector3[]=[];if(c.trace){const axe=c.trace[1].clone().normalize(),v=p.clone().sub(pivots[k]),R=Math.max(.66,v.length());v.setLength(R);pivots[k].copy(p).sub(v);for(let i=0;i<=14;i++)ch.push(v.clone().multiplyScalar(1.12-.10*(1-i/14)).applyAxisAngle(axe,-c.trace[0]*rad*(1-i/14)).add(pivots[k]))}
     xB.push(x);xA[t.g]=x-portee(p,c);const dx=xA[t.g];p.x+=dx;pivots[k].x+=dx;ch.forEach(v=>v.x+=dx);pts.push(p);chemins.push(ch);x+=c.recul}
-  const debutA=xB[0]-ECART;xA[0]=debutA;S.forEach((s,g)=>{if(g&&!s.coup)xA[g]=s.clip==='win'?xA[g-1]:xA[g+1]-.45})
+  const debutA=S[1].clip==='dash'?xB[0]-ECART:xA[1]-.35;xA[0]=debutA;S.forEach((s,g)=>{if(g&&!s.coup)xA[g]=s.clip==='win'||g===S.length-1?xA[g-1]:xA[g+1]-.45})
   // ── Les effets ──
   const fx:{n:number,m:(age:number)=>void}[]=[],suivre=(n:number,e:{o:T.Object3D,maj:(a:number,k:T.Camera)=>void})=>{W.add(e.o);fx.push({n,m:a=>e.maj(a,K)})}
   touche.forEach((t,k)=>{const c=S[t.g].coup!,p=pts[k].clone(),n=t.n+c.attente,sens=V(Math.cos(c.angle),Math.sin(c.angle));p.addScaledVector(sens,.10);p.z+=.15
@@ -70,14 +74,14 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     if(c.fort>.5&&t.g!==SUP){suivre(t.n-3,new Biseau(V(xA[t.g]-.75,.0,.25),1,1.7,k*5+2,20))}
     if(c.fort===1)suivre(t.n+c.attente,new Bouffee(V(xB[k],0,.15),6,.26,k,30))
   })
-  for(const g of [1,6])suivre(deb[g]+2,new Biseau(V((g===1?debutA:xA[5])-.5,0,.2),1,1.6,g,18))
-  {const t=touche[touche.length-1],p=pts[pts.length-1].clone();p.y=1.1;p.z=.05
+  for(const [g,s] of S.entries())if(s.clip==='dash')suivre(deb[g]+2,new Biseau(V((g===1?debutA:xA[g-1])-.5,0,.2),1,1.6,g,18))
+  if(SUP>=0){const t=touche[touche.length-1],p=pts[pts.length-1].clone();p.y=1.1;p.z=.05
     const h=new Onde(BRAISE,.3,1.9,24,V(0,1,.0001),8,.12);h.o.position.set(xA[UP],.04,0);suivre(deb[SUP]+4,h);suivre(deb[SUP]+4,new Bouffee(V(xA[UP],0,.1),9,.3,21,34,1.6))
     suivre(t.n-4,new Biseau(V(xA[SUP]-1.3,0,.2),1,2.3,44,26));suivre(t.n-3,new Biseau(V(xA[SUP]-1,0,-.3),1,2.6,45,28))
     suivre(t.n+30,new Fourche(2.8,.05,GRANDE,12));suivre(t.n+30,new Gerbe(BRAISE,110,p.clone().add(V(.2,0)),V(1,.1),7,78,1));W.children[W.children.length-2].position.copy(p)
     suivre(t.n+31,new Bouffee(V(p.x+.5,0,.2),12,.42,90,46,2.6));suivre(t.n+34,new Bouffee(V(p.x+1.9,0,.1),10,.46,91,46,2.2))}
   // ── Vol de B après l'uppercut. Le temps du jeu s'arrête pendant le gros plan. ──
-  const kU=touche.findIndex(t=>t.g===UP),nU=touche[kU].n+S[UP].coup!.tenue,nS=touche[touche.length-1].n,aS=S[SUP].coup!.tenue
+  const kU=touche.findIndex(t=>t.g===UP),nU=kU<0?Infinity:touche[kU].n+S[UP].coup!.tenue,nS=SUP<0?Infinity:touche[touche.length-1].n,aS=SUP<0?0:S[SUP].coup!.tenue
   const jeu=(n:number)=>n-Math.min(PLAN+6,Math.max(0,n-(GP-3))),duree=jeu(nS)-jeu(nU),xU=xB[kU],xS=xB[kU+1]
   const vol=(n:number)=>{const t=Math.min(1,(jeu(n)-jeu(nU))/duree),y=.12+1.25*(1-(1-Math.min(1,t*2))**2)-1.02*Math.max(0,(t-.5)/.5)**1.6;return {x:mix(xU+.05,xS,1-(1-t)**1.6),y,rz:-.55-.95*t}}
   let gA=-1,dA=etat(A),gB='',dB=etat(B),nB=0,cx=0,cy=0,xPrec=debutA
@@ -87,12 +91,13 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     const t=T0[n],s=S[t.g],fin=s.clip==='win',plan=n>=GP&&n<GPF,ap0=n-GP;if(gA!==t.g){if(n)dA=etat(A);gA=t.g;xPrec=t.g?xA[t.g-1]:debutA}
     await A.poser(s.clip,fin?(t.i<24?t.i:24+(t.i-24)*.08):t.i)
     // L'élan se fond depuis la pose d'avant ; le contact, lui, arrive d'un coup.
-    if(n&&t.ph==='elan')fondre(A,dA,Math.min(1,(t.ag+1)/(fin?16:s.clip==='super'?6:3)))
-    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:lisse(-1,lE-1,t.a),pas=s.coup&&t.g!==SUP&&t.ph==='elan'?.30:0,ax=mix(xPrec,xA[t.g]-pas,av)
+    if(t.g&&t.ph==='elan')fondre(A,dA,Math.min(1,(t.ag+1)/(fin?16:s.clip==='super'?6:s.clip==='garde'?12:3)))
+    const lE=s.elan.reduce((a,e)=>a+e[1],0),av=t.ph!=='elan'?1:t.g===SUP?lisse(lE-6,lE-1,t.a):s.clip==='dash'?1-(1-Math.min(1,(t.a+1)/(lE-1)))**1.6:lisse(-1,lE-1,t.a),pas=s.coup&&t.g!==SUP&&t.ph==='elan'?.30:0,ax=mix(xPrec,xA[t.g]-pas,s.clip==='garde'?1:av)
     const ang=fin?mix(FRAPPE,FACE,lisse(2,30,t.a)):plan?mix(22,34,lisse(0,PLAN,ap0)):s.coup?(t.ph==='elan'?mix(GARDE,FRAPPE,lisse(0,lE-1,t.a)):t.ph==='retour'?mix(FRAPPE,GARDE,lisse(0,14,t.a)):FRAPPE):GARDE
     caler(A,ax,0,ang,false)
     if(fin){const e=lisse(12,38,t.a);plier(A,'Neck',Y,.12*e);plier(A,'Head',Y,.30*e);plier(A,'Head',Z,.05*e)}
     if(plan){plier(A,'Neck',Y,-.12);plier(A,'Head',Y,-.24);plier(A,'Head',V(1,0,0),.10)}
+    if(vise[t.g])plier(A,s.coup!.pivot,Z,vise[t.g]*(t.ph==='elan'?.6*lisse(lE*.5,lE,t.a+1):t.ph==='tenue'?1:1-lisse(-1,s.sortie!,t.a)))
     // ── La victime ──
     let k=-1;touche.forEach((c,i)=>{if(n>=c.n)k=i});const c=k<0?null:S[touche[k].g].coup!,age=k<0?0:n-touche[k].n,tenu=!!c&&age<c.tenue,ap=c?Math.max(0,age-c.tenue+1):0
     let bx=xB[Math.max(0,k)],by=0,brz=0,cl='garde',im=(n+13)%40,sol=true,fond=9

@@ -145,7 +145,7 @@ export class Combattant {
       const P=G.getAttribute('position'),Q=G.getAttribute('normal'),som=new Map<string,number[]>(),cle=(i:number)=>`${Math.round(P.getX(i)*2e4)},${Math.round(P.getY(i)*2e4)},${Math.round(P.getZ(i)*2e4)}`
       for(let i=0;i<P.count;i++){const k=cle(i),a=som.get(k)??[0,0,0];a[0]+=Q.getX(i);a[1]+=Q.getY(i);a[2]+=Q.getZ(i);som.set(k,a)}
       const l=new Float32Array(P.count*3);for(let i=0;i<P.count;i++){const a=som.get(cle(i))!,n=Math.hypot(...a)||1;l[i*3]=a[0]/n;l[i*3+1]=a[1]/n;l[i*3+2]=a[2]/n}G.setAttribute('lisse',new T.BufferAttribute(l,3))
-      G.setAttribute('rond',p.visage(m))
+      p.machoire(m);G.setAttribute('rond',p.visage(m))
       m.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,lights:true,side:T.DoubleSide,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),carte:{value:carte},relief:{value:relief},prof,ecran,...reglages,lieu:eclair.lieu,teinte:eclair.teinte,forceE:eclair.force,sens:N(1),...p.u}})
       m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.layers.enable(COUCHE);p.mailles.push(m)
       const coque=(mt:T.Material)=>{const t=new T.SkinnedMesh(G,mt);t.bind(m.skeleton,m.bindMatrix);t.frustumCulled=false;m.parent!.add(t);return t}
@@ -159,6 +159,15 @@ export class Combattant {
     const d=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Array(9).fill(0),3)),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}))
     d.frustumCulled=false;d.renderOrder=-1e6;d.onBeforeRender=(r,s,k)=>{if(derniere===r.info.render.frame)return;profondeur(r,s as T.Scene,k);derniere=r.info.render.frame};p.root.add(d)
     p.root.add(g.scene);p.mix=new T.AnimationMixer(g.scene);if(o.source)await p.transposer(o.source);return p
+  }
+  /** La mâchoire doit suivre la tête d'un bloc : si le menton suit un peu le cou, il se décale dès que la tête tourne. */
+  private machoire(m:T.SkinnedMesh){
+    this.root.updateMatrixWorld(true);const G=m.geometry,J=G.getAttribute('skinIndex'),W=G.getAttribute('skinWeight'),os=m.skeleton.bones,h=os.findIndex(b=>nom(b)==='Head'),n=os.findIndex(b=>nom(b)==='Neck'),e=this.echelle(m),c=m.worldToLocal(os[h].getWorldPosition(new T.Vector3())),v=new T.Vector3()
+    for(let i=0;i<J.count;i++){
+      let a=-1,b=-1;for(let k=0;k<4;k++){if(!W.getComponent(i,k))continue;if(J.getComponent(i,k)===h)a=k;if(J.getComponent(i,k)===n)b=k}if(b<0||a<0)continue
+      // Distance au-dessus de la ligne qui va du dessous du menton à l'angle de la mâchoire.
+      m.getVertexPosition(i,v);const y=(v.y-c.y)/e,z=(v.z-c.z)/e,d=y+.042+(z-.075)*.62,p=lissage(-.014,-.002,d)*lissage(.0,.025,z),w=W.getComponent(i,b)*p;W.setComponent(i,a,W.getComponent(i,a)+w);W.setComponent(i,b,W.getComponent(i,b)-w)
+    }W.needsUpdate=true
   }
   /** Repère le visage dans la pose de repos et lui donne les normales d'un oeuf (poids dans w). */
   private visage(m:T.SkinnedMesh){

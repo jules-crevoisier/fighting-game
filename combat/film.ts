@@ -37,9 +37,10 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   type Image={g:number,i:number,ph:'elan'|'tenue'|'retour',a:number,ag:number}
   const T0:Image[]=[],touche:{n:number,g:number}[]=[]
   for(const s of S)if(s.coup){
-    const u=(await clip(s.clip)).userData as {contact:number,frames:number,keys?:{f:number,label:string}[]},C=s.contact=u.contact,E=u.keys?.find(k=>/lan|arm|charge/.test(k.label))?.f??Math.round(C*(s.coup.fort>1?.22:.5)),f=s.coup.fort,sup=f>1
-    // L'élan s'installe vite, reste lisible, puis passe au contact sans image intermédiaire.
-    s.elan=sup?[[E*.25,3],[E*.5,3],[E*.75,3],[E,PLAN+13],[mix(E,C,.55),1],[mix(E,C,.7),1],[mix(E,C,.82),2],[mix(E,C,.92),1]]:f<.5?[[E*.5,1],[E*.85,1],[E,f<.3?3:4]]:[[E*.3,1],[E*.6,1],[E*.88,2],[E,f<.8?4:6],[mix(E,C,.12),1]]
+    const u=(await clip(s.clip)).userData as {contact:number,frames:number,limb?:string,keys?:{f:number,label:string}[]},C=s.contact=u.contact,E=u.keys?.find(k=>/lan|arm|charge/.test(k.label))?.f??Math.round(C*(s.coup.fort>1?.22:.5)),f=s.coup.fort,sup=f>1
+    if(u.limb){const c=u.limb.endsWith('L')?'Left':'Right',j=u.limb.startsWith('leg');s.coup.os=c+(j?'ToeBase':'HandMiddle1');s.coup.pivot=c+(j?'UpLeg':'Arm')}
+  // L'élan s'installe vite, reste lisible, puis passe au contact sans image intermédiaire.
+    s.elan=sup?[[E*.25,3],[E*.5,3],[E*.75,3],[E,PLAN+13],[mix(E,C,.55),1],[mix(E,C,.7),1],[mix(E,C,.82),2],[mix(E,C,.92),1]]:f<.5?[[E*.5,1],[E*.85,1],[E,f<.3?3:4]]:[...(E>9?[[E*.2,1],[E*.4,1]] as [number,number][]:[]),[E*.6,1],[E*.8,1],[E*.93,2],[E,f<.8?4:6],[mix(E,C,.12),1]]
     const pas=sup?.5:f<.8?2:(u.frames-1-C-2)/s.sortie!;s.retour=Array.from({length:s.sortie!},(_,i)=>[Math.min(u.frames-1,C+2+i*Math.min(pas,1.8)),1] as [number,number])
   }
   S.forEach((s,g)=>{let ag=0;const met=(l:[number,number][],ph:Image['ph'])=>{let a=0;for(const [i,n] of l)for(let k=0;k<n;k++)T0.push({g,i,ph,a:a++,ag:ag++})}

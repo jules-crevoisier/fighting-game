@@ -121,7 +121,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     if(fin){const e=lisse(4,40,t.a);cb.x=mix(ax+.9,A.lieu('Head').x,e);cb.h=mix(2.95,.9,e);cb.y=mix(1.12,1.45,e);cb.o=mix(1.2,1.38,e)}
     const vit=n===0||n===GPF?1:fin?.14:.10;if(!plan)for(const a of ['x','y','h','o'] as const)cam[a]=mix(cam[a],cb[a],vit)
     const sec=c&&ae>=0&&c.fort>=.6?.016*c.fort*Math.exp(-ae/4):0;cx=Math.sin(ae*2.7)*sec;cy=Math.cos(ae*3.4)*sec
-    if(plan){const e=lisse(0,PLAN,ap0);sc.viser(as,ax+.20,mix(1.30,1.34,e),mix(1.42,1.16,e),mix(1.0,1.12,e));K.rotateZ(-.07)}else sc.viser(as,cam.x+cx,cam.y+cy,cam.h,cam.o);K.updateMatrixWorld(true)
+    if(plan){const e=lisse(0,PLAN,ap0);sc.viser(as,ax+.12,mix(1.21,1.30,e),mix(1.28,.96,e),mix(1.0,1.12,e));K.rotateZ(-.07)}else sc.viser(as,cam.x+cx,cam.y+cy,cam.h,cam.o);K.updateMatrixWorld(true)
     for(const f of fx)f.m(n-f.n)
     // ── Dernière passe ──
     const u=sortie.u,P=k>=0?pts[k].clone().project(K):V(0,0);u.centre.value.set(P.x*.5+.5,P.y*.5+.5);u.graine.value=Math.floor(n/2)%7

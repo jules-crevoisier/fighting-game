@@ -42,3 +42,9 @@ Rythme des couleurs : grandes masses simples (ambre en haut, prune en bas, ivoir
 
 ## Références
 `/tmp/w/ref/2xko/*.png` : `vi` (visage), `akali` (cheveux), `samira` (peau, ombres), `yasuo` (tissu), `ekko` (tenue), `sett` (mains) ; `en_jeu_braum`, `en_jeu_ahri`, `match_1`, `match_2` = le vrai niveau du modèle 3D en jeu.
+
+## Crédits
+- Tête (modelé et expressions) : « Rain Rig » (CC BY 4.0) Blender Foundation | studio.blender.org, modifié. **À faire figurer dans les crédits du jeu.**
+  `sources/extraire_rain.py` relève les expressions depuis `rain_v3.2.blend`, `pieces/tete.py` les amène aux proportions de Naya.
+- Corps : Human Base Meshes, Blender Studio (CC0).
+- Expressions : `tete` (calme), `tete_sourire`, `tete_effort`, `tete_douleur`, choisies par `Perso.visage()`.

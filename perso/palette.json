@@ -1,10 +1,10 @@
 {
  "encre":{"jour":"#17101c","ombre":"#17101c","plat":true},
  "peau":{"jour":"#dc9466","ombre":"#a8553f","reflet":"#ffd0a0","brillant":0.18,"trait":"#2b1018","fini":"peau","doux":0.03},
- "levre":{"jour":"#c94c48","ombre":"#8a2f38","reflet":"#ffb09a","brillant":0.4,"fini":"cuir"},
+ "levre":{"jour":"#d1604f","ombre":"#a84a42","reflet":"#ffc0a6","brillant":0.4,"fini":"cuir"},
  "blanc_oeil":{"jour":"#fbf3ea","ombre":"#b9a3b5","plat":false},
- "iris":{"jour":"#d98a16","ombre":"#a8601a","plat":true},
- "iris_clair":{"jour":"#ffd75a","ombre":"#ffd75a","plat":true},
+ "iris":{"jour":"#16939a","ombre":"#16939a","plat":true},
+ "iris_clair":{"jour":"#63e6cf","ombre":"#63e6cf","plat":true},
  "pupille":{"jour":"#1c0f16","ombre":"#1c0f16","plat":true},
  "eclat":{"jour":"#ffffff","ombre":"#ffffff","plat":true},
  "dents":{"jour":"#fbf6ee","ombre":"#c9b6c2"},
@@ -25,5 +25,9 @@
  "chaussure_accent":{"jour":"#f0a12a","ombre":"#b2551f","reflet":"#ffe08a","brillant":0.5},
  "semelle":{"jour":"#2b2a3c","ombre":"#1b1928","reflet":"#6f7ba6","brillant":0.3},
  "ongle":{"jour":"#f0b48c","ombre":"#b8695a","reflet":"#ffe6d0","brillant":0.6,"fini":"cuir"},
- "fard":{"jour":"#a3483c","ombre":"#7a2f33","plat":true}
+ "fard":{"jour":"#a3483c","ombre":"#7a2f33","plat":true},
+ "iris_bord":{"jour":"#0c3a4a","ombre":"#0c3a4a","plat":true},
+ "sourcil":{"jour":"#1f2247","ombre":"#14122b","plat":true},
+ "gencive":{"jour":"#b0484c","ombre":"#6e2433"},
+ "langue":{"jour":"#d0605e","ombre":"#8a2f3c"}
 }

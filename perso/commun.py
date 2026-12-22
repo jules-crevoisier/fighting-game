@@ -192,7 +192,8 @@ def ecrire_glb(pieces, chemin):
         if p.get('souple'): X = poids_souples(p['souple'], n); W *= 1 - X.sum(1, keepdims=True); W[:, len(NOMS):] = X
         o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
         at = {k: np.broadcast_to(np.asarray(p[k] if p.get(k) is not None else d, float), n) for k, d in (('ombre', .5), ('trait', 1.), ('reflet', 1.))}
-        col = np.column_stack([at['ombre'], at['trait'], at['reflet'], np.ones(n)])[idx].astype(np.float32)
+        at['rouge'] = np.broadcast_to(np.asarray(p['rouge'] if p.get('rouge') is not None else 0., float), n)
+        col = np.column_stack([at['ombre'], at['trait'], at['reflet'], 1 - at['rouge']])[idx].astype(np.float32)
         if p['matiere'] not in mats: mats.append(p['matiere'])
         prims.append({**({'extras': {'expression': p['expression']}} if p.get('expression') else {}), 'attributes': {'POSITION': ajout((V[idx] @ C3.T).astype(np.float32), 'VEC3', 5126, 34962, True), 'NORMAL': ajout((nor @ C3.T).astype(np.float32), 'VEC3', 5126, 34962), '_LISSE': ajout((lis @ C3.T).astype(np.float32), 'VEC3', 5126, 34962),
             'COLOR_0': ajout(col, 'VEC4', 5126, 34962), 'JOINTS_0': ajout(o[idx].astype(np.uint16), 'VEC4', 5123, 34962), 'WEIGHTS_0': ajout(w[idx].astype(np.float32), 'VEC4', 5126, 34962)},

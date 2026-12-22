@@ -107,6 +107,9 @@ void main(){
   float y=clamp(vH/taille,0.,1.),lum=smoothstep(.3,1.05,nl);
   vec3 cj=jour*mix(bas,haut,smoothstep(0.,.95,y));
   cj=mix(cj*.95,mix(cj,sqrt(cj)*vec3(1.,.97,.92),CLAIR),lum);
+#if FINI==2 // rougeur de la peau (1-C.a)
+  cj*=mix(vec3(1.),vec3(1.02,.70,.64),1.-C.a);
+#endif
   // Ombre : teintée par le lieu, réchauffée par le sol en dessous, plus sombre dans les creux.
   float dn=max(0.,-dot(n,up));
   vec3 co=ombre*ambiance;co=mix(co*mix(vec3(.88),vec3(1.06),y),co*.7+jour*sol*.3,dn*.55);
@@ -213,7 +216,7 @@ function fermerPouces(os:Map<string,T.Bone>){
 type Souple={os:T.Bone,repos:T.Quaternion,axe:T.Vector3,p:T.Vector3,v:T.Vector3,raideur:number,frein:number,max:number}
 const SOUPLES:Record<string,[string|null,number,number,number]>={Queue1:['Queue2',150,9,.55],Queue2:['Queue3',90,6.5,.6],Queue3:[null,60,5,.7],FrangeD:[null,240,13,.28],FrangeG:[null,240,13,.28],MecheD:[null,170,10,.45],MecheG:[null,170,10,.45]}
 const BOUT:Record<string,[number,number,number]>={Queue3:[0,-.13,-.07],FrangeD:[-.10,-.135,-.03],FrangeG:[.08,-.13,-.03],MecheD:[-.008,-.14,.031],MecheG:[.008,-.14,.031]}
-export type Expression='calme'|'effort'|'douleur'
+export type Expression='calme'|'sourire'|'effort'|'douleur'
 export class Perso {
   root=new T.Group();os=new Map<string,T.Bone>();mailles:T.SkinnedMesh[]=[];triangles=0
   private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private poseA!:T.AnimationClip

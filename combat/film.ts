@@ -10,7 +10,7 @@ import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,BRAISE,GLACE,LE
 
 const q=(window as any).demande as {w:number,h:number,source:boolean,carteA:boolean,carteB:boolean,persoB:boolean,clipsB:boolean,suite:string,encre:string}
 /** Les couleurs des coups appartiennent au combattant qui frappe. */
-const froid=q.encre==='glace',lourd=q.encre==='terre',ENCRE=froid?GLACE:BRAISE,LAME:[string,string]=froid?['#2a8cff','#7df5e6']:['#ff7a1e','#ffd23c'],ARC:[string,string,string]=froid?['#effffb','#38c6ff','#0c1140']:['#fff3dc','#ff5a48','#2a0a30'],LUEUR=froid?'#5ad8ff':'#ff8a3c'
+const froid=q.encre==='glace',lourd=q.encre==='terre',jade=q.encre==='jade',ENCRE=froid?GLACE:BRAISE,LAME:[string,string]=froid?['#2a8cff','#7df5e6']:['#ff7a1e','#ffd23c'],ARC:[string,string,string]=froid?['#effffb','#38c6ff','#0c1140']:['#fff3dc','#ff5a48','#2a0a30'],LUEUR=froid?'#5ad8ff':'#ff8a3c'
 const rad=Math.PI/180,GARDE=80,FRAPPE=82,FACE=-14,ECART=2.05,V=(x:number,y:number,z=0)=>new T.Vector3(x,y,z)
 const lisse=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Reaction='haut'|'ventre'|'envol'
@@ -63,7 +63,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
   const CHARGE=SUP<0?Infinity:deb[SUP]+9,GP=CHARGE+4,GPF=GP+PLAN
   const r=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(q.w,q.h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.NoToneMapping;document.body.style.margin='0';document.body.append(r.domElement)
   const sc=new Scene('match'),as=q.w/q.h,W=sc.scene,K=sc.camera,o=q.source?{source:'/source.glb'}:{};reglages.contour.value=.0024
-  const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger(q.persoB?'/persoB.glb':'/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{}),...(q.clipsB?{clips:'/clipsB/'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set(froid?'#04263f':lourd?'#30040f':'#170a45');voile.u.d.value.set(froid?'#12a3c9':lourd?'#c4202c':'#6a49f2')
+  const A=await Combattant.charger('/perso.glb',{...o,...(q.carteA?{carte:'/carteA.png'}:{})}),B=await Combattant.charger(q.persoB?'/persoB.glb':'/perso.glb',{...o,...(q.carteB?{carte:'/carteB.png'}:{}),...(q.clipsB?{clips:'/clipsB/'}:{})});W.add(A.root,B.root);const voile=new Voile(),sortie=new Sortie(r,q.w,q.h);voile.u.c.value.set(froid?'#04263f':lourd?'#30040f':jade?'#032a1a':'#170a45');voile.u.d.value.set(froid?'#12a3c9':lourd?'#c4202c':jade?'#149a5c':'#6a49f2')
   // La ninja frappe au froid : aura, silhouettes et image d'impact passent au bleu glacé.
   if(froid){A.aura.a.value.set('#9df6ff');A.aura.b.value.set('#2273ff');sortie.u.encreA.value.set('#1668ff');for(const o of [A,B]){o.u.e0.value.set('#050f3d');o.u.e1.value.set('#1450d8');o.u.e2.value.set('#35c6ff');o.u.e3.value.set('#ecffff')}}
   if(lourd){A.aura.a.value.set('#ffe25a');A.aura.b.value.set('#ff9416')}

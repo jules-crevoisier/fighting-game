@@ -47,7 +47,7 @@ const rebond = bras(vary(sol, {
   pelvis: { pos: [-.04, .31, -.09], yaw: -24, pitch: -76, roll: 0 }, chest: { twist: 4, bend: -6, lean: 0 }, head: { yaw: -28, pitch: -60, roll: 0 },
   legL: { ...sol.legL, ball: [.2, .5, .8] }, legR: { ...sol.legR, ball: [-.26, .42, .66] },
 }))
-const couche: Pose = bras({
+export const couche: Pose = bras({
   pelvis: { pos: [-.04, .24, -.1], yaw: -24, pitch: -80, roll: 0 },
   chest: { twist: 4, bend: -4, lean: 0 },
   head: { yaw: -30, pitch: -70, roll: 0 },

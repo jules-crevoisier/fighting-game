@@ -138,7 +138,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
   const spaceOf = (sp: Space): [T.Vector3, T.Quaternion] => sp === 'world' ? [new T.Vector3(0, rig.floor, 0), new T.Quaternion()] : sp === 'chest' ? [pos('Spine2'), chestQ] : sp === 'pelvis' ? [P[hips], D[hips]] : [pos('Head'), headQ]
   const reach = { armL: 0, armR: 0, legL: 0, legR: 0 }
   const arms: any = {}
-  const R = rig.ref && !(f.armL.every(m => m.v.raw) && f.armR.every(m => m.v.raw)) ? solve(rig.ref, f) : null
+  const R = rig.ref ? solve(rig.ref, f) : null
 
   for (const [side, sg] of [['Left', 1], ['Right', -1]] as const) {
     // ---- Bras
@@ -237,11 +237,31 @@ export function solve(rig: Rig, f: FramePose): Solved {
     // ---- Jambe
     const leg = side === 'Left' ? f.legL : f.legR
     const U = side + 'UpLeg', Lg = side + 'Leg', Ft = side + 'Foot', Tb = side + 'ToeBase'
-    const footQ = ypr(leg.yaw, leg.heel, leg.roll ?? 0)
     const ball = new T.Vector3(leg.ball[0] * s, p0(Tb).y + leg.ball[1] * s, leg.ball[2] * s)
-    const ankle = ball.clone().sub(p0(Tb).clone().sub(p0(Ft)).applyQuaternion(footQ))
     const hip = pos(U)
     const t1 = p0(Lg).distanceTo(p0(U)), t2 = p0(Ft).distanceTo(p0(Lg))
+    // Cheville : elle ne se plie vers l'avant que d'une trentaine de degrés. Quand le tibia se couche davantage sur le
+    // pied (appui très fléchi, corps loin devant le pied), le talon décolle, comme sur un vrai corps.
+    const foot0 = p0(Tb).clone().sub(p0(Ft)), shin0 = p0(Ft).clone().sub(p0(Lg))
+    const rest = foot0.angleTo(shin0) / DEG
+    let heel = leg.heel, footQ = ypr(leg.yaw, heel, leg.roll ?? 0)
+    for (let it = 0; it < 6; it++) {
+      const fv = foot0.clone().applyQuaternion(footQ), a = ball.clone().sub(fv)
+      if (hip.distanceTo(a) < 1e-4) break
+      const q = ik2(hip, a, t1, t2, new T.Vector3(0, .15, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)))
+      const over = fv.angleTo(q.end.clone().sub(q.mid)) / DEG - rest - 32
+      if (over <= .2) break
+      heel += over * .85; footQ = ypr(leg.yaw, heel, leg.roll ?? 0)
+    }
+    const ankle = ball.clone().sub(foot0.clone().applyQuaternion(footQ))
+    if (R && leg.ball[1] > .04) {
+      // Reciblage d'une jambe levée : la cheville reprend sa place par rapport à la hanche, à l'échelle de la longueur
+      // de la jambe, pour qu'un coup de pied tendu sur le corps de référence le soit aussi sur ce corps.
+      const ref = rig.ref!, ri = (n: string) => ref.idx.get(n)!
+      const rl = ref.joints[ri(Lg)].p0.distanceTo(ref.joints[ri(U)].p0) + ref.joints[ri(Ft)].p0.distanceTo(ref.joints[ri(Lg)].p0)
+      const w = Math.min(1, (leg.ball[1] - .04) / .2), sm = w * w * (3 - 2 * w)
+      ankle.lerp(R.P[ri(Ft)].clone().sub(R.P[ri(U)]).multiplyScalar((t1 + t2) / rl).add(hip), sm)
+    }
     const kneeDir = leg.knee ? v3(leg.knee) : new T.Vector3(0, 0, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)).add(new T.Vector3(0, .15, 0))
     const la0 = p0(Lg).clone().sub(p0(U)).normalize(), ln0 = new T.Vector3(0, 0, 1).cross(la0).normalize()
     const lRest = legRest(rig, side), pelvisI = D[hips].clone().invert()
@@ -260,7 +280,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
     set(Ft, footQ)
     const te = rig.idx.get(side + 'Toe_End'), toeLen = te != null ? rig.joints[te].p0.distanceTo(p0(Tb)) / s * 1.25 : .1
     // orteils : à plat tant que le pied est au sol ; quand il se lève, ils se détendent sans jamais passer sous le sol
-    const flat = -Math.max(0, leg.heel - Math.asin(Math.min(1, Math.max(0, leg.ball[1]) / toeLen)) / DEG)
+    const flat = -Math.max(0, heel - Math.asin(Math.min(1, Math.max(0, leg.ball[1]) / toeLen)) / DEG)
     set(Tb, footQ.clone().multiply(rot(AX, leg.toe ?? flat)))
   }
   // Os restants : suivent leur parent

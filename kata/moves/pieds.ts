@@ -5,29 +5,32 @@ import { garde } from './garde.ts'
 
 // --- Coup de pied circulaire, jambe arrière. Le pied d'appui pivote vers l'extérieur, le genou monte
 // (armé), la hanche bascule et passe, le buste part à l'opposé pour faire contrepoids, la jambe fouette.
+// Anatomie du coup : une hanche ne s'écarte que de 45 à 50°. La jambe ne monte à l'horizontale que parce que
+// le bassin se couche (hanche qui frappe au-dessus) et se met de profil ; le genou regarde alors dans le sens
+// du fouetté et c'est le cou-de-pied qui touche, pied dans le prolongement du tibia.
 const kickArme = attach(vary(garde, {
-  pelvis: { pos: [.06, .93, .2], yaw: 5, pitch: -2, roll: -10 },
-  chest: { twist: -14, bend: 3, lean: 6 },
-  head: { yaw: 0, pitch: 6, roll: 0 },
-  legL: { ...garde.legL, yaw: 38, heel: 8 },
-  legR: { ball: [-.16, .54, .42], yaw: 10, heel: 50, knee: [-.55, .55, .65] },
+  pelvis: { pos: [.07, .97, .24], yaw: 26, pitch: 0, roll: -20 },
+  chest: { twist: -22, bend: 1, lean: 9 },
+  head: { yaw: 2, pitch: 6, roll: 0 },
+  legL: { ...garde.legL, yaw: 48, heel: 10 },
+  legR: { ball: [-.11, .54, .38], yaw: 20, heel: 30, roll: -40, knee: [.35, .4, .8] },
 }), 'chest')
 const kickImpact = attach(vary(garde, {
-  pelvis: { pos: [.08, .97, .2], yaw: 60, pitch: -4, roll: -36 },
-  chest: { twist: -30, bend: 4, lean: 14 },
-  head: { yaw: 8, pitch: 4, roll: 0 },
-  legL: { ...garde.legL, yaw: 82, heel: 10 },
-  legR: { ball: [.02, 1.22, 1.115], yaw: 30, heel: 8, roll: 0, toe: 0, knee: [-.6, .5, .6] },
+  pelvis: { pos: [.08, 1.0, .27], yaw: 76, pitch: 0, roll: -44 },
+  chest: { twist: -30, bend: 4, lean: 20 },
+  head: { yaw: 10, pitch: 4, roll: 0 },
+  legL: { ...garde.legL, yaw: 98, heel: 12 },
+  legR: { ball: [.06, 1.07, 1.14], yaw: 42, heel: 0, roll: -90, toe: 0, knee: [1, -.1, .3] },
 }), 'chest')
 const kickTenue = vary(kickImpact, {
-  pelvis: { pos: [.08, .97, .2], yaw: 64, pitch: -4, roll: -37 },
-  legR: { ...kickImpact.legR, ball: [.045, 1.22, 1.11] },
+  pelvis: { pos: [.08, 1.0, .27], yaw: 80, pitch: 0, roll: -45 },
+  legR: { ...kickImpact.legR, ball: [.085, 1.07, 1.135] },
 })
 const kickRetour = attach(vary(garde, {
-  pelvis: { pos: [.05, .93, .17], yaw: 14, pitch: 1, roll: -9 },
-  chest: { twist: -12, bend: 9, lean: 5 },
-  legL: { ...garde.legL, yaw: 40, heel: 6 },
-  legR: { ball: [-.18, .52, .42], yaw: 0, heel: 46, knee: [-.6, .5, .6] },
+  pelvis: { pos: [.07, .97, .24], yaw: 30, pitch: 1, roll: -18 },
+  chest: { twist: -24, bend: -3, lean: 16 },
+  legL: { ...garde.legL, yaw: 50, heel: 8 },
+  legR: { ball: [-.09, .42, .46], yaw: 16, heel: 30, roll: -40, knee: [.45, .25, .8] },
 }), 'chest')
 export const kick: Move = {
   name: 'kick',
@@ -36,7 +39,7 @@ export const kick: Move = {
   keys: [
     { f: 0, pose: garde, label: 'garde' },
     { f: 6, pose: kickArme, label: 'armé', ease: 'sine' },
-    { f: 10, pose: kickImpact, label: 'impact', ease: { legR: late(1.1), pelvis: lead(1.15), chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legL: lead(1.15) } },
+    { f: 10, pose: kickImpact, label: 'impact', ease: { legR: late(1.35), pelvis: lead(1.15), chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legL: lead(1.15) } },
     { f: 13, pose: kickTenue, label: 'tenue', ease: 'out' },
     { f: 20, pose: kickRetour, label: 'repli', ease: 'sine' },
     { f: 29, pose: garde, label: 'garde', ease: 'sine' },
@@ -48,21 +51,21 @@ const sweepDesc = attach(vary(garde, {
   pelvis: { pos: [.02, .68, .1], yaw: -24, pitch: 12, roll: 0 },
   chest: { twist: -8, bend: 20, lean: 0 },
   head: { yaw: -4, pitch: 2, roll: 0 },
-  legL: { ...garde.legL, heel: 6, knee: [.35, .1, 1] },
-  legR: { ball: [-.36, .03, -.02], yaw: -60, heel: 10, knee: [-.9, .2, .3] },
+  legL: { ...garde.legL, heel: 18 },
+  legR: { ball: [-.36, .03, -.02], yaw: -60, heel: 26, knee: [-.9, .2, .3] },
 }), 'chest')
 const sweepImpact = attach(vary(garde, {
   pelvis: { pos: [.04, .54, .1], yaw: 24, pitch: -4, roll: -6 },
   chest: { twist: -26, bend: 24, lean: 4 },
   head: { yaw: 4, pitch: -6, roll: 0 },
-  legL: { ...garde.legL, yaw: 20, heel: 8, knee: [.9, .1, .5] },
-  legR: { ball: [-.1, .07, .96], yaw: 24, heel: 4, toe: 0, knee: [-.4, 1, .3] },
+  legL: { ...garde.legL, yaw: 20, heel: 34 },
+  legR: { ball: [-.1, .07, .92], yaw: 24, heel: 4, toe: 0, knee: [-.4, 1, .3] },
 }), 'chest')
-const sweepTenue = vary(sweepImpact, { pelvis: { pos: [.04, .54, .1], yaw: 28, pitch: -4, roll: -6 }, legR: { ...sweepImpact.legR, ball: [-.068, .07, .962] } })
+const sweepTenue = vary(sweepImpact, { pelvis: { pos: [.04, .54, .1], yaw: 28, pitch: -4, roll: -6 }, legR: { ...sweepImpact.legR, ball: [-.068, .07, .922] } })
 const sweepRepli = attach(vary(garde, {
   pelvis: { pos: [.0, .7, .08], yaw: -14, pitch: 10, roll: 0 },
   chest: { twist: -10, bend: 20, lean: 0 },
-  legL: { ...garde.legL, heel: 4, knee: [.35, .1, 1] },
+  legL: { ...garde.legL, heel: 18 },
   legR: { ball: [-.3, .04, .12], yaw: -40, heel: 14, knee: [-.9, .3, .4] },
 }), 'chest')
 export const sweep: Move = {

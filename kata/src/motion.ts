@@ -164,7 +164,9 @@ export function fit(rig: Rig, pose: Pose, balance = true): { pose: Pose, moved: 
       // tout le haut du corps se déplace d'un bloc : une main visée dans l'espace suit le bassin
       const dx = lean.x / rig.scale, dz = lean.z / rig.scale
       const follow = (a: Arm): Arm => a.space === 'world' ? { ...a, hand: [a.hand[0] + dx, a.hand[1], a.hand[2] + dz] } : a
-      p = { ...p, pelvis: { ...p.pelvis, pos: [p.pelvis.pos[0] + dx, p.pelvis.pos[1], p.pelvis.pos[2] + dz] }, armL: follow(p.armL), armR: follow(p.armR) }
+      // une jambe levée appartient au corps qui se déplace : elle suit, sinon le coup de pied se déforme
+      const carry = (l: Leg): Leg => { const w = Math.min(1, Math.max(0, (l.ball[1] - .04) / .2)); return w ? { ...l, ball: [l.ball[0] + dx * w, l.ball[1], l.ball[2] + dz * w] } : l }
+      p = { ...p, pelvis: { ...p.pelvis, pos: [p.pelvis.pos[0] + dx, p.pelvis.pos[1], p.pelvis.pos[2] + dz] }, armL: follow(p.armL), armR: follow(p.armR), legL: carry(p.legL), legR: carry(p.legR) }
       balanced = true
     }
     void balanced

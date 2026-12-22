@@ -10,14 +10,14 @@ const envol: Pose = bras({
   pelvis: { pos: [0, .5, 0], yaw: -30, pitch: -52, roll: 0 },
   chest: { twist: 6, bend: -10, lean: 0 },
   head: { yaw: -20, pitch: -30, roll: 0 },
-  armL: { space: 'world', hand: [.36, .98, .36], elbow: [.8, -.3, .1], palm: [0, -.6, .8], clav: [0, -8], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.52, .98, .26], elbow: [-.8, -.3, .1], palm: [0, -.6, .8], clav: [0, -8], fingers: HAND.relaxed },
+  armL: { space: 'world', hand: [.46, 1.14, .2], elbow: [.8, -.3, .1], palm: [0, -.6, .8], clav: [0, -8], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.6, 1.1, .1], elbow: [-.8, -.3, .1], palm: [0, -.6, .8], clav: [0, -8], fingers: HAND.relaxed },
   legL: { ball: [.16, .63, .64], yaw: 0, heel: -50, knee: [.2, 1, .2] },
   legR: { ball: [-.24, .5, .56], yaw: -10, heel: -40, knee: [-.3, 1, .3] },
 })
 const envol2 = bras(vary(envol, {
   pelvis: { pos: [0, .5, 0], yaw: -30, pitch: -56, roll: 0 }, chest: { twist: 4, bend: -13, lean: 0 }, head: { yaw: -20, pitch: -36, roll: 0 },
-  armL: { ...envol.armL, hand: [.38, 1.02, .38] }, armR: { ...envol.armR, hand: [-.52, 1.03, .3] },
+  armL: { ...envol.armL, hand: [.48, 1.19, .22] }, armR: { ...envol.armR, hand: [-.6, 1.16, .14] },
   legL: { ...envol.legL, ball: [.16, .59, .66] }, legR: { ...envol.legR, ball: [-.24, .56, .55] },
 }))
 export const launch: Move = {

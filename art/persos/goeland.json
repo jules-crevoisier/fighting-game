@@ -1,0 +1,30 @@
+{
+ "nom":"GOÉLAND","taille":1.86,"lissage":60,"jet":"combinaison",
+ "encres":[
+  {"nom":"encre","jour":"#1b2b33","ombre":"#0f1a22","repere":[[25,25,30]]},
+  {"nom":"peau","jour":"#b8714c","ombre":"#6d2f45","repere":[[225,165,140],[190,125,100],[170,105,85]]},
+  {"nom":"combinaison","jour":"#2c66c4","ombre":"#1b2f6e","repere":[[10,120,165],[5,90,130]]},
+  {"nom":"liseré","jour":"#f5b81c","ombre":"#cf6f16","repere":[[235,220,60],[200,190,50]]},
+  {"nom":"bonnet","jour":"#f2efe4","ombre":"#93abb6","repere":[[235,15,20],[170,10,10]]},
+  {"nom":"verre","jour":"#e8472f","ombre":"#9c2440","repere":[[115,130,145]]},
+  {"nom":"semelle","jour":"#f2efe4","ombre":"#93abb6","repere":[[215,210,205],[170,165,160]]},
+  {"nom":"basket","jour":"#f5b81c","ombre":"#cf6f16"},
+  {"nom":"gant","jour":"#f2efe4","ombre":"#93abb6"},
+  {"nom":"revers","jour":"#2c66c4","ombre":"#1b2f6e"}
+ ],
+ "tenues":[{},{"combinaison":["#e8472f","#9c2440"],"revers":["#e8472f","#9c2440"],"verre":["#2c66c4","#1b2f6e"]},{"combinaison":["#24474d","#132830"],"liseré":["#6fc2b0","#2a6f78"],"basket":["#6fc2b0","#2a6f78"],"revers":["#24474d","#132830"]},{"combinaison":["#f5b81c","#cf6f16"],"liseré":["#1b2b33","#0f1a22"],"basket":["#e8472f","#9c2440"],"revers":["#e8472f","#9c2440"]}],
+ "regles":[
+  {"boite":{"x":[0,0.052],"y":[1.655,1.793],"z":[-0.03,0.3]},"vers":"peau"},
+  {"boite":{"y":[1.52,1.7]},"de":["encre","verre","semelle"],"vers":"peau"},
+  {"boite":{"y":[0.86,1.37]},"de":["liseré","encre","verre","semelle","peau"],"vers":"combinaison"},
+  {"boite":{"y":[0.25,0.8]},"vers":"peau"},
+  {"boite":{"y":[0.05,0.24]},"de":["liseré","encre","verre","peau"],"vers":"basket"},
+  {"boite":{"y":[0,0.045]},"vers":"semelle"},
+  {"boite":{"x":[0.25,1]},"vers":"peau"}
+ ],
+ "motifs":[
+  {"sur":"combinaison","axe":"y","boite":{"y":[0.83,0.88]},"debut":0,"pas":1,"trait":1,"vers":"liseré"},
+  {"sur":"combinaison","axe":"y","boite":{"y":[1.27,1.39]},"debut":0.05,"pas":0.06,"trait":0.032,"vers":"bonnet"}
+ ],
+ "visage":{"encre":"peau","cadre":[-0.07,1.64,0.07,1.801],"zmin":-0.03,"uv":[0,0,0.348,0.4],"boule":[0,1.73,-0.08,0.7]}
+}

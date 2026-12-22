@@ -46,7 +46,11 @@ def main():
         if len(comp)<60: kill+=comp
     bmesh.ops.delete(bm,geom=kill,context='VERTS')
     for _ in range(1): bmesh.ops.smooth_vert(bm,verts=[x for x in bm.verts if abs(x.co.x)<.40*a.taille],factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
-    f=json.loads(a.visage)
+    f=json.loads(a.visage); garder=f.pop('garder',[])
+    for z in f.pop('zones',[]):                 # reliefs à effacer : lissage fort dans une boîte
+        c=lambda x:(abs(x.co.x),x.co.y,x.co.z)
+        k=[x for x in bm.verts if all(l<=q<=u for q,(l,u) in zip(c(x),z['boite']))]
+        for _ in range(z['passes']): bmesh.ops.smooth_vert(bm,verts=k,factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
     if f:                                       # visage : lisser puis reposer un nez net
         cx,cy,rx,ry,zmin=f['centre'][0],f['centre'][1],f['rayon'][0],f['rayon'][1],f['zmin']
         bm.normal_update(); w={}; top=f['haut']
@@ -75,6 +79,8 @@ def main():
     w[ax>.40*H]=.12                             # mains
     w[(ax>.33*H)&(ax<=.40*H)]=.5
     if f: w[((v[:,0]-cx)/rx)**2+((v[:,1]-cy)/ry)**2<1.1]=np.minimum(w[((v[:,0]-cx)/rx)**2+((v[:,1]-cy)/ry)**2<1.1],.35)
+    for b in garder:                            # visage non resculpté : garder sa matière
+        w[np.all([(q>=l)&(q<=u) for q,(l,u) in zip((ax,v[:,1],v[:,2]),b)],0)]=.3
     for k in range(len(v)): g.add([k],float(w[k]),'REPLACE')
     n=sum(len(p.vertices)-2 for p in me.polygons)
     mod=o.modifiers.new('d','DECIMATE'); mod.ratio=a.tris/n; mod.vertex_group='libre'; mod.vertex_group_factor=1.5

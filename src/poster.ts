@@ -13,6 +13,19 @@ function colonne(id:number,u:number):[number,Encre][]{
   if(id===2)return [[1,Math.floor(u*6)%2?bleu:jaune]]
   return u<.5?[[.5,jaune],[1,noir]]:[[.5,noir],[1,jaune]]
 }
+/** Lame bleue et crête d'écume : le bord du texte, qui passe devant l'image.
+ * sens 1 : la lame couvre la gauche de x, -1 : la droite. Hauteur 1000. */
+export function ecume(g:CanvasRenderingContext2D,x:number,sens:number,W:number){
+  for(const [c,d,r] of [[CLAIR,34,66],[CREME,12,60],[MER,-46,58]] as [string,number,number][]){
+    const bord=Array.from({length:15},(_,i)=>[x+sens*(d+30*Math.sin(i*.62+1)),-20+i*76] as const)
+    g.fillStyle=c;g.beginPath();g.moveTo(sens>0?0:W,-20)
+    for(const [X,y] of bord)g.lineTo(X,y)
+    g.lineTo(sens>0?0:W,1060);g.fill()
+    g.beginPath()
+    bord.forEach(([X,y],i)=>{const k=r*(.8+.3*Math.abs(Math.sin(i*2.3+1+x)));g.moveTo(X+k,y);g.arc(X,y,k,0,Math.PI*2)})
+    g.fill()
+  }
+}
 let signature=''
 export function print(style:Print,id:number,skin=0){
   const {width:w,height:h}=back,hash=[w,h,style,id,skin].join('/')
@@ -39,18 +52,7 @@ export function print(style:Print,id:number,skin=0){
     let t=-60
     for(const [v,e] of colonne(id,u)){const b=v===1?H+60:v*H+y;g.fillStyle=e[ombre?1:0];g.fillRect(x,t,(x1-x0)/n+1.5,b-t+1);t=b}
   }
-  // Lame et crête d'écume : le bord du texte, qui passe devant le pavillon.
-  const lame=(x:number,sens:number)=>{
-    for(const [c,d,r] of [[CLAIR,34,66],[CREME,12,60],[MER,-46,58]] as [string,number,number][]){
-      const bord=Array.from({length:15},(_,i)=>[x+sens*(d+30*Math.sin(i*.62+1)),-20+i*76] as const)
-      g.fillStyle=c;g.beginPath();g.moveTo(sens>0?0:W,-20)
-      for(const [X,y] of bord)g.lineTo(X,y)
-      g.lineTo(sens>0?0:W,H+60);g.fill()
-      g.beginPath()
-      bord.forEach(([X,y],i)=>{const k=r*(.8+.3*Math.abs(Math.sin(i*2.3+1+x)));g.moveTo(X+k,y);g.arc(X,y,k,0,Math.PI*2)})
-      g.fill()
-    }
-  }
+  const lame=(x:number,sens:number)=>ecume(g,x,sens,W)
   if(gauche)lame(x1,-1)
   else if(style==='codex'){
     lame(x1,-1)

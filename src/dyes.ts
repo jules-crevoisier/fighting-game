@@ -2,23 +2,23 @@ import {cast} from './data'
 export type Skin=0|1|2|3
 export const prices=[0,450,600,750] as const
 export const namesByHero=[
-  ['Original','Ambre','Laque','Cobalt'],
-  ['Original','Menthe','Secours','Éclipse'],
-  ['Original','Glacier','Jade','Solaire'],
-  ['Original','Fournaise','Abysses','Ivoire']
+  ['Ciré jaune','Ciré vert','Vareuse rouge','Grand blanc'],
+  ['Vert bouteille','Bleu de travail','Lie-de-vin','Ciré jaune'],
+  ['Bleu bassin','Rouge bouée','Eau profonde','Maillot jaune'],
+  ['Toile écrue','Vert-de-gris','Gris plomb','Rouge minium']
 ] as const
 const accents=[
-  ['#68faff','#cb8aff'],
-  ['#70b6ff','#ff63ce'],
-  ['#b2ff37','#ffe14e'],
-  ['#35ffc7','#ff4d31']
+  ['#e8472f','#f2efe4'],
+  ['#7a3b57','#1f6f78'],
+  ['#6fc2b0','#f5b81c'],
+  ['#5b7886','#c9503c']
 ]
-// Les deux couleurs dominantes du textile et la signature lumineuse.
+// L'encre dominante de chaque tenue. La seconde moitié de l'échantillon reprend l'accent.
 export const cloth=[
-  ['#f1f0eb','#282738','#b42228','#213987'],
-  ['#343538','#e0f3f5','#ea6828','#6a2457'],
-  ['#434146','#343990','#1e8067','#cf1c42'],
-  ['#8551e5','#603239','#233775','#e6d9c6']
+  ['#f5b81c','#f5b81c','#f2efe4','#1f5f8b'],
+  ['#2f7d5c','#1f5f8b','#f2efe4','#f5b81c'],
+  ['#f2efe4','#f5b81c','#24474d','#1b2b33'],
+  ['#dcc9a0','#f5b81c','#f2efe4','#1b2b33']
 ] as const
 export function accent(id:number,skin:number):string{
   return skin===0?cast[id].color:skin===1?cast[id].alt:accents[id][skin-2]??cast[id].color

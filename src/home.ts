@@ -38,7 +38,7 @@ export function lobby(c:Career,id:number){
     <div class="lobby">${logo()}
       <nav class="lobbynav" aria-label="Menu principal">
         ${item('play','fight','Jouer')}
-        ${item('dojo','dojo','Dojo')}
+        ${item('dojo','dojo','Hangar')}
         ${item('gallery','wolf','Combattants')}
         ${item('profile','career','Carrière')}
       </nav>

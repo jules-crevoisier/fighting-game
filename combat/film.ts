@@ -32,7 +32,7 @@ const COMBO:Geste[]=[
   {clip:'win',elan:suite(0,78)},
 ]
 /** --suite garde,jab,cross,garde : un enchaînement plus court, pour un combattant qui n'a pas encore tous ses coups. */
-const S:Geste[]=q.suite?q.suite.split(',').map((n,i)=>{const g=COMBO.find(x=>x.clip===n)!;return {...g,...(g.coup?{coup:{...g.coup}}:{}),...(n==='garde'&&i?{elan:suite(0,39)}:{})}}):COMBO
+const S:Geste[]=q.suite?q.suite.split(',').map((n,i)=>{const g=COMBO.find(x=>x.clip===n)!;return {...g,...(g.coup?{coup:{...g.coup}}:{}),...(n==='garde'&&i?{elan:suite(0,q.suite.includes('uppercut')?69:39)}:{})}}):COMBO
 const PERCE=.07 // le coup vise derrière la cible, il ne s'arrête pas à la peau
 // Un colosse n'a pas de petit coup : son direct pèse comme un gros.
 if(q.encre==='terre')for(const s of S)if(s.coup)Object.assign(s.coup,s.clip==='jab'?{tenue:11,recul:.55,taille:1.05,fort:.55,lames:FRANCHE,attente:2}:s.clip==='cross'?{tenue:16,recul:1.5,taille:2.1,fort:.95,lames:FRANCHE,attente:2,trace:[150,V(-.10,1,.25),.42]}:{}),s.sortie=Math.round(s.sortie!*(s.clip==='cross'?4:1.6))
@@ -99,11 +99,14 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     suivre(t.n+31,new Bouffee(V(p.x+.5,0,.2),12,.42,90,46,2.6));suivre(t.n+34,new Bouffee(V(p.x+1.9,0,.1),10,.46,91,46,2.2))}
   // ── Vol de B après l'uppercut. Le temps du jeu s'arrête pendant le gros plan. ──
   const kU=touche.findIndex(t=>t.g===UP),nU=kU<0?Infinity:touche[kU].n+S[UP].coup!.tenue,nS=SUP<0?Infinity:touche[touche.length-1].n,aS=SUP<0?0:S[SUP].coup!.tenue
-  const jeu=(n:number)=>n-Math.min(PLAN+6,Math.max(0,n-(GP-3))),duree=jeu(nS)-jeu(nU),xU=xB[kU],xS=xB[kU+1]
-  const vol=(n:number)=>{const t=Math.min(1,(jeu(n)-jeu(nU))/duree),y=.12+1.25*(1-(1-Math.min(1,t*2))**2)-1.02*Math.max(0,(t-.5)/.5)**1.6;return {x:mix(xU+.05,xS,1-(1-t)**1.6),y,rz:-.55-.95*t}}
+  // Projection : images du clip launch (5 décollage, 14 sommet, 23 retombée, 27 dos au sol, 38 couché). Le bassin du clip est à 0,60 m en l'air.
+  const VOL=48,jeu=(n:number)=>n-Math.min(PLAN+6,Math.max(0,n-(GP-3))),duree=SUP<0?VOL:jeu(nS)-jeu(nU),xU=kU<0?0:xB[kU],xS=SUP<0?xU+1.7:xB[kU+1]
+  const courbe=(p:[number,number][],t:number)=>{let i=0;while(i<p.length-2&&t>p[i+1][0])i++;return mix(p[i][1],p[i+1][1],Math.min(1,Math.max(0,(t-p[i][0])/(p[i+1][0]-p[i][0]))))}
+  const vol=(n:number)=>{const t=Math.min(1,(jeu(n)-jeu(nU))/duree),h=1.35*(1-(2*Math.min(.5,t)-1)**2);return SUP<0?{x:mix(xU+.05,xS,t),y:t<.5?.32*(1-t*2)+h:1.35*(1-(2*t-1)**2),im:courbe([[0,5],[.45,14],[.85,23],[1,27]],t)}:{x:mix(xU+.05,xS,1-(1-t)**1.6),y:t<.5?.32*(1-t*2)+h:1.35-.95*((t-.5)*2)**1.7,im:courbe([[0,5],[.5,14],[1,19]],t)}},nSol=SUP<0?nU+VOL:Infinity
   // L'élan est poussé plus loin que le geste : chaque os continue dans le sens où il quitte la garde.
   await A.poser('garde',0);const repos=etat(A),AMPLE:Record<string,number>={Hips:.35,Spine:.7,Spine1:.7,Spine2:.7,LeftShoulder:.4,RightShoulder:.4,LeftArm:.35,RightArm:.35}
   const amplifier=(k:number)=>{for(const [n,a] of Object.entries(AMPLE)){const b=A.os.get(n),g=repos.get(n);if(b&&g)b.quaternion.copy(g.clone().slerp(b.quaternion,1+a*k))}A.root.updateMatrixWorld(true)}
+  if(isFinite(nSol)){suivre(nSol,new Bouffee(V(xS+.1,0,.2),9,.34,61,34,1.5));suivre(nSol,new Biseau(V(xS-.5,0,.25),1,1.9,62,22));suivre(nSol+4,new Bouffee(V(xS+.5,0,.1),5,.22,63,28,1.2))}
   let gA=-1,dA=etat(A),gB='',dB=etat(B),nB=0,cx=0,cy=0,xPrec=debutA
   const CADRE=2.78*Math.max(1,Math.max(A.taille(),B.taille())/1.82);const cam={x:debutA+ECART/2,y:1.12,h:CADRE,o:1.2};
   ;(window as any).duree=FIN;(window as any).contacts=touche.map(t=>[S[t.g].clip,t.n]);(window as any).charge=CHARGE
@@ -129,11 +132,12 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     let bx=xB[Math.max(0,k)],by=0,brz=0,cl='garde',im=(n+13)%40,sol=true,fond=9
     if(c&&n<nU){cl=c.reaction==='ventre'?'hit_ventre':'hit_haut';im=age?Math.min(24,HIT+ap*.8):HIT;fond=0;if(ap>24){cl='garde';im=n%40;fond=10}
       if(c.reaction!=='envol')bx+=c.recul*(1-(1-Math.min(1,ap/11))**3)+.10*Math.min(1,.5+c.fort)*(age?1-(1-Math.min(1,age/c.tenue))**2:0)*(1-Math.min(1,ap/11));else{by=.06+.02*age/c.tenue}}
-    if(n>=nU&&n<nS){const v=vol(n);cl='launch';im=(jeu(n)-jeu(nU))*.8%24;bx=v.x;by=v.y;brz=v.rz+1.05;sol=false;fond=4}
-    if(n>=nS){const v=vol(nS),u=Math.min(1,ap/34);cl='launch';im=6;bx=v.x+3.6*(1-(1-u)**2.2);by=Math.max(-.2,v.y+.25*u-1.25*u*u*1.1);brz=v.rz+1.05-1.6*u;sol=false}
+    if(c?.reaction==='envol'&&n<nU){cl='launch';im=3+2*lisse(0,3,age);sol=false;by=.30;fond=0}
+    if(n>=nU&&n<nS){const v=vol(n),g=n-nSol;cl='launch';im=g<0?v.im:Math.min(52,27+g);bx=v.x+(g>0?.35*(1-Math.exp(-g/7)):0);by=g<0?v.y:0;sol=false;fond=0}
+    if(n>=nS){const v=vol(nS),u=Math.min(1,ap/30);cl='launch';im=mix(v.im,27,u)+(u<1?0:Math.min(25,ap-30));bx=v.x+3.6*(1-(1-u)**2.2);by=v.y*(1-u*u);sol=false;fond=0}
     const cg=cl+(cl.startsWith('hit')?k:'');if(cg!==gB){if(n)dB=etat(B);gB=cg;nB=n}await B.poser(cl,im,sol);if(n&&fond)fondre(B,dB,Math.min(1,(n-nB+1)/fond))
     caler(B,bx,by,-GARDE,true,brz)
-    if(c&&n<nU){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1:c.reaction==='ventre'?.25:.55+c.fort*.6);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
+    if(c&&n<nU&&c.reaction!=='envol'){const f=Math.exp(-Math.max(0,ap-1)/9)*(c.reaction==='envol'?1:c.reaction==='ventre'?.25:.55+c.fort*.6);if(c.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(B,o,Z,a*f);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(B,o,Z,a*f);plier(B,'Head',Y,(k===1?-.5:k===2?.75:.2)*f)}}
     const dt=n===0?0:tenu?1/240:t.ph==='tenue'?1/240:plan?1/90:1/60;A.secouer(dt);B.secouer(dt);B.root.visible=!plan
     // ── Lumière : une lueur brève à l'éclat, le décor ne s'assombrit que pour les gros coups ──
     const sup=t.g===SUP,ae=c?age-c.attente:-1,ec=c&&ae>=0?Math.exp(-ae/5):0,el=c&&c.fort>=1&&n<nS+aS+6&&tenu?1:0
@@ -143,10 +147,10 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     // Corps électrisés pendant les gros contacts : une image sur deux au début, puis tenus.
     A.u.electro.value=el*((c?.fort??0)>1?.55:0);B.u.electro.value=el*((c?.fort??0)>1?1:age<9?1:0);B.u.blanc.value=c&&age===c.attente&&c.fort>.5?.28:0;B.u.flash.value.set('#fff3cf')
     // ── Caméra : cadre fixe, elle suit seulement ; le gros plan coupe franchement ──
-    const mil=(ax+Math.min(bx,ax+2.2))/2,haut=n>=nU&&n<GP?.26*lisse(nU,nU+12,n):0,cb={x:mil,y:CADRE*.403+haut,h:CADRE,o:1.2};if(n>=nS+aS){cb.x=ax+.95;cb.h=2.95}
+    const mil=(ax+Math.min(bx,ax+2.2))/2,haut=n>=nU&&n<GP?.24*lisse(.15,.9,by):0,cb={x:mil,y:CADRE*.403+haut,h:CADRE,o:1.2};if(n>=nS+aS){cb.x=ax+.95;cb.h=2.95}
     if(fin){const e=lisse(4,40,t.a);cb.x=mix(ax+.9,A.lieu('Head').x,e);cb.h=mix(2.95,.9,e);cb.y=mix(1.12,1.45,e);cb.o=mix(1.2,1.38,e)}
     const vit=n===0||n===GPF?1:fin?.14:.10;if(!plan)for(const a of ['x','y','h','o'] as const)cam[a]=mix(cam[a],cb[a],vit)
-    const sec=c&&ae>=0&&c.fort>=.6?.016*c.fort*Math.exp(-ae/4):0;cx=Math.sin(ae*2.7)*sec;cy=Math.cos(ae*3.4)*sec
+    const sec=c&&ae>=0&&c.fort>=.6?.016*c.fort*Math.exp(-ae/4):0;cx=Math.sin(ae*2.7)*sec;cy=Math.cos(ae*3.4)*sec;if(n>=nSol)cy-=.03*Math.exp(-(n-nSol)/4)*Math.cos((n-nSol)*2.2)
     if(plan){const e=lisse(0,PLAN,ap0);sc.viser(as,ax+.12,mix(1.21,1.30,e),mix(1.28,.96,e),mix(1.0,1.12,e));K.rotateZ(-.07)}else sc.viser(as,cam.x+cx,cam.y+cy,cam.h,cam.o);K.updateMatrixWorld(true)
     for(const f of fx)f.m(n-f.n)
     // ── Dernière passe ──

@@ -161,7 +161,7 @@ const PLAN=60 // durée du gros plan, prise au milieu de la pose de charge
     A.u.electro.value=el*((c?.fort??0)>1?.55:0);B.u.electro.value=el*((c?.fort??0)>1?1:age<9?1:0);B.u.blanc.value=c&&age===c.attente&&c.fort>.5?.28:0;B.u.flash.value.set('#fff3cf')
     // ── Caméra : cadre fixe, elle suit seulement ; le gros plan coupe franchement ──
     const mil=(ax+Math.min(bx,ax+2.2))/2,haut=n>=nU&&n<GP?.24*lisse(.15,.9,by):0,cb={x:mil,y:CADRE*.403+haut,h:CADRE,o:1.2};if(n>=nS+aS){cb.x=ax+(lourd?1.3:.95);cb.h=2.95}
-    if(fin){const e=lisse(4,40,t.a);cb.x=mix(ax+.9,A.lieu('Head').x,e);cb.h=mix(2.95,.9,e);cb.y=mix(1.12,1.45,e);cb.o=mix(1.2,1.38,e)}
+    if(fin){const e=lisse(4,40,t.a);cb.x=mix(ax+.9,A.lieu('Head').x,e);cb.h=mix(2.95,lourd?1.35:jade?1.0:froid?.82:.9,e);cb.y=mix(1.12,q.encre?A.lieu('Head').y+(lourd?-.12:jade?-.08:-.10):1.45,e);cb.o=mix(1.2,1.38,e)}
     const vit=n===0||n===GPF?1:fin?.14:.10;if(!plan)for(const a of ['x','y','h','o'] as const)cam[a]=mix(cam[a],cb[a],vit)
     const sec=c&&ae>=0&&c.fort>=.6?.016*c.fort*Math.exp(-ae/4):0;cx=Math.sin(ae*2.7)*sec;cy=Math.cos(ae*3.4)*sec;const nC=lourd?nS+aS+4:Infinity;if(n>=nC)cy-=.07*Math.exp(-(n-nC)/6)*Math.cos((n-nC)*1.9);if(n>=nSol)cy-=.03*Math.exp(-(n-nSol)/4)*Math.cos((n-nSol)*2.2)
     if(plan){const e=lisse(0,PLAN,ap0);const v=A.lieu('Head');const g=lourd?1.24:1;sc.viser(as,v.x+(lourd?.04:.17),v.y+mix(-.15,-.06,e)*(lourd?2:1),mix(1.28,.96,e)*g,mix(1.0,1.12,e));K.rotateZ(-.07)}else sc.viser(as,cam.x+cx,cam.y+cy,cam.h,cam.o);K.updateMatrixWorld(true)

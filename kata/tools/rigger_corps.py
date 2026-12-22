@@ -244,6 +244,50 @@ if queue_d:
         back = Wt[:, qc].sum(1) * hors
         for c in qc: Wt[hors, c] = 0
         Wt[:, hc] += back
+# Mèches longues : les sommets que le rig d'origine (Meshy) donnait aux cheveux et qui pendent sous le crâne suivent
+# la chaîne, même plaqués contre le dos. Sans ça la chaleur des os les donne au buste et ils s'étirent en fils.
+CH = C.get('cheveux')
+if CH and queue_d:
+    import struct
+    raw = open(CH['source'], 'rb').read(); jl = struct.unpack('<I', raw[12:16])[0]; G = json.loads(raw[20:20 + jl]); BIN = raw[20 + jl + 8:]
+    def lire(i):
+        a = G['accessors'][i]; bv = G['bufferViews'][a['bufferView']]
+        nc = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]; dt = {5126: '<f4', 5123: '<u2', 5121: 'u1', 5125: '<u4'}[a['componentType']]
+        off = bv.get('byteOffset', 0) + a.get('byteOffset', 0); st = bv.get('byteStride') or np.dtype(dt).itemsize * nc
+        return np.stack([np.frombuffer(BIN, dtype=dt, count=nc, offset=off + st * i) for i in range(a['count'])]).astype(float)
+    at = G['meshes'][0]['primitives'][0]['attributes']
+    sp = lire(at['POSITION']); sj = lire(at['JOINTS_0']).astype(int); sw = lire(at['WEIGHTS_0']); sw /= max(1, sw.max())
+    noms = [G['nodes'][j]['name'] for j in G['skins'][0]['joints']]; qs = [noms.index(k) for k in CH['os']]
+    part = (np.isin(sj, qs) * sw).sum(1)
+    from mathutils import kdtree
+    kq = kdtree.KDTree(len(sp))
+    for i, q in enumerate(sp): kq.insert((q[0], -q[2], q[1]), i)         # glTF (y en haut) → Blender (z en haut)
+    kq.balance()
+    cheveu = np.array([part[kq.find(q)[1]] for q in Pw]) > CH.get('seuil', .3)
+    meche = cheveu & (Pw[:, 2] < CH.get('sous', R.get('tete', 1.5))) & (Pw[:, 1] > CH.get('derriere', 0))
+    pts = np.array([J[k] for k in queue]); qc = [col(k) for k in queue_d]
+    for i in np.nonzero(meche)[0]:
+        best = None
+        for s_ in range(len(pts) - 1):
+            a_, b_ = pts[s_], pts[s_ + 1]; u = float(np.clip(np.dot(Pw[i] - a_, b_ - a_) / np.dot(b_ - a_, b_ - a_), 0, 1)); d_ = np.linalg.norm(Pw[i] - (a_ + (b_ - a_) * u))
+            if best is None or d_ < best[0]: best = (d_, s_, u)
+        _, s_, u = best
+        Wt[i] = 0
+        if s_ + 1 < len(qc) and u > .5: Wt[i, qc[s_]] = 1.5 - u; Wt[i, qc[s_ + 1]] = u - .5        # fondu autour de chaque articulation
+        elif s_ > 0 and u < .5: Wt[i, qc[s_]] = .5 + u; Wt[i, qc[s_ - 1]] = .5 - u
+        else: Wt[i, qc[s_]] = 1
+    print(f'{int(meche.sum())} sommets de mèches rendus à la chaîne de cheveux')
+# Visage : tout ce qui est devant l'angle de la mâchoire et au-dessus de la ligne dessous du menton → angle de la mâchoire
+# suit la tête entièrement. Sinon le menton suit en partie le cou et se décale du visage quand la tête tourne.
+V = R.get('visage')        # { menton: [y, z], machoire: [y, z], largeur }
+if V:
+    (y0, z0), (y1, z1) = V['menton'], V['machoire']
+    ligne = z0 + (z1 - z0) * np.clip((Pw[:, 1] - y0) / (y1 - y0), 0, 1)
+    hc = col('Head'); nk = col('Neck')
+    # seulement ce qui suit déjà surtout la tête et le cou : un col de veste qui monte à cette hauteur reste au buste
+    m = (Pw[:, 1] < y1) & (Pw[:, 2] > ligne) & (np.abs(Pw[:, 0]) < V.get('largeur', .1)) & (Wt[:, hc] + Wt[:, nk] > .6) & (Wt[:, hc] > .3)
+    Wt[m] = 0; Wt[m, hc] = 1
+    print(f'{int(m.sum())} sommets du visage fixés sur la tête')
 if 'tete' in R:     # au-dessus de la base du crâne, ce qui suit déjà surtout la tête la suit entièrement (visage, cheveux courts)
     hc = col('Head'); m = (Pw[:, 2] > R['tete']) & (Wt[:, hc] > .5) & (Wt[:, [col(k) for k in queue_d]].sum(1) < .05 if queue_d else True)
     Wt[m] = 0; Wt[m, hc] = 1

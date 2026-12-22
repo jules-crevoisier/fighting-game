@@ -130,6 +130,31 @@
    0.02,
    0.02,
    1.3
-  ]
+  ],
+  "visage": {
+   "menton": [
+    -0.04,
+    1.465
+   ],
+   "machoire": [
+    0.01,
+    1.52
+   ],
+   "largeur": 0.1
+  }
+ },
+ "cheveux": {
+  "source": "/mnt/project-files/persos/bagarreuse/bagarreuse-rig-meshy.glb",
+  "os": [
+   "Bone_012",
+   "Bone_013",
+   "Bone_014",
+   "Bone_015",
+   "Bone_016",
+   "Bone_017"
+  ],
+  "seuil": 0.3,
+  "sous": 1.5,
+  "derriere": 0
  }
 }

@@ -67,6 +67,7 @@ const crossArme = attach(vary(brut, {
   head: { yaw: -16, pitch: 8, roll: 0 },
   armR: { space: 'world', hand: [-.38, 1.3, -.12], elbow: [-.6, -.5, -.7], palm: [.9, -.2, .3], clav: [4, -8], fingers: HAND.fist },
   armL: { ...brut.armL, hand: [.2, 1.26, .42] },
+  legL: { ...brut.legL, ball: [.2, .05, .4] },   // le pied avant se lève : pas d'approche
 }), 'chest')
 const crossMonde = extend(vary(brut, {
   pelvis: { pos: [-.01, .85, .12], yaw: 8, pitch: 12, roll: 0 },
@@ -75,9 +76,9 @@ const crossMonde = extend(vary(brut, {
   armR: { space: 'world', hand: [-.02, 1.38, .9], elbow: [-.6, -.75, 0], palm: [.2, -1, 0], clav: [5, 6], fingers: HAND.fist },
   armL: { space: 'world', hand: [.28, 1.2, .16], elbow: [.7, -.7, -.3], palm: [-.9, -.1, -.3], clav: [2, -4], fingers: HAND.fist },
   legR: { ...brut.legR, yaw: -10, heel: 54 },
-}), 'R', .9)
+}), 'R', .88)
 const crossImpact = attach(crossMonde, 'chest', 'L')
-const crossTenue = vary(crossImpact, { pelvis: { pos: [-.008, .846, .14], yaw: 8.5, pitch: 12.3, roll: 0 }, chest: { twist: 29, bend: 18, lean: 4.2 }, legR: { ...brut.legR, yaw: -9, heel: 57 } })
+const crossTenue = vary(crossImpact, { pelvis: { pos: [-.009, .848, .124], yaw: 8.2, pitch: 12.1, roll: 0 }, chest: { twist: 28.4, bend: 17.4, lean: 4.1 }, legR: { ...brut.legR, yaw: -9, heel: 57 } })
 const crossTraverse = vary(crossImpact, { pelvis: { pos: [-.002, .83, .2], yaw: 13, pitch: 15, roll: 0 }, chest: { twist: 32, bend: 22, lean: 5 }, legR: { ...brut.legR, yaw: -5, heel: 64 } })
 // Au retour le gantelet revient poing en avant, paume encore vers le bas : sans cette pose le poignet cassait.
 const crossRetour = attach(vary(brut, {
@@ -86,14 +87,18 @@ const crossRetour = attach(vary(brut, {
   armR: { space: 'world', hand: [-.16, 1.3, .44], elbow: [-.7, -.7, -.2], palm: [.45, -.85, .2], clav: [3, 3], fingers: HAND.fist },
   legR: { ...brut.legR, yaw: -40, heel: 22 },
 }), 'chest')
+// Le pied avant retombe : le corps est déjà engagé, le gantelet encore loin derrière.
+const crossMi = between(crossArme, attach(crossImpact, 'chest', 'R'), { pelvis: .5, armR: .15 })
+const crossPas = vary(crossMi, { legL: { ...crossMi.legL, ball: crossImpact.legL.ball } })
 export const cross: Move = {
   name: 'cross',
   data: { startup: 13, active: 4, recovery: 27, limb: 'armR', power: true, range: .78 },
   pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 7, pose: crossArme, label: 'armé', ease: 'sine' },
-    { f: 13, pose: crossImpact, label: 'impact', ease: { armR: late(1.1), pelvis: lead(1.5), chest: lead(1.3), head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' } },
+    { f: 7, pose: crossArme, label: 'armé', ease: 'sine', offBalance: true },
+    { f: 10, pose: crossPas, label: 'pas', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' }, offBalance: true },
+    { f: 13, pose: crossImpact, label: 'impact', ease: { armR: 'in', pelvis: 'out', chest: 'out', head: 'out', armL: 'out', legL: 'out', legR: 'out' } },
     { f: 17, pose: crossTenue, label: 'tenue', ease: 'out' },
     { f: 23, pose: crossTraverse, label: 'traverse', ease: 'out' },
     { f: 34, pose: crossRetour, label: 'retour', ease: 'inOut' },
@@ -141,13 +146,13 @@ export const hitVentre: Move = {
 // --- Uppercut du gantelet : elle descend très bas, poing arrière près du sol, puis tout le corps se déplie vers le haut :
 // jambes, hanche arrière qui passe, dos qui se cambre, bras tendu au-dessus de la tête, talons décollés.
 const upperArme = attach(vary(brut, {
-  pelvis: { pos: [-.04, .73, -.03], yaw: -58, pitch: 16, roll: 0 },
+  pelvis: { pos: [-.04, .79, -.03], yaw: -50, pitch: 16, roll: 0 },
   chest: { twist: -4, bend: 26, lean: 6 },
   head: { yaw: -16, pitch: 2, roll: 0 },
   armR: { space: 'world', hand: [-.46, .72, -.04], elbow: [-.6, -.3, -.8], palm: [.3, .2, .9], clav: [-4, -6], fingers: HAND.fist },
   armL: { space: 'world', hand: [.16, 1.0, .42], elbow: [.6, -.7, -.3], palm: [-.8, -.3, -.5], clav: [0, 2], fingers: HAND.fist },
   legR: { ...brut.legR, heel: 16 },
-  // La Colosse reste ancrée : le pied avant ne quitte pas le sol (levé, il glisse sur ce corps).
+  legL: { ...brut.legL, ball: [.2, .05, .4] },   // le pied avant se lève : pas d'approche
 }), 'chest')
 const upperMonde = extend(vary(brut, {
   pelvis: { pos: [-.02, .9, .02], yaw: 0, pitch: 4, roll: 0 },

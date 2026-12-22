@@ -57,3 +57,11 @@ Chaque action sort aussi en `<nom>.json` pour un moteur qui anime par positions 
 **Tissu** : ce qui pend sous l'entrejambe (manteau, tablier) ne compte pas dans le volume du bassin, c'est le moteur du jeu qui le fait glisser autour des jambes. La visionneuse en donne seulement un aperçu (points repoussés hors des cuisses et des tibias, jamais sous le sol).
 
 `npx tsx kata/diag.ts <fichier> <nom>` affiche image par image le centre de masse, la marge d'équilibre, l'élan, les appuis et l'extension des membres.
+
+## Anatomie, rig et tenue de la peau
+
+- `src/anatomy.ts` mesure à chaque image l'angle clinique de chaque articulation (épaule, coude, avant-bras, poignet, colonne, nuque, hanche, genou, cheville, orteils) et le compare à l'amplitude humaine. `src/check.ts` refuse un mouvement dès 0,5° de dépassement. Audit de tous les mouvements : `npx tsx kata/anatomie.ts [--rig x.glb]`.
+- Le solveur corrige de lui-même ce qu'un corps fait sans y penser : sens du coude et du genou choisi dans l'amplitude, omoplate qui suit le bras, talon qui décolle quand la cheville est au bout, coude jamais plié au-delà de 145°, jambes levées reciblées selon la longueur de jambe.
+- Rig d'un nouveau personnage : `python3 kata/tools/rigger.py kata/rigs/<nom>.json maillage.glb sortie.glb` (Blender en ligne de commande, `pip install bpy`). Le JSON donne la position des articulations mesurée sur le maillage, la taille des gants et les zones rigides ; voir `rigs/drisse.json`. Le rig ajoute trois os de torsion par bras, avant-bras et cuisse (`…Twist1` à `…Twist3`), que les clips animent comme des pistes ordinaires.
+- Tenue de la peau : `npx tsx kata/peau.ts [--rig x.glb]` déforme le maillage comme un moteur et donne, par articulation, la surface restante et la part de facettes retournées sur l'ensemble des mouvements. C'est une mesure pour trouver où regarder, pas encore un seuil de refus.
+- Gros plans : `npx tsx kata/loupe.ts <fichier> <mouvement> <image> <sortie.png> "x,y,z" @Os [champ] … [--rig x.glb]`.

@@ -22,9 +22,9 @@ export const reglages={
   haut:C('#fffaf0'),bas:C('#eee8f2'),taille:N(1.8), // dégradé du jour, de la tête aux pieds
   creux:N(.03),              // rayon des creux, en mètres (0 = coupé, pour un petit téléphone)
 }
-const prof={value:null as T.DepthTexture|null},ecran={value:new T.Vector4(1,1,1,1)}
+export const prof={value:null as T.DepthTexture|null},ecran={value:new T.Vector4(1,1,1,1)}
 
-const PROF=`
+export const PROF=`
 uniform highp sampler2DShadow prof;uniform vec4 ecran;
 // 1 si rien n'est plus près que z (mètres devant la caméra) à cet endroit de l'écran.
 float libre(vec2 uv,float z){return textureLod(prof,vec3(uv,(-projectionMatrix[2][2]*z+projectionMatrix[3][2])/(z*-projectionMatrix[2][3])*.5+.5),0.);}`
@@ -188,7 +188,7 @@ function matieres(nom:string,P:Palette){
   t.set(nom,m=[a,b]);return m
 }
 // ── Passe de profondeur : une fois par image et par caméra ──
-const COUCHE=7,cible=new Map<T.WebGLRenderer,T.WebGLRenderTarget>(),noir=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false}),taille=new T.Vector2();let enCours=false
+export const COUCHE=7;const cible=new Map<T.WebGLRenderer,T.WebGLRenderTarget>(),noir=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false}),taille=new T.Vector2();let enCours=false
 export function profondeur(r:T.WebGLRenderer,s:T.Scene,k:T.Camera){
   if(enCours)return;enCours=true
   const v=r.getRenderTarget(),face=r.getActiveCubeFace(),mip=r.getActiveMipmapLevel();if(v)taille.set(v.width,v.height);else r.getDrawingBufferSize(taille)

@@ -1,0 +1,187 @@
+// Un combattant peint (texture + relief) rendu comme un dessin : jour net, ombre colorée,
+// ombre portée, lumière de bord, contour d'encre. Sert aux modèles Meshy allégés.
+// Accepte un rig Kata (clips joués tels quels) ou un autre rig Mixamo (gestes transposés).
+import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {PROF,COUCHE,prof,ecran,reglages,profondeur} from '../perso/rendu'
+
+const L=new GLTFLoader(),N=(v:number)=>({value:v}),C=(h:string)=>({value:new T.Color(h)})
+/** Lumière d'un effet, commune à toute la scène : elle colore les combattants le temps d'un coup. */
+export const eclair={lieu:{value:new T.Vector3()},teinte:C('#ff5a3c'),force:N(0)}
+const vertex=`
+#include <common>
+#include <skinning_pars_vertex>
+#include <shadowmap_pars_vertex>
+varying vec3 N,vP,vW;varying vec2 vU;
+void main(){
+  #include <beginnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  #include <project_vertex>
+  #include <worldpos_vertex>
+  #include <shadowmap_vertex>
+  N=normalize(transformedNormal);vP=-mvPosition.xyz;vU=uv;vW=(modelMatrix*vec4(transformed,1.)).xyz;
+}`
+const fragment=`
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+uniform mat4 projectionMatrix;uniform sampler2D carte,relief;uniform vec3 ambiance,sol,bord,lieu,teinte,flash;uniform float force,largeur,taille,forceE,blanc,sens;uniform vec2 cote;
+varying vec3 N,vP,vW;varying vec2 vU;
+${PROF}
+float net(float s,float x,float d){float a=max(fwidth(x)*.75,d)+1e-4;return smoothstep(s-a,s+a,x);}
+float portee(){
+#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+  vec3 c=vDirectionalShadowCoord[0].xyz/vDirectionalShadowCoord[0].w;c.z+=directionalLightShadows[0].shadowBias;
+  if(any(lessThan(c,vec3(0.)))||any(greaterThan(c,vec3(1.))))return 1.;
+  vec2 p=1.9/directionalLightShadows[0].shadowMapSize;
+  return(texture(directionalShadowMap[0],c)*2.+texture(directionalShadowMap[0],c+vec3(p.x,p.y*.4,0.))+texture(directionalShadowMap[0],c+vec3(-p.x,-p.y*.4,0.))+texture(directionalShadowMap[0],c+vec3(-p.x*.4,p.y,0.))+texture(directionalShadowMap[0],c+vec3(p.x*.4,-p.y,0.)))/6.;
+#else
+  return 1.;
+#endif
+}
+vec3 bosse(vec3 n){
+  vec3 q1=dFdx(vP),q2=dFdy(vP);vec2 s1=dFdx(vU),s2=dFdy(vU);vec3 a=cross(q2,n),b=cross(n,q1),t=a*s1.x+b*s2.x,u=a*s1.y+b*s2.y;
+  float d=max(dot(t,t),dot(u,u)),k=d==0.?0.:inversesqrt(d);vec3 m=texture2D(relief,vU).xyz*2.-1.;m.xy*=vec2(sens,-1.)*.85;return normalize(t*k*m.x+u*k*m.y+n*m.z);
+}
+void main(){
+  vec3 g=normalize(N)*(gl_FrontFacing?1.:-1.),n=bosse(g),v=normalize(vP),l=directionalLights[0].direction,h=normalize(l+v),up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+  float z=vP.z,nl=dot(n,l),gl=dot(g,l),p=portee();
+  vec3 t=texture2D(carte,vU).rgb;float y=clamp(vW.y/taille,0.,1.),lu=dot(t,vec3(.3,.6,.1));
+  // La peau et les rouges gardent une ombre chaude ; les noirs sont relevés pour rester lisibles sur la rue sombre.
+  float chaud=smoothstep(.06,.26,t.r-t.b)*smoothstep(.10,.3,lu);
+  t=t+vec3(.030,.031,.046)*(1.-smoothstep(0.,.14,lu));t=mix(vec3(dot(t,vec3(.3,.6,.1))),t,1.14);
+  float s=net(.07,mix(nl,gl,.25),.035)*net(.5,p,.06)*smoothstep(-.05,.1,gl);
+  vec3 jour=t*mix(1.02,1.22,y)*(1.+.26*smoothstep(.35,1.,nl));
+  vec3 ombre=t*mix(vec3(.40,.40,.62),vec3(.62,.36,.40),chaud)*ambiance*mix(.9,1.08,y);
+  ombre+=t*sol*.42*max(0.,-dot(n,up));ombre*=mix(1.,.74,1.-net(-.5,nl,.06));
+  vec3 c=mix(ombre,jour,s);
+  // Reflet serré, discret : cuir, cheveux, peau tendue.
+  float hn=max(dot(n,h),0.);c+=t*(.5*net(.93,hn,.02)+.0)*s*(1.-chaud*.6)+vec3(.05)*net(.965,hn,.008)*s*(1.-chaud);
+  vec2 dir=normalize(cote),uvb=gl_FragCoord.xy*ecran.zw;float k=dot(g.xy,dir),lb=largeur*clamp(pow(projectionMatrix[1][1]/z,.7),.5,1.4)*smoothstep(.12,.75,k);
+  float bo=0.;if(k>.12)bo=libre(uvb+dir*lb*vec2(ecran.y*ecran.z,1.),z+.14)*smoothstep(.12,.2,k);
+  c=mix(c,t*.5+bord*.72,bo*force);
+  // Lueur de l'effet : un second jour, coloré, avec la même limite nette.
+  vec3 d=(viewMatrix*vec4(lieu,1.)).xyz+vP;float r=length(d),e=net(.12,dot(n,d/r),.05)*forceE/(1.+r*r*3.2);c+=(t*.9+.09)*teinte*e;
+  c=mix(c,flash,blanc);gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+}`
+const vTrait=`
+#include <common>
+#include <skinning_pars_vertex>
+attribute vec3 lisse;uniform float contour,interieur;varying float vE;
+${PROF}
+void main(){
+  vec3 objectNormal=lisse;
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  #include <project_vertex>
+  vec3 n=-normalize(transformedNormal);float z=-mvPosition.z,u=z/projectionMatrix[1][1]*2.,e=contour*clamp(pow(1.6/u,.3),.85,1.5);
+  vec4 q=projectionMatrix*mvPosition;vec2 d=normalize(n.xy+1e-5),uv=q.xy/q.w*.5+.5+d*e*1.3*vec2(ecran.y*ecran.z,1.);
+  vE=libre(uv,z+.16);e*=mix(interieur*.55,1.,vE)*(1.-.3*n.y);mvPosition.xyz+=n*max(e*u,0.);mvPosition.z-=.002+.0016*u;gl_Position=projectionMatrix*mvPosition;
+}`
+const vAura=`
+#include <common>
+#include <skinning_pars_vertex>
+attribute vec3 lisse;uniform float gros,temps;varying vec3 vW,vN;
+void main(){
+  vec3 objectNormal=lisse;
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 w=modelMatrix*vec4(transformed,1.);vec3 n=normalize(transpose(mat3(viewMatrix))*-transformedNormal);
+  float f=.5+.5*sin(w.y*17.-temps*.9+w.x*23.)*sin(w.x*31.+temps*.6+w.z*19.);
+  w.xyz+=n*gros*(.35+f*.55)+vec3(0.,1.,0.)*gros*(.3+f*f*3.4)*smoothstep(-.2,.9,n.y);vW=w.xyz;vN=n;gl_Position=projectionMatrix*viewMatrix*w;gl_Position.z+=.004*gl_Position.w;
+}`
+const RUIT=`float h1(float n){return fract(sin(n)*43758.5453);}float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return br(p)*.55+br(p*2.1+7.)*.3+br(p*4.3+3.)*.15;}`
+export {RUIT}
+const fAura=`uniform float temps,vie;uniform vec3 a,b;varying vec3 vW,vN;${RUIT}
+void main(){float f=fb(vec2(vW.x*6.+vW.z*4.,vW.y*4.5-temps*.16)),k=f+vie*.62-.62;if(k<.0)discard;gl_FragColor=vec4(mix(mix(b*.55,b*1.5,step(.10,k)),a*1.7,step(.56,k)),1.);
+#include <colorspace_fragment>
+}`
+type Souple={os:T.Bone,repos:T.Quaternion,axe:T.Vector3,p:T.Vector3,v:T.Vector3,raideur:number,frein:number,max:number}
+type Source={racine:T.Object3D,os:Map<string,T.Object3D>,q0:Map<string,T.Quaternion>,h0:T.Vector3,mix:T.AnimationMixer}
+const nom=(o:T.Object3D)=>o.name.replace(/^mixamorig:?/,'')
+const SUITE:Record<string,string>={LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',LeftFoot:'LeftToeBase',LeftShoulder:'LeftArm'}
+for(const k of Object.keys(SUITE))SUITE[k.replace('Left','Right')]=SUITE[k].replace('Left','Right')
+for(const s of ['Left','Right'])for(const d of ['Thumb','Index','Middle','Ring','Pinky'])for(const i of [1,2])SUITE[`${s}Hand${d}${i}`]=`${s}Hand${d}${i+1}`
+const clips=new Map<string,Promise<T.AnimationClip>>()
+export const clip=(n:string)=>{let k=clips.get(n);if(!k)clips.set(n,k=L.loadAsync('/clips/'+n+'.glb').then(g=>g.animations[0]));return k}
+let derniere=-1
+
+export class Combattant {
+  root=new T.Group();os=new Map<string,T.Bone>();mailles:T.SkinnedMesh[]=[]
+  /** blanc : le corps vire à une couleur unie le temps d'une image. */ u={blanc:N(0),flash:C('#ffffff')}
+  aura={gros:N(.03),temps:N(0),vie:N(0),a:C('#ff8420'),b:C('#ff2436')};private auras:T.Mesh[]=[]
+  private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private src?:Source;private align=new Map<string,T.Quaternion>();private ordre:T.Object3D[]=[];private repos=new Map<T.Object3D,[T.Vector3,T.Quaternion]>();private hanche=1
+  /** source : le rig pour lequel les clips ont été faits, si ce n'est pas celui-ci. */
+  static async charger(url:string,o:{carte?:string,source?:string}={}){
+    const p=new Combattant(),g=await L.loadAsync(url),liste:T.SkinnedMesh[]=[]
+    g.scene.traverse(x=>{if((x as T.Bone).isBone)p.os.set(nom(x),x as T.Bone);if((x as T.SkinnedMesh).isSkinnedMesh)liste.push(x as T.SkinnedMesh);p.repos.set(x,[x.position.clone(),x.quaternion.clone()]);p.ordre.push(x)})
+    for(const m of liste){
+      const s=m.material as T.MeshStandardMaterial,carte=o.carte?await new T.TextureLoader().loadAsync(o.carte):s.map!,G=m.geometry
+      if(o.carte){carte.flipY=false;carte.colorSpace=T.SRGBColorSpace}carte.anisotropy=8
+      const relief=s.normalMap??new T.DataTexture(new Uint8Array([128,128,255,255]),1,1);relief.needsUpdate=true
+      if(!G.getAttribute('normal'))G.computeVertexNormals()
+      // Normales lissées à travers les coutures de texture, pour un contour sans trou.
+      const P=G.getAttribute('position'),Q=G.getAttribute('normal'),som=new Map<string,number[]>(),cle=(i:number)=>`${Math.round(P.getX(i)*2e4)},${Math.round(P.getY(i)*2e4)},${Math.round(P.getZ(i)*2e4)}`
+      for(let i=0;i<P.count;i++){const k=cle(i),a=som.get(k)??[0,0,0];a[0]+=Q.getX(i);a[1]+=Q.getY(i);a[2]+=Q.getZ(i);som.set(k,a)}
+      const l=new Float32Array(P.count*3);for(let i=0;i<P.count;i++){const a=som.get(cle(i))!,n=Math.hypot(...a)||1;l[i*3]=a[0]/n;l[i*3+1]=a[1]/n;l[i*3+2]=a[2]/n}G.setAttribute('lisse',new T.BufferAttribute(l,3))
+      m.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,lights:true,side:T.DoubleSide,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),carte:{value:carte},relief:{value:relief},prof,ecran,...reglages,lieu:eclair.lieu,teinte:eclair.teinte,forceE:eclair.force,sens:N(1),...p.u}})
+      m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.layers.enable(COUCHE);p.mailles.push(m)
+      const coque=(mt:T.Material)=>{const t=new T.SkinnedMesh(G,mt);t.bind(m.skeleton,m.bindMatrix);t.frustumCulled=false;m.parent!.add(t);return t}
+      coque(new T.ShaderMaterial({vertexShader:vTrait,fragmentShader:`void main(){gl_FragColor=vec4(.012,.006,.016,1.);\n#include <colorspace_fragment>\n}`,side:T.BackSide,uniforms:{contour:reglages.contour,interieur:reglages.interieur,prof,ecran}}))
+      p.auras.push(coque(new T.ShaderMaterial({vertexShader:vAura,fragmentShader:fAura,side:T.BackSide,uniforms:p.aura,transparent:true})))
+    }
+    p.auras.forEach(a=>{a.visible=false;a.renderOrder=12})
+    // Tout ce qui pend de la tête sans être un os du corps devient souple.
+    const tete=p.os.get('Head')!,souple=(x:T.Object3D,n:number)=>{for(const f of x.children)if((f as T.Bone).isBone&&(/^Queue/.test(nom(f))||!/^mixamorig/.test(f.name))){const s=f.children.find(c=>(c as T.Bone).isBone);p.souples.push({os:f as T.Bone,repos:f.quaternion.clone(),axe:s?s.position.clone():new T.Vector3(0,.12,0),p:new T.Vector3(),v:new T.Vector3(),raideur:Math.max(45,190/(1+n*.7)),frein:Math.max(5,10-n*1.3),max:.45+.12*n});souple(f,n+1)}}
+    souple(tete,0)
+    const d=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Array(9).fill(0),3)),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}))
+    d.frustumCulled=false;d.renderOrder=-1e6;d.onBeforeRender=(r,s,k)=>{if(derniere===r.info.render.frame)return;profondeur(r,s as T.Scene,k);derniere=r.info.render.frame};p.root.add(d)
+    p.root.add(g.scene);p.mix=new T.AnimationMixer(g.scene);if(o.source)await p.transposer(o.source);return p
+  }
+  /** Prépare la copie des gestes d'un rig vers celui-ci : même orientation des membres dans l'espace. */
+  private async transposer(url:string){
+    const g=(await L.loadAsync(url)).scene,S:Source={racine:g,os:new Map(),q0:new Map(),h0:new T.Vector3(),mix:new T.AnimationMixer(g)};g.updateMatrixWorld(true);this.root.updateMatrixWorld(true)
+    g.traverse(o=>{if((o as T.Bone).isBone){S.os.set(nom(o),o);S.q0.set(nom(o),o.getWorldQuaternion(new T.Quaternion()))}});S.os.get('Hips')!.getWorldPosition(S.h0);this.src=S
+    this.hanche=this.lieu('Hips').y/S.h0.y
+    for(const [n,b] of this.os){if(!S.os.has(n))continue;const q=b.getWorldQuaternion(new T.Quaternion()),s=SUITE[n];if(s&&this.os.has(s)&&S.os.has(s)){const a=this.lieu(s).sub(this.lieu(n)).normalize(),c=S.os.get(s)!.getWorldPosition(new T.Vector3()).sub(S.os.get(n)!.getWorldPosition(new T.Vector3())).normalize();q.premultiply(new T.Quaternion().setFromUnitVectors(a,c))}this.align.set(n,q)}
+  }
+  /** sol : pose les pieds par terre. Sinon la hauteur du geste est gardée. */
+  async poser(geste:string,image=0,sol=true){
+    const c=await clip(geste),m=this.src?.mix??this.mix;m.stopAllAction();const a=m.clipAction(c);a.play();a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1);m.setTime(Math.min(c.duration-.001,Math.max(0,image/60)))
+    this.root.position.set(0,0,0);this.root.rotation.set(0,0,0);this.root.scale.set(1,1,1)
+    if(this.src){
+      const S=this.src,M=new Map<T.Object3D,T.Quaternion>(),q=new T.Quaternion();S.racine.updateMatrixWorld(true)
+      for(const o of this.ordre){const n=nom(o),r=this.repos.get(o)!,pa=o.parent&&M.get(o.parent)||new T.Quaternion(),A=this.align.get(n);o.position.copy(r[0]);o.quaternion.copy(r[1]);
+        if(A){S.os.get(n)!.getWorldQuaternion(q);const w=q.clone().multiply(S.q0.get(n)!.clone().invert()).multiply(A);o.quaternion.copy(pa.clone().invert().multiply(w));M.set(o,w)}else M.set(o,pa.clone().multiply(o.quaternion))}
+      this.root.updateMatrixWorld(true);const h=this.os.get('Hips')!,d=S.os.get('Hips')!.getWorldPosition(new T.Vector3()).multiplyScalar(this.hanche);h.position.copy(h.parent!.worldToLocal(d))
+    }
+    this.root.updateMatrixWorld(true);if(sol)this.poserAuSol()
+  }
+  private poserAuSol(){let bas=9;const v=new T.Vector3();for(const m of this.mailles){m.skeleton.update();const p=m.geometry.getAttribute('position');for(let i=0;i<p.count;i+=7){m.getVertexPosition(i,v);bas=Math.min(bas,v.applyMatrix4(m.matrixWorld).y)}}this.root.position.y-=bas;this.root.updateMatrixWorld(true)}
+  secouer(dt:number){
+    const but=new T.Vector3(),q=new T.Quaternion(),l=new T.Vector3(),n=new T.Vector3();if(!dt)this.libre=false
+    for(const s of this.souples){
+      s.os.quaternion.copy(s.repos);s.os.updateMatrixWorld(true);but.copy(s.axe).applyMatrix4(s.os.matrixWorld);if(!this.libre){s.p.copy(but);s.v.set(0,0,0);continue}
+      const pas=Math.max(1,Math.ceil(dt*240)),h=dt/pas;for(let i=0;i<pas;i++){s.v.addScaledVector(l.subVectors(but,s.p),s.raideur*h).multiplyScalar(Math.exp(-s.frein*h));s.p.addScaledVector(s.v,h)}
+      l.copy(s.p);s.os.worldToLocal(l).normalize();n.copy(s.axe).normalize();q.setFromUnitVectors(n,l);const a=2*Math.acos(Math.min(1,Math.abs(q.w)));if(a>s.max)q.slerp(new T.Quaternion(),1-s.max/a)
+      s.os.quaternion.multiply(q);s.os.updateMatrixWorld(true);if(a>s.max)s.p.copy(l.copy(s.axe).applyMatrix4(s.os.matrixWorld))
+    }
+    this.libre=true
+  }
+  flammes(v:number,t:number,g=.035){this.aura.vie.value=v;this.aura.temps.value=t;this.aura.gros.value=g;for(const a of this.auras)a.visible=v>.01}
+  lieu(n:string){return this.os.get(n)!.getWorldPosition(new T.Vector3())}
+}

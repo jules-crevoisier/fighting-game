@@ -1,4 +1,4 @@
-// Filme combat/film.ts.  node combat/film.mjs <dossier> --perso x.glb --carteB b.png --clips dir [--source rig.glb] [--w 1280 --h 720 --images 0,20 --part 0/3]
+// Filme combat/film.ts.  node combat/film.mjs <dossier> --perso x.glb --clips dir [--carteA a.png --carteB b.png --persoB y.glb --clipsB dir --source rig.glb] [--w 1280 --h 720 --images 0,20 --part 0/3]
 import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {dirname,join,basename} from 'node:path'
@@ -6,9 +6,9 @@ import {fileURLToPath} from 'node:url'
 import {buildSync} from 'esbuild'
 import {chromium} from 'playwright'
 const ici=dirname(fileURLToPath(import.meta.url)),a=process.argv.slice(2),opt=(n,d)=>{const i=a.indexOf('--'+n);if(i<0)return d;const v=a[i+1];a.splice(i,2);return v}
-const w=+opt('w',1280),h=+opt('h',720),images=opt('images',''),part=opt('part','0/1').split('/').map(Number),perso=opt('perso'),carteA=opt('carteA',''),carteB=opt('carteB',''),clips=opt('clips'),source=opt('source',''),[dossier]=a;mkdirSync(dossier,{recursive:true})
-const js=buildSync({entryPoints:[join(ici,'film.ts')],bundle:true,write:false,format:'iife',logLevel:'error'}).outputFiles[0].contents,F={'/perso.glb':perso,'/carteA.png':carteA,'/carteB.png':carteB,'/source.glb':source}
-const s=createServer((r,o)=>{const u=r.url.split('?')[0];if(u==='/'){o.setHeader('content-type','text/html');o.end(`<!doctype html><meta charset=utf-8><body><script>demande=${JSON.stringify({film:'combat',carteA:!!carteA,carteB:!!carteB,w,h,source:!!source})}</script><script src=/j.js></script>`)}else if(u==='/j.js'){o.setHeader('content-type','text/javascript');o.end(js)}else{const f=F[u]??join(clips,basename(u));if(f&&existsSync(f))o.end(readFileSync(f));else{o.statusCode=404;o.end()}}}).listen(0)
+const w=+opt('w',1280),h=+opt('h',720),images=opt('images',''),part=opt('part','0/1').split('/').map(Number),perso=opt('perso'),carteA=opt('carteA',''),carteB=opt('carteB',''),clips=opt('clips'),persoB=opt('persoB',''),clipsB=opt('clipsB',''),source=opt('source',''),[dossier]=a;mkdirSync(dossier,{recursive:true})
+const js=buildSync({entryPoints:[join(ici,'film.ts')],bundle:true,write:false,format:'iife',logLevel:'error'}).outputFiles[0].contents,F={'/perso.glb':perso,'/carteA.png':carteA,'/carteB.png':carteB,'/source.glb':source,'/persoB.glb':persoB}
+const s=createServer((r,o)=>{const u=r.url.split('?')[0];if(u==='/'){o.setHeader('content-type','text/html');o.end(`<!doctype html><meta charset=utf-8><body><script>demande=${JSON.stringify({film:'combat',carteA:!!carteA,carteB:!!carteB,persoB:!!persoB,clipsB:!!clipsB,w,h,source:!!source})}</script><script src=/j.js></script>`)}else if(u==='/j.js'){o.setHeader('content-type','text/javascript');o.end(js)}else{const f=F[u]??join(u.startsWith('/clipsB/')?clipsB:clips,basename(u));if(f&&existsSync(f))o.end(readFileSync(f));else{o.statusCode=404;o.end()}}}).listen(0)
 const b=await chromium.launch({executablePath:process.env.CHROMIUM??'/opt/pw-browsers/chromium',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:w,height:h}})
 p.on('console',m=>{if(/rror|WARN/i.test(m.text()))console.log(m.text().slice(0,900))});p.on('pageerror',e=>{console.log('ERREUR',e.message,e.stack?.slice(0,500));process.exit(1)})
 await p.goto(`http://127.0.0.1:${s.address().port}/`);await p.waitForFunction('window.fini===true',null,{timeout:120000});const n=await p.evaluate('window.duree'),bloc=Math.ceil(n/part[1]),l=new Set(images?images.split(',').map(Number):[...Array(n).keys()].filter(i=>Math.floor(i/bloc)===part[0])),max=Math.max(...l)

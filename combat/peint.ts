@@ -123,17 +123,18 @@ const SUITE:Record<string,string>={LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',
 for(const k of Object.keys(SUITE))SUITE[k.replace('Left','Right')]=SUITE[k].replace('Left','Right')
 for(const s of ['Left','Right'])for(const d of ['Thumb','Index','Middle','Ring','Pinky'])for(const i of [1,2])SUITE[`${s}Hand${d}${i}`]=`${s}Hand${d}${i+1}`
 const clips=new Map<string,Promise<T.AnimationClip>>()
-export const clip=(n:string)=>{let k=clips.get(n);if(!k)clips.set(n,k=L.loadAsync('/clips/'+n+'.glb').then(g=>g.animations[0]));return k}
+/** dossier : là où sont les gestes de ce combattant. userData garde les repères de Kata (contact, keys). */
+export const clip=(n:string,dossier='/clips/')=>{const u=dossier+n+'.glb';let k=clips.get(u);if(!k)clips.set(u,k=L.loadAsync(u).then(g=>g.animations[0]));return k}
 let derniere=-1
 
 export class Combattant {
   root=new T.Group();os=new Map<string,T.Bone>();mailles:T.SkinnedMesh[]=[]
   /** blanc : le corps vire à une couleur unie le temps d'une image. */ u={blanc:N(0),flash:C('#ffffff'),electro:N(0),e0:C('#3a0524'),e1:C('#d3173c'),e2:C('#ff7a35'),e3:C('#ffe7a0')}
   aura={gros:N(.03),temps:N(0),vie:N(0),a:C('#ff8420'),b:C('#ff2436')};private auras:T.Mesh[]=[]
-  private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private src?:Source;private align=new Map<string,T.Quaternion>();private ordre:T.Object3D[]=[];private repos=new Map<T.Object3D,[T.Vector3,T.Quaternion]>();private hanche=1
+  private dossier='/clips/';private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private src?:Source;private align=new Map<string,T.Quaternion>();private ordre:T.Object3D[]=[];private repos=new Map<T.Object3D,[T.Vector3,T.Quaternion]>();private hanche=1
   /** source : le rig pour lequel les clips ont été faits, si ce n'est pas celui-ci. */
-  static async charger(url:string,o:{carte?:string,source?:string}={}){
-    const p=new Combattant(),g=await L.loadAsync(url),liste:T.SkinnedMesh[]=[]
+  static async charger(url:string,o:{carte?:string,source?:string,clips?:string}={}){
+    const p=new Combattant();p.dossier=o.clips??p.dossier;const g=await L.loadAsync(url),liste:T.SkinnedMesh[]=[]
     g.scene.traverse(x=>{if((x as T.Bone).isBone)p.os.set(nom(x),x as T.Bone);if((x as T.SkinnedMesh).isSkinnedMesh)liste.push(x as T.SkinnedMesh);p.repos.set(x,[x.position.clone(),x.quaternion.clone()]);p.ordre.push(x)})
     for(const m of liste){
       const s=m.material as T.MeshStandardMaterial,carte=o.carte?await new T.TextureLoader().loadAsync(o.carte):s.map!,G=m.geometry
@@ -178,7 +179,7 @@ export class Combattant {
   }
   /** sol : pose les pieds par terre. Sinon la hauteur du geste est gardée. */
   async poser(geste:string,image=0,sol=true){
-    const c=await clip(geste),m=this.src?.mix??this.mix;m.stopAllAction();const a=m.clipAction(c);a.play();a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1);m.setTime(Math.min(c.duration-.001,Math.max(0,image/60)))
+    const c=await clip(geste,this.dossier),m=this.src?.mix??this.mix;m.stopAllAction();const a=m.clipAction(c);a.play();a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1);m.setTime(Math.min(c.duration-.001,Math.max(0,image/60)))
     this.root.position.set(0,0,0);this.root.rotation.set(0,0,0);this.root.scale.set(1,1,1)
     if(this.src){
       const S=this.src,M=new Map<T.Object3D,T.Quaternion>(),q=new T.Quaternion();S.racine.updateMatrixWorld(true)
@@ -200,5 +201,7 @@ export class Combattant {
     this.libre=true
   }
   flammes(v:number,t:number,g=.035){this.aura.vie.value=v;this.aura.temps.value=t;this.aura.gros.value=g;for(const a of this.auras)a.visible=v>.01}
+  /** Hauteur au repos, en mètres. */
+  taille(){return Math.max(...this.mailles.map(m=>this.echelle(m)))*1.74}
   lieu(n:string){return this.os.get(n)!.getWorldPosition(new T.Vector3())}
 }

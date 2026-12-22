@@ -1,17 +1,15 @@
 import {build} from 'esbuild'
 import {config} from './config.mjs'
 import {makeLods} from './eco.mjs'
-import {actualiserPortraits} from './portraits.mjs'
 import {Resvg} from '@resvg/resvg-js'
 import {createHash} from 'node:crypto'
 import {copyFile,readFile,writeFile,mkdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 await makeLods()
-await actualiserPortraits()
 const text=path=>readFile(path,'utf8')
 for(const dir of ['dist','release'])await mkdir(dir,{recursive:true})
-const deps=['three','fflate','ws','@fontsource/anton','@fontsource/barlow','@fontsource/barlow-condensed','@fontsource/permanent-marker']
+const deps=['three','fflate','ws','@fontsource/anton','@fontsource/barlow','@fontsource/barlow-condensed','@fontsource/permanent-marker','@fontsource/big-shoulders','@fontsource/big-shoulders-stencil']
 const credits=(await Promise.all(deps.map(async name=>name+'\n\n'+await text('node_modules/'+name+'/LICENSE')))).join('\n\n')
 await writeFile('dist/licences.txt',credits)
 await writeFile('release/Licences.txt',credits)

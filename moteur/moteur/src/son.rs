@@ -660,7 +660,8 @@ impl Son {
         }
         // Dans un long enchaînement, le corps n'a plus d'air : il crie de moins en moins.
         let c = 1. / (1. + d.c[i].combo as f32 * 0.15);
-        self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, c, 0.35, 0.03, cote)
+        // Un coup léger sur trois seulement arrache un cri.
+        self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, if fort { c } else { c / 3. }, 0.35, 0.03, cote)
     }
     fn gorges(&mut self, d: &Duel) {
         let cote = d.c.each_ref().map(|c| (c.x / 6.) as f32);

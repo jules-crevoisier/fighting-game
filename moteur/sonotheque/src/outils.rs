@@ -232,6 +232,18 @@ pub fn fendu(d: f64, m: f64, f0: f64, f1: f64, q: f64, tissu: f64, h: &mut Hasar
     let y = (0..a.len()).map(|i| (a[i] + b[i] * 0.55) * (1. - tissu as f32 + tissu as f32 * l[i] * 1.6)).collect();
     forme(y, move |t| v(t).powf(1.35))
 }
+/// Membre lancé dans l'air : un ton étroit dont la hauteur suit la vitesse, un voile de souffle au-dessus. C'est ce que mesurent
+/// de vrais coups : tout tient dans une octave, de 250 à 900 Hz, le reste 20 dB plus bas. m : instant du passage, tombe : durée de la chute.
+pub fn siffle(m: f64, tombe: f64, f0: f64, q: f64, voile: f64, h: &mut Hasard) -> S {
+    let d = m + tombe * 2.5;
+    let v = move |t: f64| if t < m { (t / m).powi(2) } else { (-((t - m) / tombe).powf(1.4)).exp() };
+    let f = move |t: f64| f0 * (0.45 + 0.55 * v(t));
+    let w = bruit(d, h);
+    let ton = filtre(&filtre(&w, Bande, f, q), Bande, f, q);
+    let air = fixe(&filtre(&w, Bande, move |t| f(t) * 3.2, 0.7), Bas, 6500., 0.6);
+    let y = pic(ton, 1.).iter().zip(pic(air, voile)).map(|(a, b)| a + b).collect();
+    forme(y, move |t| v(t).powf(1.5))
+}
 /// Bois ou fer qui frotte et accroche : des à-coups dont la cadence bouge, dans un corps qui résonne.
 pub fn grince(d: f64, cadence: impl Fn(f64) -> f64, l: &[Mode], h: &mut Hasard) -> S {
     let mut e = vide(d);

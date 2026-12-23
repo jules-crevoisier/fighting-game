@@ -1,0 +1,1215 @@
+//! La mise en scène d'un duel : à chaque image des règles, quelle pose, quels éclats, quelle caméra, quels sons.
+//! L'image affichée se place ensuite n'importe où entre les deux dernières : le mouvement suit la cadence de l'écran.
+
+use crate::corps::{Corps, Geste, Membre, Pose, Repere, Tissus, mix};
+use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids};
+use crate::effets::{Camera, Effet, Genre, Tampons, gardee, leger};
+use glam::{Quat, Vec3, Vec4};
+use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, Fait, Hauteur, NB_COUPS, NomCoup, Phase, Portees, Reaction, Table};
+use std::sync::Arc;
+
+fn lisse(a: f32, b: f32, x: f32) -> f32 {
+    crate::corps::lissage(a, b, x)
+}
+fn signe(x: f32) -> f32 {
+    if x > 0. {
+        1.
+    } else if x < 0. {
+        -1.
+    } else {
+        0.
+    }
+}
+
+/// Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés.
+#[derive(Clone, Copy, Debug)]
+struct Allonge {
+    m: Membre,
+    dir: Vec3,
+    angle: f32,
+    buste: f32,
+    /// Degrés de buste en plus, pour frapper plus bas que soi.
+    penche: f32,
+}
+/// Un coup vu par la mise en scène : son geste, ses repères, son éclat.
+#[derive(Clone, Debug)]
+struct VueCoup {
+    geste: String,
+    r: Repere,
+    m: Membre,
+    allonges: Vec<Allonge>,
+    bascule: f32,
+    jambe: Option<[f32; 2]>,
+    angle: f32,
+    taille: f32,
+    lames: Vec<[f32; 3]>,
+    attente: i32,
+    trace: Option<(f32, Vec3, f32)>,
+}
+/// Un combattant prêt à entrer en scène : partagé entre les deux camps s'ils prennent le même.
+pub struct Personnage {
+    pub id: String,
+    pub fiche: Fiche,
+    pub corps: Arc<Corps>,
+    pub table: Table,
+    coups: Vec<VueCoup>,
+    fin_course: f32,
+    fin_garde: f32,
+    fin_ko: f32,
+}
+const OBLIGES: [&str; 24] = [
+    "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
+    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre",
+];
+fn normale(e: &[crate::donnees::Couleur; 4]) -> [Vec4; 4] {
+    e.map(|c| c.v())
+}
+impl Personnage {
+    pub fn nouveau(id: &str, d: &Donnees, corps: Arc<Corps>) -> Result<Self, String> {
+        let fiche = d.fiche(id).ok_or_else(|| format!("combattant inconnu : {id}"))?.clone();
+        let table = d.regles.table(Some(&fiche.coups)).map_err(|e| format!("{id} : {e}"))?;
+        let eclats = d.scene.eclats(&fiche.eclats).map_err(|e| format!("{id} : {e}"))?;
+        let geste = |n: &str| corps.gestes.get(n).ok_or_else(|| format!("{id} : il manque le geste {n}.glb"));
+        for n in OBLIGES {
+            geste(n)?;
+        }
+        let mut pose = Pose::nouvelle(&corps);
+        let mut coups = Vec::with_capacity(NB_COUPS);
+        for (n, e) in COUPS.iter().zip(&eclats) {
+            let g = geste(&e.geste)?;
+            let r = g.repere(n.nom());
+            let (droite, jambe) = g.membre.unwrap_or((matches!(n, NomCoup::Cross | NomCoup::Uppercut | NomCoup::Super | NomCoup::AirUppercut | NomCoup::AirSmash), e.jambe.is_some()));
+            let m = corps.r.membre(droite, jambe);
+            pose.poser(&corps, g, r.c, false);
+            let mut l = vec![Allonge { m, dir: pose.visee(&m), angle: e.ouverture, buste: 1., penche: 0. }];
+            // Double paume : l'autre main accompagne si elle est au même endroit à l'impact.
+            let a = corps.r.membre(!droite, jambe);
+            if !jambe && pose.lieu(a.fin).distance(pose.lieu(m.fin)) < 0.35 {
+                l[0].buste = 0.3;
+                l.push(Allonge { m: a, dir: pose.visee(&a), angle: e.ouverture, buste: 0., penche: 0. })
+            }
+            if let Some([z, y]) = e.jambe {
+                l[0].dir = Vec3::new(l[0].dir.x * 0.3, y, z).normalize()
+            }
+            let mut trace = e.trace.map(|t| (t.ouverture, Vec3::from(t.axe), t.part));
+            // Coup de pied de face : la jambe se détend tout droit, sa trace est courte.
+            if let (NomCoup::Kick, true, Some(t)) = (n, droite, &mut trace) {
+                t.0 = 80.
+            }
+            coups.push(VueCoup {
+                geste: e.geste.clone(),
+                r,
+                m,
+                allonges: l,
+                bascule: e.bascule,
+                jambe: e.jambe,
+                angle: e.angle,
+                taille: e.taille,
+                lames: d.scene.lames[&e.lames].clone(),
+                attente: e.attente,
+                trace,
+            })
+        }
+        let duree = |n: &str| geste(n).map(Geste::duree);
+        let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
+        Ok(Personnage { id: id.into(), fiche, table, coups, fin_course, fin_garde, fin_ko, corps })
+    }
+    fn geste(&self, n: &str) -> &Geste {
+        &self.corps.gestes[n]
+    }
+    fn poser_coup(&self, p: &mut Pose, allonges: &[Vec<Allonge>], n: NomCoup, image: f32, sol: bool, k: f32) {
+        p.poser(&self.corps, self.geste(&self.coups[n as usize].geste), image, sol);
+        for a in &allonges[n as usize] {
+            p.tendre(&self.corps, &a.m, a.dir, a.angle, k, a.buste, a.penche)
+        }
+    }
+}
+
+/// Un combattant en scène.
+struct Acteur {
+    p: Arc<Personnage>,
+    allonges: Vec<Vec<Allonge>>,
+    pose: Pose,
+    avant: Pose,
+    brouillon: Pose,
+    tissus: Tissus,
+    /// Pose quittée, encore un peu visible pendant le changement de geste.
+    de: Vec<Quat>,
+    cle: (usize, i32),
+    depuis: i32,
+    fond: i32,
+    /// Changement net : on montre tout de suite la nouvelle pose, sans rien entre les deux.
+    net: bool,
+}
+impl Acteur {
+    fn nouveau(p: Arc<Personnage>) -> Self {
+        let pose = Pose::nouvelle(&p.corps);
+        Acteur {
+            allonges: p.coups.iter().map(|c| c.allonges.clone()).collect(),
+            avant: pose.clone(),
+            brouillon: pose.clone(),
+            tissus: Tissus::nouveaux(&p.corps),
+            de: pose.q.clone(),
+            pose,
+            cle: (0, 0),
+            depuis: 0,
+            fond: 0,
+            net: true,
+            p,
+        }
+    }
+    /// Un grand face à un petit vise plus bas : le poing arrive au visage, pas au-dessus de la tête.
+    fn viser(&mut self, autre: &Personnage) {
+        let mut b = Pose::nouvelle(&autre.corps);
+        b.poser(&autre.corps, autre.geste("garde"), 0., true);
+        let cible = b.lieu(autre.corps.r.tete).y - 0.01;
+        for n in [NomCoup::Jab, NomCoup::Cross, NomCoup::Hook] {
+            let v = &self.p.coups[n as usize];
+            self.allonges[n as usize] = v.allonges.clone();
+            for i in 0..4 {
+                self.p.poser_coup(&mut self.pose, &self.allonges, n, v.r.c, true, 1.);
+                let e = self.pose.lieu(v.m.bout).y - cible;
+                if e < 0.015 && i == 0 {
+                    break;
+                }
+                let a = &mut self.allonges[n as usize][0];
+                if i == 0 {
+                    a.penche = (e * 30.).min(9.)
+                } else {
+                    a.dir.y -= e / self.pose.lieu(a.m.fin).distance(self.pose.lieu(a.m.haut));
+                    a.dir = a.dir.normalize()
+                }
+            }
+        }
+    }
+    /// Les règles de ce camp face à `b` : ses coups, et ce que ses gestes atteignent sur ce corps.
+    fn camp(&mut self, b: &Personnage) -> Camp {
+        let (portees, ecarts) = (self.portees(b), self.ecarts(b));
+        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure }
+    }
+    /// De combien il vole plus bas que l'autre pour que chaque coup aérien touche juste.
+    fn ecarts(&mut self, b: &Personnage) -> Portees {
+        let mut q = Pose::nouvelle(&b.corps);
+        COUPS.map(|n| {
+            let Some((g, os, plus)) = cible(n, &b.corps) else { return 0.1 };
+            let v = &self.p.coups[n as usize];
+            self.p.poser_coup(&mut self.pose, &self.allonges, n, v.r.c, false, 1.);
+            self.pose.caler(0., 0., 1., 82.);
+            self.pose.basculer(&self.p.corps, v.bascule, 1.);
+            q.poser(&b.corps, b.geste(g), 5., false);
+            q.caler(0., 0., -1., 80.);
+            (self.pose.lieu(v.m.bout).y - q.lieu(os).y - plus) as f64
+        })
+    }
+    /// Distance à laquelle chaque coup entre un peu dans le corps touché.
+    fn portees(&mut self, b: &Personnage) -> Portees {
+        let mut q = Pose::nouvelle(&b.corps);
+        COUPS.map(|n| {
+            let (c, v) = (&self.p.table[n], &self.p.coups[n as usize]);
+            let corps = &self.p.corps;
+            self.p.poser_coup(&mut self.pose, &self.allonges, n, v.r.c, !c.air, 1.);
+            self.pose.caler(0., 0., 1., 82.);
+            self.pose.basculer(corps, v.bascule, 1.);
+            let p = self.pose.lieu(v.m.bout);
+            if matches!(n, NomCoup::Uppercut | NomCoup::AirUppercut | NomCoup::AirSmash) {
+                q.poser(&b.corps, b.geste("launch"), 5., false)
+            } else {
+                q.poser(&b.corps, b.geste(if c.reaction == Reaction::Ventre { "hit_ventre" } else { "hit_haut" }), 5., true)
+            }
+            q.caler(0., 0., -1., 80.);
+            let mut f = -0.08;
+            if matches!(n, NomCoup::Super | NomCoup::Percee) {
+                f = q.surface(&b.corps, 1.0).unwrap_or(f)
+            } else if !c.air && c.reaction != Reaction::Fauche {
+                f = q.surface(&b.corps, p.y).unwrap_or(f)
+            }
+            (self.p.fiche.corps + b.fiche.corps).max((p.x - f) as f64 - 0.08 * c.fort.min(1.))
+        })
+    }
+}
+
+/// Où arrive chaque coup aérien sur un corps en vol : le geste reçu, l'os visé, et combien au-dessus.
+fn cible(n: NomCoup, b: &Corps) -> Option<(&'static str, usize, f32)> {
+    Some(match n {
+        NomCoup::AirPunch => ("airHit", b.r.dos[2], 0.),
+        NomCoup::AirKick => ("airHit", b.r.dos[0], 0.04),
+        NomCoup::AirUppercut => ("launch", b.r.hanches, 0.12),
+        NomCoup::AirSmash => ("airHit", b.r.cou, 0.),
+        _ => return None,
+    })
+}
+
+/// Un son à jouer. `voie` : place réservée, pour pouvoir le couper.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Bruit {
+    Jouer { nom: String, vol: f32, cote: f32, ton: f32, retard: f32, voie: Option<usize> },
+    Taire(usize),
+}
+/// Un mot en grand au milieu de l'écran, pour une durée en images.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Annonce {
+    pub texte: String,
+    pub n: i32,
+    pub duree: i32,
+}
+
+struct Choc {
+    n: i32,
+    p: Vec3,
+    fort: f32,
+    par: usize,
+    bloque: bool,
+    attente: i32,
+}
+
+/// Ce que l'image montre, hors des corps. Chaque nombre se place entre deux images du combat.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Reglage {
+    /// Caméra : visée x et y, hauteur vue, hauteur de l'oeil ; roulis.
+    pub cam: [f32; 4],
+    pub roulis: f32,
+    pub lumiere_x: f32,
+    pub lieu: Vec3,
+    pub teinte: Vec4,
+    pub force: f32,
+    pub voile: f32,
+    pub plein: f32,
+    pub voile_c: [Vec4; 2],
+    pub voile_g: f32,
+    pub encre: Vec4,
+    pub lignes: f32,
+    pub flou: f32,
+    pub blanc: f32,
+    pub impact: f32,
+    pub graine: f32,
+    pub centre: Vec3,
+    pub corps: [Apparence; 2],
+    pub barres: f32,
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Apparence {
+    pub visible: bool,
+    pub pleine: bool,
+    pub electro: f32,
+    pub blanc: f32,
+    pub encres: [Vec4; 4],
+    pub flammes: f32,
+    pub gros: f32,
+    pub aura: [Vec4; 2],
+}
+impl Reglage {
+    fn entre(&self, b: &Reglage, k: f32) -> Reglage {
+        let m = |x: f32, y: f32| mix(x, y, k);
+        let mut r = *b;
+        for (r, a) in r.cam.iter_mut().zip(self.cam) {
+            *r = m(a, *r)
+        }
+        r.roulis = m(self.roulis, b.roulis);
+        r.lumiere_x = m(self.lumiere_x, b.lumiere_x);
+        r.lignes = m(self.lignes, b.lignes);
+        // Ce qui s'allume d'un coup s'allume tout de suite ; ce qui s'éteint s'éteint en douceur.
+        let chute = |x: f32, y: f32| if y > x { y } else { m(x, y) };
+        r.force = chute(self.force, b.force);
+        r.voile = chute(self.voile, b.voile);
+        r.flou = chute(self.flou, b.flou);
+        r.blanc = chute(self.blanc, b.blanc);
+        for i in 0..2 {
+            r.corps[i].flammes = m(self.corps[i].flammes, b.corps[i].flammes)
+        }
+        r
+    }
+}
+/// Une image prête à dessiner.
+pub struct Image {
+    pub r: Reglage,
+    pub camera: Camera,
+    pub poses: [Pose; 2],
+    pub pieds: [Vec3; 8],
+    pub effets: Tampons,
+    /// Horloge des dessins animés, en images.
+    pub temps: f32,
+}
+
+pub struct Scene {
+    pub duel: Duel,
+    pub aspect: f32,
+    pub bruits: Vec<Bruit>,
+    pub annonce: Option<Annonce>,
+    /// Porte son autre tenue, et l'autre nom.
+    pub doubles: [bool; 2],
+    regles: MiseEnScene,
+    a: [Acteur; 2],
+    n: i32,
+    fx: Vec<Effet>,
+    choc: Option<Choc>,
+    trauma: f32,
+    graine: u32,
+    cam: [f32; 4],
+    coupe: bool,
+    r: Reglage,
+    avant: Reglage,
+    calme: [i32; 2],
+    debuts: [i32; 2],
+    poses: [i32; 2],
+    basse: [i32; 2],
+    descente: [i32; 2],
+    dernier: [Etat; 2],
+    foulee: [i32; 2],
+    pleine: [bool; 2],
+}
+
+/// Pose demandée : geste, image, pieds au sol, hauteur, images de fondu, clé qui dit si c'est toujours le même mouvement.
+struct Demande<'a> {
+    g: &'a Geste,
+    im: f32,
+    sol: bool,
+    y: f32,
+    fond: i32,
+    cle: (usize, i32),
+    envol: bool,
+}
+
+impl Scene {
+    pub fn nouvelle(d: &Donnees, p: [Arc<Personnage>; 2], entrainement: bool) -> Self {
+        let mut a = p.map(Acteur::nouveau);
+        let (x, y) = (a[0].p.clone(), a[1].p.clone());
+        a[0].viser(&y);
+        a[1].viser(&x);
+        let camps = [a[0].camp(&y), a[1].camp(&x)];
+        let mut s = Scene {
+            duel: Duel::nouveau(d.regles.physique, d.regles.serie, camps, entrainement),
+            aspect: 16. / 9.,
+            bruits: vec![],
+            annonce: None,
+            doubles: [false; 2],
+            regles: d.scene.clone(),
+            a,
+            n: 0,
+            fx: Vec::with_capacity(64),
+            choc: None,
+            trauma: 0.,
+            graine: 0,
+            cam: [0., 1.12, d.scene.camera.hauteur, d.scene.camera.oeil],
+            coupe: true,
+            r: Reglage::default(),
+            avant: Reglage::default(),
+            calme: [0, -17],
+            debuts: [0; 2],
+            poses: [-99; 2],
+            basse: [-99; 2],
+            descente: [-99; 2],
+            dernier: [Etat::Libre; 2],
+            foulee: [0; 2],
+            pleine: [false; 2],
+        };
+        s.annoncer(if entrainement { "ENTRAÎNEMENT" } else { "MANCHE 1" }, 54);
+        s.bruit("manche", 0., None);
+        s.peindre();
+        s.avant = s.r;
+        s
+    }
+    pub fn personnage(&self, i: usize) -> &Arc<Personnage> {
+        &self.a[i].p
+    }
+    pub fn double(&self, i: usize) -> bool {
+        self.doubles[i]
+    }
+    /// Reprend le combat en cours avec de nouveaux réglages : les deux corps restent où ils sont.
+    pub fn reprendre(&mut self, d: &Donnees, p: [Arc<Personnage>; 2]) {
+        self.a = p.map(Acteur::nouveau);
+        let (x, y) = (self.a[0].p.clone(), self.a[1].p.clone());
+        self.a[0].viser(&y);
+        self.a[1].viser(&x);
+        self.duel.physique = d.regles.physique;
+        self.duel.serie = d.regles.serie;
+        self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
+        self.regles = d.scene.clone();
+        self.peindre()
+    }
+    pub fn n(&self) -> i32 {
+        self.n
+    }
+    pub fn pose(&self, i: usize) -> &Pose {
+        &self.a[i].pose
+    }
+    fn annoncer(&mut self, t: &str, duree: i32) {
+        self.annonce = Some(Annonce { texte: t.into(), n: self.n, duree })
+    }
+    fn jouer(&mut self, nom: String, vol: f32, cote: f32, ton: f32, retard: f32, voie: Option<usize>) {
+        self.bruits.push(Bruit::Jouer { nom, vol, cote, ton, retard, voie })
+    }
+    /// Un son simple ; le poids du combattant le rend plus grave ou plus aigu.
+    fn bruit(&mut self, nom: &str, cote: f32, qui: Option<usize>) {
+        let ton = match qui.map(|i| self.a[i].p.fiche.poids) {
+            Some(Poids::Lourd) => 0.86,
+            Some(Poids::Vif) => 1.08,
+            _ => 1.,
+        };
+        self.jouer(nom.into(), 1., cote, ton, 0., None)
+    }
+    fn effet(&mut self, genre: Genre, attente: i32, vie: i32) {
+        self.fx.push(Effet { n: self.n + attente, vie, genre })
+    }
+
+    /// Une image des règles : 1/60 de seconde.
+    pub fn tic(&mut self, cmd: [Commande; 2]) {
+        self.n += 1;
+        self.avant = self.r;
+        for a in &mut self.a {
+            a.avant.copier(&a.pose)
+        }
+        self.duel.pas(cmd);
+        self.reagir();
+        self.pas_entendus();
+        self.peindre();
+        if self.annonce.as_ref().is_some_and(|a| self.n - a.n >= a.duree) {
+            self.annonce = None
+        }
+    }
+
+    /// Image du geste montrée par un coup : élan tenu, impact en une image, geste qui traverse, retour.
+    fn image_coup(&self, i: usize, c: &Combattant, n: NomCoup) -> f32 {
+        let (k, r) = (&self.duel.camps[i].coups[n], self.a[i].p.coups[n as usize].r);
+        let v = r.v.unwrap_or(r.fin.min(r.c + 3.));
+        let (t, s, gel) = (c.t as f32, k.debut as f32, self.duel.gel);
+        let p = if r.p.is_some() { k.pas as f32 } else { 1. };
+        if t < s {
+            let a = s - p;
+            let m = (a * if n == NomCoup::Super { 0.45 } else { 0.5 }).round().max(2.);
+            return if t < m {
+                r.e * (1. - (1. - t / m).powi(2))
+            } else if t < a {
+                r.e
+            } else if let Some(pas) = r.p {
+                mix(r.e, pas, (t - a + 1.) / p)
+            } else {
+                mix(r.e, r.c, 0.12)
+            };
+        }
+        if c.touche && gel > 0 {
+            return r.c + (v - r.c) * 0.4 * lisse(3., self.duel.gel_total as f32, (self.duel.gel_total - gel) as f32);
+        }
+        let u = t - s;
+        let d = if c.touche { (v - r.c) * 0.4 } else { 0. };
+        let b = (k.actif + k.retour) as f32;
+        let w = (b * 0.4).min((v - r.c - d).max(2.));
+        if k.air {
+            return r.fin.min(r.c + u * 0.7);
+        }
+        if u < w { r.c + d + (v - r.c - d) * (u / w) } else { r.fin.min(mix(v, r.fin, ((u - w) / (b - w)).min(1.))) }
+    }
+    /// Le membre se tend d'un coup à l'impact, reste tendu pendant l'arrêt et la traversée, puis se replie.
+    fn tension(&self, i: usize, c: &Combattant, n: NomCoup) -> f32 {
+        let k = &self.duel.camps[i].coups[n];
+        let u = (c.t - k.debut) as f32;
+        if u < 0. {
+            return if self.a[i].p.coups[n as usize].jambe.is_some() { lisse(-4., 0., u) } else { 0. };
+        }
+        let tenu = if n == NomCoup::Super {
+            14.
+        } else if k.fort > 0.5 {
+            8.
+        } else {
+            4.
+        };
+        1. - lisse(tenu, tenu + ((k.actif + k.retour) as f32 - tenu - 2.).min(12.), u)
+    }
+
+    fn demander<'a>(&mut self, i: usize, p: &'a Personnage) -> Demande<'a> {
+        let (c, n, gel) = (self.duel.c[i], self.n, self.duel.gel);
+        let (t, y, fige) = (c.t as f32, c.y as f32, gel > 0 && c.t == 0);
+        if c.etat != Etat::Libre || c.garde || c.marche != 0. {
+            self.calme[i] = n
+        }
+        let b = |nom: &str, im: f32, fond: i32| {
+            let g = p.geste(nom);
+            Demande { g, im, sol: true, y, fond, cle: (g as *const Geste as usize, 0), envol: nom == "launch" }
+        };
+        let decalage = |k: i32| ((n + i as i32 * k) % 30) as f32;
+        let debut = self.debuts[i];
+        let casse = matches!(c.recu, Some(NomCoup::AirPunch | NomCoup::AirKick));
+        match c.etat {
+            // Un cycle de marche fait 16 images et 48 cm : la foulée suit la distance, les pieds ne glissent pas.
+            Etat::Libre if c.garde => b("guard", decalage(13), 4),
+            Etat::Libre if c.marche != 0. => b(if c.marche > 0. { "walk" } else { "back" }, (c.pas / 0.48 * 16.).rem_euclid(16.) as f32, 5),
+            Etat::Libre if n - self.poses[i] < 6 => b("jump", 30. + (n - self.poses[i]) as f32, 2),
+            Etat::Libre if n - self.basse[i] < 8 => b("crouch_out", (n - self.basse[i]) as f32, 2),
+            Etat::Libre => b("garde", ((n - self.calme[i]) as f32).rem_euclid(p.fin_garde), 6),
+            Etat::Accroupi => {
+                // Il ne redescend pas s'il sort d'un balayage : il est déjà en bas.
+                if n - self.basse[i] > 2 {
+                    self.descente[i] = n
+                }
+                self.basse[i] = n;
+                let d = n - self.descente[i];
+                if c.garde {
+                    b("lowGuard", decalage(9), 4)
+                } else if d < 7 {
+                    b("crouch_in", d as f32, 2)
+                } else {
+                    b("crouch", ((d - 7) % 32) as f32, 2)
+                }
+            }
+            Etat::Appel => b("jump", t * 1.2, 3),
+            Etat::Saut if c.garde => Demande { sol: false, ..b("guard", decalage(13), 4) },
+            Etat::Saut if c.vrille < 22 => Demande { sol: false, ..b("doubleJump", c.vrille as f32 * 19. / 21., 2) },
+            Etat::Saut => {
+                let s = self.duel.physique.saut / 60.;
+                Demande { sol: false, ..b("jump", mix(5., 29., (((s - c.vy) / (2. * s)) as f32).clamp(0., 1.)), 3) }
+            }
+            Etat::DashAir => Demande { sol: false, ..b("airDash", (1. + t * 0.86).min(13.), 2) },
+            Etat::Dash => b("dash", (t * 1.7 + 1.).min(16.), 2),
+            // Les clips de course avancent de 5 m par seconde, quelle que soit la longueur du cycle.
+            Etat::Course => b("run", ((c.pas * self.regles.course.foulee) as f32).rem_euclid(p.fin_course), 3),
+            Etat::Bond => Demande { sol: false, ..b("backdash", t.min(16.), 2) },
+            Etat::Coup => {
+                let q = c.coup.unwrap();
+                if q == NomCoup::Sweep {
+                    self.basse[i] = n
+                }
+                let k = &self.duel.camps[i].coups[q];
+                Demande {
+                    sol: !k.air,
+                    cle: (1 + q as usize, debut),
+                    ..b(&p.coups[q as usize].geste, self.image_coup(i, &c, q), if c.t < k.debut { 3 } else { 0 })
+                }
+            }
+            Etat::Touche => {
+                let k = &self.duel.camps[1 - i].coups[c.recu.unwrap()];
+                let bas = n - self.basse[i] < 5;
+                if bas {
+                    self.basse[i] = n
+                }
+                let nom = if bas {
+                    "hit_low"
+                } else if k.reaction == Reaction::Ventre {
+                    "hit_ventre"
+                } else {
+                    "hit_haut"
+                };
+                Demande { cle: (20, debut), ..b(nom, if fige { 5. } else { (5. + t * (20. / k.etourdi.max(16) as f32)).min(28.) }, 0) }
+            }
+            Etat::Bloque => {
+                // Accroupi, il bloque sans se relever.
+                let bas = self.duel.camps[1 - i].coups[c.recu.unwrap()].hauteur == Hauteur::Bas || n - self.basse[i] < 5;
+                if bas {
+                    self.basse[i] = n
+                }
+                Demande { cle: (21, debut), ..b(if bas { "block_low" } else { "block" }, if fige { 3. } else { (3. + t * 0.8).min(13.) }, 0) }
+            }
+            // Touché en l'air par un poing ou un pied : le corps se casse sur le coup avant de repartir sur le dos.
+            Etat::Envol if casse && c.ecrase != 2 && y > 0.3 && t < 18. => {
+                let im = if fige { 2. + 3. * lisse(0., 4., (self.duel.gel_total - gel) as f32) } else { (5. + t * 0.8).min(19.) };
+                Demande { sol: false, cle: (23, debut), envol: true, ..b("airHit", im, if c.t > 0 { 0 } else { 2 }) }
+            }
+            Etat::Envol => {
+                let v = c.vy as f32;
+                let arret = lisse(0., 6., (self.duel.gel_total - gel) as f32);
+                let im = if c.ecrase == 2 {
+                    // Rebond après le marteau : il reste sur le dos et décolle à peine.
+                    27. - 6. * (std::f32::consts::PI * ((0.087 - v) / 0.174).clamp(0., 1.)).sin()
+                } else if fige {
+                    if c.envols > 1 { 9. } else { 4. + 2. * lisse(0., 4., (self.duel.gel_total - gel) as f32) }
+                } else if v > 0.05 {
+                    mix(12., 5., ((v - 0.05) / 0.08).min(1.))
+                } else if v > -0.06 {
+                    mix(17., 12., (v + 0.06) / 0.11)
+                } else {
+                    mix(17., 26., ((-v - 0.06) / 0.08).min(1.))
+                };
+                let leve = if fige && c.recu == Some(NomCoup::Uppercut) && c.ecrase != 2 { 0.16 * arret } else { 0. };
+                Demande { sol: false, y: y + leve, cle: (22, 0), ..b("launch", im, if casse && c.ecrase != 2 && self.dernier[i] == Etat::Envol { 6 } else { 2 }) }
+            }
+            Etat::Couche => Demande { sol: false, y: 0., ..b("launch", (27. + t * 1.25).min(52.), 0) },
+            Etat::Releve => b("rise", (t * 26. / self.duel.physique.releve as f32).min(26.), 2),
+            Etat::Ko if fige && self.dernier[i] != Etat::Envol => {
+                let ventre = c.recu.is_some_and(|r| self.duel.camps[1 - i].coups[r].reaction == Reaction::Ventre);
+                b(if ventre { "hit_ventre" } else { "hit_haut" }, 5., 0)
+            }
+            Etat::Ko if matches!(self.duel.phase, Phase::Ko | Phase::Victoire | Phase::Fini) => {
+                if matches!(self.dernier[i], Etat::Envol | Etat::Couche) {
+                    Demande { sol: false, y: 0., ..b("launch", (27. + t).min(52.), 0) }
+                } else {
+                    b("ko", t.min(p.fin_ko), 2)
+                }
+            }
+            Etat::Ko => b("ko", p.fin_ko, 2),
+            Etat::Victoire => b("win", if c.t < 110 { t } else { (40 + (c.t - 40) % 70) as f32 }, 12),
+        }
+    }
+
+    fn cote(&self, x: f64) -> f32 {
+        (x as f32 - self.cam[0]) / 4.
+    }
+    /// Traduit ce qui vient d'arriver en éclats, traces, poussière et sons.
+    fn reagir(&mut self) {
+        let faits = std::mem::take(&mut self.duel.faits);
+        for f in &faits {
+            self.graine += 1;
+            let g = self.graine;
+            let gf = g as f32;
+            let n = self.n;
+            // Encres de celui qui est nommé, et de son adversaire.
+            let encres = |s: &Self, i: usize| normale(&s.a[i].p.fiche.couleurs.gerbe);
+            let sol = Vec3::new(0., 1., 0.0001);
+            match *f {
+                Fait::Elan { par, coup } => {
+                    self.debuts[par] = n;
+                    let k = self.duel.camps[par].coups[coup].clone();
+                    let c = self.cote(self.duel.c[par].x);
+                    self.son_elan(par, coup, k.fort, k.debut - self.duel.c[par].t, c)
+                }
+                Fait::Impact { par, coup, bloque, ko } => self.impact(par, coup, bloque, ko, g),
+                Fait::Combat => {
+                    self.annoncer("COMBAT !", 32);
+                    self.bruit("combat", 0., None)
+                }
+                Fait::Manche => {
+                    self.annoncer(&format!("MANCHE {}", self.duel.manche), 44);
+                    self.bruit("manche", 0., None);
+                    self.coupe = true;
+                    self.choc = None
+                }
+                Fait::Temps => {
+                    self.annoncer("TEMPS ÉCOULÉ", 110);
+                    self.bruit("temps", 0., None)
+                }
+                Fait::Fin(par) => self.bruit(if par == 0 { "gagne" } else { "perdu" }, 0., None),
+                Fait::GrosPlan(i)
+                | Fait::Dash(i)
+                | Fait::Bond(i)
+                | Fait::Saut(i)
+                | Fait::SuperSaut(i)
+                | Fait::DoubleSaut(i)
+                | Fait::DashAir(i)
+                | Fait::Reception(i)
+                | Fait::Chute(i)
+                | Fait::Releve(i)
+                | Fait::Marteau(i)
+                | Fait::Mur(i)
+                | Fait::Reprise(i) => {
+                    let m = self.duel.c[i];
+                    let (x, y, face, cote) = (m.x as f32, m.y as f32, m.face as f32, self.cote(m.x));
+                    let v = Vec3::new;
+                    let mut nom = "";
+                    match *f {
+                        Fait::Saut(_) => nom = "saut",
+                        Fait::Releve(_) => nom = "releve",
+                        Fait::Dash(_) | Fait::Bond(_) => {
+                            let s = if matches!(f, Fait::Dash(_)) { 1. } else { -1. };
+                            nom = if s > 0. { "dash" } else { "bond" };
+                            self.effet(Genre::Biseau { p: v(x - 0.5 * s * face, 0., 0.2), sens: face * s, long: 1.5, graine: gf, vie: 18. }, 2, 70)
+                        }
+                        Fait::Reception(_) => {
+                            nom = "reception";
+                            self.poses[i] = n;
+                            self.effet(Genre::bouffee(v(x, 0., 0.15), 4, 0.18, g, 22., 1.), 0, 70)
+                        }
+                        Fait::SuperSaut(_) => {
+                            nom = "super-saut";
+                            self.effet(Genre::bouffee(v(x, 0., 0.15), 9, 0.3, g, 30., 1.9), 0, 70);
+                            self.effet(Genre::onde(v(x, 0.04, 0.), leger(), 0.2, 1.5, 18., sol, 8., 0.10), 0, 24)
+                        }
+                        Fait::DoubleSaut(_) | Fait::Reprise(_) => {
+                            nom = if matches!(f, Fait::DoubleSaut(_)) { "double-saut" } else { "reprise" };
+                            let sens = v(-0.25 * signe(m.vx as f32), 1., 0.35);
+                            self.effet(Genre::onde(v(x, y + 0.1, 0.1), leger(), 0.12, 0.95, 16., sens, 8., 0.10), 0, 22)
+                        }
+                        Fait::DashAir(_) => {
+                            nom = "dash-air";
+                            let p = v(x - 0.25 * m.sens_air as f32, y + 0.95, 0.05);
+                            self.effet(Genre::onde(p, leger(), 0.15, 1.05, 15., v(1., 0.05, 0.35), 8., 0.11), 0, 22)
+                        }
+                        Fait::Mur(_) => {
+                            nom = "mur";
+                            let (s, e) = (signe(x), encres(self, 1 - i));
+                            self.effet(Genre::onde(v(x + 0.2 * s, y + 0.9, 0.), e, 0.2, 1.8, 22., v(1., 0., 0.3), 9., 0.12), 0, 30);
+                            self.effet(Genre::gerbe(v(x + 0.2 * s, y + 0.9, 0.1), e, 30, v(-s, 0.4, 0.), 4., g, 1.), 0, 70);
+                            self.trauma = self.trauma.max(0.05)
+                        }
+                        Fait::Chute(_) => {
+                            nom = "chute";
+                            self.effet(Genre::bouffee(v(x, 0., 0.2), 9, 0.34, g, 34., 1.5), 0, 70);
+                            self.effet(Genre::Biseau { p: v(x - 0.5 * face, 0., 0.25), sens: 1., long: 1.7, graine: gf, vie: 22. }, 0, 70);
+                            self.trauma = self.trauma.max(0.03)
+                        }
+                        Fait::Marteau(_) => {
+                            let e = encres(self, 1 - i);
+                            self.effet(Genre::onde(v(x, 0.04, 0.), e, 0.3, 2.6, 26., sol, 9., 0.12), 0, 34);
+                            self.effet(Genre::bouffee(v(x, 0., 0.25), 14, 0.5, g, 44., 2.4), 0, 70);
+                            self.effet(Genre::gerbe(v(x, 0.1, 0.1), e, 60, v(-0.2 * face, 1., 0.), 5., g, 1.), 0, 70);
+                            self.effet(Genre::Biseau { p: v(x + 0.8 * face, 0., 0.25), sens: -face, long: 2.4, graine: gf, vie: 24. }, 0, 70);
+                            self.trauma = self.trauma.max(0.07);
+                            self.bruit("marteau", cote, None)
+                        }
+                        Fait::GrosPlan(_) => {
+                            self.effet(Genre::onde(v(x, 0.04, 0.), encres(self, i), 0.3, 1.9, 24., sol, 8., 0.12), 0, 30);
+                            self.effet(Genre::bouffee(v(x, 0., 0.1), 9, 0.3, g, 34., 1.6), 0, 70);
+                            self.jouer(format!("charge-{}", self.matiere(i)), 1., cote * 0.5, 1., 0., Some(i))
+                        }
+                        _ => {}
+                    }
+                    if !nom.is_empty() {
+                        self.bruit(nom, cote, Some(i))
+                    }
+                }
+            }
+        }
+        self.duel.faits = faits;
+        for i in 0..2 {
+            if self.duel.c[i].etat != Etat::Ko {
+                self.dernier[i] = self.duel.c[i].etat
+            }
+        }
+    }
+    fn matiere(&self, i: usize) -> &'static str {
+        match self.a[i].p.fiche.matiere {
+            Matiere::Poing => "poing",
+            Matiere::Gant => "gant",
+            Matiere::Glace => "glace",
+            Matiere::Metal => "metal",
+        }
+    }
+    /// L'air siffle juste avant l'instant de l'impact, quel que soit l'élan du coup.
+    fn son_elan(&mut self, i: usize, n: NomCoup, fort: f64, debut: i32, cote: f32) {
+        self.bruits.push(Bruit::Taire(i));
+        let m = self.matiere(i);
+        if n == NomCoup::Percee {
+            self.jouer(format!("allume-{m}"), 1., cote, 1., 0., None)
+        }
+        // Le grand spécial passe par sa montée.
+        if n != NomCoup::Super {
+            let (e, passage) = if n == NomCoup::Percee { ("special", 0.21) } else { force(fort, [("leger", 0.065), ("moyen", 0.10), ("lourd", 0.15)]) };
+            self.jouer(format!("souffle-{m}-{e}"), 1., cote, 1., (debut as f32 / 60. - passage - 0.012).max(0.), Some(i))
+        }
+    }
+    fn impact(&mut self, par: usize, coup: NomCoup, bloque: bool, ko: bool, g: u32) {
+        let n = self.n;
+        let k = self.duel.camps[par].coups[coup].clone();
+        let (m, a) = (self.duel.c[par], self.duel.c[1 - par]);
+        let (x, face, fort) = (m.x as f32, m.face as f32, k.fort as f32);
+        self.debuts[1 - par] = n;
+        let tete = self.a[1 - par].pose.lieu(self.a[1 - par].p.corps.r.tete).y;
+        // Pose exacte de l'impact : c'est elle qui donne le point touché et la trace.
+        let acteur = &mut self.a[par];
+        let qui = acteur.p.clone();
+        let u = &qui.coups[coup as usize];
+        qui.poser_coup(&mut acteur.brouillon, &acteur.allonges, coup, u.r.c, !k.air, 1.);
+        acteur.brouillon.caler(x, m.y as f32, face, 82.);
+        acteur.brouillon.basculer(&qui.corps, u.bascule, face);
+        let (bout, o) = (acteur.brouillon.lieu(u.m.bout), acteur.brouillon.lieu(u.m.haut));
+        let mut p = bout;
+        let ang = if face > 0. { u.angle } else { std::f32::consts::PI - u.angle };
+        let sens = Vec3::new(ang.cos(), ang.sin(), 0.);
+        if matches!(coup, NomCoup::Super | NomCoup::Percee) {
+            p.y = p.y.max(1.)
+        } else if coup != NomCoup::Uppercut && a.y <= 0. && !k.air {
+            // Un grand face à un petit : l'éclat reste à hauteur du corps touché.
+            p.y = p.y.min(tete + 0.04)
+        }
+        p += sens * 0.10;
+        p.z += 0.15;
+        let c: &Couleurs = &qui.fiche.couleurs;
+        let (gerbe, lame, arc) = (normale(&c.gerbe), c.lame.map(|c| c.v()), c.arc.map(|c| c.v()));
+        let attente = if bloque { 1 } else { u.attente };
+        let (gf, cote, matiere) = (g as f32, self.cote(a.x), self.matiere(par));
+        let v = Vec3::new;
+        if bloque {
+            let lames = &self.regles.lames["legere"];
+            let e = Genre::fourche(p, 0.55 + fort * 0.35, ang, lames, 8., gardee());
+            self.effet(e, attente, 20);
+            self.effet(Genre::gerbe(p, leger(), 5, sens, 2., g, 0.35), attente, 40);
+            self.bruits.push(Bruit::Taire(par));
+            self.jouer(format!("garde-{matiere}-{}", if fort >= 0.7 { "lourde" } else { "legere" }), 1., cote, 1., 0., None)
+        } else {
+            let vie = if fort >= 1. {
+                14.
+            } else if fort > 0.5 {
+                11.
+            } else {
+                9.
+            };
+            self.effet(Genre::fourche(p, u.taille, ang, &u.lames, vie, lame), attente, 24);
+            self.effet(Genre::gerbe(p, gerbe, (5. + fort * 22.).round() as usize, sens, 2. + fort * 2.4, g * 17 + 5, 0.35), attente, 60);
+            if fort > 0.5 {
+                self.effet(Genre::Biseau { p: v(x - 0.75 * face, 0., 0.25), sens: face, long: 1.7, graine: gf, vie: 20. }, 0, 70)
+            }
+            if fort >= 1. {
+                self.effet(Genre::bouffee(v(a.x as f32, 0., 0.15), 6, 0.26, g, 30., 1.), attente, 70)
+            }
+            self.bruits.extend([Bruit::Taire(0), Bruit::Taire(1)]);
+            let f = match coup {
+                NomCoup::Super => "super",
+                NomCoup::Percee => "special",
+                _ => force(k.fort, [("leger", 0.), ("moyen", 0.), ("lourd", 0.)]).0,
+            };
+            // Une série monte à peine : on entend qu'elle continue.
+            let ton = if f == "super" { 1. } else { 1. + (0.012 * (m.combo - 1) as f32).min(0.10) };
+            self.jouer(format!("coup-{matiere}-{f}"), 1., cote, ton, 0., None);
+            if f == "super" {
+                self.jouer(format!("explosion-{matiere}"), 0.9, 0., 1., k.gel as f32 / 60., None)
+            }
+        }
+        if let Some((ouverture, axe, part)) = u.trace {
+            let mut axe = axe.normalize();
+            if face < 0. {
+                axe = v(axe.x, -axe.y, -axe.z)
+            }
+            let b = bout - o;
+            let chemin: [Vec3; 15] =
+                std::array::from_fn(|i| Quat::from_axis_angle(axe, -ouverture.to_radians() * (1. - i as f32 / 14.)) * b + o);
+            self.effet(Genre::croissant(&chemin, o, part, (k.gel - 2) as f32, 8., gf, arc), 0, k.gel + 14)
+        }
+        if coup == NomCoup::Super && !bloque {
+            let a0 = if k.marteau { -1.1 } else { 0.05 };
+            let grande = &self.regles.lames["grande"];
+            let e = Genre::fourche(v(p.x, 1.1, 0.05), 2.8, if face > 0. { a0 } else { std::f32::consts::PI - a0 }, grande, 12., lame);
+            self.effet(e, k.gel, 24);
+            let sens = if k.marteau { v(0.3 * face, 1., 0.) } else { v(face, 0.1, 0.) };
+            self.effet(Genre::gerbe(v(p.x, 1.1, p.z), gerbe, 110, sens, 7., g, 1.), k.gel, 70);
+            if !k.marteau {
+                self.effet(Genre::bouffee(v(p.x + 0.5 * face, 0., 0.2), 12, 0.42, g, 46., 2.6), k.gel + 1, 70);
+                self.effet(Genre::bouffee(v(p.x + 1.9 * face, 0., 0.1), 10, 0.46, g + 1, 46., 2.2), k.gel + 4, 70)
+            }
+        }
+        self.choc = Some(Choc { n, p, fort: if bloque { fort * 0.3 } else { fort }, par, bloque, attente });
+        if ko {
+            self.annoncer("K.O.", 110);
+            self.bruit("ko", 0., None)
+        }
+    }
+    /// Les pas suivent la distance parcourue, comme les pieds.
+    fn pas_entendus(&mut self) {
+        for i in 0..2 {
+            let c = self.duel.c[i];
+            let cours = c.etat == Etat::Course;
+            let marche = c.etat == Etat::Libre && c.marche != 0.;
+            let k = if cours {
+                (c.pas / (self.a[i].p.fin_course as f64 / (2. * self.regles.course.foulee))).floor() as i32
+            } else if marche {
+                (c.pas / 0.24 + 0.5).floor() as i32
+            } else {
+                0
+            };
+            if (cours || marche) && k > self.foulee[i] {
+                let poids = match self.a[i].p.fiche.poids {
+                    Poids::Vif => "vif",
+                    Poids::Normal => "normal",
+                    Poids::Lourd => "lourd",
+                };
+                self.jouer(format!("{}-{poids}", if cours { "course" } else { "pas" }), 1., self.cote(c.x), 1., 0., None)
+            }
+            if cours && k != self.foulee[i] && self.duel.gel == 0 {
+                let p = Vec3::new((c.x - 0.12 * c.face) as f32, 0., 0.12);
+                self.effet(Genre::bouffee(p, 3, 0.13, (k * 7 + i as i32) as u32, 20., 1.), 0, 24)
+            }
+            self.foulee[i] = k;
+            let plein = c.jauge >= self.duel.physique.jauge;
+            if plein && !self.pleine[i] && self.duel.phase == Phase::Combat && !self.duel.entrainement {
+                self.jouer("jauge".into(), if i == 1 { 0.45 } else { 1. }, 0., 1., 0., None)
+            }
+            self.pleine[i] = plein
+        }
+    }
+
+    fn peindre(&mut self) {
+        let n = self.n;
+        let (gel, gel_total) = (self.duel.gel, self.duel.gel_total);
+        let (plan, q) = (self.duel.plan > 0, self.duel.auteur);
+        let gros_plan = self.duel.physique.gros_plan as f32;
+        let ap0 = gros_plan - self.duel.plan as f32;
+        let mut r = Reglage { barres: if plan { 0. } else { 1. }, ..Default::default() };
+        for i in 0..2 {
+            let c = self.duel.c[i];
+            let p = self.a[i].p.clone();
+            if self.coupe {
+                self.a[i].cle = (0, 0)
+            }
+            let d = self.demander(i, &p);
+            let tension = c.coup.filter(|_| c.etat == Etat::Coup).map(|q| (q, self.tension(i, &c, q)));
+            let a = &mut self.a[i];
+            a.net = false;
+            if d.cle != a.cle {
+                a.de.copy_from_slice(&a.pose.q);
+                a.fond = d.fond;
+                if a.cle == (0, 0) {
+                    a.tissus.figer();
+                    a.fond = 0
+                }
+                a.net = a.fond == 0;
+                a.cle = d.cle;
+                a.depuis = n
+            }
+            match tension {
+                Some((q, k)) => p.poser_coup(&mut a.pose, &a.allonges, q, d.im, d.sol, k),
+                None => a.pose.poser(&p.corps, d.g, d.im, d.sol),
+            }
+            let age = n - a.depuis + 1;
+            if age < a.fond {
+                a.pose.fondre(&p.corps, &a.de, age as f32 / a.fond as f32)
+            }
+            let face = c.face as f32;
+            let angle = if plan && i == q {
+                mix(22., 34., lisse(0., gros_plan, ap0))
+            } else if c.etat == Etat::Coup {
+                82.
+            } else {
+                80.
+            };
+            let mut x = c.x as f32;
+            // Pendant l'arrêt, le corps touché vibre et glisse un peu sous le coup.
+            if let Some(h) = &self.choc
+                && h.par != i
+                && gel > 0
+                && c.t == 0
+            {
+                let e = (gel_total - gel) as f32;
+                let total = gel_total as f32;
+                x += self.duel.c[h.par].face as f32
+                    * (0.08 * (0.4 + h.fort).min(1.) * lisse(0., total, e) + if (gel_total - gel) % 2 != 0 { 0.012 } else { -0.012 } * h.fort * (1. - e / total))
+            }
+            let y = if d.sol || !d.envol { d.y } else { d.y.max(0.) };
+            a.pose.caler(x, y, face, angle);
+            let (corps, os) = (&p.corps, &p.corps.r);
+            let t = c.t as f32;
+            // Double saut : un tour complet, groupé. Course en l'air et coups aériens : le corps entier plonge ou se cambre.
+            if c.etat == Etat::Saut && c.vrille < 22 {
+                let s = signe(c.vx as f32);
+                a.pose.basculer(corps, std::f32::consts::TAU * lisse(0., 21., c.vrille as f32), if s == 0. { face } else { s })
+            } else if c.etat == Etat::Course {
+                // Course : le buste part devant les hanches, la tête reste sur l'adversaire.
+                let e = self.regles.course.penche * lisse(0., 7., t);
+                for (o, k) in [(os.dos[0], -0.4), (os.dos[1], -0.35), (os.dos[2], -0.25), (os.cou, 0.3), (os.tete, 0.25)] {
+                    a.pose.plier(corps, o, Vec3::Z, k * e * face)
+                }
+            } else if c.etat == Etat::DashAir {
+                a.pose.basculer(corps, 0.38 * lisse(0., 3., t) * (1. - 0.6 * lisse(10., 14., t)), c.sens_air as f32)
+            } else if let Some((q, _)) = tension
+                && p.coups[q as usize].bascule != 0.
+            {
+                let (k, u) = (&self.duel.camps[i].coups[q], &p.coups[q as usize]);
+                let (s, actif, retour) = (k.debut as f32, k.actif as f32, k.retour as f32);
+                let e = lisse(s * 0.3, s, t) - lisse(s + actif + 2., s + actif + retour, t);
+                a.pose.basculer(corps, u.bascule * e, face);
+            }
+            if c.etat == Etat::Touche {
+                let recu = c.recu.unwrap();
+                let k = &self.duel.camps[1 - i].coups[recu];
+                let ventre = k.reaction == Reaction::Ventre;
+                let f = (-(t - 1.).max(0.) / 9.).exp() * if ventre { 0.25 } else { 0.55 + k.fort as f32 * 0.6 };
+                let chaine = [os.dos[0], os.dos[1], os.dos[2], os.cou, os.tete];
+                let plis = if ventre { [0.42, 0.40, 0.26, 0.25, 0.22] } else { [-0.12, -0.15, -0.15, -0.20, -0.28] };
+                for (o, k) in chaine.into_iter().zip(plis) {
+                    a.pose.plier(corps, o, Vec3::Z, k * f * -face)
+                }
+                if !ventre {
+                    let tour = match recu {
+                        NomCoup::Cross => -0.5,
+                        NomCoup::Hook => 0.75,
+                        _ => 0.2,
+                    };
+                    a.pose.plier(corps, os.tete, Vec3::Y, tour * f * -face)
+                }
+            }
+            if plan && i == q {
+                a.pose.plier(corps, os.cou, Vec3::Y, -0.12 * face);
+                a.pose.plier(corps, os.tete, Vec3::Y, -0.24 * face)
+            }
+            let dt = if gel > 0 {
+                1. / 240.
+            } else if plan {
+                1. / 90.
+            } else {
+                1. / 60.
+            };
+            a.tissus.secouer(corps, &mut a.pose, dt);
+            let v = &mut r.corps[i];
+            v.visible = !plan || i == q;
+            v.pleine = plan || self.cam[2] < 2.2;
+            v.gros = if plan { 0.016 } else { 0.03 };
+            v.aura = p.fiche.couleurs.aura.map(|c| c.v());
+            v.flammes = match tension {
+                Some((q @ NomCoup::Super, _)) if !(c.touche && c.t > self.duel.camps[i].coups[q].debut) => {
+                    if plan { 1. } else { lisse(4., self.duel.physique.charge as f32, t) }
+                }
+                Some((q @ NomCoup::Percee, _)) if c.t <= self.duel.camps[i].coups[q].debut => 0.55 * lisse(0., 6., t),
+                _ => 0.,
+            }
+        }
+
+        // ── Lumière et encres d'impact ──
+        let pulse = 1.1 + 0.3 * (n as f32 * 0.7).sin();
+        let choc = self.choc.as_ref();
+        let age = choc.map_or(999, |h| n - h.n);
+        let ae = choc.map_or(-1, |h| age - h.attente);
+        let gros = choc.is_some_and(|h| h.fort >= 1.) && gel > 0;
+        let aef = ae as f32;
+        if let Some(h) = choc {
+            r.force = if ae >= 0 { (-aef / 5.).exp() * (0.9 + h.fort * 1.1) * if h.bloque { 0.4 } else { 1. } } else { 0. };
+            r.lieu = h.p + Vec3::new(0.05, 0., 0.3)
+        }
+        let auteur = if plan { q } else { choc.map_or(0, |h| h.par) };
+        if plan {
+            r.force = r.force.max(pulse);
+            let c = &self.duel.c[q];
+            r.lieu = Vec3::new((c.x + 0.5 * c.face) as f32, 1.05, 0.55)
+        }
+        let c = &self.a[auteur].p.fiche.couleurs;
+        r.teinte = if choc.is_some_and(|h| h.bloque) && !plan { gardee()[0] } else { c.lueur.v() };
+        r.encre = c.impact.v();
+        for (i, v) in r.corps.iter_mut().enumerate() {
+            if let Some(h) = choc {
+                let victime = h.par != i;
+                v.electro = if gros { if h.fort > 1. { if victime { 1. } else { 0.55 } } else if victime && age < 9 { 1. } else { 0. } } else { 0. };
+                v.blanc = if victime && !h.bloque && age == h.attente && h.fort > 0.5 { 0.28 } else { 0. }
+            }
+            v.encres = c.corps.map(|c| c.v())
+        }
+        let fin_gel = choc.map_or(0, |h| n - h.n - gel_total);
+        let retombe = |d: f32| if gel > 0 { 1. } else { (-(fin_gel.max(0) as f32) / d).exp() };
+        if let Some(h) = choc.filter(|h| h.fort >= 1.) {
+            r.voile = if h.fort > 1. { 0.62 } else { 0.40 } * if gros { 1. } else { (-(fin_gel.max(0) as f32) / 6.).exp() };
+            r.flou = if ae >= 0 { 0.07 * (-aef / 4.).exp() } else { 0. };
+            if h.fort > 1. {
+                r.lignes = 0.6 * retombe(12.);
+                r.impact = if plan {
+                    0.
+                } else if (-2..0).contains(&fin_gel) {
+                    1.
+                } else if (0..2).contains(&fin_gel) {
+                    2.
+                } else {
+                    0.
+                }
+            }
+        }
+        r.plein = if plan { 1. } else { 0. };
+        r.voile_c = c.voile.map(|c| c.v());
+        r.voile_g = (n / 3 % 5) as f32;
+        r.graine = (n / 2 % 7) as f32;
+        r.blanc = if plan && ap0 < 5. { 0.8 * (1. - ap0 / 5.) } else { 0. };
+        r.centre = choc.map_or(Vec3::Y, |h| h.p);
+
+        // ── Caméra ──
+        let k = self.regles.camera;
+        let (a, b, vue) = (&self.duel.c[0], &self.duel.c[1], self.aspect);
+        let haut = a.y.max(b.y) as f32;
+        let mut but = [((a.x + b.x) / 2.) as f32, 0., k.hauteur.max(((a.x - b.x).abs() as f32 + k.marge) / vue), k.oeil];
+        but[2] += 0.22 * lisse(0.15, 0.9, haut);
+        but[1] = but[2] * 0.403 + 0.30 * lisse(0.15, 0.9, haut);
+        // Combat en l'air : la caméra monte avec les corps, et recule assez pour garder le plus bas des deux dans l'image.
+        let bas = a.y.min(b.y) as f32;
+        let monte = [a, b].map(|c| (c.y + c.vy.max(0.) * if c.y > 0. { 7. } else { 0. }) as f32).into_iter().fold(0., f32::max);
+        if monte > 0.6 {
+            let e = lisse(0.6, 1.5, monte);
+            let t = monte + 2.6;
+            let h = but[2].max(t - (bas - 0.75).max(-0.32)).min(5.5);
+            but[1] = mix(but[1], t - h / 2., e);
+            but[2] = mix(but[2], h, e)
+        }
+        let mut vitesse = if haut > 0.3 { k.vitesse_air } else { k.vitesse };
+        match self.duel.gagnant {
+            Some(g) if matches!(self.duel.phase, Phase::Victoire | Phase::Fini) => {
+                let e = lisse(4., 40., if self.duel.phase == Phase::Fini { 99. } else { self.duel.age as f32 });
+                let (p, w) = (&self.a[g].p, self.a[g].p.fiche.victoire);
+                let t = self.a[g].pose.lieu(p.corps.r.tete);
+                but = [mix(but[0], t.x, e), mix(but[1], t.y + w.decalage, e), mix(but[2], if vue < 1. { 1.5 } else { w.hauteur }, e), mix(k.oeil, 1.38, e)];
+                vitesse = 0.10
+            }
+            _ => {
+                let l = (k.bord - but[2] * vue / 2.).max(0.);
+                but[0] = but[0].clamp(-l, l)
+            }
+        }
+        if !plan {
+            let e = if self.coupe { 1. } else { vitesse };
+            for (c, b) in self.cam.iter_mut().zip(but) {
+                *c = mix(*c, b, e)
+            }
+        }
+        let secousse = match choc {
+            Some(h) if !h.bloque && ae >= 0 && h.fort >= 0.6 => 0.016 * h.fort * (-aef / 4.).exp(),
+            _ => 0.,
+        };
+        self.trauma *= 0.86;
+        if plan {
+            let e = lisse(0., gros_plan, ap0);
+            let (p, s) = (&self.a[q].p, self.duel.c[q].face as f32);
+            let (t, g) = (self.a[q].pose.lieu(p.corps.r.tete), p.fiche.gros_plan);
+            let l = if vue < 1. { 1.5 } else { 1. } * g.recul;
+            r.cam = [t.x + g.cote * s, t.y + mix(-0.15, -0.06, e) * g.descente, mix(1.28, 0.96, e) * l, mix(1., 1.12, e)];
+            r.roulis = -0.07 * s
+        } else {
+            r.cam = self.cam;
+            r.cam[0] += (aef * 2.7).sin() * secousse;
+            r.cam[1] += (aef * 3.4).cos() * secousse - self.trauma * (n as f32 * 2.2).cos()
+        }
+        r.lumiere_x = self.cam[0];
+        if self.coupe {
+            for a in &mut self.a {
+                a.net = true
+            }
+        }
+        // Changement de cadre : rien entre les deux.
+        if self.coupe || r.plein != self.r.plein {
+            self.avant = r;
+            for a in &mut self.a {
+                a.net = true
+            }
+        }
+        self.coupe = false;
+        self.r = r;
+        self.fx.retain(|f| n - f.n <= f.vie)
+    }
+
+    pub fn image(&self) -> Image {
+        Image {
+            r: self.r,
+            camera: Camera::viser(self.aspect, self.regles.camera.ouverture, self.r.cam, 0.),
+            poses: [Pose::nouvelle(&self.a[0].p.corps), Pose::nouvelle(&self.a[1].p.corps)],
+            pieds: [Vec3::new(0., 9., 0.); 8],
+            effets: Tampons::default(),
+            temps: 0.,
+        }
+    }
+    /// Prépare l'image à l'instant `k` (0 exclu, 1 compris) entre l'avant-dernière image du combat et la dernière.
+    pub fn composer(&self, k: f32, im: &mut Image) {
+        im.r = self.avant.entre(&self.r, k);
+        im.temps = self.n as f32 - 1. + k;
+        im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
+        let mut l = 0;
+        for (a, p) in self.a.iter().zip(&mut im.poses) {
+            if a.net || k >= 1. { p.copier(&a.pose) } else { p.entre(&a.p.corps, &a.avant, &a.pose, k) }
+            for j in a.p.corps.r.jambe {
+                for (o, h) in [(j[2], 0.13), (j[3], 0.05)] {
+                    let mut v = p.lieu(o);
+                    v.y = (v.y - h).max(0.);
+                    im.pieds[l] = v;
+                    l += 1
+                }
+            }
+        }
+        im.effets.vider();
+        if im.r.plein == 0. {
+            for f in &self.fx {
+                let a = self.n - f.n;
+                if a >= 0 {
+                    f.genre.emettre(if a == 0 { 0. } else { a as f32 - 1. + k }, &im.camera, &mut im.effets)
+                }
+            }
+        }
+    }
+    /// Entraînement ou combat : portées mesurées sur les gestes, pour l'éditeur.
+    pub fn portees(&self, i: usize) -> &Portees {
+        self.duel.portees(i)
+    }
+}
+fn force<T: Copy>(fort: f64, [leger, moyen, lourd]: [T; 3]) -> T {
+    if fort >= 0.7 {
+        lourd
+    } else if fort >= 0.35 {
+        moyen
+    } else {
+        leger
+    }
+}

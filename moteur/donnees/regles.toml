@@ -1,0 +1,277 @@
+# Les règles du combat, communes à tous les combattants.
+# Durées en images (60 par seconde), longueurs en mètres, vitesses en mètres par seconde.
+# Le jeu relit ce fichier dès qu'il est enregistré. Une erreur est affichée à l'écran et l'ancien réglage reste en place.
+
+[physique]
+vie = 1000
+jauge = 100
+jauge_depart = 50
+mur = 4.7              # demi-longueur de la rue
+largeur = 0.62         # écart minimal entre deux corps debout
+depart = 1.05          # distance de chacun au centre au début d'une manche
+manches = 2            # manches à gagner
+duree = 60             # secondes par manche
+gros_plan = 30         # images du gros plan du grand spécial
+charge = 8             # image du grand spécial où commence le gros plan
+marche = 2.7
+recule = 2.1
+course = 5.2
+saut = 8.7
+super_saut = 11.6
+double_saut = 8.0
+saut_lateral = 3.4     # vitesse de côté pendant un saut
+poursuite = 14.4       # vitesse maximale d'un saut de poursuite
+pesanteur = 27
+appel = 3              # images avant de quitter le sol
+sauts_en_air = 1
+dashs_en_air = 1
+dash_air = 14
+dash_air_longueur = 1.7
+dash_air_coupe = 4     # première image où il peut être coupé
+dash = 8
+dash_longueur = 0.95
+dash_coupe = 2
+bond = 15              # bond arrière
+bond_longueur = 1.05
+bond_coupe = 6
+coupe_retour = 0.35    # part du retour d'un coup après laquelle toute action le coupe
+couche = 20
+releve = 20
+envols = 9             # fois qu'un corps en l'air peut être retouché
+tampon = 16            # une touche enfoncée trop tôt compte encore pendant ce nombre d'images
+degressif = 0.09       # dégâts perdus à chaque coup d'une série
+degats_mini = 0.25
+
+# Le même bouton répété déroule une série : après jab vient cross, puis hook...
+[serie]
+leger = { jab = "cross", cross = "hook", hook = "kick", kick = "percee", sweep = "kick", uppercut = "percee" }
+lourd = { kick = "uppercut", uppercut = "percee", sweep = "uppercut" }
+air = { air_punch = "air_kick", air_kick = "air_uppercut", air_uppercut = "air_smash" }
+
+# Chaque coup :
+#   debut, actif, retour   images avant l'impact, où il touche, pour revenir en garde
+#   gel                    arrêt sur l'impact
+#   etourdi, bloque        images où l'adversaire ne peut rien faire, touché ou en garde
+#   recul, avance, pas     distance de recul infligée, distance rattrapée, images du pas
+#   reaction               haut, ventre, envol, fauche
+#   hauteur                milieu (se bloque toujours), haut (debout), bas (accroupi)
+#   suite                  ce qui peut le couper quand il a touché : des coups, "dash", "saut"
+#   fort                   poids du coup à l'image et à l'oreille, de 0 à 2
+#   lance                  vitesse donnée au corps projeté, en mètres par image [avant, haut]
+#   plafond                hauteur maximale de l'adversaire pour être touché
+#   marteau                écrase au sol au lieu de projeter
+
+[coups.jab]
+debut = 4
+actif = 3
+retour = 9
+degats = 40
+gel = 5
+etourdi = 17
+bloque = 11
+recul = 0.22
+avance = 0.22
+pas = 3
+reaction = "haut"
+hauteur = "milieu"
+suite = ["jab", "cross", "hook", "kick", "sweep", "uppercut", "percee", "super"]
+fort = 0.2
+plafond = 1.25
+
+[coups.cross]
+debut = 7
+actif = 3
+retour = 13
+degats = 60
+gel = 6
+etourdi = 21
+bloque = 14
+recul = 0.28
+avance = 0.5
+pas = 3
+reaction = "haut"
+hauteur = "milieu"
+suite = ["hook", "kick", "sweep", "uppercut", "percee", "super"]
+fort = 0.35
+plafond = 1.25
+
+[coups.hook]
+debut = 10
+actif = 3
+retour = 16
+degats = 85
+gel = 8
+etourdi = 25
+bloque = 17
+recul = 0.38
+avance = 0.55
+pas = 4
+reaction = "haut"
+hauteur = "milieu"
+suite = ["kick", "sweep", "uppercut", "percee", "super"]
+fort = 0.6
+plafond = 1.25
+
+[coups.kick]
+debut = 12
+actif = 3
+retour = 19
+degats = 100
+gel = 8
+etourdi = 34
+bloque = 18
+recul = 0.75
+avance = 0.45
+pas = 8
+reaction = "ventre"
+hauteur = "milieu"
+suite = ["uppercut", "sweep", "percee", "super", "dash", "saut"]
+fort = 0.85
+lance = [0.052, 0.085]
+plafond = 1.25
+
+[coups.uppercut]
+debut = 10
+actif = 3
+retour = 22
+degats = 110
+gel = 10
+etourdi = 0
+bloque = 18
+recul = 0.3
+avance = 0.75
+pas = 4
+reaction = "envol"
+hauteur = "milieu"
+suite = ["percee", "super", "saut"]
+fort = 1
+lance = [0.016, 0.205]
+plafond = 2.1
+
+[coups.sweep]
+debut = 8
+actif = 3
+retour = 15
+degats = 70
+gel = 7
+etourdi = 0
+bloque = 14
+recul = 0.3
+avance = 0.2
+pas = 4
+reaction = "fauche"
+hauteur = "bas"
+suite = ["kick", "uppercut", "percee", "super"]
+fort = 0.6
+lance = [0.018, 0.045]
+plafond = 0.25
+
+# Coup spécial sans jauge : un grand direct qui traverse l'écran et finit une série.
+[coups.percee]
+debut = 14
+actif = 4
+retour = 22
+degats = 120
+gel = 10
+etourdi = 0
+bloque = 17
+recul = 0.8
+avance = 1.5
+pas = 6
+reaction = "envol"
+hauteur = "milieu"
+suite = ["super", "dash"]
+fort = 1
+lance = [0.085, 0.075]
+plafond = 1.7
+
+[coups.super]
+debut = 20
+actif = 4
+retour = 24
+degats = 320
+gel = 16
+etourdi = 0
+bloque = 26
+recul = 3.4
+avance = 1.3
+pas = 6
+reaction = "envol"
+hauteur = "milieu"
+suite = []
+fort = 2
+lance = [0.098, 0.075]
+plafond = 1.7
+
+# En l'air, tout s'enchaîne : le montant relance le corps vers le haut, le plongeant l'écrase au sol où il rebondit.
+[coups.air_punch]
+debut = 4
+actif = 6
+retour = 8
+degats = 50
+gel = 5
+etourdi = 20
+bloque = 12
+recul = 0.25
+avance = 0
+pas = 1
+reaction = "haut"
+hauteur = "haut"
+suite = ["air_punch", "air_kick", "air_uppercut", "air_smash", "saut", "dash"]
+fort = 0.4
+air = true
+plafond = 1.05
+
+[coups.air_kick]
+debut = 6
+actif = 7
+retour = 10
+degats = 75
+gel = 7
+etourdi = 24
+bloque = 15
+recul = 0.45
+avance = 0
+pas = 1
+reaction = "haut"
+hauteur = "haut"
+suite = ["air_punch", "air_uppercut", "air_smash", "saut", "dash"]
+fort = 0.6
+air = true
+plafond = 1.05
+
+[coups.air_uppercut]
+debut = 6
+actif = 6
+retour = 12
+degats = 80
+gel = 8
+etourdi = 24
+bloque = 15
+recul = 0.2
+avance = 0
+pas = 1
+reaction = "envol"
+hauteur = "milieu"
+suite = ["air_smash", "saut", "dash"]
+fort = 0.8
+air = true
+plafond = 1.5
+
+[coups.air_smash]
+debut = 9
+actif = 7
+retour = 14
+degats = 110
+gel = 11
+etourdi = 0
+bloque = 18
+recul = 0.4
+avance = 0
+pas = 1
+reaction = "envol"
+hauteur = "haut"
+suite = []
+fort = 1
+air = true
+plafond = 1.05

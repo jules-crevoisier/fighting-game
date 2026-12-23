@@ -1,0 +1,22 @@
+[package]
+name = "moteur"
+version = "0.1.0"
+edition = "2024"
+description = "Le moteur : corps, animations, image, son et commandes d'un jeu de combat, tout piloté par des fichiers."
+
+[dependencies]
+regles = { path = "../regles" }
+serde = { workspace = true }
+serde_json = "1"
+toml = { workspace = true }
+glam = { version = "0.34", features = ["bytemuck"] }
+bytemuck = { version = "1", features = ["derive"] }
+wgpu = { workspace = true }
+gltf = { version = "1.4", default-features = false, features = ["utils", "extras", "names"] }
+meshopt = "0.7"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+fontdue = "0.9"
+cpal = "0.18"
+gilrs = "0.11"
+log = "0.4"
+pollster = "1"

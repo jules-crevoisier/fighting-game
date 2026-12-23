@@ -1,0 +1,51 @@
+@group(1) @binding(0) var image: texture_2d<f32>;
+@group(1) @binding(1) var lueur: texture_2d<f32>;
+fn lire(u: vec2f) -> vec3f { return textureSampleLevel(image, lineaire, vec2f(u.x, 1. - u.y), 0.).rgb; }
+@fragment fn lumieres(e: Plein) -> @location(0) vec4f {
+    let p = 1. / vec2f(textureDimensions(image));
+    let c = (min(lire(e.u + p * vec2f(-1., -1.)), vec3f(3.)) + min(lire(e.u + p * vec2f(-1., 1.)), vec3f(3.)) + min(lire(e.u + p * vec2f(1., -1.)), vec3f(3.)) + min(lire(e.u + p), vec3f(3.))) * .25;
+    return vec4f(c * smoothstep(.95, 1.6, max(c.r, max(c.g, c.b))), 1.);
+}
+// Flou gaussien de 21 points en 11 lectures : le filtre de la carte fait la moyenne de deux voisins.
+fn flouter(u: vec2f, d: vec2f) -> vec3f {
+    var c = lire(u); var s = 1.;
+    for (var i = 1; i <= 9; i += 2) {
+        let a = exp(-f32(i * i) / 36.); let b = exp(-f32((i + 1) * (i + 1)) / 36.); let w = a + b; let o = d * (f32(i) + b / w);
+        c += (lire(u + o) + lire(u - o)) * w; s += 2. * w;
+    }
+    return c / s;
+}
+@fragment fn flou_x(e: Plein) -> @location(0) vec4f { return vec4f(flouter(e.u, vec2f(1. / f32(textureDimensions(image).x), 0.)), 1.); }
+@fragment fn flou_y(e: Plein) -> @location(0) vec4f { return vec4f(flouter(e.u, vec2f(0., 1. / f32(textureDimensions(image).y))), 1.); }
+@fragment fn flou_xx(e: Plein) -> @location(0) vec4f { return vec4f(flouter(e.u, vec2f(2.2 / f32(textureDimensions(image).x), 0.)), 1.); }
+@fragment fn flou_yy(e: Plein) -> @location(0) vec4f { return vec4f(flouter(e.u, vec2f(0., 2.2 / f32(textureDimensions(image).y))), 1.); }
+
+fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
+    let a = atan2(p.y, p.x) / 6.2832 * n; let i = floor(a); let f = abs(fract(a) - .5) * 2.; let h = h1(modulo(i, n) + g * 13.7);
+    return select(0., smoothstep(f * .9 - .05, f * .9 + .02, (length(p) - mix(.42, .95, h1(i + g * 3.1))) * 1.3), h > .45);
+}
+// Dernière passe : lueur, lignes de vitesse, éclat blanc, et l'image d'impact en trois encres.
+@fragment fn finir(e: Plein) -> @location(0) vec4f {
+    let u = e.u; let centre = V.centre.xy; let flou = V.centre.z; let as_ = V.fin.w; let graine = V.fin.x; let impact = V.fin.y;
+    let p = (u - centre) * vec2f(as_, 1.);
+    var c = vec3f(0.);
+    if flou > .001 {
+        for (var i = 0; i < 10; i++) { c += lire(mix(u, centre, flou * f32(i) / 10. * smoothstep(.08, .6, length(p)))); }
+        c *= .1;
+    } else { c = lire(u); }
+    c += textureSampleLevel(lueur, lineaire, vec2f(u.x, 1. - u.y), 0.).rgb * .55;
+    var f = 1.;
+    if V.centre.w > 0. || impact > .5 { f = libre(u, 40.); }
+    if V.centre.w > 0. { c = mix(c, vec3f(1., .96, .9) * 1.2, V.centre.w * trait_vitesse(p, 90., graine) * mix(.15, 1., f)); }
+    c *= 1. - .32 * smoothstep(.45, 1.15, length((u - .5) * vec2f(as_ * .62, 1.)));
+    c = mix(c, vec3f(1.), V.fin.z);
+    if impact > .5 {
+        let l = dot(c, vec3f(.35, .5, .15)); let t = max(trait_vitesse(p, 56., graine), trait_vitesse(p * .8, 120., graine + 4.)); let n = vec3f(.012, .004, .02);
+        let a = V.encre.rgb; let un = impact < 1.5;
+        let fo = select(mix(vec3f(1.), n, t), mix(n, a, t), un);
+        let pe = select(mix(n, a, step(.16, l)), mix(a, vec3f(1.), step(.07, l)), un);
+        c = mix(mix(pe, fo, f), select(vec3f(1., .95, .9), vec3f(1.), un), step(1.05, l));
+    }
+    c = clamp(c, vec3f(0.), vec3f(1.));
+    return vec4f(mix(c * 12.92, 1.055 * pow(max(c, vec3f(1e-5)), vec3f(1. / 2.4)) - .055, step(vec3f(.0031308), c)), 1.);
+}

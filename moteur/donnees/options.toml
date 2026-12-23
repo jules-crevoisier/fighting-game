@@ -1,0 +1,10 @@
+# Réglages du joueur et de la machine.
+plein_ecran = true
+synchro = true          # false : aucune attente de l'écran, réponse encore plus rapide, l'image peut se déchirer
+lissage = 4             # bords lissés : 4, ou 1 pour les petites cartes
+definition = 1.0        # part de la définition de l'écran, de 0.5 à 1
+ombres = 2048           # finesse des ombres : 1024, 2048 ou 4096
+volume = 0.62
+combattants = ["bagarreuse", "boxeur"]
+niveau = 0.5            # adversaire : 0.15 facile, 0.5 normal, 0.9 difficile
+decor = "rue"

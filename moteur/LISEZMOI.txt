@@ -1,0 +1,25 @@
+FANGSHIFT, version PC
+
+Lancer : double-clic sur Fangshift.exe. Garde le dossier « donnees » à côté.
+Windows peut afficher un avertissement, car le jeu n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+
+CLAVIER
+Flèches ou ZQSD : bouger, sauter, se baisser. Reculer : garde.
+J : léger    K : lourd    L : spécial    Espace ou Maj : dash
+Deux fois en avant, ou dash puis avant : courir.
+Bas + K : uppercut, puis haut pour suivre en l'air.
+
+MANETTE
+Stick ou croix : bouger. A : sauter. X : léger. Y ou B : lourd. RB ou RT : spécial. LB ou LT : dash. Start : pause.
+
+Échap : pause, choix des combattants et du niveau    F3 : mesures de vitesse    F11 : plein écran ou fenêtre
+
+CHANGER LE JEU
+Ouvre un fichier .toml du dossier « donnees » avec le Bloc-notes, change un nombre, enregistre : le combat en cours le prend tout de suite.
+  options.toml                    écran, volume, combattants au démarrage
+  regles.toml                     dégâts, vitesses, sauts, coups
+  mise_en_scene.toml              caméra, lumière, éclats des coups
+  combattants/<nom>/fiche.toml    ce qui est propre à un combattant
+  decors/rue/decor.toml           le décor
+
+En quittant, le jeu écrit mesures.txt : la vitesse réelle de la partie. En cas de souci, journal.txt dit ce qui s'est passé.

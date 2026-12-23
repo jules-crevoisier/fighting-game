@@ -1,0 +1,11 @@
+target/
+target-win/
+cache/
+journal.txt
+mesures.txt
+# Modèles, images et sons : ils ne vont jamais dans le dépôt, qui est public. `node outils/exporter.mjs` les recrée.
+donnees/combattants/*/gestes/
+donnees/combattants/*/*.glb
+donnees/combattants/*/*.webp
+donnees/decors/*/*.png
+donnees/sons/

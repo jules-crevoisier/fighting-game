@@ -1,0 +1,27 @@
+rang = 2
+nom = "BOXEUR"
+double = "RIVAL"
+mot = "Des poings droits et francs."
+allure = 1.0
+corps = 0.33
+matiere = "gant"
+poids = "normal"
+
+[couleurs]
+gerbe = ["#fffbe8", "#ffc64a", "#ff3a2e", "#4a0720"]
+lame = ["#ff7a1e", "#ffd23c"]
+arc = ["#fff3dc", "#ff5a48", "#2a0a30"]
+lueur = "#ff8a3c"
+corps = ["#3a0524", "#d3173c", "#ff7a35", "#ffe7a0"]
+impact = "#ff2338"
+aura = ["#ff8420", "#ff2436"]
+voile = ["#032a1a", "#149a5c"]
+
+[victoire]
+hauteur = 1.0
+decalage = -0.08
+
+[gros_plan]
+recul = 1.0
+cote = 0.17
+descente = 1.0

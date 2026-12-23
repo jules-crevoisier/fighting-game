@@ -397,7 +397,7 @@ def adoucir(im, k_=1.0):
     rouge = np.clip((a[:, 0] - np.maximum(a[:, 1], a[:, 2] * 1.05) * 1.75) * 9, 0, 0.8); k = np.clip(np.maximum((sat - 0.30) * 2.2, rouge), 0, 0.8)[:, None] + 0.15; a[:, :3] = (a[:, :3] * (1 - k) + g[:, None] * k) * np.array([.92, .97, .9]); v = a[:, :3].max(1, keepdims=True); a[:, :3] *= k_ * 0.72 / (1 + 0.9 * np.maximum(v - 0.25, 0)); im.pixels.foreach_set(a.ravel())
 
 def foule():
-    """Quarante spectateurs : aux garde-corps, sur la passerelle de la porte, dans l'escalier."""
+    """Quarante spectateurs : aux garde-corps, sur la passerelle de la porte, sur les piles."""
     import numpy as np
     d = SOURCES + "/foule/pret"; G = {}
     for n in range(1, 23):
@@ -417,14 +417,16 @@ def foule():
             if r.random() < 0.55: P.append((s * (5.62 + 2.13 * k + 1.0 + r.uniform(0, 0.5)), QUAI, -6.1 + 11.3 * k, DEBOUT))
         for _ in range(5): P.append((s * r.uniform(5.7, 7.6), QUAI, r.uniform(-8.3, -6.9), DEBOUT))
     h = QUAI / 14
+    marches = len(P)  # tirés comme les autres pour ne pas changer la suite, puis retirés : ils passaient devant la bête quand le combat va à gauche
     P += [(-4.95, QUAI - 4 * h + 0.29, -6.2 + 3.95 * .27, ASSIS), (-4.75, QUAI - 7 * h + 0.29, -6.2 + 6.95 * .27, ASSIS), (-4.98, QUAI - 9 * h + 0.29, -6.2 + 9.35 * .27, ASSIS)]
     P += [(s * 4.6, QUAI + 0.27, -5.99, ASSIS) for s in (-1, 1)]
     avant = []; L = []
     for i, (x, y, z, G_) in enumerate(P):
         n = G_[(i - sum(p[3] is not ASSIS for p in P[:i])) % len(G_)] if G_ is ASSIS else r.choice([k for k in G_ if k not in avant]); avant = (avant + [n])[-4:]; q, m = G[n]; im = r.randrange(int(q["coupes"][0])); y -= q["x"][im][:, 1].max() if G_ is DEVANT else 0; cap = (math.degrees(math.atan2(-x * 0.9, 1.5 - z)) + r.uniform(-16, 16)) * (0.35 if G_ is ASSIS else 1); e = r.uniform(0.96, 1.05)
-        L.append((n, x, y, z, cap, e, im)); X = q["x"][im]; me = bpy.data.meshes.new(f"foule_{n}_{i}"); me.from_pydata(np.c_[X[:, 0], -X[:, 2], X[:, 1]].tolist(), [], q["f"].tolist())
+        if marches <= i < marches + 3: continue
+        k = len(L); L.append((n, x, y, z, cap, e, im)); X = q["x"][im]; me = bpy.data.meshes.new(f"foule_{n}_{k}"); me.from_pydata(np.c_[X[:, 0], -X[:, 2], X[:, 1]].tolist(), [], q["f"].tolist())
         u = me.uv_layers.new(name="UVMap"); uv = q["uv"][q["f"].ravel()]; u.data.foreach_set("uv", np.c_[uv[:, 0], 1 - uv[:, 1]].astype("f4").ravel()); me.shade_smooth(); me.materials.append(m)
-        placer(objet(f"foule_{n}_{i}", me, None, "foule"), x, y, z, cap, e=e)
+        placer(objet(f"foule_{n}_{k}", me, None, "foule"), x, y, z, cap, e=e)
     bpy.context.scene["foule"] = [float(v) for l in L for v in l]; print("foule", len(L))
 
 ECHELLE = {"granit": 2.2, "chaux": 2.2, "paves": 1.6, "bois_noir": 1.8, "bois_use": 1.8, "bois_peint": 2.4, "coque": 2.4, "fer": 1.2, "enduit": 3.0, "tuile": 2.0, "toile": 0.7, "tole_chaulee": 1, "dalle": 1, "ciel": 1}

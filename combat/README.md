@@ -19,5 +19,5 @@ Lignes de vitesse et image d'impact sont gardées pour le spécial. Les gestes o
 
 ## Jeu jouable (à côté du jeu actuel, qui n'est pas touché)
 - `duel.ts` : les règles, sans rendu (60 images par seconde, mètres) : coups, garde, chutes, jauge, manches, adversaire.
-- `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, menu, tactile ; `son.ts` : sons synthétisés.
-- `node combat/jeu.mjs <sortie.html> --perso x.glb --carteA a.webp --carteB b.webp --clips <dossier> [--test]` fabrique une seule page qui s'ouvre d'un double clic. La page contient les modèles : ne jamais la committer. `--test` expose `window.essai` pour avancer image par image.
+- `persos.ts` : les combattants du jeu. `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, menu, tactile ; `son.ts` : sons synthétisés.
+- `node combat/jeu.mjs <sortie.html> --combattant bagarreuse,rig.glb,a.webp,b.webp,<clips> [--combattant boxeur,...] [--test]` fabrique une seule page qui s'ouvre d'un double clic. La page contient les modèles : ne jamais la committer. `--test` expose `window.essai` pour avancer image par image.

@@ -1,5 +1,6 @@
 // Ce qui se pose par-dessus l'image : barres de vie, jauge, annonces, menu, commandes tactiles.
 import type {Bouton,Duel} from './duel'
+import {PERSOS,type Id} from './persos'
 
 const STYLE=`
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d0a1c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Anton,Impact,sans-serif;color:#fff6e6}
@@ -25,6 +26,7 @@ const STYLE=`
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:4vh max(6vw,env(safe-area-inset-left));background:linear-gradient(90deg,#0d0a1cf2 0,#0d0a1cb8 44%,#0d0a1c00 78%);overflow:auto}#menu[hidden]{display:none}
 #menu h1{margin:0;font-weight:400;font-size:clamp(38px,8.5vmin,92px);line-height:.95}#menu p{margin:0;font:500 clamp(14px,2.2vmin,19px)/1.45 system-ui,sans-serif;max-width:32em;color:#e9dff2}
 #menu .choix{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}#menu button{font:400 clamp(18px,3.2vmin,28px)/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.55em .95em;min-height:48px;cursor:pointer;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}#menu button.deux{background:#fff1d6}#menu button:hover,#menu button:focus-visible{background:#fff;outline:none}#menu button:active{transform:translateY(2px)}
+#menu .qui{display:flex;align-items:center;gap:10px;font-size:clamp(15px,2.4vmin,20px)}#menu .qui span{width:4.2em;color:#e9dff2}#menu .qui button{font-size:clamp(15px,2.5vmin,22px);background:#3a2d63;color:#fff1d6}#menu .qui button[aria-pressed=true]{background:#8fe9e0;color:#150c26}#menu button:disabled{opacity:.45;cursor:default}
 #menu table{border-collapse:collapse;font:500 clamp(13px,2vmin,17px)/1.3 system-ui,sans-serif}#menu td{padding:3px 16px 3px 0;color:#e9dff2}#menu td:first-child{color:#ffd23c;white-space:nowrap}
 #charge{height:8px;width:min(340px,60vw);background:#2a2048}#charge i{display:block;height:100%;width:8%;background:#ffc23c;transition:width .3s}
 #tactile{position:fixed;inset:0;display:none;pointer-events:none}@media (pointer:coarse){#tactile.la{display:block}.jauge{bottom:auto;top:calc(env(safe-area-inset-top) + 11.5*var(--u));height:calc(1.2*var(--u));width:20%}.jauge span{bottom:auto;top:130%}#menu table{display:none}}
@@ -34,27 +36,33 @@ const STYLE=`
 
 export class Ecran {
   /** Boutons tenus sur l'écran tactile. */ touches=new Set<Bouton>()
-  surLancer:(m:'combat'|'entrainement',niveau:number)=>void=()=>{};surPause:()=>void=()=>{}
+  surLancer:(m:'combat'|'entrainement',niveau:number)=>void=()=>{};surPause:()=>void=()=>{};surChoix:(moi:Id,lui:Id)=>void=()=>{}
+  private liste=(window as any).page.persos as Id[];private choix:[Id,Id]=[this.liste[0],this.liste[1]??this.liste[0]]
   private perte=[1,1];private vu=[-1,-1];private serie=[0,0];private cache=[0,0];private annonceFin=0;private $=(s:string)=>document.querySelector(s) as HTMLElement
   constructor(){
     document.head.insertAdjacentHTML('beforeend',`<style>${STYLE}</style>`)
     const camp=(c:string,n:string)=>`<div class="camp ${c}"><div class="vie"><i class="perte"></i><i class="reste"></i></div><div class="ligne"><span class="nom">${n}</span><span class="manches"><b></b><b></b></span></div></div><div class="jauge ${c}"><span>${c==='g'?'SPÉCIAL PRÊT':'PRÊT'}</span><i></i></div><div class="serie ${c}"></div>`
-    document.body.insertAdjacentHTML('beforeend',`<div id="hud">${camp('g','BAGARREUSE')}${camp('d','RIVALE')}<div id="temps"></div><div id="annonce"></div></div>
+    document.body.insertAdjacentHTML('beforeend',`<div id="hud">${camp('g','')}${camp('d','')}<div id="temps"></div><div id="annonce"></div></div>
 <div id="tactile"><div id="croix"><i></i></div><div class="rond" data-b="leger" style="--c:#ffd23c;right:25vmin;bottom:7vmin">LÉGER</div><div class="rond" data-b="lourd" style="--c:#ff6a3c;right:5vmin;bottom:16vmin">LOURD</div><div class="rond" data-b="special" style="--c:#a78bff;right:25vmin;bottom:29vmin">SPÉCIAL</div><div class="rond" data-b="dash" style="--c:#8fe9e0;right:5vmin;bottom:38vmin">BOND</div><div id="stop">PAUSE</div></div>
-<div id="menu"><h1>LA BAGARREUSE<br>ENTRE EN JEU</h1><div id="charge"><i></i></div><p id="mot">Chargement</p></div>`)
+<div id="menu"><h1>${this.titre()}</h1><div id="charge"><i></i></div><p id="mot">Chargement</p></div>`)
     this.tactile()
   }
   avance(v:number){const e=this.$('#charge i');if(e)e.style.width=v*100+'%'}
-  pret(){this.menu(['LA BAGARREUSE','ENTRE EN JEU'],'Deux manches gagnantes contre la rivale.',false)}
-  private menu(t:string[],mot:string,reprendre:boolean){
+  pret(){this.menu(this.titre(),'Deux manches gagnantes.',false)}
+  private titre(){const [a,b]=this.choix;return PERSOS[a].nom+'<br>CONTRE '+(a===b?PERSOS[b].double:PERSOS[b].nom)}
+  noms(a:string,b:string){document.querySelectorAll('.nom').forEach((e,i)=>e.textContent=[a,b][i])}
+  /** Combattants en train d'arriver : on ne peut pas encore lancer. */
+  occupe(o:boolean){document.querySelectorAll<HTMLButtonElement>('#menu .choix button').forEach(b=>b.disabled=o)}
+  private menu(t:string,mot:string,reprendre:boolean){
     const m=this.$('#menu');m.hidden=false;this.$('#tactile').classList.remove('la')
-    m.innerHTML=`<h1>${t.join('<br>')}</h1><p>${mot}</p><div class="choix">${reprendre?'<button data-r>Reprendre</button>':''}<button data-n=".15"${reprendre?' class="deux"':''}>Facile</button><button data-n=".5"${reprendre?' class="deux"':''}>Normal</button><button data-n=".9"${reprendre?' class="deux"':''}>Difficile</button><button class="deux" data-e>S'entraîner</button></div>
+    m.innerHTML=`<h1>${t}</h1><p>${mot}</p>${reprendre||this.liste.length<2?'':['Toi','En face'].map((n,i)=>`<div class="qui"><span>${n}</span>${this.liste.map(p=>`<button data-i="${i}" data-p="${p}" aria-pressed="${this.choix[i]===p}">${PERSOS[p].nom}</button>`).join('')}</div>`).join('')}<div class="choix">${reprendre?'<button data-r>Reprendre</button>':''}<button data-n=".15"${reprendre?' class="deux"':''}>Facile</button><button data-n=".5"${reprendre?' class="deux"':''}>Normal</button><button data-n=".9"${reprendre?' class="deux"':''}>Difficile</button><button class="deux" data-e>S'entraîner</button></div>
 <table><tr><td>Flèches ou ZQSD</td><td>se déplacer, sauter, s'accroupir</td></tr><tr><td>Reculer</td><td>bloquer les coups</td></tr><tr><td>J</td><td>coup léger, trois fois pour enchaîner</td></tr><tr><td>K</td><td>coup lourd</td></tr><tr><td>Bas + J, bas + K</td><td>balayage, uppercut</td></tr><tr><td>L</td><td>coup spécial, quand la jauge est pleine</td></tr><tr><td>Espace</td><td>bond</td></tr><tr><td>À essayer</td><td>J J J, K, Espace, bas + K, L</td></tr></table>`
-    m.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if('r' in b.dataset)this.surPause();else this.surLancer('e' in b.dataset?'entrainement':'combat',Number(b.dataset.n??0))}));(m.querySelector('button') as HTMLElement).focus({preventScroll:true})
+    m.querySelectorAll<HTMLElement>('.qui button').forEach(b=>b.addEventListener('click',()=>{const i=Number(b.dataset.i),p=b.dataset.p as Id;if(this.choix[i]===p)return;this.choix[i]=p;this.menu(this.titre(),mot,false);(m.querySelector(`[data-i="${i}"][data-p="${p}"]`) as HTMLElement).focus({preventScroll:true});this.surChoix(...this.choix)}))
+    m.querySelectorAll<HTMLElement>('.choix button').forEach(b=>b.addEventListener('click',()=>{if('r' in b.dataset)this.surPause();else this.surLancer('e' in b.dataset?'entrainement':'combat',Number(b.dataset.n??0))}));(m.querySelector('.choix button') as HTMLElement).focus({preventScroll:true})
   }
   commencer(m:string){this.$('#menu').hidden=true;(document.activeElement as HTMLElement)?.blur();this.$('#hud').classList.add('la');this.$('#tactile').classList.add('la');this.perte=[1,1];this.$('#temps').style.visibility=m==='combat'?'':'hidden'}
-  pause(p:boolean){if(p)this.menu(['PAUSE'],'Le combat attend.',true);else{this.$('#menu').hidden=true;this.$('#tactile').classList.add('la')}}
-  fin(gagne:boolean){this.menu([gagne?'VICTOIRE':'DÉFAITE'],gagne?'La ruelle est à toi. Une autre ?':'Elle t\'a eu cette fois. On remet ça ?',false)}
+  pause(p:boolean){if(p)this.menu('PAUSE','Le combat attend.',true);else{this.$('#menu').hidden=true;this.$('#tactile').classList.add('la')}}
+  fin(gagne:boolean){this.menu(gagne?'VICTOIRE':'DÉFAITE',gagne?'La ruelle est à toi. Une autre ?':'Perdu cette fois. On remet ça ?',false)}
   annonce(t:string,duree:number){const e=this.$('#annonce');e.textContent=t;e.classList.remove('la');void e.offsetWidth;e.classList.add('la');this.annonceFin=duree}
   /** Une image du combat. */
   jouer(d:Duel,vie:number,jauge:number){

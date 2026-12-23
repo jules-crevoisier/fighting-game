@@ -65,8 +65,8 @@ export class Duel {
   private avant:[Commande,Commande]=[rien(),rien()]
   private tampon:[Partial<Record<Bouton,number>>,Partial<Record<Bouton,number>>]=[{},{}]
   private tape:[{sens:number,n:number},{sens:number,n:number}]=[{sens:0,n:-99},{sens:0,n:-99}]
-  /** portees : distance entre les deux corps à laquelle chaque coup touche juste. Mesurée sur les gestes. */
-  constructor(public portees:Record<NomCoup,number>,public entrainement=false){}
+  /** portees : pour chacun, distance entre les deux corps à laquelle chaque coup touche juste. Mesurée sur les gestes. */
+  constructor(public portees:[Record<NomCoup,number>,Record<NomCoup,number>],public entrainement=false){}
 
   pas(cmd:[Commande,Commande]){
     this.faits=[];this.n++
@@ -139,7 +139,7 @@ export class Duel {
         if(k.air){if(m.t>k.debut+k.actif+k.retour){m.etat='saut';m.coup=null;m.t=20}this.tomber(i);break}
         if(n==='super'&&m.t===CHARGE){this.plan=GROS_PLAN;this.auteur=i;this.faits.push({type:'gros plan',par:i})}
         // Pas d'approche : tout le déplacement se fait pendant que le pied avant est levé.
-        const p=m.t-(k.debut-k.pas);if(k.avance&&p>=1&&p<=k.pas){const d=(a.x-m.x)*m.face-this.portees[n],r=k.pas-p+1;m.x+=m.face*Math.min(k.avance/k.pas*1.6,Math.max(0,d>k.avance+.6?k.avance*.8/k.pas:d/r))}
+        const p=m.t-(k.debut-k.pas);if(k.avance&&p>=1&&p<=k.pas){const d=(a.x-m.x)*m.face-this.portees[i][n],r=k.pas-p+1;m.x+=m.face*Math.min(k.avance/k.pas*1.6,Math.max(0,d>k.avance+.6?k.avance*.8/k.pas:d/r))}
         // Une fois le coup porté, il peut être coupé par le suivant.
         if(m.touche&&m.t>k.debut){
           const s=this.choisir(i,c,n);if(s&&k.suite.includes(s)){this.lancer(i,s);break}
@@ -166,7 +166,7 @@ export class Duel {
   private frapper(i:0|1,cmd:Commande){
     const m=this.c[i],a=this.c[1-i as 0|1];if(m.etat!=='coup'||m.touche)return
     const n=m.coup!,k=COUPS[n];if(m.t<k.debut||m.t>=k.debut+k.actif)return
-    const d=(a.x-m.x)*m.face,P=this.portees[n]
+    const d=(a.x-m.x)*m.face,P=this.portees[i][n]
     if(a.etat==='couche'||a.etat==='releve'||a.etat==='ko'||a.etat==='victoire'||a.vie<=0&&a.etat!=='envol'||a.etat==='bond'&&a.t<8)return
     if(a.etat==='envol'&&a.envols>=ENVOLS)return
     if(d<-.15||d>P+.20)return

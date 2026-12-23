@@ -12,6 +12,7 @@ mod mesures;
 
 use atelier::{Atelier, Avancee, Vue};
 use barres::Suivi;
+use ecrans::loge::Loge;
 use ecrans::charte::{ENCRE, VERMILLON};
 use ecrans::lien::{bilan, combat, fiches, regler_ui};
 use ecrans::suite::{Lieu, NIVEAUX, Ordre, Reglage, Reglages, Suite};
@@ -90,6 +91,9 @@ struct Jeu {
     lecture: Option<Receiver<Result<Lu, String>>>,
     prets: Vec<Pret>,
     partie: Option<Partie>,
+    loge: Option<Loge>,
+    /// Qui a gagné le dernier duel.
+    gagnant: Option<usize>,
     atelier: Option<Atelier>,
     essai: Option<Essai>,
     /// Les deux combattants posés sur la carte, et si le second porte son autre tenue.
@@ -154,6 +158,8 @@ fn main() {
             lecture: None,
             prets: vec![],
             partie: None,
+            loge: None,
+            gagnant: None,
             atelier: None,
             essai: None,
             poses: None,
@@ -383,6 +389,8 @@ impl Jeu {
         let vue = prise.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(c.vue), ..Default::default() });
         if self.partie.is_some() {
             self.poser(self.joue.qui)
+        } else {
+            self.ouvrir_loge()
         }
         let Some(c) = &mut self.carte else { return };
         let ui = self.ui.as_mut().unwrap();
@@ -412,6 +420,7 @@ impl Jeu {
             }
             if !self.fini && p.scene.duel.phase == Phase::Fini {
                 self.fini = true;
+                self.gagnant = p.scene.duel.gagnant;
                 self.suite.bilan = bilan(&p.suivi, &p.scene, &self.suite.fiches, self.joue.qui);
                 self.suite.passer(Lieu::Bilan);
                 self.e.oublier()
@@ -433,6 +442,10 @@ impl Jeu {
         } else {
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
+            if let Some(l) = &mut self.loge {
+                let h = (ecran[1] as f32).min(ecran[0] as f32 * 9. / 16.) as u32;
+                l.dessiner(&mut c.r, &self.d, self.suite.lieu, (self.tau - avant) as f32 / 60., h.max(16))
+            }
             c.r.vide(ui, &vue, ecran)
         }
         c.r.queue.present(prise);
@@ -445,6 +458,18 @@ impl Jeu {
         }
     }
 
+    /// Prépare les combattants que l'écran ouvert montre en volume.
+    fn ouvrir_loge(&mut self) {
+        let l = self.suite.lieu;
+        if self.lecture.is_some() || self.prets.len() != self.d.fiches.len() || self.erreur.is_some() || !Loge::montre(l) {
+            return;
+        }
+        let (qui, fete) = if l == Lieu::Bilan { (self.joue.qui, self.gagnant) } else { (self.suite.qui, None) };
+        if !self.loge.as_ref().is_some_and(|x| x.sert(qui, fete)) {
+            self.loge = Some(Loge::nouvelle(&self.d, qui, qui.map(|i| self.prets[i].p.clone()), fete))
+        }
+        self.poser(qui)
+    }
     /// Fait ce que les écrans demandent.
     fn obeir(&mut self, el: &ActiveEventLoop) {
         for n in std::mem::take(&mut self.suite.sons) {

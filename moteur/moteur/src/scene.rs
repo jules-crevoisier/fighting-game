@@ -684,6 +684,7 @@ impl Scene {
     /// Ce que fait chaque bête, d'après les règles : elle suit son combattant, puis bondit à l'endroit qu'elle mord.
     /// Ses gestes ont les mêmes durées que ses ordres ; l'atelier peut changer les règles, l'image se cale alors dessus.
     fn betes(&mut self) {
+        let gele = self.duel.gel > 0;
         for i in 0..2 {
             let (c, o) = (self.duel.c[i], self.duel.ombres[i]);
             let bete = self.a[i].p.bete.clone();
@@ -705,6 +706,9 @@ impl Scene {
                     let (t, d) = (o.t as f32, k.debut as f32);
                     let depart = if o.ordre == NomOrdre::Embuscade { 1. } else { lisse(d - 10., d - 1., t) };
                     f.bond = depart * (1. - lisse(d + 14., d + 28., t));
+                    if o.t == k.debut - 2 && !gele {
+                        self.arracher_encre(i, f.proie)
+                    }
                     // Celle qui traverse le terrain touche du museau, devant elle.
                     if k.court {
                         f.proie += (o.sens * k.largeur) as f32
@@ -1068,7 +1072,7 @@ impl Scene {
                 Fait::Souffle { par, x, y, boum, touche, bloque, ko } => self.souffler(par, [x as f32, y as f32], [boum, touche, bloque, ko], g),
                 Fait::Morsure { par, x, y, bloque, ko, .. } => {
                     self.debuts[1 - par] = n;
-                    let p = Vec3::new(self.duel.c[1 - par].x as f32, y as f32 + 1.05, 0.25);
+                    let p = Vec3::new(self.duel.c[1 - par].x as f32, y as f32 + 1.05, 0.35);
                     let (cote, crocs) = (self.cote(x), self.duel.crocs[par] as f32);
                     self.mordre(par, p, if bloque { 0.42 } else { 0.62 + 0.07 * crocs }, bloque, g);
                     self.choc = Some(Choc { n, p, fort: if bloque { 0.2 } else { 0.7 }, par, bloque, attente: 0 });
@@ -1348,6 +1352,28 @@ impl Scene {
             self.bruit("ko", 0., None)
         }
     }
+    /// Deux images avant la morsure, la gueule se décolle du mur, à la place de la tête de la bête, et file vers la victime en tirant l'encre derrière elle.
+    fn arracher_encre(&mut self, i: usize, proie: f32) {
+        let sens = signe(proie - self.duel.c[i].x as f32);
+        let vers = Vec3::new(proie, self.duel.c[1 - i].y as f32 + 1.05, 0.25);
+        // Sa tête est peinte sur le mur : on la prend au même endroit de l'image, juste derrière les corps.
+        let cam = Camera::viser(self.aspect, self.regles.camera.ouverture, self.r.cam, 0.).p;
+        let mur = Vec3::new(proie + (proie - cam.x) * 0.9 - 2.4 * sens, 2.9, self.lampe.2);
+        let de = cam + (mur - cam) * ((cam.z + 0.8) / (cam.z - mur.z));
+        let encres = self.a[i].p.fiche.couleurs.lame.map(|c| c.v());
+        let graine = (self.n % 97) as f32;
+        let taille = 0.62 + 0.07 * self.duel.crocs[i] as f32;
+        // La traînée tient à la gueule : une forme par image, de plus en plus mince, sans rien laisser derrière elle.
+        for (q, k) in [0.25, 0.7, 1.].into_iter().enumerate() {
+            let p = de.lerp(vers, k);
+            let gueule = taille * (0.5 + 0.4 * k);
+            let nuque = p - Vec3::new(gueule * 1.1 * sens, 0., 0.8 * gueule);
+            self.effet(Genre::Jet { de: de.lerp(nuque, 0.3 * q as f32), vers: nuque, large: 0.42 - 0.15 * q as f32, graine, vie: 30., encre: encres[0] }, q as i32, 0);
+            if q < 2 {
+                self.effet(Genre::Machoire { p, taille: gueule, sens, angle: -0.3 * sens, graine, vie: 26., encres }, q as i32, 0)
+            }
+        }
+    }
     /// La gueule de la bête claque sur la victime : de l'encre et des traces de crocs, jamais l'étoile d'un coup.
     fn mordre(&mut self, par: usize, p: Vec3, taille: f32, bloque: bool, g: u32) {
         let c = &self.a[par].p.fiche.couleurs;
@@ -1588,7 +1614,8 @@ impl Scene {
         let choc = self.choc.as_ref();
         let age = choc.map_or(999, |h| n - h.n);
         let ae = choc.map_or(-1, |h| age - h.attente);
-        let gros = choc.is_some_and(|h| h.fort >= 1.) && gel > 0;
+        // Les corps entiers en encre vive, le fond qui tombe : la mise à mort seulement.
+        let gros = choc.is_some_and(|h| h.fort >= 2.) && gel > 0;
         let aef = ae as f32;
         if let Some(h) = choc {
             r.force = if ae >= 0 { (-aef / 5.).exp() * (0.9 + h.fort * 1.1) * if h.bloque { 0.4 } else { 1. } } else { 0. };
@@ -1606,19 +1633,17 @@ impl Scene {
         for (i, v) in r.corps.iter_mut().enumerate() {
             if let Some(h) = choc {
                 let victime = h.par != i;
-                v.electro = if gros { if h.fort > 1. { if victime { 1. } else { 0.55 } } else if victime && age < 9 { 1. } else { 0. } } else { 0. };
+                v.electro = if gros { if victime { 1. } else { 0.55 } } else { 0. };
                 v.blanc = if victime && !h.bloque && age == h.attente && h.fort > 0.5 { 0.28 } else { 0. }
             }
             v.encres = c.corps.map(|c| c.v())
         }
         let fin_gel = choc.map_or(0, |h| n - h.n - gel_total);
         let retombe = |d: f32| if gel > 0 { 1. } else { (-(fin_gel.max(0) as f32) / d).exp() };
-        if let Some(h) = choc.filter(|h| h.fort >= 1.) {
-            r.voile = if h.fort > 1. { 0.62 } else { 0.40 } * if gros { 1. } else { (-(fin_gel.max(0) as f32) / 6.).exp() };
+        if choc.is_some_and(|h| h.fort >= 2.) {
+            r.voile = 0.62 * if gros { 1. } else { (-(fin_gel.max(0) as f32) / 6.).exp() };
             r.flou = if ae >= 0 { 0.07 * (-aef / 4.).exp() } else { 0. };
-            if h.fort > 1. {
-                r.lignes = 0.6 * retombe(12.);
-            }
+            r.lignes = 0.6 * retombe(12.)
         }
         r.plein = if plan { 1. } else { 0. };
         r.voile_c = c.voile.map(|c| c.v());
@@ -1628,7 +1653,7 @@ impl Scene {
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
         r.shift = Vec4::ZERO;
         // Image d'impact des plus gros coups : quatre images dans les mêmes trois encres que le SHIFT.
-        if choc.is_some_and(|h| h.fort > 1.) && !plan && (-2..2).contains(&fin_gel) {
+        if choc.is_some_and(|h| h.fort >= 2.) && !plan && (-2..2).contains(&fin_gel) {
             r.shift = c.lueur.0.extend(1. + auteur as f32)
         }
         r.corps.iter_mut().for_each(|c| c.possede = 0.);

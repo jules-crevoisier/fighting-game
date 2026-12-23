@@ -472,6 +472,7 @@ impl Dessins {
                 Dessin::Onde => ("onde", "carre"),
                 Dessin::Boule => ("boule", "carre"),
                 Dessin::Fourche => ("fourche", "carre"),
+                Dessin::Jet => ("jet", "carre"),
                 Dessin::Machoire => ("machoire", "carre"),
                 Dessin::Gerbe => ("gerbe", "etincelle"),
             };
@@ -484,7 +485,7 @@ impl Dessins {
                 tampons: &[],
                 bande: true,
                 melange: true,
-                prof: Some((!matches!(x, Dessin::Fourche | Dessin::Machoire), false)),
+                prof: Some((x != Dessin::Fourche, false)),
                 ..base
             }
             .faire(d)

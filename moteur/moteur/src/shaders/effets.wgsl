@@ -47,28 +47,43 @@ struct Etincelle { @builtin(position) pos: vec4f, @location(0) @interpolate(flat
 fn mandibule(p: vec2f, g: f32, d: f32) -> vec2f {
     let x = (p.x + 1.) / 1.85;
     // La chair : épaisse à la charnière, un creux, puis un mufle ; son dos est hérissé à coups de pinceau.
-    let dos = (.30 + .13 * sin(x * 7.4 + .6 + d) - .13 * x) * smoothstep(-.03, .12, x) * smoothstep(1.04, .86, x) * (.84 + .30 * br(vec2f(p.x * 6. + g, g)));
-    let chair = min(p.y + .03, dos - p.y);
+    let dos = (.30 + .13 * sin(x * 7.4 + .6 + d) - .13 * x) * smoothstep(-.03, .12, x) * smoothstep(1.04, .86, x) * (.72 + .40 * br(vec2f(p.x * 6. + g, g)) + .34 * br(vec2f(p.x * 23. - p.y * 9., g)));
+    let chair = min(p.y + .015 + .075 * br(vec2f(p.x * 11. + g, 2.)), dos - p.y);
     // Les crocs : recourbés vers la gorge, deux grands devant, les autres inégaux.
     let q = p.x + (p.y * p.y) * .55; let n = (q + 1.) * 3.6 + d; let i = floor(n);
     let grand = select(select(.55, .95, h1(i * 1.7 + g) > .5), 1.55, abs(i - 5.) < .5);
     let long = .36 * grand * smoothstep(.10, .45, x); let f = (fract(n) - .5) / 3.6;
-    let dent = select(-1., .125 * pow(max(0., 1. + p.y / max(long, .01)), .8) - abs(f), p.y < .02 && p.y > -long && x > .1 && x < .97);
+    let dent = select(-1., .125 * pow(max(0., 1. + p.y / max(long, .01)), .8) - abs(f) - .030 * br(vec2f(p.x * 34. + g, p.y * 26.)), p.y < .02 && p.y > -long && x > .1 && x < .97);
     return vec2f(chair, dent);
+}
+// Un croc d'os porte une ombre franche le long de son bord.
+fn p_ombre(a: f32, b: f32) -> f32 { return .34 * (1. - smoothstep(.010, .030, max(a, b))); }
+// L'encre arrachée au mur : une langue large au départ, qui file s'effiler vers la victime, puis se rompt.
+@fragment fn jet(p: Point) -> @location(0) vec4f {
+    let u = p.u; let t = carres[p.i].c.w; let g = carres[p.i].x.w; let e = carres[p.i].e;
+    let x = u.x * .5 + .5; let tete = 1.; let fil = br(vec2f(x * 3. + g, u.y * 9.)); let gros = br(vec2f(x * 7. - t * 4., g));
+    // Large sur la bête, étranglée au milieu, elle s'évase dans la mâchoire.
+    var v = .34 + .50 * (2. * x - 1.) * (2. * x - 1.) - (1. - smoothstep(0., .10, x)) * .5 * fil - abs(u.y - .30 * sin(x * 3.1)) - .30 * fil - .10 * gros;
+    v = min(v, (tete - x) * 3. + (fil - .5) * .5) - smoothstep(.35, 1., t) * (.30 + 1.2 * fil);
+    let w = min(fwidth(v), .06) + 1e-4;
+    return vec4f(mix(e[0].rgb * 1.1, vec3f(.010, .013, .017), smoothstep(.05 * gros - w, .05 * gros + w, v)), smoothstep(-w, w, v));
 }
 // La gueule d'encre claque sur la victime, puis l'encre s'effiloche et seules restent les entailles des crocs.
 @fragment fn machoire(p: Point) -> @location(0) vec4f {
-    let u = p.u; let t = carres[p.i].c.w; let g = carres[p.i].x.w; let ferme = carres[p.i].y.w; let e = carres[p.i].e;
+    let u = p.u * 1.225 - vec2f(.225, 0.); let t = carres[p.i].c.w; let g = carres[p.i].x.w; let ferme = carres[p.i].y.w; let e = carres[p.i].e;
     let a = mix(.66, .19, ferme * ferme) + smoothstep(.40, .80, t) * .20; let c = cos(a); let s = sin(a);
     let o = vec2f(-1., 0.); let q = u - o;
     let h = mandibule(vec2f(c * q.x + s * q.y, c * q.y - s * q.x) + o, g, 0.);
     let b = mandibule(vec2f(c * q.x - s * q.y, -c * q.y - s * q.x) + o, g + 17., .5);
-    let ronge = smoothstep(.30, .72, t) * (.03 + .42 * br(u * vec2f(5., 11.) + g));
-    let chair = max(h.x, b.x) - ronge; let dent = max(h.y, b.y) - ronge * .6;
+    let ronge = smoothstep(.30, .72, t) * (.03 + .42 * br(u * vec2f(5., 11.) + g)); let grain = br(u * vec2f(19., 27.) + g);
+    
+    // Vers le mur, la nuque se déchire en longs fils.
+    let nuque = select(-1., .40 * smoothstep(-1.46, -.92, u.x) - abs(u.y) - .42 * br(vec2f(u.x * 2.5 + g, u.y * 15.)) * (1. - smoothstep(-1.15, -.80, u.x)), u.x < -.72);
+    let chair = max(max(h.x, b.x), nuque) - ronge; let dent = max(h.y, b.y) - ronge * .6;
     let w = min(fwidth(chair), .02) + 1e-4; let z = min(fwidth(dent), .02) + 1e-4;
-    var o4 = vec4f(mix(e[0].rgb * 1.1, vec3f(.010, .013, .017), smoothstep(.016 - w, .016 + w, chair)), smoothstep(-w, w, chair));
-    let d = smoothstep(-z, z, dent);
-    o4 = vec4f(mix(o4.rgb, mix(e[0].rgb * .55, vec3f(1., .95, .80) * 1.15, smoothstep(.014 - z, .014 + z, dent)), d), max(o4.a, d));
+    var o4 = vec4f(mix(e[0].rgb * 1.1, vec3f(.010, .013, .017), smoothstep(.026 * grain - w, .026 * grain + w, chair)), smoothstep(-w, w, chair));
+    let d = smoothstep(-z, z, dent) * (1. - o4.a);
+    o4 = vec4f(mix(o4.rgb, mix(vec3f(.012, .014, .018), mix(vec3f(.888, .807, .651), vec3f(.52, .44, .31), step(.70, grain + p_ombre(h.y, b.y))), smoothstep(.007 - z, .007 + z, dent)), d), max(o4.a, d));
     // Les entailles : cinq griffures effilées en deux arcs, dans la couleur de la bête.
     let k = smoothstep(.28, .40, t) * (1. - smoothstep(.62, 1., t)); let n = (u.x + .55) * 4.; let f = (fract(n) - .5) / 4.;
     let l = (abs(u.y) - .20 + .10 * u.x * u.x) / (.13 + .07 * h1(floor(n) + g + sign(u.y)));

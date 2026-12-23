@@ -1643,7 +1643,9 @@ impl Duel {
             && !matches!(n, Super | Assaut)
             && self.camps[j].coups[a.coup.unwrap()].blinde.is_some_and(|[u, v]| a.t >= u && a.t <= v)
         {
-            self.c[i].touche = true;
+            // Un coup encaissé ne s'enchaîne pas : marteler contre un élan blindé, c'est se faire punir.
+            self.c[i].touche = false;
+            self.c[i].t = k.debut + k.actif;
             let x = &mut self.c[j];
             x.encaisse = true;
             let dg = arrondi(k.degats * 0.5);

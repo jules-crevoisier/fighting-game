@@ -1014,3 +1014,108 @@ export const priseTient: Move = {
 }
 export const priseSubi = subiDe(brut, tHaut, { mains: [[.25, 1.22, .34], [-.36, 1.18, .22]], debat: 2, plie: 22, vrille: -2 })
 export const echappee = echappeeDe(brut)
+
+// --- Gestes de l'ombre. Pieds plantés, tout est dans le dos et les épaules : le moteur dessine la bête autour.
+const oGants = (g: V3, d: V3, o: { coudeG?: V3, coudeD?: V3, paumeG?: V3, paumeD?: V3 } = {}): Partial<Pose> => ({
+  armL: { space: 'world', hand: g, elbow: o.coudeG ?? [.7, -.6, -.3], palm: o.paumeG ?? [-.8, -.5, .2], clav: [1, 2], fingers: HAND.fist },
+  armR: { space: 'world', hand: d, elbow: o.coudeD ?? [-.7, -.6, -.3], palm: o.paumeD ?? [.8, -.5, .2], clav: [1, 0], fingers: HAND.fist },
+})
+// Rupture (24) : frappé, il rentre la tête et serre les gants contre lui, puis se redresse d'un bloc, coudes
+// écartés, gants à hauteur de tête, poitrine en avant : un aboiement de tout le corps. Il tient, puis se referme.
+const ruSerre = attach(vary(brut, {
+  pelvis: { pos: [-.02, .79, -.02], yaw: -54, pitch: 12, roll: 0 }, chest: { twist: -9, bend: 26, lean: 0 },
+  head: { yaw: -2, pitch: 22, roll: 0 },
+  ...oGants([.2, 1.06, .32], [-.24, 1.04, .1]),
+}), 'chest')
+const ruOuvre = attach(vary(brut, {
+  pelvis: { pos: [-.02, .87, .02], yaw: -56, pitch: -6, roll: 0 }, chest: { twist: -6, bend: -8, lean: 0 },
+  head: { yaw: -4, pitch: -10, roll: 0 },
+  ...oGants([.34, 1.56, .46], [-.44, 1.56, -.26], { coudeG: [.8, -.6, .2], coudeD: [-.8, -.6, -.2], paumeG: [-.5, .1, -.9], paumeD: [.5, .1, .9] }),
+  legL: { ...brut.legL, heel: 8 }, legR: { ...brut.legR, heel: 24 },
+}), 'chest')
+const ruTient = vary(ruOuvre, { pelvis: { pos: [-.02, .875, .025], yaw: -56, pitch: -7, roll: 0 }, chest: { twist: -6, bend: -10, lean: 0 } })
+const ruRevient = attach(vary(brut, {
+  pelvis: { pos: [-.02, .86, .01], yaw: -54, pitch: 2, roll: 0 }, chest: { twist: -7, bend: 6, lean: 0 },
+  head: { yaw: -3, pitch: 4, roll: 0 },
+  ...oGants([.28, 1.36, .44], [-.32, 1.34, -.04]),
+  legR: { ...brut.legR, heel: 16 },
+}), 'chest')
+export const rupture: Move = {
+  name: 'rupture',
+  visage: [{ nom: 'douleur', de: 0, a: 4 }, { nom: 'cri', de: 4, a: 16 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: ruSerre, label: 'se ramasse', ease: 'out' },
+    { f: 8, pose: ruOuvre, label: 'explose', ease: 'sine', shift: { head: 1 } },
+    { f: 14, pose: ruTient, label: 'tenue', ease: 'out' },
+    { f: 19, pose: ruRevient, label: 'se referme', ease: 'sine' },
+    { f: 24, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+// SHIFT (30) : la bête prend son corps. Il est tiré vers le haut par la poitrine, tête renversée, gants qui
+// pendent ; puis il retombe très bas, dos rond, gants presque au sol comme sur ses pattes avant, et se redresse.
+const shPrise = attach(vary(brut, {
+  pelvis: { pos: [-.02, .91, .02], yaw: -56, pitch: -12, roll: 0 }, chest: { twist: -6, bend: -14, lean: 0 },
+  head: { yaw: -4, pitch: -22, roll: 4 },
+  ...oGants([.32, 1.04, .44], [-.38, 1.06, .04], { coudeD: [-.8, -.3, -.5], paumeG: [-.9, 0, .3], paumeD: [.9, 0, .3] }),
+  legL: { ...brut.legL, heel: 30 }, legR: { ...brut.legR, heel: 44 },
+}), 'chest')
+const shVoute = attach(vary(brut, {
+  pelvis: { pos: [-.02, .7, .0], yaw: -48, pitch: 16, roll: 0 }, chest: { twist: -6, bend: 34, lean: 0 },
+  head: { yaw: -2, pitch: 14, roll: 0 },
+  ...oGants([.26, .76, .5], [-.3, .76, .22], { coudeD: [-.8, -.3, -.5], paumeG: [-.6, -.7, .3], paumeD: [.9, -.2, .3] }),
+  legR: { ...brut.legR, heel: 10 },
+}), 'chest')
+const shTient = vary(shVoute, { pelvis: { pos: [-.02, .695, .005], yaw: -48, pitch: 17, roll: 0 }, chest: { twist: -6, bend: 36, lean: 0 } })
+export const shift: Move = {
+  name: 'shift',
+  visage: [{ nom: 'douleur', de: 2, a: 12 }, { nom: 'cri', de: 12, a: 24 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 7, pose: shPrise, label: 'pris par la bête', ease: 'out', shift: { armL: 2, armR: 3 } },
+    { f: 10, pose: shPrise, label: 'suspendu' },
+    { f: 16, pose: shVoute, label: 'retombe voûté', ease: 'sine', shift: { head: 1 } },
+    { f: 22, pose: shTient, label: 'tenue', ease: 'out' },
+    { f: 30, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+// Volte (12) : il coupe son coup d'un coup d'épaule. Le dos plonge, les gants reviennent au menton, il ressort.
+const voPlonge = attach(vary(brut, {
+  pelvis: { pos: [-.03, .74, -.04], yaw: -62, pitch: 14, roll: -3 }, chest: { twist: -14, bend: 28, lean: 0 },
+  head: { yaw: -16, pitch: 14, roll: 0 },
+  ...oGants([.2, 1.02, .34], [-.26, 1.0, .08]),
+  legL: { ...brut.legL, heel: 10 },
+}), 'chest')
+const voSort = attach(vary(brut, {
+  pelvis: { pos: [-.02, .83, -.02], yaw: -55, pitch: 8, roll: 0 }, chest: { twist: -10, bend: 17, lean: 0 },
+}), 'chest')
+export const volte: Move = {
+  name: 'volte',
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 4, pose: voPlonge, label: 'se dérobe', ease: 'out', shift: { head: 1 } },
+    { f: 8, pose: voSort, label: 'ressort', ease: 'sine' },
+    { f: 12, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+// Ordre (12) : un coup de menton et le gant avant qui désigne, bas, comme on lâche un chien.
+const orArme = attach(vary(brut, {
+  pelvis: { pos: [-.02, .855, -.01], yaw: -54, pitch: 5, roll: 0 }, chest: { twist: -10, bend: 12, lean: 0 },
+  head: { yaw: -2, pitch: 2, roll: 0 },
+  armL: { ...brut.armL, hand: [.22, 1.2, .36] },
+}), 'chest')
+const orDonne = attach(vary(brut, {
+  pelvis: { pos: [-.02, .85, .03], yaw: -48, pitch: 8, roll: 0 }, chest: { twist: -3, bend: 16, lean: 0 },
+  head: { yaw: 0, pitch: 20, roll: 0 },
+  armL: { ...brut.armL, hand: [.22, 1.08, .64], elbow: [.6, -.7, -.2], palm: [-.6, -.8, .1] },
+}), 'chest')
+export const ordre: Move = {
+  name: 'ordre',
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: orArme, label: 'arme', ease: 'out' },
+    { f: 6, pose: orDonne, label: 'ordre', ease: 'sine' },
+    { f: 8, pose: orDonne, label: 'tenue' },
+    { f: 12, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

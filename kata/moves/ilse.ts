@@ -1006,3 +1006,109 @@ export const priseTient: Move = {
 }
 export const priseSubi = subiDe(brut, tHaut)
 export const echappee = echappeeDe(brut)
+
+// --- Gestes de l'ombre. Pieds plantés, tout est dans le buste et les bras : le moteur dessine la bête autour.
+const oBras = (g: V3, d: V3, o: { coudeG?: V3, coudeD?: V3, paumeG?: V3, paumeD?: V3, doigts?: typeof HAND.open, doigtsD?: typeof HAND.open } = {}): Partial<Pose> => ({
+  armL: { space: 'world', hand: g, elbow: o.coudeG ?? [.7, -.6, -.3], palm: o.paumeG ?? [-.5, -.8, .2], clav: [2, 0], fingers: o.doigts ?? HAND.open },
+  armR: { space: 'world', hand: d, elbow: o.coudeD ?? [-.7, -.6, -.3], palm: o.paumeD ?? [.5, -.8, .2], clav: [2, 0], fingers: o.doigtsD ?? o.doigts ?? HAND.open },
+})
+// Rupture (24) : frappée, elle se ramasse sur elle-même deux images, puis s'ouvre d'un coup, bras jetés en V
+// au-dessus d'elle, poitrine au ciel : la bête explose autour d'elle. Elle tient l'ouverture, puis reprend sa garde.
+const ruSerre = attach(vary(brut, {
+  pelvis: { pos: [-.03, .78, -.06], yaw: -56, pitch: 10, roll: 0 }, chest: { twist: -9, bend: 22, lean: 4 },
+  head: { yaw: -4, pitch: 22, roll: 0 },
+  ...oBras([.16, 1.06, .2], [-.22, 1.08, .0], { doigts: HAND.fist }),
+  legR: { ...brut.legR, heel: 8 },
+}), 'chest')
+const ruOuvre = attach(vary(brut, {
+  pelvis: { pos: [-.03, .87, -.03], yaw: -60, pitch: -8, roll: 0 }, chest: { twist: -6, bend: -16, lean: 0 },
+  head: { yaw: -6, pitch: -16, roll: 0 },
+  ...oBras([.3, 1.6, .4], [-.36, 1.64, -.32], { coudeG: [.8, -.4, 0], coudeD: [-.8, -.4, 0], paumeG: [-.4, .1, .9], paumeD: [.4, .1, .9] }),
+  legL: { ...brut.legL, heel: 12 }, legR: { ...brut.legR, heel: 30 },
+}), 'chest')
+const ruTient = vary(ruOuvre, { pelvis: { pos: [-.03, .875, -.03], yaw: -60, pitch: -9, roll: 0 }, chest: { twist: -6, bend: -18, lean: 0 } })
+const ruRevient = attach(vary(brut, {
+  pelvis: { pos: [-.03, .86, -.04], yaw: -57, pitch: -5, roll: 0 }, chest: { twist: -7, bend: -6, lean: 3 },
+  head: { yaw: -5, pitch: -2, roll: 3 },
+  ...oBras([.26, 1.22, .42], [-.32, 1.4, -.12], { coudeD: [-.7, -.6, -.3], paumeG: [-.7, -.4, .4], paumeD: [.7, -.2, .6], doigts: HAND.relaxed }),
+  legR: { ...brut.legR, heel: 24 },
+}), 'chest')
+export const rupture: Move = {
+  name: 'rupture',
+  visage: [{ nom: 'douleur', de: 0, a: 4 }, { nom: 'cri', de: 4, a: 16 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: ruSerre, label: 'se ramasse', ease: 'out' },
+    { f: 8, pose: ruOuvre, label: 'explose', ease: 'sine', shift: { head: 1 } },
+    { f: 14, pose: ruTient, label: 'tenue', ease: 'out' },
+    { f: 19, pose: ruRevient, label: 'se referme', ease: 'sine' },
+    { f: 24, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+// SHIFT (30) : la bête prend son corps. Elle est tirée vers le haut par la poitrine, tête renversée, bras qui
+// pendent ; puis elle retombe voûtée, tête basse sous les épaules, doigts en crocs, et se déplie dans sa garde.
+const shPrise = attach(vary(brut, {
+  pelvis: { pos: [-.03, .92, .0], yaw: -58, pitch: -19, roll: 0 }, chest: { twist: -6, bend: -25, lean: 0 },
+  head: { yaw: -6, pitch: -30, roll: 6 },
+  ...oBras([.3, 1.0, .4], [-.32, .98, .0], { coudeD: [-.8, -.3, -.5], doigts: HAND.relaxed, paumeG: [-.9, 0, .3], paumeD: [.9, 0, .3] }),
+  legL: { ...brut.legL, heel: 40 }, legR: { ...brut.legR, heel: 56 },
+}), 'chest')
+const shVoute = attach(vary(brut, {
+  pelvis: { pos: [-.03, .77, -.02], yaw: -50, pitch: 14, roll: 0 }, chest: { twist: -6, bend: 26, lean: 3 },
+  head: { yaw: -4, pitch: 10, roll: -6 },
+  ...oBras([.26, .98, .5], [-.28, .92, .18], { coudeD: [-.8, -.3, -.5], paumeG: [-.6, -.7, .3], paumeD: [.9, -.2, .3] }),
+  legR: { ...brut.legR, heel: 10 },
+}), 'chest')
+const shTient = vary(shVoute, { pelvis: { pos: [-.03, .765, -.015], yaw: -50, pitch: 15, roll: 0 }, chest: { twist: -6, bend: 28, lean: 3 } })
+export const shift: Move = {
+  name: 'shift',
+  visage: [{ nom: 'douleur', de: 2, a: 12 }, { nom: 'cri', de: 12, a: 24 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 7, pose: shPrise, label: 'prise par la bête', ease: 'out', shift: { armL: 2, armR: 3 } },
+    { f: 10, pose: shPrise, label: 'suspendue' },
+    { f: 16, pose: shVoute, label: 'retombe voûtée', ease: 'sine', shift: { head: 1 } },
+    { f: 22, pose: shTient, label: 'tenue', ease: 'out' },
+    { f: 30, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+// Volte (12) : elle coupe son coup. Le bassin plonge et se dérobe d'un quart de tour, les mains se referment
+// contre elle, et elle ressort en garde : une anguille qui glisse hors de la prise.
+const voPlonge = attach(vary(brut, {
+  pelvis: { pos: [-.06, .69, -.1], yaw: -72, pitch: 12, roll: -5 }, chest: { twist: -18, bend: 26, lean: 8 },
+  head: { yaw: -34, pitch: 8, roll: 4 },
+  ...oBras([.14, .9, .2], [-.28, 1.0, .02], { doigts: HAND.relaxed, doigtsD: HAND.fist }),
+  legL: { ...brut.legL, heel: 14 }, legR: { ...brut.legR, heel: 6 },
+}), 'chest')
+const voSort = attach(vary(brut, {
+  pelvis: { pos: [-.03, .83, -.06], yaw: -58, pitch: 0, roll: 0 }, chest: { twist: -9, bend: 6, lean: 5 },
+}), 'chest')
+export const volte: Move = {
+  name: 'volte',
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 4, pose: voPlonge, label: 'se dérobe', ease: 'out', shift: { head: 1 } },
+    { f: 8, pose: voSort, label: 'ressort', ease: 'sine' },
+    { f: 12, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+// Ordre (12) : deux doigts de la main avant, un coup de fouet du poignet vers l'adversaire. Le reste ne bouge presque pas.
+const orArme = attach(vary(brut, {
+  pelvis: { pos: [-.03, .85, -.06], yaw: -56, pitch: -2, roll: 0 }, chest: { twist: -10, bend: 2, lean: 5 },
+  armL: { space: 'world', hand: [.2, 1.24, .36], elbow: [.7, -.6, -.3], palm: [-.5, -.6, .5], clav: [2, -2], fingers: HAND.relaxed },
+}), 'chest')
+const orDonne = attach(vary(brut, {
+  pelvis: { pos: [-.03, .85, -.03], yaw: -50, pitch: 0, roll: 0 }, chest: { twist: -2, bend: 4, lean: 4 },
+  head: { yaw: -2, pitch: 4, roll: 4 },
+  armL: { space: 'world', hand: [.2, 1.3, .58], elbow: [.7, -.6, -.2], palm: [-.3, -.9, .2], clav: [2, 6], fingers: HAND.open },
+}), 'chest')
+export const ordre: Move = {
+  name: 'ordre',
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: orArme, label: 'arme', ease: 'out' },
+    { f: 6, pose: orDonne, label: 'ordre', ease: 'sine' },
+    { f: 8, pose: orDonne, label: 'tenue' },
+    { f: 12, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

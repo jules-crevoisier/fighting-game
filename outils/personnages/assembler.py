@@ -31,6 +31,16 @@ def emmanchure(V):   # agrandit le trou du bras d'un tiers vers le bas (jusqu'au
     s=abs(V[:,0]); hh=lisse(.08,.30,V[:,2]); s2=np.interp(s,[0,.26,.40,2],[0,.26,.315,1.915]); s2=s+(s2-s)*hh; V[:,2]-=.055*lisse(.24,.37,s2)**1.5*lisse(.45,.62,V[:,2]); V[:,0]=np.sign(V[:,0])*s2     # épaule plus courte, bord qui retombe sur le deltoïde
     c=1-lisse(.16,.30,s2); zz=V[:,2]; V[:,2]=zz-c*.45*np.maximum(zz-.70,0); V[:,1]+=c*lisse(.66,.76,zz)*lisse(.06,.16,V[:,1])*.012     # col plus bas
     return V
+def ajuste_dos(V,F,B,BF,cible=.022):   # dos du peignoir posé à 2 ou 3 cm des omoplates, ampleur gardée sous la taille
+    import trimesh; q,d,_=trimesh.proximity.closest_point(trimesh.Trimesh(B,BF,process=False),V); u=(q-V)/np.maximum(d,1e-6)[:,None]; m=metres(V[:,2]); T_=cKDTree(V); zone=lisse(-.02,.06,V[:,1])*lisse(1.12,1.28,m); k=np.where(zone>0)[0]
+    g=np.zeros(len(V)); g[k]=[np.percentile(d[v],8) for v in T_.query_ball_point(V[k],.055)]; D=u*(np.maximum(g-cible,0)*zone)[:,None]; M=voisins(F,len(V))
+    for _ in range(30): D=.4*D+.6*(M@D)
+    print('dos rapproché de',(np.percentile(np.linalg.norm(D[k],axis=1),[50,95])*100).round(1),'cm'); return V+D
+metres=lambda z:(z+.95)*1.92/1.9
+def short_etroit(B,BF,BU,taux=.085):   # short plus étroit sous le peignoir, ourlet et ceinture inchangés
+    L=np.load('/tmp/f/_bastien-corps-zones.npy'); nz=open('/tmp/f/_bastien-corps-zones.txt').read().split(); N=len(L); c=BU.mean(1); z=np.isin(L[np.clip(((1-c[:,1])*N).astype(int),0,N-1),np.clip((c[:,0]*N).astype(int),0,N-1)],[i for i,x in enumerate(nz) if x.startswith('satin')]); w=np.zeros(len(B)); np.maximum.at(w,BF[z].ravel(),1.); M=voisins(BF,len(B))
+    for _ in range(4): w=.5*w+.5*(M@w)
+    m=metres(B[:,2]); w*=lisse(.60,.72,m)*(1-lisse(.92,1.02,m)); B=B.copy(); ax=np.sign(B[:,0])*.13; e=lisse(.0,.10,abs(B[:,0])-.13); B[:,0]-=taux*w*e*(B[:,0]-ax); B[:,1]-=taux*w*(B[:,1]); return B
 def affine(V,F,UV,z):   # coupe en deux les arêtes dont les deux bouts sont dans la zone, sans trou
     V=list(V); mi={}; nF=[]; nU=[]
     def m(a,b):
@@ -113,9 +123,9 @@ if __name__=='__main__':
         L=comp(BF,len(B)); n=np.bincount(L[BF[:,0]]); B,BF,BU=garde(B,BF,BU,L[BF[:,0]]==n.argmax())
         V,F,U=cuit('bastien-peignoir'); V=(V-[-.022,0,.57])*[1.12,1.08,1.08]; z=V[:,2]
         co=lisse(.0,.28,z); V[:,1]+=.05*co; z=np.where(z>.03,.03+(z-.03)*(1-.50*lisse(.03,.15,z)),z); z=np.where(z<-.35,-.35+(z+.35)*.64,z); V[:,2]=z     # col rabattu, ourlet au mollet
-        av=lisse(-.02,-.16,V[:,1])*(1-lisse(.05,.2,z)); V[:,:2]*=(1-.36*lisse(-.12,-.75,z))[:,None]; V[:,0]+=np.sign(V[:,0])*av*(.05+.05*lisse(-.1,-.7,z)); V+=[0,.045,.585]; V=emmanchure(V); V=degage(V,F,B,BF,.014); piece('peignoir','satin',V,F,U,'bastien-peignoir')
+        av=lisse(-.02,-.16,V[:,1])*(1-lisse(.05,.2,z)); V[:,:2]*=(1-.36*lisse(-.12,-.75,z))[:,None]; V[:,0]+=np.sign(V[:,0])*av*(.05+.05*lisse(-.1,-.7,z)); V+=[0,.045,.585]; V=emmanchure(V); B=short_etroit(B,BF,BU); V=degage(V,F,B,BF,.014); V=ajuste_dos(V,F,B,BF); V=ajuste_dos(V,F,B,BF,.016); hv=lisse(.55,.70,metres(V[:,2]))*(1-lisse(.95,1.08,metres(V[:,2])))*lisse(.08,.16,abs(V[:,0])); V[:,0]+=np.sign(V[:,0])*.016*hv; V[:,1]*=1+.05*hv; V=degage(V,F,B,BF,.012); piece('peignoir','satin',V,F,U,'bastien-peignoir')
         H=np.load('/tmp/w/torsades.npz'); HV,HF=H['V'].astype(float),H['F'].astype(int)
-    TH=H['T'] if 'T' in H.files else None
+    TH=H['T'] if 'T' in H.files else None; LI=int(H['LIBRE']) if 'LIBRE' in H.files else 0
     # cou : le cou du visage épouse celui du corps au-dessus du plan de coupe, les deux sont coupés net et une bande les relie bord à bord
     zc,pe=(.716,.55) if nom=='ilse' else (.728,.45); yc=B[(abs(B[:,2]-zc)<.01)&(abs(B[:,0])<.12)][:,1].mean(); plan=lambda q:q[:,2]-zc-pe*np.clip(q[:,1]-yc,-.045,.12)   # coupe inclinée : nuque haute, gorge basse
     mm=(abs(B[:,2]-.7)<.2)&(np.hypot(B[:,0],B[:,1]-yc)<.3); TS=lambda x,l:x*l/(l+abs(x))
@@ -184,7 +194,7 @@ if __name__=='__main__':
     L=comp(HF,len(HV)); n=np.bincount(L[HF[:,0]]); z=T(HV)[:,2]; lo=np.array([z[L==j].max() if n[j] else 9 for j in range(len(n))]) if nom=='ilse' and len(n)<4000 else None
     lo=None
     if 0: pass
-    piece('corps','corps',B,BF,BU,CF['corps']); piece('cheveux','cheveux',T(HV),HF,None,None,T=TH)
+    piece('corps','corps',B,BF,BU,CF['corps']); piece('cheveux','cheveux',T(HV),HF,None,None,T=TH,LIBRE=LI)
     k=CF['taille']/1.90
     for p in P: p['V']=(p['V']+[0,0,.95])*k
     if nom=='ilse': M=json.load(open('/tmp/w/meches.json')); f=lambda Q:((T(np.array(Q))+[0,0,.95])*k).round(4).tolist(); json.dump(dict(nuque=[f(q) for q in M['nuque']],front=f(M['front'])),open('/tmp/a/ilse-meches.json','w'))

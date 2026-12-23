@@ -1,1 +1,106 @@
-{"ilse": {"enr": "enr_it1r.npz", "iris": [47, 217, 168], "regard": [0, 0], "cils": {"haut": 1.0, "aile": 1.0}, "lisere": [0.35, 1.0, 0.8], "cheveux": {"npz": "ch_c.npz", "couleur": [196, 184, 154], "racine": [40, 34, 36]}, "base": {"eyeBlink_*": 0.2, "mouthSmile_L": 0.6, "mouthSmile_R": 0.25, "mouthUpperUp_L": 0.25, "jawOpen": 0.03, "browDown_*": 0.12, "cheekSquint_L": 0.3}}, "bastien": {"enr": "enr_th1r.npz", "iris": [150, 92, 44], "blanc": [226, 214, 196], "regard": [3, -3], "cils": {"haut": 0.55, "aile": 0.0}, "lisere": [1.0, 0.72, 0.25], "cheveux": {"npz": "torsades.npz", "couleur": [128, 122, 120], "racine": [48, 44, 46]}, "base": {"eyeBlink_*": 0.27, "browInnerUp_*": 0.35, "mouthFrown_*": 0.25, "eyeLookDown_*": 0.1}}}
+{
+ "ilse": {
+  "enr": "enr_it1r.npz",
+  "iris": [
+   47,
+   217,
+   168
+  ],
+  "regard": [
+   0,
+   0
+  ],
+  "cils": {
+   "haut": 1.6,
+   "aile": 1.0
+  },
+  "lisere": [
+   0.35,
+   1.0,
+   0.8
+  ],
+  "cheveux": {
+   "npz": "ch_c.npz",
+   "couleur": [
+    196,
+    184,
+    154
+   ],
+   "racine": [
+    40,
+    34,
+    36
+   ]
+  },
+  "base": {
+   "eyeBlink_*": 0.21,
+   "mouthSmile_L": 0.6,
+   "mouthSmile_R": 0.25,
+   "mouthUpperUp_L": 0.25,
+   "jawOpen": 0.03,
+   "browDown_*": 0.12,
+   "cheekSquint_L": 0.3
+  }
+ },
+ "bastien": {
+  "enr": "enr_th1r.npz",
+  "iris": [
+   150,
+   92,
+   44
+  ],
+  "blanc": [
+   226,
+   214,
+   196
+  ],
+  "regard": [
+   3,
+   -3
+  ],
+  "cils": {
+   "haut": 1.0,
+   "aile": 0.0
+  },
+  "lisere": [
+   1.0,
+   0.72,
+   0.25
+  ],
+  "cheveux": {
+   "npz": "torsades.npz",
+   "couleur": [
+    128,
+    122,
+    120
+   ],
+   "racine": [
+    48,
+    44,
+    46
+   ]
+  },
+  "base": {
+   "eyeBlink_*": 0.27,
+   "browInnerUp_*": 0.35,
+   "mouthFrown_*": 0.25,
+   "eyeLookDown_*": 0.1
+  },
+  "formes": {
+   "victoire": {
+    "mouthSmile_L": 1.15,
+    "mouthSmile_R": 0.95,
+    "jawOpen": 0.42,
+    "mouthUpperUp_*": 0.65,
+    "mouthLowerDown_*": 0.35,
+    "mouthFrown_*": -0.1,
+    "cheekSquint_*": 1.0,
+    "eyeSquint_*": 0.55,
+    "browOuterUp_*": 0.8,
+    "browInnerUp_*": -0.1,
+    "noseSneer_*": 0.2,
+    "mouthStretch_*": 0.25
+   }
+  }
+ }
+}

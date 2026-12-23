@@ -31,6 +31,6 @@ for c,ry in zip(Y,r):
     nr=ry*s; nY.append(np.r_[c+[np.sign(c[0])*O['ecart'],nr-ry,O['monte']],nr])
 nY=np.array(nY); 
 if nom=='ilse':   # incisive cassée : coin bas externe relevé
-    F=VI.F[VI.MAT=='M_Teeth']; q=np.unique(F[F>=0]); W=VI.V0[q]; m=(W[:,0]>.0)&(W[:,0]<.89)&(W[:,1]<-9.6)&(W[:,2]<-.7)&(W[:,2]>-3.6); w=sm(W[:,0],.25,.75)*sm(-W[:,2],2.2,3.4)*m; X[q,2]+=w*.42; print('dent',int((w>0).sum()))
+    F=VI.F[VI.MAT=='M_Teeth']; q=np.unique(F[F>=0]); W=VI.V0[q]; m=(W[:,0]>.0)&(W[:,0]<.89)&(W[:,1]<-9.6)&(W[:,2]<-.7)&(W[:,2]>-3.6); w=sm(W[:,0],.50,.85)*sm(-W[:,2],2.6,3.4)*m; X[q,2]+=w*.16; print('dent',int((w>0).sum()))
 X[:,0]+=mx; nY[:,0]+=mx
 e['V']=X@R.T*k+t; e['yeux']=np.c_[nY[:,:3]@R.T*k+t,nY[:,3]*k]; e['g']=g; np.savez('/tmp/w/'+b,**e)

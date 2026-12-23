@@ -70,7 +70,7 @@ def tex_oeil(fic,coul=(47,217,168),n=1024,regard=(0,0),iris=.36,blanc=(238,232,2
 R_={ # recettes d'expression (noms ICT/ARKit ; * = deux côtés)
  'effort':{'browDown_*':.9,'eyeSquint_*':.7,'cheekSquint_*':.7,'noseSneer_*':.8,'jawOpen':.12,'mouthStretch_*':.7,'mouthUpperUp_*':.6,'mouthLowerDown_*':.8,'mouthSmile_*':.25},
  'cri':{'jawOpen':.95,'browDown_*':1,'noseSneer_*':.9,'mouthUpperUp_*':.7,'mouthLowerDown_*':.7,'mouthStretch_*':.45,'eyeSquint_*':.35,'cheekSquint_*':.6},
- 'douleur':{'eyeBlink_L':.95,'eyeBlink_R':.55,'eyeSquint_*':.6,'browDown_*':.7,'browInnerUp_*':.7,'noseSneer_*':.8,'mouthStretch_*':.8,'mouthFrown_*':.5,'jawOpen':.3,'mouthLowerDown_*':.6,'jawLeft':.35,'cheekSquint_*':.8},
+ 'douleur':{'eyeBlink_L':1.,'eyeSquint_L':1.,'cheekSquint_L':1.,'browDown_L':.55,'browDown_R':.10,'eyeBlink_R':.30,'eyeSquint_R':.7,'cheekSquint_R':.4,'browInnerUp_*':1.3,'noseSneer_L':.9,'noseSneer_R':.3,'mouthFrown_*':1.25,'mouthStretch_L':1.1,'mouthStretch_R':.5,'mouthLowerDown_L':.9,'mouthLowerDown_R':.35,'mouthUpperUp_L':.35,'jawOpen':.24,'jawLeft':.7,'mouthLeft':.5},
  'victoire':{'mouthSmile_L':.95,'mouthSmile_R':.75,'jawOpen':.25,'mouthUpperUp_*':.35,'cheekSquint_*':.55,'browOuterUp_*':.45,'browInnerUp_*':.2,'eyeSquint_*':.3},
  'cligne':{'eyeBlink_*':1.0},
 }
@@ -87,6 +87,6 @@ def pose(e,nom,force=1.,base=None):
     g=(e['g'] if 'g' in e else np.ones(len(e['V'])))[:,None]*float(e['k'])
     V=e['V'].copy()
     if base:
-        R_['_b']=base; V+=melange('_b')@e['R'].T*g*(1. if nom=='calme' else .35)
+        R_['_b']=base; V+=melange('_b')@e['R'].T*g*(1. if nom=='calme' else 0. if nom=='douleur' else .35)
     if nom!='calme': V+=force*melange(nom)@e['R'].T*g
     return hors_globe(V,e['yeux'])

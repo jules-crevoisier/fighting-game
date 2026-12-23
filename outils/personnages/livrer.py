@@ -20,11 +20,13 @@ lin=lambda c:np.array(c,float)
 for p in A['pieces']:
     n=p['nom']; t=p['tex']; P,Fa=p['V'],p['F']
     if t is None:
-        if len(Fa)>30000: P1=P; P,Fa=fs.simplify(P.astype(np.float32),Fa.astype(np.int32),target_count=17000,agg=4); H=None if p.get('T') is None else np.asarray(p['T'])[cKDTree(P1).query(P)[1]]
+        LI=p.get('LIBRE')
+        if LI: q=int(Fa[:LI].max())+1; P1=P[:q]; Ps,Fs=fs.simplify(P1.astype(np.float32),Fa[:LI].astype(np.int32),target_count=17000-(len(Fa)-LI),agg=4); H=np.r_[np.asarray(p['T'])[:q][cKDTree(P1).query(Ps)[1]],np.asarray(p['T'])[q:]]; Fa=np.r_[Fs,Fa[LI:]-q+len(Ps)]; P=np.r_[Ps,P[q:]]   # les mèches dessinées restent entières
+        elif len(Fa)>30000: P1=P; P,Fa=fs.simplify(P.astype(np.float32),Fa.astype(np.int32),target_count=17000,agg=4); H=None if p.get('T') is None else np.asarray(p['T'])[cKDTree(P1).query(P)[1]]
         else: H=p['T']
         if H is None: h0=np.ptp(X(e['V'][:9409])[:,2]); g=np.clip(cKDTree(X(e['V'][:11248])).query(P)[0]/h0/.11,0,1); g=g*g*(3-2*g)
         else: g=np.asarray(H,float)
-        u=.02+.96*g[Fa]; obj('Cheveux',P,Fa,['cheveux'],np.stack([u,np.full_like(u,.5)],-1)); r=np.linspace(0,1,256)[None,:,None]; im=(lin(K['cheveux']['racine'])*(1-r)+lin(K['cheveux']['couleur'])*r).repeat(16,0); cv2.imwrite(f'{dos}/cheveux-couleur.png',im.astype(np.uint8)[...,::-1]); m=np.zeros((16,256,3),np.uint8); m[...,0]=255; m[...,1]=int(255*(.40 if nom=='ilse' else .72)); cv2.imwrite(f'{dos}/cheveux-matiere.png',m[...,::-1]); tri[n]=len(Fa); continue
+        ec=g[:,1] if g.ndim==2 else np.zeros(len(g)); g=g[:,0] if g.ndim==2 else g; u=.02+.96*g[Fa]; obj('Cheveux',P,Fa,['cheveux'],np.stack([u,.02+.96*ec[Fa]],-1)); r=np.linspace(0,1,256)[None,:,None]; im=(lin(K['cheveux']['racine'])*(1-r)+lin(K['cheveux']['couleur'])*r).repeat(256,0); vv=1-(np.arange(256)+.5)/256; k_=np.clip((vv-.5)/.012+.5,0,1)[:,None,None]; im=im*(1-k_)+lin(K['cheveux'].get('eclat',(250,246,228)))*k_; cv2.imwrite(f'{dos}/cheveux-couleur.png',im.astype(np.uint8)[...,::-1]); m=np.zeros((256,256,3),np.uint8); m[...,0]=255; m[...,1]=int(255*(.40 if nom=='ilse' else .72)); cv2.imwrite(f'{dos}/cheveux-matiere.png',m[...,::-1]); tri[n]=len(Fa); continue
     U=p['UV'].copy()
     if t.endswith('corps'):
         L=np.load(f'/tmp/f/_{t}-zones.npy'); nz=open(f'/tmp/f/_{t}-zones.txt').read().split(); N=len(L); c=U.mean(1); z=L[np.clip(((1-c[:,1])*N).astype(int),0,N-1),np.clip((c[:,0]*N).astype(int),0,N-1)]; g=[GR[x] for x in nz]; un=sorted(set(g)); obj('Corps',P,Fa,[x+'_corps' for x in un],U,[un.index(g[i]) for i in z])
@@ -47,7 +49,7 @@ tt='/tmp/t/'+nom; cv2.imwrite(f'{dos}/peau_tete-couleur.png',np.hstack([cv2.imre
 VI.tex_oeil('/tmp/t/_o.png',coul=tuple(K['iris']),blanc=tuple(K.get('blanc',(238,232,224)))); o=cv2.imread('/tmp/t/_o.png'); sw=np.zeros_like(o); w=sw.shape[1]//3
 for i,c in enumerate(((150,62,62),(226,218,200),(20,14,16))): sw[:,i*w:(i+1)*w+3]=c[::-1]
 ma=np.zeros((64,128,3),np.uint8); ma[...,2]=255; ma[...,1]=26; ma[:,64:,1]=80; ma[:,107:,1]=215; cv2.imwrite(f'{dos}/yeux-couleur.png',np.hstack([o,sw])); cv2.imwrite(f'{dos}/yeux-matiere.png',ma)
-base=K.get('base'); 
+base=K.get('base'); VI.R_.update(K.get('formes',{}))
 def total(V):   # sommets : tête+bouche, puis cils
     Q,Fb=VI.cils(V,e['yeux'],e['k'],**K['cils']); r=X(e['V']); return np.r_[r+(X(V)-r)*T['fige'][:,None]+T['cou'],X(Q)],Fb
 V0=VI.pose(e,'calme',base=base); P0,Fc=total(V0); nV=len(V0)

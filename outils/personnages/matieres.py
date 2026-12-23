@@ -91,6 +91,9 @@ def peint(a):
     N=rd('normale')/127.5-1; ao=cv2.GaussianBlur(rd('ao')[...,0]/255,(0,0),1.2); Z=rd('zones') if os.path.exists(d+'-zones.png') else np.zeros((T,T,3),np.float32)
     mauvais=(N[...,2]<.35)|~np.isfinite(N[...,2]); N[mauvais]=(0,0,1)
     L,noms=etiquettes(n,Z,P); L=ilots(L,noms,n,.02 if 'peignoir' in n else .05 if n=='ilse-gant' else .006)
+    if n=='bastien-gant':   # lacet : les chaînes de laçage seulement, pas les éclats isolés
+        L=ilots(L,noms,n,.012,garde=())
+        cl=np.isin(L,[noms.index('lacet'),noms.index('couture')]).astype(np.uint8); cl=cv2.morphologyEx(cl,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)); nb,cc,st,_=cv2.connectedComponentsWithStats(cl); ok=(st[:,4]>220*(T/2048)**2)[cc]&(cl>0); br=np.where(cv2.medianBlur(((L==1)).astype(np.uint8),21)>0,1,0); L=np.where(np.isin(L,[noms.index('lacet'),noms.index('couture')])&~ok,br,L).astype(np.uint8)
     if n=='ilse-gant':   # vernis : seulement les vrais ongles, un amas compact entouré de peau
         from scipy.spatial import cKDTree
         import scipy.sparse as sp, scipy.sparse.csgraph as cg

@@ -31,6 +31,8 @@ const VUE:Record<NomCoup,Montre>={
 /** Coups qui empruntent encore le geste d'un autre. */
 const EMPRUNTS:{[n in NomCoup]?:string}={percee:'super',airUppercut:'uppercut',airSmash:'airKick'},CLIP=(n:NomCoup)=>EMPRUNTS[n]??n
 /** Corps basculé dans un coup aérien, en radians : vers l'avant quand il plonge, en arrière quand il monte. */
+/** Inclinaison ajoutée au buste pendant la course, en radians : à l'échelle du jeu, celle du clip se lit à peine. */
+const PENCHE=.3
 const BASCULE:{[n in NomCoup]?:number}={airSmash:-.28,airUppercut:-.12,airKick:-.42}
 /** Direction de la jambe à l'impact, avant bascule du corps : devant, hauteur. Le pied arrive dans le ventre, jamais dans les tibias. */
 const JAMBE:{[n in NomCoup]?:[number,number]}={airKick:[.92,-.40],airSmash:[.62,-.78]}
@@ -287,6 +289,8 @@ export async function demarrer(){
       caler(v.o,x,p.sol||p.clip!=='launch'?p.y:Math.max(0,p.y),c.face,ang)
       // Double saut : un tour complet, groupé. Course en l'air et coups aériens : le corps entier plonge ou se cambre.
       if(c.etat==='saut'&&c.vrille<22)basculer(v.o,2*Math.PI*lisse(0,21,c.vrille),Math.sign(c.vx)||c.face)
+      // Course : le buste part devant les hanches, la tête reste sur l'adversaire.
+      else if(c.etat==='course'){const e=PENCHE*lisse(0,7,c.t);for(const [o,k] of [['Spine',-.4],['Spine1',-.35],['Spine2',-.25],['Neck',.3],['Head',.25]] as const)plier(v.o,o,Z,k*e*c.face)}
       else if(c.etat==='dash air')basculer(v.o,.5*lisse(0,3,c.t)*(1-.6*lisse(10,14,c.t)),c.sensAir)
       else if(c.etat==='coup'&&BASCULE[c.coup!]){const k=duel.coups[i][c.coup!];const e=lisse(k.debut*.3,k.debut,c.t)-lisse(k.debut+k.actif+2,k.debut+k.actif+k.retour,c.t);basculer(v.o,BASCULE[c.coup!]!*e,c.face)
         // Montant en l'air : le genou avant accompagne le poing, la jambe arrière traîne. Sans cela, il garde les appuis du sol.
@@ -332,7 +336,7 @@ export async function demarrer(){
   let perdu=false
   r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();perdu=true;ecran.panne(true)})
   r.domElement.addEventListener('webglcontextrestored',()=>{perdu=false;niveau=Math.min(3,niveau+1);setTimeout(()=>{ajuster();ecran.panne(false)},50)})
-  const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();son.suivre(duel,[vues[0].id,vues[1].id],JAUGE,cam.x);ecran.jouer(duel,VIE,JAUGE)}
+  const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();for(const [i,k] of son.suivre(duel,[vues[0].id,vues[1].id],JAUGE,cam.x,vues.map(v=>v.finCourse/24)))if(duel.gel===0)suivre(new Bouffee(V(duel.c[i].x-.12*duel.c[i].face,0,.12),3,.13,k*7+i,20,1),0,24);ecran.jouer(duel,VIE,JAUGE)}
 
   // Tout est dessiné une fois avant de commencer : pas d'à-coup au premier impact.
   {const p=V(0,1,0);for(const e of [new Fourche(1,0,GRANDE,9,...FEU.lame),new Gerbe(FEU.gerbe,4,p,V(1,0),2,1),new Bouffee(p,3,.2,1),new Biseau(p,1,1,1,20),new Onde(FEU.gerbe,.3,1,20,V(0,1,.0001),1,.12),new Croissant([p,V(1,1),V(1,2)],p,.4,5,8,1,...FEU.arc)])suivre(e,0,3);for(const v of vues)v.o.flammes(1,0);n=1;peindre(1);
@@ -358,6 +362,6 @@ export async function demarrer(){
     // Un écran à 60, 120 ou 30 images par seconde n'est jamais tout à fait régulier : on arrondit, sinon le combat saute ou répète une image.
     let f=dt*.06;for(const m of [.5,1,2,3])if(Math.abs(f-m)<m*.12)f=m;reste+=f;let k=0;while(reste>=1&&k<6){reste--;k++;tic(lire(),mode==='entrainement'?rien():ordi.jouer(duel))}if(reste>6)reste=0;if(k)peindre(k)
   }
-  if(page.test)Object.assign(window,{essai:{lobby,vitrine,montrerVitrine:(k:number)=>vitrine.peindre(w/h,k),portrait:async(id:Id,g:number,vide:boolean)=>{const v=await prendre(id,'A');for(const x of vues)x.o.root.visible=false;vitrine.portrait(exposer(v),g,vide,w/h)},nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,son,infos:()=>r.info.memory,compter:()=>n},pret:true});else requestAnimationFrame(image)
+  if(page.test)Object.assign(window,{essai:{lobby,vitrine,montrerVitrine:(k:number)=>vitrine.peindre(w/h,k),portrait:async(id:Id,g:number,vide:boolean)=>{const v=await prendre(id,'A');for(const x of vues)x.o.root.visible=false;vitrine.portrait(exposer(v),g,vide,w/h)},nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,son,infos:()=>r.info.memory,compter:()=>n,ecranX:(x:number)=>V(x,1).project(K).x},pret:true});else requestAnimationFrame(image)
 }
 demarrer().catch(e=>{document.body.insertAdjacentHTML('beforeend',`<p style="position:fixed;inset:40% 10%;color:#fff;font:18px sans-serif">Le jeu n'a pas pu démarrer : ${String(e?.message??e)}</p>`);throw e})

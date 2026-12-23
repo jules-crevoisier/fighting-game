@@ -65,11 +65,13 @@ export class Son {
   menu(nom:Menu){this.reveiller();this.jouer(nom)}
 
   /** Une image du combat : les pas suivent la distance parcourue, comme les pieds. */
-  suivre(d:Duel,ids:[string,string],plein:number,milieu:number){
+  suivre(d:Duel,ids:[string,string],plein:number,milieu:number,/** Mètres entre deux appuis de course, par combattant. */appui:number[]):[0|1,number][]{
+    const poses:[0|1,number][]=[]
     for(const i of [0,1] as const){
-      const c=d.c[i],cours=c.etat==='course',marche=c.etat==='libre'&&c.marche!==0,k=cours?Math.floor(c.pas/.665+.5):marche?Math.floor(c.pas/.24+.5):0
-      if((cours||marche)&&k>this.foulee[i])this.jouer(`${cours?'course':'pas'} ${voix(ids[i]).poids}`,{cote:(c.x-milieu)/4});this.foulee[i]=k
+      const c=d.c[i],cours=c.etat==='course',marche=c.etat==='libre'&&c.marche!==0,k=cours?Math.floor(c.pas/appui[i]):marche?Math.floor(c.pas/.24+.5):0
+      if((cours||marche)&&k>this.foulee[i])this.jouer(`${cours?'course':'pas'} ${voix(ids[i]).poids}`,{cote:(c.x-milieu)/4});if(cours&&k!==this.foulee[i])poses.push([i,k]);this.foulee[i]=k
       const j=c.jauge>=plein;if(j&&!this.pleine[i]&&d.phase==='combat'&&!d.entrainement)this.jouer('jauge',{vol:i?.45:1});this.pleine[i]=j
     }
+    return poses
   }
 }

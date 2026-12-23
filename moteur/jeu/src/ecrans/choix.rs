@@ -83,12 +83,17 @@ pub fn dessiner(c: &Choix, ui: &mut Ui) {
                 fendu(ui, &f.nom, x, y, &st, 7. + 60. * (1. - v), -0.12);
                 let bord = x - s * (ui.largeur(&f.nom, &st) + 40.);
                 ui.texte(&f.surnom, bord, 890., &Style { cale, ..titre(50., OS) });
-                for (k, m) in coupe(&f.mot).iter().enumerate() {
-                    ui.texte(m, bord, 942. + 36. * k as f32, &Style { cale, ..mot(33., OS) })
+                let phrase = ui.dire(&f.mot).into_owned();
+                let lignes = coupe(&phrase);
+                let st = lignes.iter().fold(mot(33., OS), |st, m| tenir(ui, m, st, 225.));
+                for (k, m) in lignes.iter().enumerate() {
+                    ui.texte(m, bord, 942. + 36. * k as f32, &Style { cale, ..st })
                 }
-                for (k, n) in ["Force", "Vitesse", "Allonge"].iter().enumerate() {
+                const NOTES: [&str; 3] = ["Force", "Vitesse", "Allonge"];
+                let st = NOTES.iter().fold(mot(30., OS), |st, n| tenir(ui, n, st, 80.));
+                for (k, n) in NOTES.iter().enumerate() {
                     let xb = if i == 0 { 74. + 224. * k as f32 } else { 1190. + 224. * k as f32 };
-                    ui.texte(n, xb, 1032., &mot(30., OS));
+                    ui.texte(n, xb, 1032., &st);
                     griffes(ui, xb + 90., 1027., f.notes[k], f.couleur, teinte(0x343a3e), c.bouge[i] - 0.05 * k as f32)
                 }
             }
@@ -99,6 +104,7 @@ pub fn dessiner(c: &Choix, ui: &mut Ui) {
             };
             ui.texte(haut, 960., 916., &Style { cale: 0.5, ..titre(52., OS) });
             let st = if c.etape < 2 { mot(33., OS) } else { titre(44., VERMILLON) };
+            let st = tenir(ui, bas, st, 290.);
             ui.texte(bas, 960., 972., &Style { cale: 0.5, ..st });
         });
 

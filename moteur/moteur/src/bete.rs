@@ -166,6 +166,11 @@ impl Bete {
         let g = self.geste(nom);
         g.l[(image as usize).min(g.images - 1) * self.n + self.n - 1][0] + self.ecart.x
     }
+    /// Place de l'oeil entre deux poses, dans le dessin.
+    pub fn oeil_de(&self, a: &[Point], b: &[Point], k: f32) -> Vec2 {
+        let (a, b) = (a[self.n - 1], b[self.n - 1]);
+        vec2(a[0], a[1]).lerp(vec2(b[0], b[1]), k) + self.ecart
+    }
     /// Pose à une image donnée ; `k` : part de la nouvelle pose, le reste garde l'ancienne.
     pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [Point]) {
         let g = self.geste(nom);
@@ -226,7 +231,9 @@ impl Bete {
         if let (Some(t), Some(h), Some(b)) = (&self.tete, par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
             // La tête prend la largeur du cou, et sa charnière passe devant lui pour laisser voir le coin de la gueule.
             let bout = |m: &[(Vec2, f32)]| m[m.len() - 1].0 - m[0].0;
-            let (d, r) = (bout(h).normalize_or(Vec2::X), h[0].1);
+            let r = h[0].1;
+            // Le dogue relève la truffe : le museau se lit de profil au lieu de tomber droit.
+            let d = Vec2::from_angle(if chien { 0.16 } else { 0. }).rotate(bout(h).normalize_or(Vec2::X));
             let long = bout(h).length() * if chien { 1.25 } else { 1.22 };
             let o = h[0].0 + d * r * 0.55 - d.perp() * r * 0.15;
             // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.

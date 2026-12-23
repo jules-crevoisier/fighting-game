@@ -521,13 +521,17 @@ impl Duel {
             NomOrdre::Embuscade => b.embuscade,
         };
         // Une bête bien pourvue mord plus fort ; à trois crocs, elle fait les dégâts écrits dans les réglages.
-        k.degats *= 0.25 + 0.25 * self.crocs[i];
+        k.degats *= 0.1 + 0.3 * self.crocs[i];
         if o.grande {
             k.debut = k.debut * 2 / 3;
             k.degats *= 1.5;
             k.etourdi += 8
         }
         k
+    }
+    /// Fuir en arrière nourrit la bête de l'autre.
+    pub(crate) fn fuir(&mut self, i: usize) {
+        self.arracher(1 - i, self.reglage_crocs.fuite_saut, true)
     }
     /// Un poing passe là où se trouve l'ombre de `i`.
     pub(crate) fn blesser(&mut self, i: usize, x: f64, face: f64, y: f64, portee: f64) -> bool {
@@ -573,7 +577,7 @@ impl Duel {
                     }
                 }
                 // Plus elle a de crocs, plus elle est impatiente de ressortir.
-                EtatOmbre::Rentre if o.t as f64 >= b.repos as f64 * (1.36 - 0.12 * self.crocs[i]) => {
+                EtatOmbre::Rentre if o.t as f64 >= b.repos as f64 * (1.75 - 0.25 * self.crocs[i]) => {
                     self.ombres[i].poser(EtatOmbre::Repos);
                     self.faits.push(Fait::Rentree(i))
                 }
@@ -583,7 +587,8 @@ impl Duel {
                 }
                 EtatOmbre::Ordre => {
                     let k = self.ordre_en_cours(i);
-                    let loin = r * k.portee;
+                    let recule = a.y > 0. && a.vx * (a.x - m.x) > 0. || a.etat == Etat::Bond;
+                    let loin = r * k.portee * if o.ordre == NomOrdre::Propre && recule { self.reglage_crocs.chasse } else { 1. };
                     let mur = self.physique.mur;
                     if sonne && o.t < k.debut * 2 / 3 {
                         self.ombres[i].poser(EtatOmbre::Rentre);

@@ -472,6 +472,8 @@ impl Dessins {
                 Dessin::Onde => ("onde", "carre"),
                 Dessin::Boule => ("boule", "carre"),
                 Dessin::Fourche => ("fourche", "carre"),
+                Dessin::Jet => ("jet", "carre"),
+                Dessin::Machoire => ("machoire", "carre"),
                 Dessin::Gerbe => ("gerbe", "etincelle"),
             };
             Plan {
@@ -1321,7 +1323,7 @@ impl Rendu {
             voile_c: r.voile_c[0],
             voile_d: r.voile_c[1],
             centre: Vec4::new(c.x, c.y, r.flou, r.lignes),
-            fin: Vec4::new(r.graine, r.impact, r.blanc, w as f32 / h as f32),
+            fin: Vec4::new(r.graine, 0., r.blanc, w as f32 / h as f32),
             encre: r.encre,
             fond: Vec4::new(self.z_decor, 0., 0., 0.),
             pieds: im.pieds.map(|p| p.extend(0.)),
@@ -1367,14 +1369,17 @@ impl Rendu {
             let presse = |t: f32, tenue: f32| if s >= t { (-(s - t) / tenue).exp() } else { 0. };
             let [filets, nappe] = x.eau.jets;
             let filets = (filets + 0.55 * presse(lourd, 0.8) + presse(ko, 2.5)).min(1.4);
+            // Au dernier K.O., la porte cède et l'eau monte aux mollets.
+            let montee = if nappe > 0.5 && ko >= 0. && s >= ko { 0.07 * (1. - (-(s - ko) / 1.6).exp()) } else { 0. };
             v.brume_h = Vec4::new(x.brume.hauteur.max(0.1), filets, (nappe + 0.35 * nappe.min(1.) * presse(lourd, 0.8) + presse(ko, 2.5) * nappe).min(1.6), 0.);
+            v.eau.x += montee;
             v.image = Vec4::new(x.image.exposition, x.image.contraste, x.image.saturation, 0.);
             v.image_o = x.image.ombres.v();
             v.image_l = x.image.lumieres.v();
             // La tour est derrière la porte : ce qu'on voit de son faisceau descend du haut de l'image, côté caméra.
             let source = Vec3::new(im.phare.x * 0.25 + 2., 10.5, 5.);
             v.phare = source.extend(x.phare.angle.to_radians().cos());
-            v.phare_d = (im.phare.truncate() - source).normalize_or_zero().extend(0.);
+            v.phare_d = (im.phare.truncate() - source).normalize_or_zero().extend(im.phare.x);
             v.phare_c = x.phare.couleur.0.extend(x.phare.force * im.phare.w);
             v.shift = r.shift;
             for i in 0..2 {
@@ -1383,15 +1388,15 @@ impl Rendu {
             }
             self.ombres.ecrire(q, origine, lampe.extend(x.mur.z), s, &im.betes);
             let depuis = |nom: &str| {
-                let t = x.reactions.iter().filter(|r| r.noeud == nom).map(|r| im.secousses[r.quand as usize]).filter(|n| *n <= im.temps).fold(-1e6, f32::max);
-                (im.temps - t) / 60.
+                let t = x.reactions.iter().filter(|r| r.noeud == nom).map(|r| im.secousses[r.quand as usize]).filter(|n| (0. ..=im.temps).contains(n)).reduce(f32::max);
+                t.map_or(0., |t| (im.temps - t) / 60.)
             };
             b.a.bouger(s, depuis, &mut b.bouges);
             for (n, m) in &b.bouges {
                 q.write_buffer(&b.places, *n as u64 * 64, cast_slice(&arene::lignes(m)))
             }
             // Le miroir est posé sur l'eau dès qu'elle dépasse la dalle.
-            let h = x.eau.niveau.max(0.);
+            let h = v.eau.x.max(0.);
             let miroir = Mat4::from_translation(Vec3::Y * 2. * h) * Mat4::from_scale(Vec3::new(1., -1., 1.));
             let mut w = v;
             w.vp = v.vp * miroir;

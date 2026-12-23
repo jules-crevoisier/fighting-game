@@ -66,7 +66,7 @@ def chiffre(img, t, p, m):
     u = np.zeros(img.shape, np.uint8); cv2.putText(u, t, p, cv2.FONT_HERSHEY_DUPLEX, 0.0095 * m, 255, int(0.036 * m), cv2.LINE_AA); np.maximum(img, u.astype(np.float32) / 255, out=img)
 
 def porte(L=8.4, H=3.65, W=4096):
-    """Tôle rivée passée à la chaux : écaillée aux joints, coulures sous les rivets, sel, algues, griffes, vieilles ombres."""
+    """Tôle rivée passée à la chaux : écaillée aux joints, coulures sous les rivets, sel, algues, vieilles ombres."""
     h = round(W * H / L / 4) * 4; m = W / L; y = (np.arange(h, dtype=np.float32)[::-1, None] + 0.5) / m * np.ones((1, W), np.float32); x = np.ones((h, 1), np.float32) * (np.arange(W, dtype=np.float32) / m - L / 2)
     def carreler(i, metres):
         t = int(metres * m); i = cv2.resize(i, (t, t), interpolation=cv2.INTER_AREA if t < i.shape[0] else cv2.INTER_CUBIC); return np.tile(i, (h // t + 1, W // t + 1, 1))[:h, :W]
@@ -100,14 +100,6 @@ def porte(L=8.4, H=3.65, W=4096):
     traits(v, [P(X, 2.0 + 0.36 * np.sin(X * 1.7) + 0.1 * X) for X in np.linspace(-3.7, -0.5, 60)], 0.5 * m / 4)
     cv2.ellipse(v, tuple(int(q) for q in P(2.35, 1.5)), (int(1.05 * m / 4), int(0.6 * m / 4)), 8, 0, 360, 1.0, -1); cv2.ellipse(v, tuple(int(q) for q in P(1.35, 2.0)), (int(0.5 * m / 4), int(0.36 * m / 4)), 25, 0, 360, 1.0, -1)
     v = cv2.GaussianBlur(v, (0, 0), 16); v = cv2.resize(v, (W, h)); v = seuil(v + (moyen - 0.5) * 1.1 + (bruit(h, W, (40, 700), 3, 10) - 0.5) * 0.6, 0.45, 0.8); c = melanger(c, c * np.array([0.60, 0.60, 0.56], np.float32), v * 0.62)
-    # griffes jusqu'au fer
-    g = np.zeros((h, W), np.float32)
-    for (X, Y, lx, ly, n, ep) in ((-2.75, 2.95, 1.05, -1.2, 4, 0.032), (0.95, 2.35, 0.85, -0.8, 3, 0.024), (3.1, 3.0, -0.7, -1.25, 4, 0.03)):
-        for k in range(n):
-            t = np.linspace(0, 1, 40); q = [((X + k * 0.13 * (1 if lx < 0 else 0.8) + lx * u + 0.16 * np.sin(u * 2.5) + L / 2) * m, (H - (Y + 0.07 * k + ly * u * (0.86 + 0.1 * np.sin(k * 2.1)))) * m) for u in t]
-            for i_, (p, s) in enumerate(zip(q, q[1:])): traits(g, [p, s], ep * m * np.sin(np.pi * (0.06 + 0.9 * i_ / 39)) ** 0.7)
-    g0 = g.copy(); g = seuil(cv2.GaussianBlur(g, (0, 0), 3) + (fin - 0.5) * 0.5, 0.4, 0.62); gb = seuil(cv2.GaussianBlur(g0, (0, 0), 9) + (fin - 0.5) * 0.5, 0.16, 0.3) * (1 - g)
-    c = melanger(c, c * 1.16, gb); c = melanger(c, np.zeros_like(c) + rvb("#3a2a20"), g * 0.93)
     # comptes de paris au charbon, en bas à gauche, et échelle d'eau à droite
     p = np.zeros((h, W), np.float32); r_ = np.random.default_rng(5)
     for li, (n, X0) in enumerate(((13, -3.98), (8, -3.95), (17, -3.98), (5, -3.9))):
@@ -123,10 +115,10 @@ def porte(L=8.4, H=3.65, W=4096):
     p = seuil(p * 0.8 + (fin - 0.5) * 0.9, 0.35, 0.7) * (1 - a); e0 = seuil(e0 * 0.9 + (fin * .5 + moyen * .5 - 0.5) * 1.1, 0.38, 0.62) * (1 - ecaille) * (1 - a * 0.7)
     c = melanger(c, np.zeros_like(c) + rvb("#262a27"), np.clip(p * 0.75 + e0 * 0.82, 0, 1))
     c *= (1 - 0.35 * np.exp(-dj / 0.05))[..., None]
-    H_ = cv2.GaussianBlur((1 - ecaille) * 0.0022 - g * 0.006 + (chaux - 1) * 0.002 + a * bruit(h, W, 30, 3, 12) * 0.012 + (grand - 0.5) * 0.02, (0, 0), 1.2).astype(np.float32)
+    H_ = cv2.GaussianBlur((1 - ecaille) * 0.0022 + (chaux - 1) * 0.002 + a * bruit(h, W, 30, 3, 12) * 0.012 + (grand - 0.5) * 0.02, (0, 0), 1.2).astype(np.float32)
     n = relief(H_, m * 1.0)
     ru = 0.78 - 0.18 * ecaille - 0.25 * seuil(1.3 + onde[None] - y, 0, 0.5) * 0.8 - 0.2 * a; me = ecaille * 0.25
-    poser("tole_chaulee", c, n, 1 - 0.45 * np.exp(-dj / 0.03) - 0.2 * g, ru, me)
+    poser("tole_chaulee", c, n, 1 - 0.45 * np.exp(-dj / 0.03), ru, me)
 
 def dalle(X=18.0, Z=13.7, W=4096):
     """Radier de grandes dalles : joints noirs, limon dans les creux, flaques, cercle des paris à la craie."""
@@ -178,7 +170,9 @@ if __name__ == "__main__":
         simple("bois_noir", "dark_wooden_planks", ("#0b1010", "#232a25", "#474537", "#6b6450"), 1.0, (0.35, 0.8))
         simple("bois_use", "weathered_brown_planks", ("#1c1b17", "#4a4335", "#7d705a", "#a59a80"), 1.0, (0.55, 0.9))
         simple("bois_peint", "wood_peeling_paint_weathered", ("#0c1716", "#152522", "#1a2d29", "#223630", "#46503f"), 0.6, (0.4, 0.8))
+        simple("coque", "wood_peeling_paint_weathered", ("#4d4a3a", "#7a7159", "#8a8067", "#968b70", "#a3977a"), 0.35, (0.45, 0.8))
         simple("fer", "rusty_metal_05", ("#0c1113", "#1e2726", "#3d3a31", "#7a5236"), 1.1, (0.35, 0.8), 0.6)
+        simple("chaux", "worn_rock_natural_01", ("#565449", "#7f7868", "#8f8876", "#a19985"), 0.42, (0.6, 0.9))
         simple("enduit", "worn_plaster_wall", ("#142422", "#28403c", "#3c564f", "#5b6f64"), 0.9, (0.7, 0.95))
         simple("tuile", "grey_roof_tiles_02", ("#0a1112", "#17272a", "#2b3c3c", "#47544f"), 1.0, (0.4, 0.8))
         simple("toile", "rough_linen", ("#5b5644", "#8a8268", "#b3a98b", "#d0c6a8"), 0.8, (0.8, 0.98), taille=512)

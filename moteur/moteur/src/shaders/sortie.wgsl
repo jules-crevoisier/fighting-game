@@ -41,9 +41,9 @@ fn etalonner(entree: vec3f) -> vec3f {
     let c = clamp(etalonner(i.rgb / i.a), vec3f(0.), vec3f(1.));
     return vec4f(mix(c * 12.92, 1.055 * pow(max(c, vec3f(1e-5)), vec3f(1. / 2.4)) - .055, step(vec3f(.0031308), c)), i.a);
 }
-// Dernière passe : lueur, lignes de vitesse, éclat blanc, et l'image d'impact en trois encres.
+// Dernière passe : lueur, lignes de vitesse, éclat blanc, et les traits du SHIFT.
 @fragment fn finir(e: Plein) -> @location(0) vec4f {
-    let u = e.u; let centre = V.centre.xy; let flou = V.centre.z; let as_ = V.fin.w; let graine = V.fin.x; let impact = V.fin.y;
+    let u = e.u; let centre = V.centre.xy; let flou = V.centre.z; let as_ = V.fin.w; let graine = V.fin.x;
     let p = (u - centre) * vec2f(as_, 1.);
     var c = vec3f(0.);
     if flou > .001 {
@@ -72,10 +72,10 @@ fn etalonner(entree: vec3f) -> vec3f {
         let s = max((b * dot(a, w) - dot(d, w)) / q, 0.); let t = max(dot(a, V.oeil.xyz + d * s - V.phare.xyz), 1.);
         let loin = distance(V.oeil.xyz + d * s, V.phare.xyz + a * t) / (t * sqrt(1. - V.phare.w * V.phare.w));
         let grain = .75 + .5 * fb(u * vec2f(6., 3.) + V.mur_t.y * vec2f(.15, .05));
-        c += V.phare_c.rgb * exp(-loin * loin * 1.6) * grain * .10 * V.phare_c.w / 900. * mix(1., .45, 1. - libre(u, 40.));
+        c += V.phare_c.rgb * smoothstep(1., .90, loin) * (.55 + .45 * exp(-loin * loin * 3.)) * grain * .085 * V.phare_c.w / 900. * mix(1., .45, 1. - libre(u, 40.));
     }
     var f = 1.;
-    if V.centre.w > 0. || impact > .5 { f = libre(u, 40.); }
+    if V.centre.w > 0. { f = libre(u, 40.); }
     if V.centre.w > 0. { c = mix(c, vec3f(1., .96, .9) * 1.2, V.centre.w * trait_vitesse(p, 90., graine) * mix(.15, 1., f)); }
     c *= 1. - mix(.32, .58, V.mur_t.w) * smoothstep(mix(.45, .38, V.mur_t.w), 1.15, length((u - .5) * vec2f(as_ * .62, 1.)));
     c = mix(c, vec3f(1.), V.fin.z);
@@ -84,13 +84,6 @@ fn etalonner(entree: vec3f) -> vec3f {
         // Lieu et corps arrivent déjà en aplats : rien à étalonner, seuls les traits du choc s'ajoutent sur le fond.
         let t = trait_vitesse(p, 70., graine) * libre(u, 40.);
         c = mix(clamp(lire(u), vec3f(0.), vec3f(1.)), vec3f(.0033, .0052, .0080), t);
-    }
-    if impact > .5 {
-        let l = dot(c, vec3f(.35, .5, .15)); let t = max(trait_vitesse(p, 56., graine), trait_vitesse(p * .8, 120., graine + 4.)); let n = vec3f(.012, .004, .02);
-        let a = V.encre.rgb; let un = impact < 1.5;
-        let fo = select(mix(vec3f(1.), n, t), mix(n, a, t), un);
-        let pe = select(mix(n, a, step(.16, l)), mix(a, vec3f(1.), step(.07, l)), un);
-        c = mix(mix(pe, fo, f), select(vec3f(1., .95, .9), vec3f(1.), un), step(1.05, l));
     }
     c = clamp(c, vec3f(0.), vec3f(1.));
     return vec4f(mix(c * 12.92, 1.055 * pow(max(c, vec3f(1e-5)), vec3f(1. / 2.4)) - .055, step(vec3f(.0031308), c)), 1.);

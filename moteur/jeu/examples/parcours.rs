@@ -18,7 +18,8 @@ use moteur::donnees::Donnees;
 use moteur::rendu::{self, Rendu, Vestiaire};
 use moteur::scene::{Personnage, Scene};
 use moteur::son::{Moment, Son, Volumes};
-use regles::{Ordinateur, Phase};
+use ecrans::ecole::Cours;
+use regles::{Ecole, Ordinateur, Phase};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -28,14 +29,25 @@ struct Combat {
     ordis: [Ordinateur; 2],
     suivi: Suivi,
     court: bool,
+    /// ECOLE=2 : cette leçon de l'entraînement, jouée par un élève sans faute.
+    ecole: Option<(Cours, Ecole)>,
 }
 impl Combat {
     fn nouveau(d: &Donnees, p: &[Arc<Personnage>; 2], essai: u32) -> Self {
         let court = std::env::var("COURT").is_ok();
         let forces = if court { [0.95 - 0.004 * essai as f64, 0.62 + 0.003 * essai as f64] } else { [0.97 - 0.01 * essai as f64, 0.2] };
-        Combat { court, scene: Scene::nouvelle(d, p.clone(), false), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
+        let ecole: Option<usize> = std::env::var("ECOLE").ok().and_then(|v| v.parse().ok());
+        Combat { court, ecole: ecole.map(|r| (Cours::nouveau(r), Ecole::commencer(r))), scene: Scene::nouvelle(d, p.clone(), ecole.is_some()), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
     }
     fn tic(&mut self) {
+        if let Some((cours, eleve)) = &mut self.ecole {
+            let l = cours.commandes(&self.scene.duel, eleve.montrer(&self.scene.duel));
+            self.scene.tic(l);
+            self.suivi.tic(&self.scene.duel, self.scene.n());
+            self.suivi.sons.extend(cours.avancer(&self.scene.duel));
+            eleve.avancer(&self.scene.duel);
+            return;
+        }
         let [a, b] = [0, 1].map(|i| self.ordis[i].jouer(&self.scene.duel));
         self.scene.tic([a, b]);
         self.suivi.tic(&self.scene.duel, self.scene.n());
@@ -90,7 +102,8 @@ fn main() {
     r.placer(places.try_into().ok().unwrap());
 
     // Un combat que le premier gagne, et l'image de son dernier coup.
-    let (essai, fin, bascule) = (1..90)
+    let essais = if std::env::var("ECOLE").is_ok() { 0 } else { 90 };
+    let (essai, fin, bascule) = (1..essais)
         .find_map(|g| {
             let mut c = Combat::nouveau(&d, &p, g);
             let (mut ko, mut shift) = (0, 0);
@@ -110,7 +123,7 @@ fn main() {
             }
             None
         })
-        .expect("aucun combat gagné");
+        .unwrap_or_default();
     println!("essai {essai}, dernier coup à l'image {fin}, bascule à {bascule}");
     let court = std::env::var("COURT").is_ok();
     let (mut son, mut melange) = Son::hors_ligne(&d.dossier, &decor, Volumes { general: 0.8, musique: 1., effets: 1., ambiance: 1. });
@@ -186,20 +199,7 @@ fn main() {
     if std::env::var("PHOTOS").is_ok() {
         drop(ffmpeg.stdin.take());
         s.charge = 1.;
-        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.)] {
-            s.ouvrir(l);
-            if l == Lieu::Bilan {
-                s.bilan = ecrans::bilan::Bilan { fiche: s.fiches[0].clone(), gagne: true, vainqueur: s.fiches[0].couleur, chiffres: vec![("Dégâts".into(), 842), ("Meilleure série".into(), 14)], note: "A".into() }
-            }
-            for _ in 0..(t * 60.) as i32 {
-                s.tic(1. / 60.)
-            }
-            let mut ui = r.ui.liste();
-            ui.vider([w, h]);
-            regler_ui(&mut ui, &s.reglages);
-            s.dessiner(&mut ui);
-            Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(0)).dessiner(&mut r, &d, l, t, h);
-            r.vide(&ui, &vue, [w, h]);
+        let prendre = |nom: &str| {
             let mut e = dev.create_command_encoder(&Default::default());
             e.copy_texture_to_buffer(cible.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &tampon, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
             q.submit([e.finish()]);
@@ -210,6 +210,52 @@ fn main() {
                 image::RgbaImage::from_fn(w, h, |x, y| { let i = (y * ligne + x * 4) as usize; image::Rgba([m[i], m[i + 1], m[i + 2], 255]) }).save(format!("{}-{nom}.png", a[1])).unwrap()
             }
             tampon.unmap()
+        };
+        // PHOTOS=60,200 : ces images du combat, avec l'affichage.
+        let mut images: Vec<i32> = std::env::var("PHOTOS").unwrap().split(',').filter_map(|v| v.parse().ok()).filter(|n| *n > 1).collect();
+        if !images.is_empty() {
+            images.sort();
+            let mut c = Combat::nouveau(&d, &p, essai);
+            let mut im = c.scene.image();
+            c.scene.aspect = w as f32 / h as f32;
+            for n in images {
+                while c.scene.n() < n {
+                    c.tic()
+                }
+                let mut ui = r.ui.liste();
+                ui.vider([w, h]);
+                regler_ui(&mut ui, &s.reglages);
+                c.scene.composer(1., &mut im);
+                combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], n as f32, true);
+                if let Some((e, _)) = &c.ecole {
+                    e.dessiner(&mut ui, &c.scene.duel, &s.fiches[0], false)
+                }
+                let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
+                r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h]);
+                prendre(&format!("combat-{n:04}"))
+            }
+            return;
+        }
+        let voulu = std::env::var("ECRAN").ok();
+        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
+            if voulu.as_ref().is_some_and(|v| v != nom) {
+                continue;
+            }
+            let g = nom.ends_with('2') as usize;
+            s.ouvrir(l);
+            if l == Lieu::Bilan {
+                s.bilan = ecrans::bilan::Bilan { fiche: s.fiches[g].clone(), gagne: g == 0, vainqueur: s.fiches[g].couleur, chiffres: vec![("Dégâts".into(), 842), ("Meilleure série".into(), 14)], note: "A".into() }
+            }
+            for _ in 0..(t * 60.) as i32 {
+                s.tic(1. / 60.)
+            }
+            let mut ui = r.ui.liste();
+            ui.vider([w, h]);
+            regler_ui(&mut ui, &s.reglages);
+            s.dessiner(&mut ui);
+            Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(g)).dessiner(&mut r, &d, l, t, h);
+            r.vide(&ui, &vue, [w, h]);
+            prendre(nom)
         }
         return;
     }
@@ -217,6 +263,7 @@ fn main() {
     let (mut attente, mut lieu, mut fini, mut saut, mut reste, mut image_) = (0f32, Lieu::Titre, false, false, 45, 0);
     let mut im = None;
     let mut loge: Option<Loge> = None;
+    let debut = std::time::Instant::now();
     loop {
         for _ in 0..2 {
             s.charge = (s.charge + 0.02).min(1.);
@@ -328,6 +375,7 @@ fn main() {
         }
         tampon.unmap();
         image_ += 1;
+        if image_ % 10 == 0 { eprintln!("{image_} {nom} {:?}", debut.elapsed()) }
         if touches.is_empty() {
             reste -= 1
         }

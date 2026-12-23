@@ -311,7 +311,7 @@ impl Ui {
         let l = &self.lettres.l;
         l.get(&(p, c)).or_else(|| l.get(&(p, c.to_uppercase().next()?))).copied()
     }
-    fn dire<'a>(&self, t: &'a str) -> std::borrow::Cow<'a, str> {
+    pub fn dire<'a>(&self, t: &'a str) -> std::borrow::Cow<'a, str> {
         self.langue.and_then(|f| f(t)).map_or(t.into(), Into::into)
     }
     fn taille(&self, s: &Style) -> Style {

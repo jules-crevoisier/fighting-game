@@ -22,7 +22,7 @@ fn affiche() -> Affiche {
         grise: 1.,
         perte: 1.,
         crans: [0, 4],
-        style: if portrait == 0 { "CADENCE" } else { "RIPOSTE" }.into(),
+        style: if portrait == 0 { "RYTHME" } else { "RIPOSTE" }.into(),
         serie_vue: 999.,
         serie_change: 999.,
         touche: 999.,
@@ -69,7 +69,7 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     })));
     for (n, p) in [("combat-phare-1", barres::Phare::Annonce(0.6)), ("combat-phare-2", barres::Phare::Passage(1.))] {
         l.push((n, Box::new(move |ui| {
-            Affiche { phare: Some(p), mot: Some(barres::Mot { texte: "CONTRE", a: 0, n: 85 }), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [3., 1.], ..affiche() }.dessiner(ui)
+            Affiche { n: 80., phare: Some(p), mot: Some(barres::Mot { texte: "CONTRE", a: 0, n: 65 }), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [4., 0.], ..affiche() }.dessiner(ui)
         })));
     }
     l.push(("choix", Box::new(|ui| ecrans::choix::dessiner(&choix(), ui))));
@@ -80,7 +80,19 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     l.push(("titre", Box::new(|ui| ecrans::titre::dessiner(ui, 3., teinte(0x2fd9a8), false, 1.))));
     l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, &fiches()[0], 0, 9., 9., Default::default(), false))));
     l.push(("duel", Box::new(|ui| { let f = fiches(); ecrans::duel::dessiner(ui, [&f[0], &f[1]], 1.2) })));
-    l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, 1, 9., 9., teinte(0x2fd9a8), true) })));
+    l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, &ecrans::pause::MOTS, 1, 9., 9., teinte(0x2fd9a8), true) })));
+    l.push(("pause-ecole", Box::new(|ui| ecrans::pause::dessiner(ui, &ecrans::pause::ECOLE, 2, 9., 9., teinte(0x2fd9a8), false))));
+    // Les douze leçons d'un coup : chaque phrase doit tenir.
+    for (n, de, manette) in [("ecole-1", 0, false), ("ecole-2", 6, true)] {
+        l.push((n, Box::new(move |ui| {
+            for i in 0..6 {
+                let mut c = ecrans::ecole::Cours::nouveau(de + i);
+                (0..60).for_each(|_| c.vieillir());
+                let k = ui.k();
+                ui.sous(glam::Affine2::from_translation(glam::vec2(0., (165. * i as f32 - 150.) * k)), |ui| c.bande(ui, 1, &fiches()[0], manette))
+            }
+        })));
+    }
     for (n, m, t) in [("annonce-round", "ROUND 1", 0.5), ("annonce-combat", "COMBAT !", 0.3), ("annonce-ko", "K.O.", 1.1)] {
         l.push((n, Box::new(move |ui| { affiche().dessiner(ui); ecrans::annonces::dessiner(ui, m, t, 9., None) })));
     }
@@ -91,7 +103,7 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     l.push(("options", Box::new(|ui| {
         use ecrans::options::*;
         let m = |n: &str, a: &str, v: &str| Ligne { nom: n.into(), aide: a.into(), valeur: Valeur::Mot(v.into()) };
-        let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO", "", "OUI"), Ligne { nom: "FINESSE".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("BORDS LISSÉS", "", "X 4"), m("OMBRES", "", "FINES")];
+        let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO VERTICALE", "", "OUI"), Ligne { nom: "DÉFINITION".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("LISSAGE", "", "X 4"), m("OMBRES", "", "FINES")];
         dessiner(ui, &fiches()[0], &Options { onglets: &["IMAGE", "SON", "JEU"], onglet: 0, lignes: &l, ici: 2, t: 9., bouge: 9., tourne: 9., vie: Default::default(), manette: false })
     })));
     for (n, page, ici, qui, manette) in [("commandes", 0, 2, 0, false), ("commandes-tenir", 1, 2, 1, true), ("commandes-ruser", 2, 1, 0, false), ("commandes-corps", 3, 7, 1, true)] {
@@ -141,6 +153,11 @@ fn main() {
         }
         let mut ui = dessin.liste();
         ui.vider([w, h]);
+        // LANGUE=en, TEXTE=1.3 : l'anglais et le petit texte agrandi, où un mot trop long se voit.
+        if std::env::var("LANGUE").is_ok_and(|v| v == "en") {
+            ui.langue = Some(ecrans::langue::anglais)
+        }
+        ui.gros = std::env::var("TEXTE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.);
         // Un fond de combat, ou des corps détourés dont l'écran se sert lui-même.
         let detoure = format!("/tmp/vues/{}.png", nom.split('-').next().unwrap());
         let fond = !std::path::Path::new(&detoure).exists();

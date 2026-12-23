@@ -51,12 +51,12 @@ pub fn gestes(f: &Fiche, page: usize) -> Vec<Geste> {
         2 => vec![
             geste("ÉCHANGE DE PLACE", "↓ + L", "↓ + RB", permutation, "Quand ta bête est sortie : tu prends sa place, elle prend la tienne."),
             geste("VOLTE", "Espace", "LB", volte, "Quand ton coup touche ou est bloqué : tu l’annules et tu repars."),
-            geste("GARDE JUSTE", "←", "←", 0, "Recule juste avant l’impact : tu arraches un morceau de croc."),
+            geste("GARDE JUSTE", "←", "←", 0, "Recule juste avant l’impact : tu gagnes un peu de croc."),
             geste("FRAPPE JUSTE", "J", "X", 0, "Un seul appui, pile quand ton coup touche : le suivant part plus fort."),
             geste("MISE À MORT", "J + L", "X + RB", 0, "Pendant le SHIFT : le grand coup final. Il termine le SHIFT."),
         ],
         _ => vec![
-            geste("BOUGER, SAUTER", "← → ↑", "← → A", 0, "Reculer te met en garde. Reculer sans raison fait fuir tes crocs."),
+            geste("BOUGER, SAUTER", "← → ↑", "← → A", 0, "Reculer te met en garde. Fuis trop longtemps et tu perds un croc."),
             geste("DASH", "Espace", "LB", 0, "Un bond en avant. Garde la direction et il devient une course."),
             geste("SÉRIE", "J J J J", "X X X X", 0, "Quatre coups légers qui s’enchaînent. Ta bête mord à la fin."),
             if dogue {
@@ -124,7 +124,10 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
                 let y = if large { y + (pas - 30. - 74. * gros) / 2. } else { y };
                 ui.texte(g.nom, 92. - 40. * (1. - v), y - 1., &Style { alpha: v, ecart: 0.02, ..titre(42. * gros, c) });
                 if large {
-                    ui.texte(g.mot, 92., y + 50. * gros, &Style { alpha: v, ..mot(36., if ici { OS } else { ENCRE }) })
+                    // Cinq lignes serrées : le petit texte agrandi n'y grandit qu'un peu.
+                    let corps = if l.len() > 4 { 36. * (1.1 / ui.gros).min(1.) } else { 36. };
+                    let st = tenir(ui, g.mot, mot(corps, if ici { OS } else { ENCRE }), 1105.);
+                    ui.texte(g.mot, 92., y + 50. * gros, &Style { alpha: v, ..st })
                 }
                 ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(gros), 0., vec2(620., y + 4.)), |ui| combinaison(ui, 0., 0., if o.manette { g.manette } else { g.clavier }, c, if ici { ENCRE } else { OS }));
                 for k in 0..g.cout {
@@ -138,7 +141,8 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
             }
             let phrase = if large { REGLES[o.page] } else { l.get(o.ici).map_or("", |g| g.mot) };
             let depuis = if large { o.tourne } else { o.bouge };
-            ui.texte(phrase, 92., 942., &Style { alpha: vient(depuis, 0., 0.2), ..mot(38., ENCRE) });
+            let st = tenir(ui, phrase, mot(38., ENCRE), 1130.);
+            ui.texte(phrase, 92., 942., &Style { alpha: vient(depuis, 0., 0.2), ..st });
             let pied = [("↑ ↓", "↑ ↓", "Choisir"), ("← →", "← →", "Page"), ("Échap", "B", "Retour")];
             ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(92., 1010.)), |ui| {
                 touches(ui, 0., 0., 0., &pied, o.manette, ENCRE, OS);

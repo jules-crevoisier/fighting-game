@@ -14,6 +14,7 @@ use atelier::{Atelier, Avancee, Vue};
 use barres::Suivi;
 use ecrans::loge::Loge;
 use ecrans::charte::{ENCRE, VERMILLON};
+use ecrans::ecole::Cours;
 use ecrans::lien::{bilan, combat, fiches, regler_ui};
 use ecrans::suite::{Lieu, NIVEAUX, Ordre, Reglage, Reglages, Suite};
 use entrees::Entrees;
@@ -67,6 +68,8 @@ struct Partie {
     image: Image,
     ordi: Ordinateur,
     suivi: Suivi,
+    /// Les leçons de l'entraînement.
+    cours: Option<Cours>,
 }
 /// Un coup seul, rejoué en boucle par l'atelier.
 struct Essai {
@@ -101,6 +104,8 @@ struct Jeu {
     suite: Suite,
     /// Ce qui se joue vraiment.
     joue: Choix,
+    /// La leçon où l'on en est : elle survit au retour au menu.
+    lecon: usize,
     /// Le bilan est prêt : il attend que la mâchoire se ferme.
     fini: bool,
     /// Horloge du combat, en images : elle avance au rythme de l'écran.
@@ -165,6 +170,7 @@ fn main() {
             poses: None,
             suite,
             joue: choix,
+            lecon: 0,
             fini: false,
             tau: 0.,
             avant: Instant::now(),
@@ -285,7 +291,7 @@ impl Jeu {
         self.son.silence();
         self.son.voix(c.qui.map(|i| self.prets[i].p.id.as_str()));
         let image = scene.image();
-        self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), suivi: Suivi::nouveau() });
+        self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), suivi: Suivi::nouveau(), cours: c.entrainement.then(|| Cours::nouveau(self.lecon)) });
         self.fini = false;
         self.tau = 0.;
         self.e.oublier();
@@ -407,9 +413,16 @@ impl Jeu {
             }
             while (p.scene.n() as f64) < self.tau - 1e-6 {
                 let a = self.e.commande();
-                let b = if self.joue.entrainement { Commande::default() } else { p.ordi.jouer(&p.scene.duel) };
-                p.scene.tic([a, b]);
+                let ordres = match &p.cours {
+                    Some(c) => c.commandes(&p.scene.duel, a),
+                    None => [a, p.ordi.jouer(&p.scene.duel)],
+                };
+                p.scene.tic(ordres);
                 p.suivi.tic(&p.scene.duel, p.scene.n());
+                if let Some(c) = &mut p.cours {
+                    p.suivi.sons.extend(c.avancer(&p.scene.duel));
+                    self.lecon = c.rang()
+                }
                 for n in p.suivi.sons.drain(..) {
                     self.son.menu(n)
                 }
@@ -429,11 +442,13 @@ impl Jeu {
             p.scene.composer(k, &mut p.image);
             let e = self.suite.reglages.eclairs;
             p.image.r.blanc *= e;
-            p.image.r.impact *= (e > 0.5) as i32 as f32;
             for c in &mut p.image.r.corps {
                 c.blanc *= e
             }
             combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k, self.suite.lieu != Lieu::Combat || self.suite.en_combat() || self.tau > 1.);
+            if let Some(c) = &p.cours {
+                c.dessiner(ui, &p.scene.duel, &self.suite.fiches[self.joue.qui[0]], self.suite.manette)
+            }
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             let (x, y) = (p.scene.personnage(0).clone(), p.scene.personnage(1).clone());
@@ -479,6 +494,13 @@ impl Jeu {
             match o {
                 Ordre::Commencer => self.commencer(),
                 Ordre::Reprendre => self.e.oublier(),
+                Ordre::Montrer | Ordre::Lecon(_) => {
+                    if let Some(c) = self.partie.as_mut().and_then(|p| p.cours.as_mut()) {
+                        if let Ordre::Lecon(de) = o { c.tourner(de) } else { c.montrer() }
+                        self.lecon = c.rang();
+                        self.son.menu("onglet")
+                    }
+                }
                 Ordre::Ranger => {
                     if self.partie.take().is_some() {
                         self.son.silence()

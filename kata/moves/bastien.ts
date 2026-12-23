@@ -6,6 +6,9 @@ import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import type { Move } from '../src/motion.ts'
 import { serieDe } from './serie.ts'
+import { courseDe } from './course.ts'
+import { airsDe } from './airs.ts'
+import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 
@@ -43,7 +46,7 @@ export const attente: Move = {
     { f: 112, pose: garde, label: 'garde', ease: 'flow' },
   ],
 }
-const serie = serieDe(brut, garde, { vitesse: 1.1, quart: 6, leve: .035, ecrase: .075, rase: true })   // pas courts qui écrasent, le pied ne quitte presque pas le sol
+const serie = serieDe(brut, garde, { vitesse: 1.1, quart: 6, leve: .035, ecrase: .075, rase: true, poseAuSol: true })   // pas courts qui écrasent, le pied ne quitte presque pas le sol
 export const { walk, back } = serie
 // Il encaisse sans céder : la tête part, le bloc bouge à peine.
 export const { hitHautFort } = reactionsDe(brut, garde, { recul: 1.25, cambre: .55, bas: .7, serre: false, pied: .08, cede: 1.2, epaules: 1, visse: .3, blocR: [-.34, 1.16, -.16] })
@@ -779,3 +782,10 @@ export const sweep: Move = {
     { f: 26, pose: garde, label: 'garde', ease: { armR: 'linear', pelvis: 'out', chest: 'out', head: 'out', armL: 'out', legL: 'out', legR: 'out' } },
   ],
 }
+
+// --- Gestes communs, écrits une fois pour tous les corps et construits ici sur sa garde : accroupi, blocages, saut,
+// élans, course, coups en l'air. Provisoires tant qu'ils n'ont pas reçu sa manière propre.
+export const { guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, jumpKick, jumpPunch, backdash } = serie
+export const dash = dashDe(brut)
+export const run = courseDe(brut, { cycle: 36, appui: 9, lever: .4 })
+export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, choc: 0, cambre: .5, arme: .6, suit: .14, pousse: 1.4 })

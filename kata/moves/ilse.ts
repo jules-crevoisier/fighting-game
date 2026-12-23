@@ -7,6 +7,9 @@ import { attach, between, extend, vary } from '../src/kit.ts'
 import { lead, type Move } from '../src/motion.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 import { serieDe } from './serie.ts'
+import { courseDe } from './course.ts'
+import { airsDe } from './airs.ts'
+import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
 
 type V3 = [number, number, number]
@@ -772,3 +775,10 @@ export const sweep: Move = {
     { f: 26, pose: garde, label: 'garde', ease: { armR: 'linear', pelvis: 'out', chest: 'out', head: 'out', armL: 'out', legL: 'out', legR: 'out' } },
   ],
 }
+
+// --- Gestes communs, écrits une fois pour tous les corps et construits ici sur sa garde : accroupi, blocages, saut,
+// élans, course, coups en l'air. Provisoires tant qu'ils n'ont pas reçu sa manière propre.
+export const { guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, jumpKick, jumpPunch, backdash } = serie
+export const dash = dashDe(brut)
+export const run = courseDe(brut, { cycle: 36, appui: 9, lever: .4 })
+export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, cambre: .7, arme: .6, tire: .2 })

@@ -18,10 +18,14 @@ export type Airs = {
   replie?: number     // part du repli du poing avant pendant le coup plongeant (0 à 1)
   arme?: number       // part de la descente du poing à l'armé du coup montant (0 à 1) : moins pour un bras lourd
   allonge?: number    // part de l'allongement des jambes vers l'arrière dans l'élan (0 à 1)
+  jette?: number      // part du jeté des bras quand le corps est touché en l'air (0 à 1) : moins pour des épaules larges
+  suit?: number       // recul des mains avec le buste quand le corps est touché en l'air (m) : pour un buste qui part loin en arrière
+  pousse?: number     // part de l'avancée des poings dans l'élan en l'air (0 à 1) : moins pour des bras lourds
+  tire?: number       // part du tiré des bras vers l'arrière à l'appel du double saut (0 à 1) : moins pour une garde aux mains éloignées
 }
 
 export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
-  const { groupe = .04, cambre = 1, allonge = 1, ecart = 0, fouet = 1.4, plonge = 0, choc = 1, replie = 0, arme = 1 } = o
+  const { groupe = .04, cambre = 1, allonge = 1, ecart = 0, fouet = 1.4, plonge = 0, choc = 1, replie = 0, arme = 1, tire = 1, jette = 1, suit = 0, pousse = 1 } = o
   const [px, py, pz] = sommet.pelvis.pos, Y = sommet.pelvis.yaw, T = brut.chest.twist, B = brut.chest.bend, HP = brut.head.pitch
   const L = sommet.legL, R = sommet.legR
   const pv = (dz: number, dyaw: number, pitch: number): Pose['pelvis'] => ({ pos: [px, py, pz + dz], yaw: Y + dyaw, pitch, roll: 0 })
@@ -87,7 +91,7 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   // --- Élan en l'air (14 images) : le corps s'allonge d'un coup vers l'avant, poing avant
   // devant, jambes à la traîne.
   const elanAllonge = pose({ pelvis: pv(.04, 20, 26), chest: { twist: T, bend: B + 6, lean: 0 }, head: hd(0, -12),
-    armL: gL(-.02, -.06, .2), armR: gR(0, -.04, .1),
+    armL: gL(-.02 * pousse, -.06 * pousse, .2 * pousse), armR: gR(0, -.04 * pousse, .1 * pousse),
     legL: jL(-.02, -.3 * allonge, { heel: 50 }), legR: jR2(.1, -.42 * allonge, { heel: 70 }) })
   const elanTenue = vary(elanAllonge, { pelvis: pv(.045, 20, 27) })
   const airDash: Move = {
@@ -103,10 +107,10 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   // --- Touchée en l'air (20 images) : le corps casse en arrière, bras et jambes jetés devant par le choc, puis
   // elle reste suspendue, ouverte. Le clip finit sur cette pose tenue.
   const touchee = ouverte({ pelvis: pv(-.06, -6, -14 * cambre), chest: { twist: T - 6, bend: B - 10 * cambre, lean: 0 }, head: hd(-8, -12),
-    armL: gL(.08, .02, -.02), armR: gR(-.06, .04, -.04),
+    armL: gL(.08 * jette, .02 * jette, -.02 * jette - suit * .6), armR: gR(-.06 * jette, .04 * jette, -.04 * jette - suit * .6),
     legL: large(jL(.02 * choc, .12 * choc), 1), legR: large(jR2(.04 * choc, .16 * choc), -1) })
   const casse = ouverte({ pelvis: pv(-.1, -8, -20 * cambre), chest: { twist: T - 8, bend: B - 12 * cambre, lean: 0 }, head: hd(-10, -16),
-    armL: gL(.12, .08, -.04), armR: gR(-.1, .1, -.06),
+    armL: gL(.12 * jette, .08 * jette, -.04 * jette - suit), armR: gR(-.1 * jette, .1 * jette, -.06 * jette - suit),
     legL: large(jL(-.04 * choc, .22 * choc), 1), legR: large(jR2(0, .26 * choc), -1) })
   const casseTenue = vary(casse, { pelvis: pv(-.106, -8, -20 * cambre) })
   const airHit: Move = {
@@ -122,7 +126,7 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   // --- Double saut (20 images) : elle pousse dans le vide, jambes détendues vers le bas et bras tirés en arrière,
   // puis les genoux claquent vers le haut et les poings remontent : elle retrouve le sommet.
   const dsAppel = pose({ pelvis: pv(0, 0, 2), chest: { twist: T, bend: B + 6, lean: 0 }, head: hd(0, 2),
-    armL: gL(.04, -.22, -.14), armR: gR(-.04, -.26, -.1),
+    armL: gL(.04 * tire, -.22 * tire, -.14 * tire), armR: gR(-.04 * tire, -.26 * tire, -.1 * tire),
     legL: jL(-.26, -.14, { heel: 50 }), legR: jR(-.3, -.06, { heel: 58 }) })
   const dsMonte = pose({ pelvis: pv(0, 0, sommet.pelvis.pitch - 4), chest: { twist: T, bend: B - 2 * cambre, lean: 0 }, head: hd(0, -6),
     armL: gL(.02, .14, 0), armR: gR(-.02, .12, .02) })

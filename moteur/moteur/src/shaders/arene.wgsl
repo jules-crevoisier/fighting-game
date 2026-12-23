@@ -120,8 +120,8 @@ fn grande_vague(p: vec2f) -> vec3f {
     let age = V.rompt.y - V.panneau.z; if age <= 0. { return vec3f(0.); }
     let d = p - vec2f(V.rompt.x * V.panneau.x * .5, -3.6); let r = length(d) + 1e-3; let x = r - age * V.panneau.w; let force = exp(-r * .10);
     let crete = exp(-x * x * 9.); let suite = step(x, 0.) * exp(x * 1.1) * sin(x * 8.);
-    let bruit = br(p * 3.1 + V.mur_t.y * .4) * .6 + br(p * 8.3 - V.mur_t.y * .7) * .4;
-    let ecume = smoothstep(.30, .58, bruit) * (smoothstep(-.9, -.05, x) * smoothstep(.16, .02, x) + .5 * exp(min(x, 0.) * .8) * step(x, 0.) * exp(-age * .5));
+    let bruit = br(p * 3.1 + V.mur_t.y * .4) * .3 + br(p * 9.3 - V.mur_t.y * .7) * .35 + br(p * 23. + V.mur_t.y) * .35;
+    let ecume = smoothstep(.44, .56, bruit) * (smoothstep(-.9, -.05, x) * smoothstep(.16, .02, x) + .5 * exp(min(x, 0.) * .8) * step(x, 0.) * exp(-age * .5));
     return vec3f(d / r * (-x * 5. * crete + suite * .45) * .55 * force, ecume * force);
 }
 fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
@@ -155,15 +155,16 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         // L'eau qui revient : fine, elle suit les creux de la dalle ; ses vagues tremblent sous les pieds.
         let fl = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
         let fond = V.eau.x + (fl - .62) * .05; if fond <= 0. { discard; }
-        let grande = grande_vague(e.w.xz); let g = vagues(e.w.xz) * smoothstep(0., .08, fond) + grande.xy; let n = normalize(vec3f(-g.x, 1., -g.y));
+        let grande = grande_vague(e.w.xz); let g0 = vagues(e.w.xz) * smoothstep(0., .08, fond); let g = g0 + grande.xy; let n = normalize(vec3f(-g.x, 1., -g.y));
+        let n0 = normalize(vec3f(-g0.x, 1., -g0.y));  // le flanc de la grande vague ne doit pas renvoyer les lampes en une nappe brûlée
         let fr = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.); let bu = (1. - exp(-fond * 9. / max(v.y, .12))) * .85;
         let l = normalize(V.lampe.xyz - e.w);
-        var r = reflet_du_sol(e, n, .004) * V.eau.z + eclat(n, v, l, .09, vec3f(.02)) / max(fr, .05) * PI * projecteur(e.w) * ombre_lampe(e.w, vec3f(0., 1., 0.));
-        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); r += eclat(n, v, a.l, .12, vec3f(.02)) / max(fr, .05) * PI * a.c; } }
+        var r = reflet_du_sol(e, n, .004) * V.eau.z + eclat(n0, v, l, .09, vec3f(.02)) / max(fr, .05) * PI * projecteur(e.w) * ombre_lampe(e.w, vec3f(0., 1., 0.));
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); r += eclat(n0, v, a.l, .12, vec3f(.02)) / max(fr, .05) * PI * a.c; } }
         // Sombre sous les combattants, claire vers la porte : les jambes se détachent.
         let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25) * mix(.40, 1., smoothstep(-1.5, -6., e.w.z));
         let a = fr + (1. - fr) * bu;
-        let ecume = vec3f(.80, .84, .78) * (projecteur(e.w) * .22 + panorama(vec3f(0., 1., 0.), 1.) * .6);
+        let ecume = vec3f(.80, .84, .76) * min(dot(projecteur(e.w) * .22 + panorama(vec3f(0., 1., 0.), 1.) * .6, vec3f(.2, .7, .1)), .45);
         return vec4f(brume(mix((r * fr + corps * (1. - fr) * bu) / a, ecume, grande.z), e.w), max(a, grande.z) * smoothstep(0., .006, fond));
     }
     if role == 1u && V.rompt.y > 0. {

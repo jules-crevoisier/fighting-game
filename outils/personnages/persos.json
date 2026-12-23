@@ -64,8 +64,8 @@
   },
   "lisere": [
    1.0,
-   0.72,
-   0.25
+   0.35,
+   0.12
   ],
   "cheveux": {
    "npz": "torsades.npz",
@@ -100,6 +100,30 @@
     "browInnerUp_*": -0.1,
     "noseSneer_*": 0.2,
     "mouthStretch_*": 0.25
+   },
+   "douleur": {
+    "eyeBlink_R": 1.0,
+    "eyeSquint_R": 1.0,
+    "cheekSquint_R": 1.15,
+    "browDown_R": 0.7,
+    "browInnerUp_L": 1.4,
+    "browOuterUp_L": 0.35,
+    "eyeBlink_L": 0.3,
+    "eyeSquint_L": 0.7,
+    "cheekSquint_L": 0.3,
+    "noseSneer_R": 1.0,
+    "noseSneer_L": 0.2,
+    "mouthUpperUp_R": 0.35,
+    "mouthStretch_R": 1.1,
+    "mouthStretch_L": 0.25,
+    "mouthFrown_R": 1.15,
+    "mouthFrown_L": 1.0,
+    "mouthLowerDown_R": 0.95,
+    "mouthLowerDown_L": 0.2,
+    "jawOpen": 0.2,
+    "jawRight": 0.45,
+    "mouthRight": 0.45,
+    "browInnerUp_R": 0.6
    }
   }
  }

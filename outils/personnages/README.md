@@ -14,7 +14,7 @@ Les scripts travaillent dans `/tmp` : copier ce dossier dans `/tmp/w`, les sculp
 | 2 | `reperes.py` | 478 points du visage trouvés sur la sculpture |
 | 3 | `enrouler.py` | maillage ICT posé sur la sculpture |
 | 4 | `retouche.py` | dessin du visage : aplomb, yeux, mâchoire, dent cassée d'Ilse |
-| 5 | `oeuf.py`, `coiffer3.py`, `torsades.py` | cheveux d'Ilse, torsades de Bastien |
+| 5 | `oeuf.py`, `coiffer4.py`, `torsades.py` | cheveux d'Ilse, torsades de Bastien |
 | 6 | `cuire.py` | pièce allégée, UV, relief, occlusion et zones de matière |
 | 7 | `peindre_tete.py`, `matieres.py` | couleur, rugosité et métal, peints par zone |
 | 8 | `assembler.py` | pièces placées, coupées et raccordées |

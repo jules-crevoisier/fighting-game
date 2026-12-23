@@ -46,6 +46,8 @@ def implante(x,y,z,A,rug,mix):   # Bastien : dessus fourni, côtés rasés de pr
     haut=5.35+.12*np.clip(-y-6,0,3)*-1; bord=z-(7.35-.10*np.clip(y,-9,3)-.35*np.clip(y-3,0,9)); front=z-(8.3-.012*x*x); d=np.minimum(haut-np.abs(x),front); d=np.minimum(d,8.0-y*1.0); d=np.where(z>5.5,d,-9.)
     top=ed(-d,.10); trait=ed(np.abs(d+.10)-.07,.05)
     cote=sm(z,1.2,4.2)*(sm(y,-6.6,-5.9)+ (np.abs(x)>6.2)*sm(y,-7.5,-6.6)).clip(0,1)*(z<11); g=rng.random(x.shape); mix(cote*(.42+.25*(g>.6))*(1-trait),(44,36,36)); mix(top*.93,(36,30,31)); rug[:]=np.maximum(rug,.85*np.maximum(top,cote*.8))
+def tondu(x,y,z):   # Ilse : côtés et nuque ras, même formule sur les deux atlas pour ne laisser aucune couture ; le dessus est plein
+    bas=np.interp(y,[-6,-3,0,3,7],[4.2,2.6,2.2,.4,-2.6]); g=rng.random(x.shape); ras=sm(z,bas-.6,bas+2.4)*sm(y,-5.9,-4.2)*(np.abs(x)*0+1)*(.58+.16*(g>.55)); plein=sm(z+.10*np.clip(y,0,9),9.2,11.)*sm(y,-7.5,-5.5); return np.clip(np.maximum(ras,plein*.92),0,1)
 def peindre(p,face):
     x,y,z=p[...,0],p[...,1],p[...,2]; Q=np.stack([x,z],-1); av=sm(-y,3,5.5)
     A=np.ones(p.shape,np.float32)*np.array(C['peau'],np.float32); rug=np.full(x.shape,.56 if nom=='ilse' else .66,np.float32)
@@ -58,7 +60,7 @@ def peindre(p,face):
     if not face:
         ra=sm(z,1.5,3.5)*1.; 
         if nom=='bastien': implante(x,y,z,A,rug,mix); return A,rug
-        mix(ra*.9,C['racine']); return A,rug
+        h=tondu(x,y,z); mix(h,C['racine']); rug[:]=rug*(1-h)+.75*h; return A,rug
     # paupières
     for c in (True,False):
         up,lo=[V0[i][:,[0,2]] for i in VI.LID[c]]; du,s=seg(Q,up); dl,sl=seg(Q,lo); d=np.minimum(du,dl); front=(y<-6.5)
@@ -90,7 +92,7 @@ def peindre(p,face):
     # Ilse : racines en mèches irrégulières qui partent de la peau
     f=lambda u:.55*np.sin(u*2.1+.7)+.35*np.sin(u*4.7+2)+.25*np.sin(u*9.3)+.3*np.abs(np.sin(u*14.+np.sin(u*5)))
     zf=10.1-.035*np.abs(x)**2+.45*f(x); l=sm(z-zf,-.05,1.3); brin=.5+.5*np.sin(x*26+3*np.sin(x*7)+z*.8); h=np.clip(l*1.25-(1-l)*brin*.55,0,1)
-    zt=np.abs(x)+.12*np.sin(z*3); temp=sm(zt,6.6,7.9)*sm(z,2.2,4.6)*sm(y,-5.6,-3.4)*(.62+.2*(rng.random(x.shape)>.5)); h=np.clip(np.maximum(h,temp),0,1); mix(h*.9,C['racine']); rug[:]=rug*(1-h)+.7*h
+    temp=tondu(x,y,z); h=np.clip(np.maximum(h,temp),0,1); mix(h,C["racine"]); rug[:]=rug*(1-h)+.75*h
     return A,rug
 def ombre(p,face):   # ombres placées à la main : quelques grandes formes, bord net ; 0,5 neutre, noir force l'ombre, blanc force le jour
     x,y,z=p[...,0],p[...,1],p[...,2]; O=np.full(x.shape,.5,np.float32); W=.07; J=P68[0:17]; o=np.argsort(J[:,1]); zj=np.interp(y,J[o,1],J[o,2]); k=np.zeros(x.shape,np.float32); cl=np.zeros(x.shape,np.float32)

@@ -18,8 +18,8 @@ function corps(p: Pose, souffle = 0): Image {
     { nom: 'cou', pts: [garrot, nuque, p.t], r: [.62 * e, .6 * e, .54 * e] },
     // tête : point fixe au crâne, charnière, puis chaque mâchoire jusqu'à son bout (le moteur habille la gueule dessus)
     { nom: 'crane', pts: [p.t, dir(p.t, p.ang + 60, .3)], r: [.54 * e, .4 * e] },
-    { nom: 'machoire_haut', pts: [p.t, dir(p.t, p.ang + p.gueule * .35 + 4, .55), dir(p.t, p.ang + p.gueule * .35 + 2, 1.05)], r: [.5 * e, .36 * e, .24 * e] },
-    { nom: 'machoire_bas', pts: [dir(p.t, p.ang - 80, .2), dir(p.t, p.ang - p.gueule * .75 - 20, .55), dir(p.t, p.ang - p.gueule * .75 - 14, .95)], r: [.36 * e, .22 * e, .13 * e] },
+    { nom: 'machoire_haut', pts: [p.t, dir(p.t, p.ang + p.gueule * .35 + 6, .44), dir(p.t, p.ang + p.gueule * .35 + 2, .8)], r: [.52 * e, .44 * e, .34 * e] },   // gueule courte et massive : jamais un museau de crocodile
+    { nom: 'machoire_bas', pts: [dir(p.t, p.ang - 80, .2), dir(p.t, p.ang - p.gueule * .75 - 22, .46), dir(p.t, p.ang - p.gueule * .75 - 14, .76)], r: [.38 * e, .3 * e, .22 * e] },
     { nom: 'oreille', pts: [dir(p.t, p.ang + 115, .38), dir(p.t, p.ang + 128, .66), dir(p.t, p.ang + 136, .9)], r: [.18, .13, .05] },
     arriere(p.qb, .18, .88), avant(p.pb, .3, .88), arriere(p.qa, -.1, 1), avant(p.pa, -.05, 1),
     { nom: 'queue', pts: [dir(p.h, 170, .4), dir(dir(p.h, 170, .4), p.queue, .4), dir(dir(dir(p.h, 170, .4), p.queue, .4), p.queue + 20, .3)], r: [.16, .1, .05] },

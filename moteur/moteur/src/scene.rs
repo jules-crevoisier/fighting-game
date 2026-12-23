@@ -734,7 +734,8 @@ impl Scene {
                 }
                 Etat::Touche | Etat::Envol | Etat::Couche | Etat::Ko => douleur = 1.,
                 Etat::Bloque => effort = 0.8,
-                Etat::Victoire => victoire = 1.,
+                // Un demi-sourire : le geste entier découvre toutes les dents.
+                Etat::Victoire => victoire = 0.5,
                 Etat::Course | Etat::Dash => effort = 0.5,
                 _ => {}
             }

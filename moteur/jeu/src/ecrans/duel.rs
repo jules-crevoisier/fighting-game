@@ -23,7 +23,7 @@ pub fn dessiner(ui: &mut Ui, f: [&Fiche; 2], t: f32) {
             let o = ui.pose.transform_point2(vec2(960., couture(960.)) + n * (5. + 20. * choc));
             ui.coupe = Some([o, n]);
             let c = f[i].couleur;
-            decor(ui, true, 0.9, Vec4::ZERO, vec2(-s * (930. - 30. * lent), s * 230.), 2., 0.006);
+            decor(ui, true, if i == 0 { 1.45 } else { 0.95 }, Vec4::ZERO, vec2(-s * (930. - 30. * lent), s * 230.), 2., 0.006);
             lueur(ui, vec2(960. - s * 330., 540. + s * 270.), 760., voile(c, 0.10));
             nuit(ui, if i == 0 { 0 } else { 1 }, 1250., 0.80);
             ui.sous(Affine2::from_translation(vec2(s * 1500. * (1. - v) - s * 34. * lent, 0.)), |ui| {

@@ -176,7 +176,7 @@ fn cadrer(l: Lieu, choix: usize, i: usize, fete: Option<usize>, face: f32) -> Op
             let place = [[0.66, 0.27], [0.34, 0.815]][i];
             Some(([30., 46.][i], Cadre { ouverture: 18., coupe: [0., i as f32 * 0.5, 1., 0.5 + i as f32 * 0.5], ..c(-0.02, place, 1.2) }))
         }
-        Lieu::Bilan if fete == Some(i) => Some(([-40., 50.][i], Cadre { plongee: -0.35, ..c(-0.42, [0.33, 0.50], 1.6) })),
+        Lieu::Bilan if fete == Some(i) => Some(([-6., 50.][i], Cadre { plongee: -0.35, jour: [1.35, 0.8], ..c(-0.42, [0.33, 0.50], 1.6) })),
         _ => None,
     }
 }

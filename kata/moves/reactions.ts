@@ -7,10 +7,10 @@ import { attach, vary } from '../src/kit.ts'
 import type { Move } from '../src/motion.ts'
 
 type V3 = [number, number, number]
-export type Reactions = { recul?: number, bas?: number, cambre?: number, plie?: number, bras?: number, serre?: boolean, visse?: number }
+export type Reactions = { recul?: number, bas?: number, cambre?: number, plie?: number, bras?: number, serre?: boolean, visse?: number, pied?: number, cede?: number, epaules?: number }
 
 export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
-  const { recul = 1, bas = 1, cambre = 1, plie = 1, bras = 0, serre = true, visse = 1 } = o
+  const { recul = 1, bas = 1, cambre = 1, plie = 1, bras = 0, serre = true, visse = 1, pied = .1, cede = 1, epaules = 0 } = o
   const [px, py, pz] = brut.pelvis.pos, Y = brut.pelvis.yaw, P = brut.pelvis.pitch, T = brut.chest.twist, B = brut.chest.bend
   const bassin = (dy: number, dz: number, yaw: number, pitch: number) => ({ pos: [px, py + dy * bas, pz + dz * recul] as V3, yaw: Y + yaw, pitch: P + pitch, roll: 0 })
   const main = (x: number, y: number, z: number, coude: V3, paume: V3, doigts = HAND.relaxed) => ({ space: 'world' as const, hand: [x + Math.sign(x) * bras, y, z + pz] as V3, elbow: coude, palm: paume, clav: [0, -4] as [number, number], fingers: doigts })
@@ -20,30 +20,31 @@ export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
     head: { yaw: brut.head.yaw - 10 - 14 * visse, pitch: -36, roll: 10 },
     chest: { twist: T - 6, bend: B - 14, lean: 2 },
   }), 'chest')
+  // Le bas du corps répond aussi : le bassin tourne, le genou arrière cède, le pied avant décolle et recule.
+  const leve = (l: Pose['legL'], h: number, dz: number): Pose['legL'] => ({ ...l, ball: [l.ball[0], l.ball[1] + h, l.ball[2] + dz], heel: h > 0 ? -14 : l.heel })
+  const bloc = serre ? {} : { armL: { ...garde.armL, clav: [14 * epaules, 6] as [number, number] }, armR: { ...garde.armR, clav: [14 * epaules, 4] as [number, number] } }
   const hautRejet = attach(vary(brut, {
-    pelvis: bassin(-.07, -.11, -8 * visse, -14),
+    pelvis: bassin(-.07 - .05 * cede, -.11, -8 * visse - 10, -14),
     chest: { twist: T - 20 * visse, bend: -24 * cambre, lean: 6 },
     head: { yaw: brut.head.yaw - 12 - 18 * visse, pitch: -30, roll: 12 },
-    armL: main(.36, 1.26, .42, [.9, -.3, -.2], [-.5, -.6, .6]),
-    armR: main(-.38, 1.16, -.06, [-.9, -.3, -.3], [.5, -.6, .6]),
-    legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, heel: 4 },
+    ...(serre ? { armL: main(.34, 1.26, .48, [.9, -.3, -.2], [-.5, -.6, .6]), armR: main(-.38, 1.06, -.14, [-.9, -.3, -.3], [.5, -.6, .6]) } : bloc),
+    legL: leve(brut.legL, pied, -.1 * recul), legR: { ...brut.legR, heel: 2 },
   }), 'chest')
   const hautSonne = attach(vary(brut, {
     pelvis: bassin(-.09, -.08, -4, -4),
     chest: { twist: T - 8, bend: B - 12, lean: 3 },
     head: { yaw: brut.head.yaw - 12, pitch: 10, roll: 6 },
-    armL: main(.32, 1.08, .42, [.8, -.6, -.2], [-.7, -.5, .3]),
-    armR: main(-.34, 1.1, .02, [-.8, -.6, -.3], [.7, -.4, .4]),
-    legR: { ...brut.legR, heel: 10 },
+    ...(serre ? { armL: main(.32, 1.08, .42, [.8, -.6, -.2], [-.7, -.5, .3]), armR: main(-.34, 1.1, .02, [-.8, -.6, -.3], [.7, -.4, .4]) } : { armL: garde.armL, armR: garde.armR }),
+    legL: leve(brut.legL, 0, -.1 * recul), legR: { ...brut.legR, heel: 10 },
   }), 'chest')
   const hitHautFort: Move = {
-    name: 'hit_haut_fort', react: true, visage: [{ nom: 'douleur', de: 1, a: 20 }],
+    name: 'hit_haut_fort', react: true, free: ['legL'], visage: [{ nom: 'douleur', de: 1, a: 20 }],
     keys: [
       { f: 0, pose: garde, label: 'garde' },
-      { f: 2, pose: hautTete, label: 'touchée', ease: 'out' },
-      { f: 5, pose: hautRejet, label: 'rejetée', ease: 'out', shift: { pelvis: 1, armL: 2, armR: 3 } },
+      { f: 1, pose: hautRejet, label: 'rejetée', ease: 'out', shift: { armL: 1, armR: 2 } },
       { f: 12, pose: hautRejet, label: 'tenue', ease: 'sine', shift: { armL: 2, armR: 3 } },
       { f: 22, pose: hautSonne, label: 'encaisse', ease: 'inOut', shift: { head: 2 } },
+      { f: 30, pose: attach(vary(brut, { legL: leve(brut.legL, .05, -.05 * recul) }), 'chest'), label: 'revient', ease: 'inOut' },
       { f: 38, pose: garde, label: 'garde', ease: 'inOut', shift: { head: -2 } },
     ],
   }
@@ -51,7 +52,7 @@ export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
   // --- Gros coup au ventre : le ventre recule d'abord, le buste se casse dessus, la tête plonge en dernier,
   // les bras se referment sur le coup, les talons décollent.
   const ventreCreux = attach(vary(brut, {
-    pelvis: bassin(-.02, -.12, 2, 12),
+    pelvis: bassin(-.02, -.12, 6, 12),
     chest: { twist: T + 2, bend: B + 18, lean: -2 },
     head: { yaw: brut.head.yaw, pitch: 6, roll: 0 },
     ...(serre ? {} : { armL: garde.armL, armR: garde.armR }),

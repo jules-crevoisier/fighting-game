@@ -36,13 +36,13 @@ export const attente: Move = {
   name: 'garde', loop: true,
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 14, pose: onde(.02, -.03, .05, 3, -3, [.03, .05, .04], -3, 8), label: 'glisse avant', ease: 'flow', shift: retard },
-    { f: 28, pose: onde(0, .005, .02, 0, 0, [.05, -.02, .07], 0, 4), label: 'remonte', ease: 'flow', shift: retard },
-    { f: 42, pose: onde(-.02, -.025, -.03, -3, 3, [-.02, -.05, 0], 3), label: 'glisse arrière', ease: 'flow', shift: retard },
+    { f: 14, pose: onde(.035, -.04, .075, 4, -7, [.03, .07, .05], -6, 14), label: 'glisse avant', ease: 'flow', shift: retard },
+    { f: 28, pose: onde(.01, -.006, .03, 0, 0, [.04, -.03, .04], 0, 6), label: 'remonte', ease: 'flow', shift: retard },
+    { f: 42, pose: onde(-.03, -.03, -.045, -4, 7, [-.03, -.07, 0], 6), label: 'glisse arrière', ease: 'flow', shift: retard },
     { f: 56, pose: garde, label: 'garde', ease: 'flow' },
   ],
 }
 const serie = serieDe(brut, garde, { vitesse: 2 })
 export const { walk } = serie
 // Elle encaisse en roulant avec le coup : grand rejet, grand recul.
-export const { hitHautFort, hitVentreFort } = reactionsDe(brut, garde, { recul: .35, bas: 1.3, cambre: 1, visse: .6 })
+export const { hitHautFort, hitVentreFort } = reactionsDe(brut, garde, { recul: .35, bas: 1.2, cambre: 1.04, visse: .6, pied: .16 })

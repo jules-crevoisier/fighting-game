@@ -190,9 +190,8 @@ taille = 0.5
 lames = "franche"
 attente = 2
 
-# Gestes empruntés, en attendant ceux de Kata.
 [eclats.contre_leger]
-geste = "hook"
+geste = "contre_leger"
 ouverture = 140
 angle = 0.75
 taille = 0.24
@@ -201,10 +200,10 @@ attente = 2
 trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
 
 [eclats.contre_lourd]
-geste = "uppercut"
+geste = "contre_lourd"
 ouverture = 168
 angle = 1.25
-taille = 0.5
+taille = 0.78
 lames = "grande"
 attente = 3
 trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }

@@ -14,6 +14,8 @@ pub enum Menu {
     Retour,
     PageAvant,
     PageApres,
+    /// À l'entraînement : regarder la leçon.
+    Montrer,
     /// Une touche sans rôle dans les menus : elle suffit à l'entrée du jeu.
     Autre,
 }
@@ -67,6 +69,7 @@ impl Entrees {
             KeyCode::Escape | KeyCode::Backspace if !repete => Some(Menu::Retour),
             KeyCode::KeyQ if !repete => Some(Menu::PageAvant),
             KeyCode::KeyE if !repete => Some(Menu::PageApres),
+            KeyCode::Tab if !repete => Some(Menu::Montrer),
             _ if !repete => Some(Menu::Autre),
             _ => None,
         };
@@ -100,6 +103,7 @@ impl Entrees {
                 self.menus.extend(match b {
                     Button::South => Some(Menu::Valide),
                     Button::East | Button::Start => Some(Menu::Retour),
+                    Button::Select => Some(Menu::Montrer),
                     Button::LeftTrigger => Some(Menu::PageAvant),
                     Button::RightTrigger => Some(Menu::PageApres),
                     Button::DPadUp | Button::DPadDown | Button::DPadLeft | Button::DPadRight => None,

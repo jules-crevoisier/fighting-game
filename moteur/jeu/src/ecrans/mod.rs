@@ -7,6 +7,7 @@ pub mod titre;
 pub mod annonces;
 pub mod bilan;
 pub mod duel;
+pub mod ecole;
 pub mod langue;
 pub mod lien;
 pub mod menu;

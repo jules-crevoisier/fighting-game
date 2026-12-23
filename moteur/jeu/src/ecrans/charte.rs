@@ -240,9 +240,10 @@ pub fn touches(ui: &mut Ui, x: f32, y: f32, cale: f32, l: &[(&str, &str, &str)],
     // Les flèches sont dessinées, pas écrites : aucune police n'en a d'assez franches.
     let fleche = |k: &str| k.chars().next().is_some_and(|c| "←→↑↓".contains(c));
     let large = |ui: &Ui, k: &str| if fleche(k) { 14. + 26. * k.chars().filter(|c| *c != ' ').count() as f32 } else { (ui.largeur(k, &tc) + 22.).max(40.) };
-    let debut = x;
-    let total: f32 = l.iter().map(|(k, m, s)| large(ui, if manette { m } else { k }) + 12. + ui.largeur(s, &st) + 36.).sum::<f32>() - 36.;
+    let suite = |ui: &Ui, s: &str| if s.is_empty() { 0. } else { 12. + ui.largeur(s, &st) + 36. };
+    let total: f32 = l.iter().map(|(k, m, s)| large(ui, if manette { m } else { k }) + suite(ui, s)).sum::<f32>() - if l.last().is_some_and(|(_, _, s)| s.is_empty()) { 0. } else { 36. };
     let mut x = x - total * cale;
+    let debut = x;
     for (i, (k, m, s)) in l.iter().enumerate() {
         let k = if manette { m } else { k };
         let w = large(ui, k);
@@ -264,7 +265,7 @@ pub fn touches(ui: &mut Ui, x: f32, y: f32, cale: f32, l: &[(&str, &str, &str)],
             ui.texte(k, x + w / 2., y, &Style { cale: 0.5, ..tc })
         }
         ui.texte(s, x + w + 12., y, &st);
-        x += w + if s.is_empty() { 0. } else { 12. + ui.largeur(s, &st) + 36. }
+        x += w + suite(ui, s)
     }
     x - debut
 }

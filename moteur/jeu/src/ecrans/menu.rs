@@ -8,7 +8,7 @@ use moteur::ui::{Style, Ui};
 pub const MOTS: [&str; 5] = ["COMBATTRE", "S’ENTRAÎNER", "COMMANDES", "OPTIONS", "QUITTER"];
 const AIDES: [&str; 5] = [
     "Bats-toi contre l’ordinateur.",
-    "Un adversaire qui ne se défend pas, tout ton temps.",
+    "Douze leçons, une à la fois. Le jeu peut te les montrer.",
     "Les touches du clavier et de la manette.",
     "L’image, le son et le jeu.",
     "Fermer Fangshift.",

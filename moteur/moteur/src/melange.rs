@@ -175,7 +175,7 @@ impl Salle {
 
 // ── Le dernier étage ───────────────────────────────────────────────────────
 const AVANCE: usize = 96;
-/// Limiteur : il voit les crêtes 2 ms avant qu'elles passent, et se baisse en douceur. Rien ne dépasse -1 dB.
+/// Limiteur : il voit les crêtes 2 ms avant qu'elles passent, et se baisse en douceur. Rien ne dépasse -1,5 dB : la carte son arrondit parfois plus haut entre deux points.
 struct Limiteur {
     retard: [[f32; 2]; AVANCE],
     /// Plus petit gain des 2 dernières millisecondes : file des candidats, de plus en plus grands.
@@ -187,7 +187,7 @@ struct Limiteur {
     lache: f32,
     n: u32,
 }
-const PLAFOND: f32 = 0.89;
+const PLAFOND: f32 = 0.84;
 impl Limiteur {
     fn neuf() -> Self {
         Limiteur { retard: [[0.; 2]; AVANCE], file: [(0, 1.); AVANCE + 1], tete: 0, long: 0, gains: [1.; AVANCE], somme: AVANCE as f64, lache: 1., n: 0 }

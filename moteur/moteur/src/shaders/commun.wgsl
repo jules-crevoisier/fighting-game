@@ -21,6 +21,24 @@ struct Vue {
     encre: vec4f,
     fond: vec4f,         // z du plan le plus proche
     pieds: array<vec4f, 8>,
+    // Arène en volume.
+    mur: vec4f,          // carte d'encre sur le mur : x0, y0, largeur, hauteur
+    mur_t: vec4f,        // z du mur, secondes, vu dans le miroir, arène en volume
+    lampe: vec4f,        // place ; w : force
+    lampe_c: vec4f,
+    ciel: vec4f,         // lumière de ce qui n'est pas cuit ; w : force
+    sol_r: vec4f,        // étendue de la carte d'eau
+    eau: vec4f,          // niveau, libre, force du reflet, présence de la carte
+    phare: vec4f,        // place ; w : cosinus du demi-angle
+    phare_d: vec4f,
+    phare_c: vec4f,      // w : force
+    oeils: array<vec4f, 2>,   // sur le mur : x, y, rayon, éclat
+    voix: array<vec4f, 2>,    // couleur du combattant ; w : sens
+    brume: vec4f,        // couleur, part perdue par mètre
+    brume_h: vec4f,      // hauteur
+    image: vec4f,        // exposition, contraste, saturation
+    image_o: vec4f,
+    image_l: vec4f,
 }
 @group(0) @binding(0) var<uniform> V: Vue;
 @group(0) @binding(1) var prof: texture_depth_2d;
@@ -36,7 +54,7 @@ fn ecran_uv(p: vec4f) -> vec2f { return vec2f(p.x, V.ecran.y - p.y) * V.ecran.zw
 fn ombre_a(c: vec3f, d: vec2f) -> f32 { return textureSampleCompareLevel(ombres, compare, c.xy + d, c.z); }
 fn lieu_ombre(p: vec3f, n: vec3f) -> vec3f {
     let c = V.lumiere * vec4f(p + n * .012, 1.);
-    return vec3f(c.x * .5 + .5, .5 - c.y * .5, c.z - .0006);
+    return vec3f(c.x / c.w * .5 + .5, .5 - c.y / c.w * .5, c.z / c.w - .0006);
 }
 fn dehors(c: vec3f) -> bool { return any(c < vec3f(0.)) || any(c > vec3f(1.)); }
 fn direction(e: vec2f) -> vec3f {
@@ -60,4 +78,9 @@ struct Plein { @builtin(position) p: vec4f, @location(0) u: vec2f }
 @vertex fn plein(@builtin(vertex_index) i: u32) -> Plein {
     let q = vec2f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1.);
     return Plein(vec4f(q, 0., 1.), q * .5 + .5);
+}
+fn brume(c: vec3f, w: vec3f) -> vec3f {
+    let d = max(distance(w, V.oeil.xyz) - 6., 0.);
+    let f = 1. - exp(-V.brume.w * d * exp(-max(w.y, 0.) / V.brume_h.x));
+    return mix(c, V.brume.rgb, f);
 }

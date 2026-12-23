@@ -11,6 +11,8 @@ pub enum Forme {
     Couleur,
     /// Relief : deux nombres par point (BC5), le troisième se recalcule.
     Relief,
+    /// Nombres rangés dans une image : occlusion, rugosité, métal (BC7).
+    Mesures,
 }
 pub struct Texture {
     pub cote: [u32; 2],
@@ -94,7 +96,7 @@ fn compresser(im: &RgbaImage, f: Forme) -> Vec<u8> {
         for (x, o) in ligne.chunks_exact_mut(16).enumerate() {
             let b = bloc(im, x as u32, y as u32);
             let v = match f {
-                Forme::Couleur => bc7(&b),
+                Forme::Couleur | Forme::Mesures => bc7(&b),
                 Forme::Relief => {
                     let c = |k: usize| bc4(&b.map(|p| p[k]));
                     c(0) as u128 | (c(1) as u128) << 64

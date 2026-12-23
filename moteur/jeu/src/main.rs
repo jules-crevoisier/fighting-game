@@ -17,7 +17,6 @@ use moteur::donnees::{Donnees, Options, Veille};
 use moteur::rendu::{self, Peau, Rendu, Tenue, Vestiaire};
 use moteur::scene::{Bruit, Image, Personnage, Scene};
 use moteur::son::{Moment, Son, Volumes};
-use moteur::textures::Forme;
 use moteur::ui::{Police, Style, Ui, teinte};
 use moteur::{corps, ui};
 use regles::{Commande, Etat, NomCoup, Ordinateur, Phase};
@@ -40,7 +39,7 @@ struct Pret {
 struct Lu {
     id: String,
     modele: corps::Modele,
-    images: [Prete; 3],
+    images: Vestiaire,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Ecran {
@@ -267,6 +266,7 @@ impl Jeu {
         let mut scene = Scene::nouvelle(&self.d, c.qui.map(|i| self.prets[i].p.clone()), c.entrainement);
         scene.doubles = [false, double];
         self.son.silence();
+        self.son.voix(c.qui.map(|i| self.prets[i].p.id.as_str()));
         let image = scene.image();
         self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), barres: Barres::nouvelles() });
         self.ecran = Ecran::Combat;
@@ -279,7 +279,6 @@ impl Jeu {
         if self.poses != Some(qui) {
             let place = |i: usize, t: usize| (self.prets[i].peau.clone(), self.prets[i].tenues[t].clone());
             self.carte.as_mut().unwrap().r.placer([place(qui[0], 0), place(qui[1], (qui[0] == qui[1]) as usize)]);
-            let r = &mut self.carte.as_mut().unwrap().r;
             self.poses = Some(qui)
         }
     }

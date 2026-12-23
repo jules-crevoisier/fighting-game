@@ -39,8 +39,8 @@ poussiere = ["#d6e6de", "#5d9a9c", "#23545c"]
 # Formes d'éclat : une lame = [angle, longueur, largeur].
 [lames]
 legere = [[0.05, 1, 0.17], [0.42, 0.72, 0.12], [-0.38, 0.60, 0.10], [2.7, 0.22, 0.09]]
-franche = [[0, 1, 0.15], [0.30, 0.86, 0.12], [0.72, 0.58, 0.12], [-0.34, 0.66, 0.10], [-0.9, 0.34, 0.09], [2.8, 0.30, 0.09]]
-grande = [[0.04, 1, 0.085], [3.10, 0.92, 0.085], [1.45, 0.42, 0.075], [-1.7, 0.36, 0.065], [0.55, 0.50, 0.06], [-0.45, 0.56, 0.06], [2.6, 0.44, 0.055], [-2.75, 0.50, 0.055]]
+franche = [[0, 1, 0.13], [0.24, 0.80, 0.11], [-0.28, 0.70, 0.10], [0.58, 0.50, 0.09], [-0.66, 0.38, 0.08], [3.0, 0.20, 0.08]]
+grande = [[0, 1, 0.11], [0.20, 0.86, 0.10], [-0.23, 0.80, 0.10], [0.48, 0.62, 0.09], [-0.52, 0.54, 0.085], [0.92, 0.38, 0.075], [-1.0, 0.33, 0.07], [3.1, 0.24, 0.08]]
 
 # Pour chaque coup :
 #   geste       animation jouée (gestes/<geste>.glb)
@@ -156,3 +156,56 @@ taille = 2.1
 lames = "grande"
 attente = 2
 trace = { ouverture = 130, axe = [0, 0.12, -1], part = 0.42 }
+
+# Gestes empruntés, en attendant ceux de Kata.
+[eclats.petit_bas]
+geste = "sweep"
+ouverture = 174
+angle = 0.5
+taille = 1.0
+lames = "franche"
+attente = 2
+trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
+
+[eclats.plongeant]
+geste = "hook"
+ouverture = 140
+angle = 0.75
+taille = 1.25
+lames = "franche"
+attente = 2
+trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
+
+[eclats.assaut]
+geste = "super"
+ouverture = 174
+angle = 0.05
+taille = 2.4
+lames = "grande"
+attente = 2
+
+[eclats.riposte]
+geste = "cross"
+ouverture = 176
+angle = -0.05
+taille = 0.74
+lames = "legere"
+attente = 2
+
+[eclats.contre_leger]
+geste = "hook"
+ouverture = 140
+angle = 0.75
+taille = 1.25
+lames = "franche"
+attente = 2
+trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
+
+[eclats.contre_lourd]
+geste = "uppercut"
+ouverture = 168
+angle = 1.25
+taille = 1.75
+lames = "grande"
+attente = 3
+trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }

@@ -60,7 +60,9 @@ fn encre(p: vec2i) -> vec2f {
     let centre = encre(p); var d = centre;
     // Le bord respire, comme une fumée lourde.
     let n = fb(w * 2.6 + vec2f(0., -T * .35)) - .5; let f = fb(w * 9. + vec2f(T * .25, -T * .8)) - .5;
-    d += (n * .13 + f * .06) * (.25 + .35 * S.forme.xy + .6 * S.forme.zw);
+    // Autour de la gueule le bord se tient : les crocs restent des crocs.
+    let calme = 1. - .75 * exp(-vec2f(dot(w - S.gueules.xy, w - S.gueules.xy), dot(w - S.gueules.zw, w - S.gueules.zw)) / .30);
+    d += (n * .13 + f * .06) * calme * (.25 + .35 * S.forme.xy + .6 * S.forme.zw);
     // Coulures : rares au repos, longues sous la gueule et le ventre d'une bête qui s'agite. Aucune ne ressemble à sa voisine.
     if min(centre.x, centre.y) < 1.6 {
         for (var c = -1; c <= 1; c++) {

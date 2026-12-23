@@ -33,6 +33,15 @@ fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
         for (var i = 0; i < 10; i++) { c += lire(mix(u, centre, flou * f32(i) / 10. * smoothstep(.08, .6, length(p)))); }
         c *= .1;
     } else { c = lire(u); }
+    // Ce qui passe au premier plan, devant les combattants, est flou comme dans un objectif.
+    if V.mur_t.w > .5 && V.shift.w <= 0. {
+        let pres = V.oeil.z - 4.8; let r = .013;
+        if pres > .3 {
+            var s = vec3f(0.); var k = 0.;
+            for (var i = 0; i < 20; i++) { let a = f32(i) * 2.4; let q = u + vec2f(cos(a) / as_, sin(a)) * r * sqrt((f32(i) + .5) / 20.); let v = 1. - libre(q, pres); s += min(lire(q), vec3f(4.)) * v; k += v; }
+            if k > 0. { c = mix(c, s / k, smoothstep(0., 10., k)); }
+        }
+    }
     c += textureSampleLevel(lueur, lineaire, vec2f(u.x, 1. - u.y), 0.).rgb * .55;
     if V.mur_t.w > .5 {
         // Étalonnage : exposition, contraste autour du gris moyen, teintes, puis une épaule douce. Tout se fait sur la force
@@ -44,11 +53,26 @@ fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
         let a = .55; let m = max(c.r, max(c.g, c.b));
         if m > a { let k = a + (1. - a) * (1. - exp((a - m) / (1. - a))); c = mix(c * k / m, vec3f(k), .55 * smoothstep(1.1, 5., m)); }
     }
+    // Le faisceau du phare dans l'air humide : une nappe qui descend du haut de l'image.
+    if V.mur_t.w > .5 && V.phare_c.w > 0. {
+        let d = transpose(mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz)) * normalize(vec3f((u.x * 2. - 1.) / V.proj[0][0], (u.y * 2. - 1.) / V.proj[1][1], -1.));
+        let a = V.phare_d.xyz; let w = V.oeil.xyz - V.phare.xyz; let b = dot(d, a); let q = max(1. - b * b, 1e-3);
+        let s = max((b * dot(a, w) - dot(d, w)) / q, 0.); let t = max(dot(a, V.oeil.xyz + d * s - V.phare.xyz), 1.);
+        let loin = distance(V.oeil.xyz + d * s, V.phare.xyz + a * t) / (t * sqrt(1. - V.phare.w * V.phare.w));
+        let grain = .75 + .5 * fb(u * vec2f(6., 3.) + V.mur_t.y * vec2f(.15, .05));
+        c += V.phare_c.rgb * exp(-loin * loin * 1.6) * grain * .10 * V.phare_c.w / 900. * mix(1., .45, 1. - libre(u, 40.));
+    }
     var f = 1.;
     if V.centre.w > 0. || impact > .5 { f = libre(u, 40.); }
     if V.centre.w > 0. { c = mix(c, vec3f(1., .96, .9) * 1.2, V.centre.w * trait_vitesse(p, 90., graine) * mix(.15, 1., f)); }
-    c *= 1. - .32 * smoothstep(.45, 1.15, length((u - .5) * vec2f(as_ * .62, 1.)));
+    c *= 1. - mix(.32, .58, V.mur_t.w) * smoothstep(mix(.45, .38, V.mur_t.w), 1.15, length((u - .5) * vec2f(as_ * .62, 1.)));
     c = mix(c, vec3f(1.), V.fin.z);
+    // SHIFT : une demi-seconde en trois couleurs, l'encre, l'os et celle du combattant.
+    if V.shift.w > 0. {
+        // Lieu et corps arrivent déjà en aplats : rien à étalonner, seuls les traits du choc s'ajoutent sur le fond.
+        let t = trait_vitesse(p, 70., graine) * libre(u, 40.);
+        c = mix(clamp(lire(u), vec3f(0.), vec3f(1.)), vec3f(.0033, .0052, .0080), t);
+    }
     if impact > .5 {
         let l = dot(c, vec3f(.35, .5, .15)); let t = max(trait_vitesse(p, 56., graine), trait_vitesse(p * .8, 120., graine + 4.)); let n = vec3f(.012, .004, .02);
         let a = V.encre.rgb; let un = impact < 1.5;

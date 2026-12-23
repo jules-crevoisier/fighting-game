@@ -10,4 +10,4 @@ effets = 1.0
 ambiance = 1.0
 combattants = ["bagarreuse", "boxeur"]
 niveau = 0.5            # adversaire : 0.15 facile, 0.5 normal, 0.9 difficile
-decor = "rue"
+decor = "ecluse"

@@ -69,6 +69,8 @@ fn main() {
                 let t = ((n as f32 - v(k - 1, 0)) / (v(k, 0) - v(k - 1, 0))).clamp(0., 1.);
                 scene.crocs = Some([1, 2].map(|i| v(k - 1, i) + (v(k, i) - v(k - 1, i)) * t))
             }
+            // « shift » : [image, camp].
+            if let Some(l) = s["shift"].as_array() && l[0].as_i64() == Some(n) { scene.bascule = Some((l[1].as_u64().unwrap() as usize, n as i32)) }
             scene.tic([cmd, Commande::default()]);
             if !garder.contains(&n) { continue }
             scene.composer(1., &mut im);

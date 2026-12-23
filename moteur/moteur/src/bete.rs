@@ -85,6 +85,11 @@ impl Bete {
     pub fn geste(&self, nom: &str) -> &GesteBete {
         self.gestes.get(nom).unwrap_or_else(|| &self.gestes["guet"])
     }
+    /// Avancée de l'oeil à cette image d'un geste, dans le dessin.
+    pub fn oeil_a(&self, nom: &str, image: f32) -> f32 {
+        let g = self.geste(nom);
+        g.l[(image as usize).min(g.images - 1) * self.n + self.n - 1][0]
+    }
     /// Pose à une image donnée ; `k` : part de la nouvelle pose, le reste garde l'ancienne.
     pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [Point]) {
         let g = self.geste(nom);
@@ -105,11 +110,15 @@ impl Bete {
         tri.clear();
         let mut f = Trace { tri, vers: &vers, echelle };
         let mut debut = 0;
+        let chien = self.chaines.iter().any(|c| c.name == "tronc");
         let mut par_nom: HashMap<&str, &[(Vec2, f32)]> = HashMap::new();
         for c in &self.chaines {
             let l = &p[debut..debut + c.n];
             par_nom.insert(&c.name, l);
-            f.boyau(l);
+            // Le museau d'un chien n'est pas un tuyau : il est dessiné plus bas.
+            if !(chien && c.name.starts_with("machoire")) {
+                f.boyau(l)
+            }
             debut += c.n
         }
         if let (Some(dos), Some(crete)) = (par_nom.get("corps"), par_nom.get("nageoire")) {
@@ -137,8 +146,11 @@ impl Bete {
                 }
             }
         }
+        if let (true, Some(h), Some(b)) = (chien, par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
+            f.dogue(h, b, par_nom.get("oreille").copied())
+        }
         // Les dents : longues devant, inégales, tournées vers l'intérieur de la gueule.
-        if let (Some(h), Some(b)) = (par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
+        if let (false, Some(h), Some(b)) = (chien, par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
             let (bout_h, bout_b) = (h[h.len() - 1].0, b[b.len() - 1].0);
             for (m, autre) in [(h, bout_b), (b, bout_h)] {
                 let long = m.windows(2).map(|s| s[0].0.distance(s[1].0)).sum::<f32>();
@@ -169,6 +181,50 @@ struct Trace<'a, F: Fn(Vec2) -> Vec2> {
 impl<F: Fn(Vec2) -> Vec2> Trace<'_, F> {
     fn face(&mut self, l: [Vec2; 3]) {
         self.tri.extend(l.map(|p| (self.vers)(p).to_array()))
+    }
+    /// Une suite de points autour d'un premier : forme pleine.
+    fn eventail(&mut self, l: &[Vec2]) {
+        for s in l[1..].windows(2) {
+            self.face([l[0], s[0], s[1]])
+        }
+    }
+    /// Tête de dogue : front marqué, museau court et carré, babine lourde, crocs dépareillés, oreilles coupées.
+    fn dogue(&mut self, h: &[(Vec2, f32)], b: &[(Vec2, f32)], oreille: Option<&[(Vec2, f32)]>) {
+        let bout = |m: &[(Vec2, f32)]| m[m.len() - 1].0 - m[0].0;
+        let o = h[0].0;
+        let long = bout(h).length() * 0.74;
+        let d = bout(h).normalize_or(Vec2::X);
+        let u = d.perp();
+        let p = |x: f32, y: f32| o + d * long * x + u * y;
+        // Museau : le front tombe net, le nez est relevé, la babine déborde devant.
+        self.eventail(&[
+            p(0.1, 0.1), p(-0.45, 0.78), p(0.02, 0.92), p(0.24, 0.84), p(0.36, 0.58), p(0.44, 0.44), p(0.82, 0.42), p(0.95, 0.50), p(1.07, 0.42), p(1.08, 0.22), p(1.0, 0.10),
+            p(1.02, -0.20), p(0.92, -0.38), p(0.78, -0.40), p(0.66, -0.26), p(0.45, -0.30), p(0.2, -0.42), p(-0.3, -0.4), p(-0.45, 0.78),
+        ]);
+        // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.
+        let ouvre = (0.42 - d.angle_to(bout(b).normalize_or(Vec2::X)).abs()).max(0.);
+        let e = Vec2::from_angle(-ouvre).rotate(bout(b).normalize_or(Vec2::X));
+        let v = e.perp();
+        let l2 = long * 0.93;
+        let q = |x: f32, y: f32| b[0].0 + e * l2 * x + v * y;
+        self.eventail(&[q(0.3, -0.1), q(-0.2, 0.25), q(0.35, 0.10), q(0.85, 0.12), q(1., 0.20), q(1.06, 0.02), q(0.98, -0.26), q(0.6, -0.34), q(0.2, -0.46), q(-0.35, -0.55), q(-0.2, 0.25)]);
+        // Crocs : deux longs devant, le reste court et inégal.
+        for (x, l, g) in [(0.88, 0.36, 0.085), (0.66, 0.15, 0.06), (0.50, 0.21, 0.065), (0.34, 0.13, 0.06)] {
+            self.face([p(x - g, -0.28), p(x + g, -0.28), p(x - 0.03, -0.34 - l)])
+        }
+        for (x, l, g) in [(0.99, 0.34, 0.08), (0.76, 0.24, 0.07), (0.58, 0.11, 0.055), (0.42, 0.16, 0.06)] {
+            self.face([q(x - g, 0.05), q(x + g, 0.05), q(x - 0.05, 0.12 + l)])
+        }
+        // Oreilles droites, et le creux de la nuque derrière elles.
+        if let Some(r) = oreille {
+            let a = r[0].0;
+            let t = (bout(r).normalize_or(Vec2::Y) + Vec2::Y * 1.1).normalize();
+            let c = t.perp();
+            for (dx, k) in [(0., 1.), (0.42, 0.82)] {
+                let a = a + Vec2::X * dx - Vec2::Y * 0.12;
+                self.eventail(&[a, a + c * 0.26, a + c * 0.10 + t * 0.62 * k, a + t * 0.92 * k - c * 0.06, a - c * 0.24 + t * 0.30 * k, a - c * 0.26])
+            }
+        }
     }
     /// Une suite de disques reliés, adoucie entre les points.
     fn boyau(&mut self, l: &[(Vec2, f32)]) {

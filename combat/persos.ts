@@ -16,6 +16,6 @@ export const PERSOS:Record<Id,Perso>={
   ninja:{style:{allure:1.1},nom:'NINJA',double:'OMBRE ROUGE',encre:FROID,voile:['#04263f','#12a3c9'],victoire:[.72,.04]},
   // Une géante n'a pas de petit coup : elle arrive plus tard, pèse plus lourd, et son marteau écrase au sol.
   colosse:{nom:'GÉANTE',double:'TITANE',encre:{...FEU,aura:['#ffe25a','#ff9416']},voile:['#30040f','#c4202c'],victoire:[1.35,-.12],plan:[1.24,.04,2],corps:.43,
-    style:{allure:.8,coups:{jab:{debut:6,retour:11,degats:55,gel:7,etourdi:21,recul:.36,fort:.55},cross:{debut:10,retour:17,degats:90,gel:9,etourdi:27,recul:.6,fort:.95},hook:{debut:11,retour:18,degats:105,gel:9,etourdi:29,fort:.8},kick:{debut:14,retour:21,degats:120,gel:10,fort:.95},uppercut:{debut:12,degats:130,gel:11},sweep:{degats:80},super:{degats:360,marteau:true}}},
-    montre:{jab:{taille:1.05,lames:FRANCHE},cross:{taille:2.1,lames:FRANCHE,trace:[150,new Vector3(-.10,1,.25),.42]},super:{angle:-1.1}}},
+    style:{allure:.8,coups:{jab:{debut:6,retour:11,degats:55,gel:7,etourdi:21,recul:.36,fort:.55},cross:{debut:10,retour:17,degats:90,gel:9,etourdi:27,recul:.6,fort:.95},hook:{debut:11,retour:18,degats:105,gel:9,etourdi:29,fort:.8},kick:{debut:14,retour:21,degats:120,gel:10,fort:.95},uppercut:{debut:12,degats:130,gel:11},sweep:{degats:80},percee:{debut:17,degats:140,avance:1.2,marteau:true},super:{degats:360,marteau:true}}},
+    montre:{jab:{taille:1.05,lames:FRANCHE},cross:{taille:2.1,lames:FRANCHE,trace:[150,new Vector3(-.10,1,.25),.42]},percee:{angle:-1.1},super:{angle:-1.1}}},
 }

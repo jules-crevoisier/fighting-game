@@ -1,7 +1,7 @@
 //! Un combattant : squelette, peau, gestes et tissus. Tout ce qui est long est préparé au chargement ;
 //! pendant le combat, poser un corps ne fait que lire des tableaux et n'alloue rien.
 
-use glam::{Affine3A, Mat4, Quat, Vec2, Vec3, Vec3A};
+use glam::{IVec3, Affine3A, Mat4, Quat, Vec2, Vec3, Vec3A};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -703,7 +703,8 @@ pub fn charger(dossier: &Path) -> Result<Modele, String> {
         Corps { s, r, gestes: HashMap::new(), taille, morphs, ressorts: vec![], devant: Vec3::Z, pantalon: vec![], plante: vec![], tronc: vec![] };
     repos.suivre(&corps, 0);
     machoire(&pos, &os, &mut poids, repos.lieu(r.tete), e, r.tete as u8, r.cou as u8);
-    let rond = visage(&pos, &os, &poids, repos.lieu(r.tete), e, r.tete as u8);
+    let larges = grandes_normales(&pos, &normales, &listes, &matieres, e);
+    let rond = visage(&pos, &os, &poids, repos.lieu(r.tete), e, r.tete as u8, &larges);
 
     let temoin = |i: usize| Temoin { p: pos[i].into(), j: os[i], w: poids[i] };
     let somme = |i: usize, f: &dyn Fn(usize) -> bool| (0..4).filter(|&k| f(os[i][k] as usize)).map(|k| poids[i][k]).sum::<f32>();
@@ -842,18 +843,61 @@ fn machoire(pos: &[Vec3], os: &[[u8; 4]], poids: &mut [[f32; 4]], c: Vec3, e: f3
         poids[i][b] -= w
     }
 }
-/// Repère le visage dans la pose de repos et lui donne les normales d'un oeuf (poids dans w).
-fn visage(pos: &[Vec3], os: &[[u8; 4]], poids: &[[f32; 4]], tete: Vec3, e: f32, os_tete: u8) -> Vec<(Vec3, f32)> {
+/// Normales adoucies par grande zone : les masses d'ombre se lisent d'un bloc, le relief fin ne les casse plus.
+/// Chaque matière est lissée à part, et une surface ne se mélange pas à celle qui lui tourne le dos.
+fn grandes_normales(pos: &[Vec3], normales: &[Vec3], listes: &[Vec<u32>], matieres: &[MatiereCorps], e: f32) -> Vec<Vec3> {
+    let mut larges = normales.to_vec();
+    for (liste, m) in listes.iter().zip(matieres) {
+        let rayon = e * match m.genre {
+            Genre::Peau => 0.022,
+            Genre::Yeux => continue,
+            Genre::Cheveux => 0.04,
+            Genre::Cuir => 0.035,
+            _ => 0.075,
+        };
+        let pas = rayon * 0.6;
+        // Six côtés par case, pour séparer l'endroit de l'envers.
+        let cote = |n: Vec3| {
+            let i = n.abs().max_position();
+            i as i32 * 2 + (n[i] < 0.) as i32
+        };
+        let mut cases: HashMap<(IVec3, i32), (Vec3, Vec3, f32)> = HashMap::new();
+        for t in liste.chunks_exact(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| i as usize);
+            let aire = (pos[b] - pos[a]).cross(pos[c] - pos[a]).length();
+            let (p, n) = ((pos[a] + pos[b] + pos[c]) / 3., (normales[a] + normales[b] + normales[c]).normalize_or_zero());
+            let v = cases.entry(((p / pas).floor().as_ivec3(), cote(n))).or_default();
+            *v = (v.0 + p * aire, v.1 + n * aire, v.2 + aire)
+        }
+        let mut faits = std::collections::HashSet::new();
+        for i in liste.iter().map(|i| *i as usize).filter(|i| faits.insert(*i)) {
+            let (q, mut somme) = ((pos[i] / pas).floor().as_ivec3(), Vec3::ZERO);
+            for d in 0..125 {
+                let q = q + IVec3::new(d % 5 - 2, d / 5 % 5 - 2, d / 25 - 2);
+                for c in 0..6 {
+                    let Some((p, n, aire)) = cases.get(&(q, c)).filter(|v| v.2 > 0.) else { continue };
+                    if n.dot(normales[i]) > -0.15 * aire {
+                        somme += *n * (-(*p / *aire).distance_squared(pos[i]) / (rayon * rayon) * 1.5).exp()
+                    }
+                }
+            }
+            larges[i] = somme.normalize_or(normales[i])
+        }
+    }
+    larges
+}
+/// Repère le visage dans la pose de repos (poids dans w), à côté des normales de grande zone.
+fn visage(pos: &[Vec3], os: &[[u8; 4]], poids: &[[f32; 4]], tete: Vec3, e: f32, os_tete: u8, larges: &[Vec3]) -> Vec<(Vec3, f32)> {
     let c = tete + Vec3::new(0., 0.055, 0.012) * e;
     let s = lissage;
     (0..pos.len())
         .map(|i| {
             if (0..4).filter(|&k| os[i][k] == os_tete).map(|k| poids[i][k]).sum::<f32>() <= 0.6 {
-                return (Vec3::ZERO, 0.);
+                return (larges[i], 0.);
             }
             let p = (pos[i] - c) / e;
             let w = s(0., 0.035, p.z) * (1. - s(0.070, 0.085, p.x.abs())) * (1. - s(0.075, 0.10, p.y)) * s(-0.105, -0.085, p.y);
-            ((p / Vec3::new(0.0068, 0.019, 0.0072)).normalize_or_zero(), w)
+            (larges[i], w)
         })
         .collect()
 }

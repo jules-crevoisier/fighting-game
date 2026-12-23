@@ -1164,3 +1164,34 @@ export const percee: Move = {
     { f: 40, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
+
+// --- Charge tenue du coup lourd (boucle de 16 images, clip `kick_tenue`). Tant que le bouton reste enfoncé, il
+// ne se fige pas sur son armé : il s'enfonce encore, le gant arrière recule et tremble, puis il remonte d'un
+// souffle. Elle part de la clé « s'assoit » du coup lourd et y revient, écarts de 2 à 3 cm pour que la reprise
+// du coup soit propre à n'importe quelle image.
+const ctSerre = attach(vary(brut, {
+  pelvis: { pos: [-.055, .722, -.115], yaw: -62, pitch: 11, roll: -2 },
+  chest: { twist: -17, bend: 22, lean: 5 },
+  head: { yaw: -15, pitch: 11, roll: 2 },
+  armR: { space: 'world', hand: [-.36, .83, -.25], elbow: [-.5, -.1, -.9], palm: [.6, .3, .7], clav: [-2, -10], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.22, 1.15, .35], elbow: [.6, -.8, -.1], palm: [-.9, -.1, -.3], clav: [5, 6], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -68, heel: 0 },
+}), 'chest')
+const ctSouffle = attach(vary(brut, {
+  pelvis: { pos: [-.05, .748, -.095], yaw: -59, pitch: 9, roll: -2 },
+  chest: { twist: -13, bend: 18, lean: 5 },
+  head: { yaw: -13, pitch: 9, roll: 2 },
+  armR: { space: 'world', hand: [-.335, .85, -.21], elbow: [-.5, -.1, -.9], palm: [.6, .3, .7], clav: [1, -7], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.22, 1.17, .365], elbow: [.6, -.8, -.1], palm: [-.9, -.1, -.3], clav: [5, 6], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -68, heel: 0 },
+}), 'chest')
+export const kickTenue: Move = {
+  name: 'kick_tenue', loop: true,
+  visage: [{ nom: 'effort', de: 0, a: 16 }],
+  keys: [
+    { f: 0, pose: fArme, label: 'armé' },
+    { f: 6, pose: ctSerre, label: 'serre', ease: 'flow', shift: { head: 1, armR: 1 } },
+    { f: 11, pose: ctSouffle, label: 'souffle', ease: 'flow', shift: { head: 1, armR: 1 } },
+    { f: 16, pose: fArme, label: 'armé', ease: 'flow' },
+  ],
+}

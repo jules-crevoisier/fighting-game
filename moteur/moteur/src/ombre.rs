@@ -6,7 +6,7 @@ use glam::{Vec2, Vec4};
 use wgpu::*;
 
 /// Finesse de la carte d'encre : 24 m sur 10,5 m de mur.
-const TAILLE: [u32; 2] = [1024, 448];
+const TAILLE: [u32; 2] = [1536, 672];
 pub const MUR: [f32; 2] = [24., 10.5];
 const SAUTS: [i32; 9] = [256, 128, 64, 32, 16, 8, 4, 2, 1];
 

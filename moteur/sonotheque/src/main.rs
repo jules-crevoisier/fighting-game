@@ -87,8 +87,6 @@ fn catalogue() -> Vec<Fiche> {
     let mut long = |nom: &str, f: Fabrique| l.push(Fiche { nom: nom.into(), tirages: 1, long: true, f });
     // Niveaux moyens : une nuit à -40 dB sous des coups à -10, comme dans les jeux mesurés.
     long("nuit", Box::new(|h| lieu::nuit(h).tour(-37.)));
-    long("murmure", Box::new(|h| lieu::murmure(0., h).tour(-36.)));
-    long("chaude", Box::new(|h| lieu::murmure(1., h).tour(-29.)));
     long("filets", Box::new(|h| lieu::entree_eau(false, h).tour(-36.)));
     long("cataracte", Box::new(|h| lieu::entree_eau(true, h).tour(-32.)));
     for (i, n) in musique::COMBAT.iter().enumerate() {

@@ -219,19 +219,18 @@ pub fn frotte(d: f64, t: f64, h: &mut Hasard) -> S {
 /// Instant du passage dans chaque souffle : le jeu le cale juste avant l'impact.
 pub const PASSAGE: [f64; 4] = [0.065, 0.10, 0.15, 0.21];
 pub fn souffle(m: usize, r: usize, h: &mut Hasard) -> Stereo {
-    let a = PASSAGE[r];
-    let (d, k, rf) = (a * 2.3 + 0.06, [1., 0.82, 0.88, 1.45, 0.58][m], r as f64);
-    let haut = [2500., 2050., 1550., 1350.][r] * k;
-    let mut p = Pile::neuve(d + 0.1);
-    p.large(h, 1., 0., |h| pic(fendu(d, a, haut * 0.22, haut, if m == 3 { 1.9 } else { 1.15 }, 0.3 + 0.08 * rf, h), 1.));
+    let (a, k, rf) = (PASSAGE[r], [1., 0.85, 0.9, 1.25, 0.7][m], r as f64);
+    let (tombe, haut) = ([0.035, 0.045, 0.06, 0.085][r], [860., 680., 520., 400.][r] * k * h.entre(0.88, 1.13));
+    let mut p = Pile::neuve(a + tombe * 2.5 + 0.12);
+    p.mono(pic(siffle(a, tombe, haut, 2.6, 0.30, h), 1.), 1.);
+    p.large(h, 0.35, 0., |h| pic(siffle(a * 0.97, tombe * 1.2, haut * 1.9, 1.8, 0.5, h), 1.));
     if r > 0 {
-        p.mono(pic(fendu(d, a * 1.05, 90. * k, 340. * k, 0.8, 0.2, h), 0.25 + 0.18 * rf), 1.);
+        // La masse d'air que pousse le corps, et la manche qui claque derrière.
+        p.mono(pic(siffle(a * 1.04, tombe * 1.4, haut * 0.42, 1.4, 0.05, h), 0.25 + 0.15 * rf), 1.);
+        p.pose(pic(etoffe(0.12, 0.03 + 0.012 * rf, h), 0.10 + 0.04 * rf), 1., a + 0.008, 0.);
     }
     if m == 3 {
-        p.mono(pic(fendu(d, a, 2600., 7400., 3.5, 0.1, h), 0.4), 1.);
-    }
-    if r == 3 {
-        p.large(h, 0.4, 0., |h| pic(forme(roule(d, h), |t| (t / a).powi(2).min(1.) * (-(t - a).max(0.) / 0.08).exp()), 1.));
+        p.mono(pic(siffle(a, tombe, 3100., 5., 0.1, h), 0.16), 1.);
     }
     p.fin([-25., -22.5, -19.5, -17.5][r], 1.)
 }

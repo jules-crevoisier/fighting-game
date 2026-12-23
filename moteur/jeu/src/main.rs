@@ -429,7 +429,6 @@ impl Jeu {
             p.scene.composer(k, &mut p.image);
             let e = self.suite.reglages.eclairs;
             p.image.r.blanc *= e;
-            p.image.r.impact *= (e > 0.5) as i32 as f32;
             for c in &mut p.image.r.corps {
                 c.blanc *= e
             }

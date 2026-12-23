@@ -302,7 +302,6 @@ pub struct Reglage {
     pub lignes: f32,
     pub flou: f32,
     pub blanc: f32,
-    pub impact: f32,
     /// Couleur du combattant qui bascule ; w : part de l'image en trois couleurs.
     pub shift: Vec4,
     pub graine: f32,
@@ -1618,15 +1617,6 @@ impl Scene {
             r.flou = if ae >= 0 { 0.07 * (-aef / 4.).exp() } else { 0. };
             if h.fort > 1. {
                 r.lignes = 0.6 * retombe(12.);
-                r.impact = if plan {
-                    0.
-                } else if (-2..0).contains(&fin_gel) {
-                    1.
-                } else if (0..2).contains(&fin_gel) {
-                    2.
-                } else {
-                    0.
-                }
             }
         }
         r.plein = if plan { 1. } else { 0. };
@@ -1636,6 +1626,10 @@ impl Scene {
         r.blanc = if plan && ap0 < 5. { 0.8 * (1. - ap0 / 5.) } else { 0. };
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
         r.shift = Vec4::ZERO;
+        // Image d'impact des plus gros coups : quatre images dans les mêmes trois encres que le SHIFT.
+        if choc.is_some_and(|h| h.fort > 1.) && !plan && (-2..2).contains(&fin_gel) {
+            r.shift = c.lueur.0.extend(1. + auteur as f32)
+        }
         r.corps.iter_mut().for_each(|c| c.possede = 0.);
         // À la fin, l'encre redescend du corps et retourne au mur.
         if let Some((i, fin)) = self.reflux {

@@ -1,164 +1,196 @@
-//! La bête d'un combattant : la silhouette vivante qui lui sert d'ombre. Un petit squelette libre et ses gestes ;
-//! on n'en voit jamais que le contour, dans l'encre du mur.
+//! La bête d'un combattant : la silhouette vivante qui lui sert d'ombre. Des chaînes de points à plat, animées image
+//! par image ; le moteur les habille d'une peau, d'une membrane, de crins et de dents, et n'en montre que le contour.
 
-use glam::{Affine3A, Mat4, Quat, Vec3};
+use glam::{Vec2, vec2};
+use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct SommetBete {
-    pub p: [f32; 3],
-    pub os: [u8; 4],
-    pub poids: [f32; 4],
+/// Un point de chaîne : place et rayon, en mètres.
+pub type Point = [f32; 3];
+
+#[derive(Deserialize)]
+struct Fichier {
+    #[serde(rename = "loop")]
+    boucle: bool,
+    chains: Vec<Chaine>,
+    radius: Vec<Vec<f32>>,
+    /// x, y de chaque point, à la suite.
+    pos: Vec<Vec<f32>>,
+    eye: Vec<[f32; 2]>,
+    startup: Option<f32>,
+    active: Option<f32>,
 }
-/// Un geste, image par image : rotation et place de chaque os dans le repère de son père.
+#[derive(Clone, Deserialize, PartialEq)]
+struct Chaine {
+    name: String,
+    n: usize,
+}
 pub struct GesteBete {
     pub images: usize,
     pub boucle: bool,
-    l: Vec<(Quat, Vec3)>,
+    /// Images d'élan et de morsure du dessin d'origine, pour les caler sur les règles.
+    pub elan: Option<(f32, f32)>,
+    l: Vec<Point>,
 }
 pub struct Bete {
-    parent: Vec<usize>,
-    repos: Vec<(Quat, Vec3)>,
-    inverse: Vec<Affine3A>,
+    chaines: Vec<Chaine>,
     pub gestes: HashMap<String, GesteBete>,
-    pub sommets: Vec<SommetBete>,
-    pub index: Vec<u32>,
-    /// Os et place de l'oeil allumé.
-    oeil: (usize, Vec3),
+    /// Place moyenne de l'oeil au guet : la taille sur le mur se règle dessus.
+    pub oeil: Vec2,
+    n: usize,
 }
-/// Os au plus : la bête tient dans le même tampon que les corps.
-pub const OS_BETE: usize = 128;
-
-fn lire(f: &Path) -> Result<(gltf::Gltf, Vec<u8>), String> {
-    let o = std::fs::read(f).map_err(|e| format!("{} : {e}", f.display()))?;
-    let mut g = gltf::Gltf::from_slice(&o).map_err(|e| format!("{} : {e}", f.display()))?;
-    let b = g.blob.take().ok_or_else(|| format!("{} : il faut un .glb d'un seul bloc", f.display()))?;
-    Ok((g, b))
-}
+/// Points au plus, oeil compris.
+const MAX: usize = 400;
 
 impl Bete {
+    /// Un fichier par geste : `guet.json` est obligatoire, les autres se remplacent par lui.
     pub fn charger(dossier: &Path) -> Result<Self, String> {
-        let chemin = dossier.join("modele.glb");
-        let err = |e: &str| format!("{} : {e}", chemin.display());
-        let (g, blob) = lire(&chemin)?;
-        let peau = g.skins().next().ok_or_else(|| err("pas de squelette"))?;
-        // Les os, du père vers les enfants.
-        let (mut noms, mut parent, mut repos, mut place) = (vec![], vec![], vec![], HashMap::new());
-        let scene = g.scenes().next().ok_or_else(|| err("scène vide"))?;
-        let mut pile: Vec<(gltf::Node, usize)> = scene.nodes().filter(|n| n.mesh().is_none()).map(|n| (n, usize::MAX)).collect();
-        while let Some((n, p)) = pile.pop() {
-            let i = noms.len();
-            let (t, r, _) = n.transform().decomposed();
-            place.insert(n.index(), i);
-            noms.push(n.name().unwrap_or("").to_string());
-            parent.push(p);
-            repos.push((Quat::from_array(r).normalize(), Vec3::from(t)));
-            pile.extend(n.children().filter(|f| f.mesh().is_none()).map(|f| (f, i)))
-        }
-        if noms.len() > OS_BETE {
-            return Err(err(&format!("trop d'os : {OS_BETE} au plus")));
-        }
-        let joints: Vec<usize> = peau.joints().map(|j| place[&j.index()]).collect();
-        let mut inverse = vec![Affine3A::IDENTITY; noms.len()];
-        for (&i, m) in joints.iter().zip(peau.reader(|_| Some(&blob)).read_inverse_bind_matrices().ok_or_else(|| err("matrices du squelette absentes"))?) {
-            inverse[i] = Affine3A::from_mat4(Mat4::from_cols_array_2d(&m))
-        }
-        let (mut sommets, mut index, mut oeil) = (vec![], vec![], (0, Vec3::ZERO));
-        let maille = g.nodes().filter(|n| n.skin().is_some()).find_map(|n| n.mesh()).ok_or_else(|| err("pas de peau"))?;
-        for prim in maille.primitives() {
-            let l = prim.reader(|_| Some(&blob));
-            let base = sommets.len() as u32;
-            let pos = l.read_positions().ok_or_else(|| err("pas de positions"))?;
-            let os = l.read_joints(0).ok_or_else(|| err("pas d'os sur la peau"))?.into_u16();
-            let poids = l.read_weights(0).ok_or_else(|| err("pas de poids sur la peau"))?.into_f32();
-            let s: Vec<_> = pos.zip(os).zip(poids).map(|((p, j), poids)| SommetBete { p, os: j.map(|j| joints[j as usize] as u8), poids }).collect();
-            if prim.material().name().is_some_and(|n| n.starts_with("oeil")) {
-                let c = s.iter().map(|s| Vec3::from(s.p)).sum::<Vec3>() / s.len().max(1) as f32;
-                let i = s[0].os[0] as usize;
-                oeil = (i, inverse[i].transform_point3(c));
+        let mut b = Bete { chaines: vec![], gestes: HashMap::new(), oeil: Vec2::ONE, n: 0 };
+        for f in std::fs::read_dir(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?.flatten().map(|f| f.path()) {
+            if f.extension().is_none_or(|e| e != "json") {
                 continue;
             }
-            index.extend(l.read_indices().ok_or_else(|| err("pas de triangles"))?.into_u32().map(|i| i + base));
-            sommets.extend(s)
-        }
-        let par_nom: HashMap<&str, usize> = noms.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
-        let mut gestes = HashMap::new();
-        for f in std::fs::read_dir(dossier.join("gestes")).map_err(|e| err(&e.to_string()))?.flatten().map(|f| f.path()) {
-            if f.extension().is_some_and(|e| e == "glb") {
-                gestes.insert(f.file_stem().unwrap_or_default().to_string_lossy().into_owned(), geste(&f, &repos, &par_nom)?);
+            let err = |e: &str| format!("{} : {e}", f.display());
+            let x: Fichier = serde_json::from_slice(&std::fs::read(&f).map_err(|e| err(&e.to_string()))?).map_err(|e| err(&e.to_string()))?;
+            if b.chaines.is_empty() {
+                b.n = x.chains.iter().map(|c| c.n).sum::<usize>() + 1;
+                b.chaines = x.chains.clone()
             }
+            if x.chains != b.chaines || b.n > MAX {
+                return Err(err("les chaînes doivent être les mêmes dans tous les gestes, 399 points au plus"));
+            }
+            if x.pos.is_empty() || x.eye.len() != x.pos.len() || x.radius.len() != x.pos.len() || x.pos.iter().any(|p| p.len() != 2 * b.n - 2) || x.radius.iter().any(|r| r.len() != b.n - 1) {
+                return Err(err("il manque des points à une image"));
+            }
+            let mut l = Vec::with_capacity(x.pos.len() * b.n);
+            for ((p, r), o) in x.pos.iter().zip(&x.radius).zip(&x.eye) {
+                l.extend(p.chunks(2).zip(r).map(|(p, r)| [p[0], p[1], *r]));
+                l.push([o[0], o[1], 0.])
+            }
+            let nom = f.file_stem().unwrap_or_default().to_string_lossy().replace("blessee", "blesse");
+            if nom == "guet" {
+                b.oeil = x.eye.iter().map(|o| Vec2::from(*o)).sum::<Vec2>() / x.eye.len() as f32
+            }
+            b.gestes.insert(nom, GesteBete { images: x.pos.len(), boucle: x.boucle, elan: x.startup.zip(x.active), l });
         }
-        if !gestes.contains_key("calme") {
-            return Err(err("il manque le geste calme"));
+        if !b.gestes.contains_key("guet") {
+            return Err(format!("{} : il manque guet.json", dossier.display()));
         }
-        Ok(Bete { parent, repos, inverse, gestes, sommets, index, oeil })
+        Ok(b)
     }
-    pub fn repos(&self) -> Vec<(Quat, Vec3)> {
-        self.repos.clone()
+    pub fn repos(&self) -> Vec<Point> {
+        self.gestes["guet"].l[..self.n].to_vec()
+    }
+    pub fn geste(&self, nom: &str) -> &GesteBete {
+        self.gestes.get(nom).unwrap_or_else(|| &self.gestes["guet"])
     }
     /// Pose à une image donnée ; `k` : part de la nouvelle pose, le reste garde l'ancienne.
-    pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [(Quat, Vec3)]) {
-        let g = self.gestes.get(nom).unwrap_or_else(|| &self.gestes["calme"]);
-        let fin = (g.images - 1).max(1) as f32;
-        let f = if g.boucle { image.rem_euclid(fin) } else { image.clamp(0., fin) };
-        let (a, r) = (f as usize, f.fract());
-        let b = (a + 1).min(g.images - 1);
-        let n = self.repos.len();
+    pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [Point]) {
+        let g = self.geste(nom);
+        let f = if g.boucle { image.rem_euclid(g.images as f32) } else { image.clamp(0., (g.images - 1) as f32) };
+        let (a, r) = (f as usize % g.images, f.fract());
+        let b = if g.boucle { (a + 1) % g.images } else { (a + 1).min(g.images - 1) };
         for (i, p) in pose.iter_mut().enumerate() {
-            let (x, y) = (g.l[a * n + i], g.l[b * n + i]);
-            *p = (p.0.slerp(x.0.slerp(y.0, r), k), p.1.lerp(x.1.lerp(y.1, r), k))
+            let (x, y) = (g.l[a * self.n + i], g.l[b * self.n + i]);
+            for j in 0..3 {
+                let v = x[j] + (y[j] - x[j]) * r;
+                p[j] += (v - p[j]) * k
+            }
         }
     }
-    /// Matrices de déformation, et place de l'oeil, dans le repère de la bête.
-    pub fn palette(&self, a: &[(Quat, Vec3)], b: &[(Quat, Vec3)], k: f32, l: &mut Vec<Affine3A>) -> Vec3 {
-        let mut g: Vec<Affine3A> = Vec::with_capacity(a.len());
-        for i in 0..a.len() {
-            let m = Affine3A::from_rotation_translation(a[i].0.slerp(b[i].0, k), a[i].1.lerp(b[i].1, k));
-            g.push(if self.parent[i] == usize::MAX { m } else { g[self.parent[i]] * m })
+    /// La silhouette en triangles sur le mur : `vers` passe du dessin au mur. Rend la place de l'oeil et celle de la gueule.
+    pub fn habiller(&self, a: &[Point], b: &[Point], k: f32, vers: impl Fn(Vec2) -> Vec2, echelle: f32, tri: &mut Vec<[f32; 2]>) -> [Vec2; 2] {
+        let p: Vec<(Vec2, f32)> = a.iter().zip(b).map(|(a, b)| (vec2(a[0], a[1]).lerp(vec2(b[0], b[1]), k), a[2] + (b[2] - a[2]) * k)).collect();
+        tri.clear();
+        let mut f = Trace { tri, vers: &vers, echelle };
+        let mut debut = 0;
+        let mut par_nom: HashMap<&str, &[(Vec2, f32)]> = HashMap::new();
+        for c in &self.chaines {
+            let l = &p[debut..debut + c.n];
+            par_nom.insert(&c.name, l);
+            f.boyau(l);
+            debut += c.n
         }
-        l.clear();
-        l.extend(g.iter().zip(&self.inverse).map(|(g, i)| *g * *i));
-        g[self.oeil.0].transform_point3(self.oeil.1)
+        if let (Some(dos), Some(crete)) = (par_nom.get("corps"), par_nom.get("nageoire")) {
+            // La membrane entre la crête et le dos, déchirée entre ses arêtes.
+            let pied = |q: Vec2| dos.iter().min_by(|a, b| a.0.distance_squared(q).total_cmp(&b.0.distance_squared(q))).unwrap().0;
+            for (i, s) in crete.windows(2).enumerate() {
+                let (u, v) = (s[0].0, s[1].0);
+                let (x, y) = (pied(u), pied(v));
+                f.face([x, y, u]);
+                f.face([y, v, u]);
+                let bout = (u + v) / 2. + ((u + v) / 2. - (x + y) / 2.).normalize_or_zero() * (0.07 + 0.09 * (i % 3) as f32);
+                f.face([u, v, bout])
+            }
+        } else if let Some(dos) = par_nom.get("tronc").or(par_nom.get("corps")) {
+            // Le poil hérissé le long de l'échine.
+            for (i, s) in dos.windows(2).enumerate() {
+                let sens = (s[1].0 - s[0].0).normalize_or_zero();
+                let haut = if sens.perp().y >= 0. { sens.perp() } else { -sens.perp() };
+                for j in 0..3 {
+                    let u = (j as f32 + 0.5) / 3.;
+                    let (q, r) = (s[0].0.lerp(s[1].0, u), s[0].1 + (s[1].1 - s[0].1) * u);
+                    let h = r * (1.10 + 0.13 * ((i * 3 + j) % 4) as f32);
+                    let arriere = if sens.x >= 0. { -sens } else { sens };
+                    f.face([q + haut * r * 0.8 - sens * 0.12, q + haut * r * 0.8 + sens * 0.12, q + haut * h + arriere * 0.16])
+                }
+            }
+        }
+        // Les dents : longues devant, inégales, tournées vers l'intérieur de la gueule.
+        if let (Some(h), Some(b)) = (par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
+            let (bout_h, bout_b) = (h[h.len() - 1].0, b[b.len() - 1].0);
+            for (m, autre) in [(h, bout_b), (b, bout_h)] {
+                let long = m.windows(2).map(|s| s[0].0.distance(s[1].0)).sum::<f32>();
+                let ouvert = (bout_h.distance(bout_b) / long.max(0.01)).min(1.);
+                for i in 0..7 {
+                    let u = 0.30 + 0.68 * i as f32 / 6.;
+                    let x = u * (m.len() - 1) as f32;
+                    let j = (x as usize).min(m.len() - 2);
+                    let (q, r) = (m[j].0.lerp(m[j + 1].0, x - j as f32), m[j].1 + (m[j + 1].1 - m[j].1) * (x - j as f32));
+                    let sens = (m[j + 1].0 - m[j].0).normalize_or_zero();
+                    let dedans = if sens.perp().dot(autre - q) > 0. { sens.perp() } else { -sens.perp() };
+                    let l = long * (0.16 + 0.10 * [1., 0.2, 0.7, 0.1, 0.9, 0.4, 1.3][i]) * (0.35 + 0.65 * ouvert);
+                    let base = q + dedans * r * 0.6;
+                    f.face([base - sens * long * 0.045, base + sens * long * 0.045, base + dedans * (r * 0.4 + l) - sens * l * 0.25])
+                }
+            }
+        }
+        let oeil = p[self.n - 1].0;
+        let gueule = par_nom.get("machoire_bas").map_or(oeil, |m| m[m.len() / 2].0);
+        [vers(oeil), vers(gueule)]
     }
 }
-fn geste(f: &Path, repos: &[(Quat, Vec3)], os: &HashMap<&str, usize>) -> Result<GesteBete, String> {
-    let (g, blob) = lire(f)?;
-    let a = g.animations().next().ok_or_else(|| format!("{} : aucune animation", f.display()))?;
-    let temps = |c: &gltf::animation::Channel| -> Vec<f32> { c.reader(|_| Some(&blob)).read_inputs().map(|i| i.collect()).unwrap_or_default() };
-    let duree = a.channels().map(|c| temps(&c).last().copied().unwrap_or(0.)).fold(0., f32::max);
-    let images = (duree * 60.).round() as usize + 1;
-    let n = repos.len();
-    let mut l: Vec<_> = (0..images).flat_map(|_| repos.iter().copied()).collect();
-    for c in a.channels() {
-        let Some(&i) = c.target().node().name().and_then(|n| os.get(n)) else { continue };
-        let t = temps(&c);
-        let ou = |im: usize| {
-            let s = im as f32 / 60.;
-            let b = t.partition_point(|x| *x <= s + 1e-4).clamp(1, t.len().max(2) - 1).min(t.len() - 1);
-            let a = b.saturating_sub(1);
-            (a, b, if b > a { ((s - t[a]) / (t[b] - t[a])).clamp(0., 1.) } else { 0. })
-        };
-        use gltf::animation::util::ReadOutputs::*;
-        match c.reader(|_| Some(&blob)).read_outputs() {
-            Some(Rotations(r)) => {
-                let r: Vec<Quat> = r.into_f32().map(|v| Quat::from_array(v).normalize()).collect();
-                for im in 0..images {
-                    let (a, b, k) = ou(im);
-                    l[im * n + i].0 = r[a].slerp(r[b], k)
-                }
+struct Trace<'a, F: Fn(Vec2) -> Vec2> {
+    tri: &'a mut Vec<[f32; 2]>,
+    vers: &'a F,
+    echelle: f32,
+}
+impl<F: Fn(Vec2) -> Vec2> Trace<'_, F> {
+    fn face(&mut self, l: [Vec2; 3]) {
+        self.tri.extend(l.map(|p| (self.vers)(p).to_array()))
+    }
+    /// Une suite de disques reliés, adoucie entre les points.
+    fn boyau(&mut self, l: &[(Vec2, f32)]) {
+        let n = l.len();
+        let en = |i: isize| l[i.clamp(0, n as isize - 1) as usize];
+        let mut avant: Option<(Vec2, f32)> = None;
+        let fin = if n > 1 { (n - 1) * 3 } else { 0 };
+        for s in 0..=fin {
+            let (i, u) = ((s / 3) as isize, (s % 3) as f32 / 3.);
+            let [a, b, c, d] = [en(i - 1).0, en(i).0, en(i + 1).0, en(i + 2).0];
+            let q = 0.5 * (2. * b + (c - a) * u + (2. * a - 5. * b + 4. * c - d) * u * u + (3. * b - a - 3. * c + d) * u * u * u);
+            let r = (en(i).1 + (en(i + 1).1 - en(i).1) * u).max(0.012 / self.echelle);
+            for k in 0..12 {
+                let t = |k: i32| Vec2::from_angle(k as f32 * std::f32::consts::TAU / 12.) * r;
+                self.face([q, q + t(k), q + t(k + 1)])
             }
-            Some(Translations(r)) => {
-                let r: Vec<Vec3> = r.map(Vec3::from).collect();
-                for im in 0..images {
-                    let (a, b, k) = ou(im);
-                    l[im * n + i].1 = r[a].lerp(r[b], k)
-                }
+            if let Some((v, rv)) = avant {
+                let c = (q - v).normalize_or_zero().perp();
+                self.face([v + c * rv, v - c * rv, q + c * r]);
+                self.face([q + c * r, v - c * rv, q - c * r])
             }
-            _ => {}
+            avant = Some((q, r))
         }
     }
-    let x: serde_json::Value = a.extras().as_ref().and_then(|x| serde_json::from_str(x.get()).ok()).unwrap_or_default();
-    Ok(GesteBete { images, boucle: x["loop"].as_bool().unwrap_or(false), l })
 }

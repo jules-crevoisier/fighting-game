@@ -31,8 +31,16 @@ impl Couleur {
 }
 impl<'de> Deserialize<'de> for Couleur {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(d)?;
-        Couleur::lire(&s).ok_or_else(|| serde::de::Error::custom(format!("couleur illisible : « {s} », il faut #rrggbb")))
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Ecrite {
+            Hexa(String),
+            Lineaire([f32; 3]),
+        }
+        match Ecrite::deserialize(d)? {
+            Ecrite::Lineaire(v) => Ok(Couleur(v.into())),
+            Ecrite::Hexa(s) => Couleur::lire(&s).ok_or_else(|| serde::de::Error::custom(format!("couleur illisible : « {s} », il faut #rrggbb"))),
+        }
     }
 }
 
@@ -235,14 +243,21 @@ pub struct Decor {
 #[serde(default)]
 pub struct Lampe {
     pub position: [f32; 3],
+    /// Le point visé par le coeur du projecteur.
+    pub vise: [f32; 3],
     pub couleur: Couleur,
+    /// Lumière reçue = couleur x force / distance², pi déjà compris.
     pub force: f32,
+    /// Ouverture totale, en degrés, et part du cône où la lumière tombe vers le bord.
+    pub angle: f32,
+    pub fondu: f32,
+    pub rayon: f32,
     /// Part du mouvement de la caméra suivie par la lampe : 0 fixe, 1 toujours au centre de l'image.
     pub suit: f32,
 }
 impl Default for Lampe {
     fn default() -> Self {
-        Lampe { position: [0., 0.5, 4.6], couleur: Couleur::lire("#ffb066").unwrap(), force: 60., suit: 0.8 }
+        Lampe { position: [0., 0.5, 4.6], vise: [0., 1.7, -7.], couleur: Couleur::lire("#ffb066").unwrap(), force: 100., angle: 100., fondu: 0.8, rayon: 0.035, suit: 0.8 }
     }
 }
 /// Une lampe d'appoint, vue par les corps.
@@ -302,12 +317,14 @@ pub struct Phare {
     pub periode: f32,
     pub couleur: Couleur,
     pub force: f32,
-    /// Demi-angle du faisceau, en degrés.
+    /// Ouverture totale du faisceau, en degrés.
     pub angle: f32,
+    /// D'où à où il tourne, en radians, de part et d'autre de l'écluse.
+    pub balayage: [f32; 2],
 }
 impl Default for Phare {
     fn default() -> Self {
-        Phare { position: [-14., 15., 6.], periode: 25., couleur: Couleur::lire("#e9f1e2").unwrap(), force: 0., angle: 9. }
+        Phare { position: [-14., 15., 6.], periode: 25., couleur: Couleur::lire("#e9f1e2").unwrap(), force: 0., angle: 9., balayage: [-0.9, 0.9] }
     }
 }
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -326,8 +343,14 @@ pub struct Mur {
 }
 impl Default for Mur {
     fn default() -> Self {
-        Mur { z: -6., encre: Couleur::lire("#0b1016").unwrap() }
+        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap() }
     }
+}
+/// Première et dernière image de chaque boucle.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Spectateur {
+    pub calme: [f32; 2],
+    pub joie: [f32; 2],
 }
 /// `arene.toml` : tout ce qui se règle d'une arène en volume.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -344,6 +367,8 @@ pub struct Lieu {
     pub phare: Phare,
     pub eau: Eau,
     pub mur: Mur,
+    /// Images de l'animation de chaque spectateur.
+    pub foule: BTreeMap<String, Spectateur>,
     /// Hauteur de rue visible, si l'arène en demande une autre que `mise_en_scene.toml`.
     pub cadre: Option<f32>,
 }

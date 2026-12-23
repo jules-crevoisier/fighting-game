@@ -147,7 +147,7 @@ struct Ressort {
     pan: Option<f32>,
 }
 
-/// Sommet envoyé à la carte graphique, avant déformation. 40 octets.
+/// Sommet envoyé à la carte graphique, avant déformation. 44 octets.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Sommet {
@@ -158,6 +158,47 @@ pub struct Sommet {
     pub os: [u8; 4],
     pub poids: [u16; 4],
     pub visage: f32,
+    /// Rang dans les déformations du visage, ou `u32::MAX`.
+    pub morph: u32,
+}
+/// Les expressions qu'un modèle peut porter, au plus.
+pub const MORPHS: usize = 32;
+/// De quoi une surface est faite : chaque matière a son reflet et son ombre.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u32)]
+pub enum Genre {
+    Peau = 0,
+    Yeux = 1,
+    Cheveux = 2,
+    Cuir = 3,
+    Satin = 4,
+    Tissu = 5,
+    Caoutchouc = 6,
+    Metal = 7,
+    /// Modèle d'une seule matière : le shader devine la peau à sa couleur.
+    Ancien = 8,
+}
+impl Genre {
+    pub fn lire(nom: &str) -> Genre {
+        match nom.split(['_', '-', '.']).next().unwrap_or("") {
+            "peau" => Genre::Peau,
+            "yeux" | "oeil" => Genre::Yeux,
+            "cheveux" | "barbe" | "sourcils" => Genre::Cheveux,
+            "cuir" => Genre::Cuir,
+            "satin" => Genre::Satin,
+            "tissu" => Genre::Tissu,
+            "caoutchouc" => Genre::Caoutchouc,
+            "metal" => Genre::Metal,
+            _ => Genre::Ancien,
+        }
+    }
+}
+/// Une matière du modèle et les images rangées avec elle : couleur, relief, mesures.
+#[derive(Clone, Debug)]
+pub struct MatiereCorps {
+    pub nom: String,
+    pub genre: Genre,
+    pub images: [Vec<u8>; 3],
 }
 pub struct Maillage {
     pub sommets: Vec<Sommet>,
@@ -165,6 +206,11 @@ pub struct Maillage {
     /// Trois finesses à la suite dans le même index : pleine, moyenne, basse.
     pub index: Vec<u32>,
     pub etages: [std::ops::Range<u32>; 3],
+    /// Dans chaque finesse, les triangles de chaque matière.
+    pub parts: [Vec<std::ops::Range<u32>>; 3],
+    /// Déplacements des expressions : `MORPHS` de suite n'est pas imposé, `morphs` par sommet qui bouge.
+    pub deltas: Vec<[f32; 4]>,
+    pub morphs: usize,
 }
 
 pub struct Corps {
@@ -172,6 +218,8 @@ pub struct Corps {
     pub r: Reperes,
     pub gestes: HashMap<String, Geste>,
     pub taille: f32,
+    /// Expressions du visage, dans l'ordre du modèle.
+    pub morphs: Vec<String>,
     ressorts: Vec<Ressort>,
     devant: Vec3,
     pantalon: Vec<Temoin>,
@@ -476,8 +524,7 @@ impl Tissus {
 pub struct Modele {
     pub corps: Corps,
     pub maillage: Maillage,
-    /// L'image de relief rangée dans le modèle, encore compressée.
-    pub relief: Vec<u8>,
+    pub matieres: Vec<MatiereCorps>,
 }
 
 fn octets(f: &Path) -> Result<Vec<u8>, String> {
@@ -533,14 +580,60 @@ pub fn charger(dossier: &Path) -> Result<Modele, String> {
 
     // ── Peau ──
     let maille = g.nodes().find(|n| n.skin().is_some() && n.mesh().is_some()).and_then(|n| n.mesh()).ok_or_else(|| err("pas de peau"))?;
-    let prim = maille.primitives().next().ok_or_else(|| err("peau vide"))?;
-    let l = prim.reader(|_| Some(blob));
-    let pos: Vec<Vec3> = l.read_positions().ok_or_else(|| err("pas de positions"))?.map(Vec3::from).collect();
-    let normales: Vec<Vec3> = l.read_normals().ok_or_else(|| err("pas de normales"))?.map(Vec3::from).collect();
-    let uv: Vec<Vec2> = l.read_tex_coords(0).ok_or_else(|| err("pas de coordonnées de texture"))?.into_f32().map(Vec2::from).collect();
-    let os: Vec<[u8; 4]> = l.read_joints(0).ok_or_else(|| err("pas d'os sur la peau"))?.into_u16().map(|j| j.map(|j| joints[j as usize] as u8)).collect();
-    let mut poids: Vec<[f32; 4]> = l.read_weights(0).ok_or_else(|| err("pas de poids sur la peau"))?.into_f32().collect();
-    let index: Vec<u32> = l.read_indices().ok_or_else(|| err("pas de triangles"))?.into_u32().collect();
+    let _ = maille;
+    let (mut pos, mut normales, mut uv): (Vec<Vec3>, Vec<Vec3>, Vec<Vec2>) = Default::default();
+    let (mut os, mut poids): (Vec<[u8; 4]>, Vec<[f32; 4]>) = Default::default();
+    // Une liste de triangles par matière, dans l'ordre de `matieres`.
+    let mut matieres: Vec<MatiereCorps> = vec![];
+    let mut listes: Vec<Vec<u32>> = vec![];
+    let mut morphs: Vec<String> = vec![];
+    let mut bouges: HashMap<u32, Vec<(usize, Vec3, Vec3)>> = HashMap::new();
+    let octets_de = |t: Option<gltf::Texture>| match t.map(|t| t.source().source()) {
+        Some(gltf::image::Source::View { view, .. }) => blob[view.offset()..][..view.length()].to_vec(),
+        _ => vec![],
+    };
+    for n in g.nodes().filter(|n| n.skin().is_some()) {
+        let Some(maille) = n.mesh() else { continue };
+        let x: serde_json::Value = maille.extras().as_ref().and_then(|x| serde_json::from_str(x.get()).ok()).unwrap_or_default();
+        let noms: Vec<String> = x["targetNames"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
+        for prim in maille.primitives() {
+            let l = prim.reader(|_| Some(blob));
+            let base = pos.len() as u32;
+            pos.extend(l.read_positions().ok_or_else(|| err("pas de positions"))?.map(Vec3::from));
+            normales.extend(l.read_normals().ok_or_else(|| err("pas de normales"))?.map(Vec3::from));
+            uv.extend(l.read_tex_coords(0).ok_or_else(|| err("pas de coordonnées de texture"))?.into_f32().map(Vec2::from));
+            os.extend(l.read_joints(0).ok_or_else(|| err("pas d'os sur la peau"))?.into_u16().map(|j| j.map(|j| joints[j as usize] as u8)));
+            poids.extend(l.read_weights(0).ok_or_else(|| err("pas de poids sur la peau"))?.into_f32());
+            let m = prim.material();
+            let nom = m.name().unwrap_or("corps").to_string();
+            let k = matieres.iter().position(|x| x.nom == nom).unwrap_or_else(|| {
+                let p = m.pbr_metallic_roughness();
+                let images = [p.base_color_texture().map(|t| t.texture()), m.normal_texture().map(|t| t.texture()), p.metallic_roughness_texture().map(|t| t.texture())];
+                matieres.push(MatiereCorps { genre: Genre::lire(&nom), nom, images: images.map(octets_de) });
+                listes.push(vec![]);
+                matieres.len() - 1
+            });
+            listes[k].extend(l.read_indices().ok_or_else(|| err("pas de triangles"))?.into_u32().map(|i| i + base));
+            for (j, (dp, dn, _)) in l.read_morph_targets().enumerate() {
+                let nom = noms.get(j).cloned().unwrap_or_else(|| format!("morph{j}"));
+                let r = morphs.iter().position(|m| *m == nom).unwrap_or_else(|| {
+                    morphs.push(nom);
+                    morphs.len() - 1
+                });
+                let dp: Vec<Vec3> = dp.map(|v| v.map(Vec3::from).collect()).unwrap_or_default();
+                let dn: Vec<Vec3> = dn.map(|v| v.map(Vec3::from).collect()).unwrap_or_default();
+                for (i, p) in dp.iter().enumerate().filter(|(_, p)| p.length_squared() > 1e-10) {
+                    bouges.entry(base + i as u32).or_default().push((r, *p, dn.get(i).copied().unwrap_or(Vec3::ZERO)))
+                }
+            }
+        }
+    }
+    if morphs.len() > MORPHS {
+        return Err(err(&format!("trop d'expressions : {MORPHS} au plus")));
+    }
+    if matieres.len() > 12 {
+        return Err(err("trop de matières : 12 au plus"));
+    }
     let (bas, haut) = pos.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.y), b.max(p.y)));
     let (taille, e) = (haut - bas, (haut - bas) / 1.74);
     let mut repos = Pose {
@@ -550,7 +643,7 @@ pub fn charger(dossier: &Path) -> Result<Modele, String> {
         g: vec![(Quat::IDENTITY, Vec3::ZERO); s.len()],
     };
     let mut corps =
-        Corps { s, r, gestes: HashMap::new(), taille, ressorts: vec![], devant: Vec3::Z, pantalon: vec![], plante: vec![], tronc: vec![] };
+        Corps { s, r, gestes: HashMap::new(), taille, morphs, ressorts: vec![], devant: Vec3::Z, pantalon: vec![], plante: vec![], tronc: vec![] };
     repos.suivre(&corps, 0);
     machoire(&pos, &os, &mut poids, repos.lieu(r.tete), e, r.tete as u8, r.cou as u8);
     let rond = visage(&pos, &os, &poids, repos.lieu(r.tete), e, r.tete as u8);
@@ -603,12 +696,8 @@ pub fn charger(dossier: &Path) -> Result<Modele, String> {
     .map(|l| l.into_iter().flatten().collect());
     corps.gestes = lus?.into_iter().collect();
 
-    let relief = match prim.material().normal_texture().map(|t| t.texture().source().source()) {
-        Some(gltf::image::Source::View { view, .. }) => blob[view.offset()..][..view.length()].to_vec(),
-        _ => vec![],
-    };
-    let maillage = mailler(&pos, &normales, &uv, &os, &poids, &rond, &index);
-    Ok(Modele { corps, maillage, relief })
+    let maillage = mailler(&pos, &normales, &uv, &os, &poids, &rond, &listes, &bouges, corps.morphs.len());
+    Ok(Modele { corps, maillage, matieres })
 }
 
 /// Relit un seul geste, quand son fichier vient de changer.
@@ -753,7 +842,18 @@ pub fn octaedre(v: Vec3) -> u32 {
 }
 
 /// Normales lissées à travers les coutures, trois finesses de triangles, et un ordre qui ménage la carte graphique.
-fn mailler(pos: &[Vec3], normales: &[Vec3], uv: &[Vec2], os: &[[u8; 4]], poids: &[[f32; 4]], rond: &[(Vec3, f32)], index: &[u32]) -> Maillage {
+#[allow(clippy::too_many_arguments)]
+fn mailler(
+    pos: &[Vec3],
+    normales: &[Vec3],
+    uv: &[Vec2],
+    os: &[[u8; 4]],
+    poids: &[[f32; 4]],
+    rond: &[(Vec3, f32)],
+    listes: &[Vec<u32>],
+    bouges: &HashMap<u32, Vec<(usize, Vec3, Vec3)>>,
+    morphs: usize,
+) -> Maillage {
     let cle = |p: Vec3| (p * 2e4).round().as_ivec3();
     let mut som: HashMap<glam::IVec3, Vec3> = HashMap::new();
     for (p, n) in pos.iter().zip(normales) {
@@ -762,28 +862,37 @@ fn mailler(pos: &[Vec3], normales: &[Vec3], uv: &[Vec2], os: &[[u8; 4]], poids: 
     let lisse: Vec<Vec3> = pos.iter().map(|p| som[&cle(*p)].normalize_or_zero()).collect();
     let attributs: Vec<f32> = uv.iter().zip(&lisse).flat_map(|(u, l)| [u.x, u.y, l.x, l.y, l.z]).collect();
     let vda = meshopt::VertexDataAdapter::new(bytemuck::cast_slice(pos), 12, 0).expect("positions");
-    let but = |k: f32| (index.len() as f32 * k / 3.) as usize * 3;
-    let opt = meshopt::SimplifyOptions::empty();
-    let moyen = meshopt::simplify_with_attributes_and_locks(
-        index,
-        &vda,
-        &attributs,
-        &[1.5, 1.5, 0.25, 0.25, 0.25],
-        20,
-        &vec![false; pos.len()],
-        but(0.45),
-        0.02,
-        opt,
-        None,
-    );
-    let bas = meshopt::simplify(index, &vda, but(0.14), 0.02, opt, None);
+    let opt = meshopt::SimplifyOptions::LockBorder;
+    let seule = if listes.len() == 1 { meshopt::SimplifyOptions::empty() } else { opt };
     let mut tout = vec![];
     let mut etages = [0..0, 0..0, 0..0];
-    for (e, l) in etages.iter_mut().zip([index, &moyen, &bas]) {
-        let mut l = meshopt::optimize_vertex_cache(l, pos.len());
-        meshopt::optimize_overdraw_in_place(&mut l, &vda, 1.05);
-        *e = tout.len() as u32..(tout.len() + l.len()) as u32;
-        tout.extend(l)
+    let mut parts: [Vec<std::ops::Range<u32>>; 3] = Default::default();
+    for e in 0..3 {
+        let debut = tout.len() as u32;
+        for index in listes {
+            let but = |k: f32| (index.len() as f32 * k / 3.) as usize * 3;
+            let l = match e {
+                0 => index.clone(),
+                1 => meshopt::simplify_with_attributes_and_locks(
+                    index,
+                    &vda,
+                    &attributs,
+                    &[1.5, 1.5, 0.25, 0.25, 0.25],
+                    20,
+                    &vec![false; pos.len()],
+                    but(0.45),
+                    0.02,
+                    seule,
+                    None,
+                ),
+                _ => meshopt::simplify(index, &vda, but(0.14), 0.02, seule, None),
+            };
+            let mut l = meshopt::optimize_vertex_cache(&l, pos.len());
+            meshopt::optimize_overdraw_in_place(&mut l, &vda, 1.05);
+            parts[e].push(tout.len() as u32..(tout.len() + l.len()) as u32);
+            tout.extend(l)
+        }
+        etages[e] = debut..tout.len() as u32
     }
     // Sommets rangés dans l'ordre où la carte les lira : d'abord ceux de la finesse basse, utiles à toutes les passes.
     let mut place = vec![u32::MAX; pos.len()];
@@ -799,6 +908,21 @@ fn mailler(pos: &[Vec3], normales: &[Vec3], uv: &[Vec2], os: &[[u8; 4]], poids: 
     for i in &mut tout {
         *i = place[*i as usize]
     }
+    let mut deltas: Vec<[f32; 4]> = vec![];
+    let mut rangs = vec![u32::MAX; pos.len()];
+    if morphs > 0 {
+        for &i in &ordre {
+            if let Some(l) = bouges.get(&(i as u32)) {
+                rangs[i] = (deltas.len() / morphs) as u32;
+                let debut = deltas.len();
+                deltas.resize(debut + morphs, [0.; 4]);
+                for (r, p, n) in l {
+                    let n = n.to_array().map(|v| (v.clamp(-2., 2.) * 63.5).round() as i8 as u8);
+                    deltas[debut + r] = [p.x, p.y, p.z, f32::from_bits(u32::from_le_bytes([n[0], n[1], n[2], 0]))]
+                }
+            }
+        }
+    }
     let sommets = ordre
         .iter()
         .map(|&i| {
@@ -811,8 +935,9 @@ fn mailler(pos: &[Vec3], normales: &[Vec3], uv: &[Vec2], os: &[[u8; 4]], poids: 
                 os: os[i],
                 poids: poids[i].map(|w| (w.max(0.) / t * 65535.).round() as u16),
                 visage: rond[i].1,
+                morph: rangs[i],
             }
         })
         .collect();
-    Maillage { sommets, uv: ordre.iter().map(|&i| uv[i].into()).collect(), index: tout, etages }
+    Maillage { sommets, uv: ordre.iter().map(|&i| uv[i].into()).collect(), index: tout, etages, parts, deltas, morphs }
 }

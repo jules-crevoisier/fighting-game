@@ -1,11 +1,8 @@
 //! Les ombres vivantes : sur le mur du fond, le contour de chaque combattant devient celui de sa bête.
 //! Deux silhouettes, leurs distances, puis une encre qui respire et qui coule. Le décor ne lit que le résultat.
 
-use crate::bete::{Bete, OS_BETE, SommetBete};
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
-use glam::{Affine3A, Mat4, Vec4};
-use std::sync::Arc;
-use wgpu::util::DeviceExt;
+use glam::{Vec2, Vec4};
 use wgpu::*;
 
 /// Finesse de la carte d'encre : 24 m sur 10,5 m de mur.
@@ -16,9 +13,12 @@ const SAUTS: [i32; 9] = [256, 128, 64, 32, 16, 8, 4, 2, 1];
 /// La bête d'un camp à l'instant dessiné.
 #[derive(Clone, Debug, Default)]
 pub struct VueBete {
-    pub palette: Vec<Affine3A>,
-    /// Place sur le mur, taille, sens.
-    pub lieu: Vec4,
+    /// Sa silhouette sur le mur, en triangles.
+    pub tri: Vec<[f32; 2]>,
+    pub sens: f32,
+    pub gueule: Vec2,
+    /// Elle attaque : devant l'autre, cernée de sa couleur là où elles se touchent.
+    pub devant: bool,
     /// Part de bête dans l'ombre (0 : ombre humaine, 1 : bête entière), agitation de l'encre.
     pub part: f32,
     pub agite: f32,
@@ -30,7 +30,6 @@ pub struct VueBete {
 struct Place {
     mur: Vec4,
     lampe: Vec4,
-    lieu: Vec4,
     qui: Vec4,
 }
 #[repr(C)]
@@ -42,17 +41,15 @@ struct Pas {
     v: f32,
     forme: Vec4,
     lieu: Vec4,
+    gueules: Vec4,
 }
-pub struct PeauBete {
-    sommets: Buffer,
-    index: Buffer,
-    n: u32,
-}
+/// Sommets d'une silhouette, au plus.
+const SOMMETS: u64 = 24576;
 struct Cote {
     place: Buffer,
-    os: Buffer,
+    sommets: Buffer,
     lien: BindGroup,
-    peau: Option<Arc<PeauBete>>,
+    n: u32,
 }
 pub struct Ombres {
     masque: TextureView,
@@ -90,10 +87,7 @@ impl Ombres {
         let tampon = |ty| BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
         let forme = d.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("silhouette"),
-            entries: &[
-                entree(0, ShaderStages::VERTEX, tampon(BufferBindingType::Uniform)),
-                entree(1, ShaderStages::VERTEX, tampon(BufferBindingType::Storage { read_only: true })),
-            ],
+            entries: &[entree(0, ShaderStages::VERTEX, tampon(BufferBindingType::Uniform))],
         });
         let plan = d.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&forme)], immediate_size: 0 });
         let max = BlendComponent { src_factor: BlendFactor::One, dst_factor: BlendFactor::One, operation: BlendOperation::Max };
@@ -116,9 +110,9 @@ impl Ombres {
             })
         };
         let pose = vertex_attr_array![0 => Float32x3];
-        let nue = vertex_attr_array![0 => Float32x3, 1 => Uint8x4, 2 => Float32x4];
+        let nue = vertex_attr_array![0 => Float32x2];
         let homme = faire("homme", &[Some(VertexBufferLayout { array_stride: 24, step_mode: VertexStepMode::Vertex, attributes: &pose })]);
-        let bete = faire("bete", &[Some(VertexBufferLayout { array_stride: 32, step_mode: VertexStepMode::Vertex, attributes: &nue })]);
+        let bete = faire("bete", &[Some(VertexBufferLayout { array_stride: 8, step_mode: VertexStepMode::Vertex, attributes: &nue })]);
 
         let lue = |s| BindingType::Texture { sample_type: s, view_dimension: TextureViewDimension::D2, multisampled: false };
         let ecrite = |f| BindingType::StorageTexture { access: StorageTextureAccess::WriteOnly, format: f, view_dimension: TextureViewDimension::D2 };
@@ -173,42 +167,25 @@ impl Ombres {
             .into();
         let cotes = [0, 1].map(|_| {
             let place = vide("place de la bête", size_of::<Place>() as u64, BufferUsages::UNIFORM);
-            let os = vide("os de la bête", OS_BETE as u64 * 48, BufferUsages::STORAGE);
+            let sommets = vide("silhouette", SOMMETS * 8, BufferUsages::VERTEX);
             let lien = d.create_bind_group(&BindGroupDescriptor {
                 label: None,
                 layout: &forme,
-                entries: &[BindGroupEntry { binding: 0, resource: place.as_entire_binding() }, BindGroupEntry { binding: 1, resource: os.as_entire_binding() }],
+                entries: &[BindGroupEntry { binding: 0, resource: place.as_entire_binding() }],
             });
-            Cote { place, os, lien, peau: None }
+            Cote { place, sommets, lien, n: 0 }
         });
         Ombres { masque, encre, homme, bete, calculs, cotes, pas, marche, liens }
     }
-    pub fn peau(d: &Device, b: &Bete) -> Arc<PeauBete> {
-        let t = |o: &[u8], usage| d.create_buffer_init(&util::BufferInitDescriptor { label: Some("bête"), contents: o, usage });
-        const { assert!(size_of::<SommetBete>() == 32) };
-        Arc::new(PeauBete { sommets: t(cast_slice(&b.sommets), BufferUsages::VERTEX), index: t(cast_slice(&b.index), BufferUsages::INDEX), n: b.index.len() as u32 })
-    }
-    pub fn placer(&mut self, l: [Option<Arc<PeauBete>>; 2]) {
-        for (c, p) in self.cotes.iter_mut().zip(l) {
-            c.peau = p
-        }
-    }
     /// `origine` : bas gauche de la carte sur le mur ; `lampe` : sa place, puis z du mur.
-    pub fn ecrire(&self, q: &Queue, origine: [f32; 2], lampe: Vec4, temps: f32, l: &[VueBete; 2]) {
+    pub fn ecrire(&mut self, q: &Queue, origine: [f32; 2], lampe: Vec4, temps: f32, l: &[VueBete; 2]) {
         let mur = Vec4::new(origine[0], origine[1], MUR[0], MUR[1]);
-        for (i, (c, v)) in self.cotes.iter().zip(l).enumerate() {
-            q.write_buffer(&c.place, 0, bytes_of(&Place { mur, lampe, lieu: v.lieu, qui: Vec4::new(i as f32, 0., 0., 0.) }));
-            let os: Vec<[Vec4; 3]> = v
-                .palette
-                .iter()
-                .map(|m| {
-                    let t = Mat4::from(*m).transpose();
-                    [t.x_axis, t.y_axis, t.z_axis]
-                })
-                .collect();
-            q.write_buffer(&c.os, 0, cast_slice(&os))
+        for (i, (c, v)) in self.cotes.iter_mut().zip(l).enumerate() {
+            q.write_buffer(&c.place, 0, bytes_of(&Place { mur, lampe, qui: Vec4::new(i as f32, 0., 0., 0.) }));
+            c.n = v.tri.len().min(SOMMETS as usize) as u32 / 3 * 3;
+            q.write_buffer(&c.sommets, 0, cast_slice(&v.tri[..c.n as usize]))
         }
-        let part = |i: usize| if self.cotes[i].peau.is_some() { l[i].part } else { 0. };
+        let part = |i: usize| if self.cotes[i].n > 0 { l[i].part } else { 0. };
         for (i, saut) in SAUTS.iter().chain(&[0]).enumerate() {
             let p = Pas {
                 saut: *saut,
@@ -217,6 +194,7 @@ impl Ombres {
                 v: 0.,
                 forme: Vec4::new(part(0), part(1), l[0].agite, l[1].agite),
                 lieu: Vec4::new(origine[0], origine[1], 0., 0.),
+                gueules: Vec4::new(l[0].gueule.x, l[0].gueule.y, l[1].gueule.x, l[1].gueule.y),
             };
             q.write_buffer(&self.pas, i as u64 * self.marche as u64, bytes_of(&p))
         }
@@ -238,11 +216,10 @@ impl Ombres {
                 p.set_bind_group(0, &c.lien, &[]);
                 p.set_pipeline(&self.homme);
                 corps(&mut p, i);
-                if let Some(b) = &c.peau {
+                if c.n > 0 {
                     p.set_pipeline(&self.bete);
-                    p.set_vertex_buffer(0, b.sommets.slice(..));
-                    p.set_index_buffer(b.index.slice(..), IndexFormat::Uint32);
-                    p.draw_indexed(0..b.n, 0, 0..1)
+                    p.set_vertex_buffer(0, c.sommets.slice(..));
+                    p.draw(0..c.n, 0..1)
                 }
             }
         }

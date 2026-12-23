@@ -19,7 +19,7 @@ const brut: Pose = {
   chest: { twist: -7, bend: 3, lean: 5 },
   head: { yaw: -4, pitch: 9, roll: 6 },
   armL: { space: 'world', hand: [.2, .96, .36], elbow: [.6, -.5, -.5], palm: [-.8, -.4, -.4], clav: [0, -2], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.17, 1.33, .08], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.17, 1.22, .1], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
   legL: { ball: [.14, 0, .46], yaw: -8, heel: 0 },
   legR: { ball: [-.2, 0, -.46], yaw: -64, heel: 18 },
 }
@@ -288,7 +288,8 @@ export const cross: Move = {
     { f: 7, pose: lImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
     { f: 9, pose: lDepasse, label: 'dépasse', ease: 'out' },
     { f: 13, pose: lTenue, label: 'tenue', ease: 'sine' },
-    { f: 23, pose: garde, label: 'garde', ease: 'inOut', shift: { armL: 2, head: 1 } },
+    { f: 18, pose: vary(between(lTenue, garde, { pelvis: .35, chest: .35, head: .35, armR: 0, armL: .3, legL: .35, legR: .35 }), { armR: { ...lTenue.armR, hand: lTenue.armR.hand.map(v => v * .86) as V3 } }), label: 'le poing lâche', ease: 'inOut' },
+    { f: 23, pose: garde, label: 'garde', ease: { armR: 'sine', pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' }, shift: { armL: 2, head: 1 } },
   ],
 }
 
@@ -695,7 +696,7 @@ export const contreLeger: Move = {
     { f: 6, pose: clImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
     { f: 8, pose: clDepasse, label: 'dépasse', ease: 'out' },
     { f: 12, pose: clTenue, label: 'tenue', ease: 'sine' },
-    { f: 23, pose: garde, label: 'garde', ease: 'inOut', shift: { armL: 2, head: 1 } },
+    { f: 23, pose: garde, label: 'garde', ease: { armR: 'sine', pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', legL: 'inOut', legR: 'inOut' }, shift: { armL: 2, head: 1 } },
   ],
 }
 
@@ -725,7 +726,7 @@ const sBas = (p: V3, yaw: number, pitch: number, roll: number) => ({ pos: p, yaw
 const sMain = (h: V3, palm: V3, cl = -4, coude: V3 = [-.6, .1, -.8]) => ({ space: 'world' as const, hand: h, elbow: coude, palm, clav: [cl, -6] as [number, number], fingers: HAND.open })
 const sSol = sMain([-.2, .13, -.42], [.5, 0, .85], -6)
 const sGenou: V3 = [.05, .5, 1]
-const sLeve = attach(vary(brut, { pelvis: sBas([-.023, .76, -.065], -50, -4, 2), armR: sMain([-.31, 1.3, -.04], [.9, -.2, .3], 0, [-.6, -.5, -.5]), legR: { ball: [-.2, .07, -.18], yaw: -50, heel: 30, knee: sPied.knee } }), 'chest')
+const sLeve = attach(vary(brut, { pelvis: sBas([-.023, .76, -.065], -50, -4, 2), armR: sMain([-.31, 1.2, -.04], [.9, -.2, .3], 0, [-.6, -.5, -.5]), legR: { ball: [-.2, .07, -.18], yaw: -50, heel: 30, knee: sPied.knee } }), 'chest')
 const sCharge = attach(vary(brut, {
   pelvis: sBas([-.058, .62, -.08], -44, -12, 6), chest: { twist: -8, bend: -6, lean: 0 },
   armL: { ...brut.armL, hand: [.26, .9, .16] }, armR: sMain([-.34, 1.04, -.24], [.8, -.4, .3], 0, [-.6, -.4, -.6]),

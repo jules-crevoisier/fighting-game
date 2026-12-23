@@ -4,7 +4,7 @@
 // Écrite pour l'instant sur le squelette de la bagarreuse, en attendant son corps.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
-import type { Move } from '../src/motion.ts'
+import { lead, type Move } from '../src/motion.ts'
 import { serieDe } from './serie.ts'
 import { reactionsDe } from './reactions.ts'
 
@@ -216,5 +216,36 @@ export const esquive: Move = {
     { f: 11, pose: eqTenue, label: 'tenue', ease: 'sine' },
     { f: 16, pose: eqRemonte, label: 'remonte', ease: 'sine', shift: { head: 1, armL: 1 } },
     { f: 20, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+
+// --- Jab : la tête de la murène. La main avant, basse et molle en garde, part du bas comme un fouet : l'épaule avant
+// plonge derrière elle, le menton se cache contre l'épaule, le bassin se met de profil pour allonger. Léger : il engage
+// l'épaule et la tête, pas les jambes. Deux images de dépassement après le contact, puis la main retombe en garde.
+const jArme = attach(vary(brut, {
+  pelvis: { pos: [-.035, .85, -.06], yaw: -50, pitch: 1, roll: 0 },
+  chest: { twist: -3, bend: 6, lean: 6 },
+  armL: { ...brut.armL, hand: [.26, .86, .22], clav: [-2, -8] },
+}), 'chest')
+const jMonde = extend(vary(brut, {
+  pelvis: { pos: [-.01, .825, .07], yaw: -68, pitch: 10, roll: 0 },
+  chest: { twist: -19, bend: 20, lean: 3 },
+  head: { yaw: -30, pitch: 16, roll: 7 },
+  armL: { space: 'world', hand: [.04, 1.32, 1.05], elbow: [.55, -.8, 0], palm: [-.25, -1, 0], clav: [4, 14], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 44 },
+}), 'L', .99)
+const jImpact = attach(jMonde, 'chest', 'R')
+const jDepasse = vary(jImpact, { pelvis: { pos: [-.004, .815, .12], yaw: -70, pitch: 12, roll: 0 }, chest: { twist: -21, bend: 24, lean: 2 }, head: { yaw: -31, pitch: 17, roll: 8 }, legR: { ...brut.legR, heel: 52 } })
+export const jab: Move = {
+  name: 'jab',
+  data: { startup: 5, active: 3, recovery: 13, limb: 'armL', range: .74, straight: true },
+  visage: [{ nom: 'effort', de: 3, a: 10 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: jArme, label: 'élan', ease: 'out' },
+    { f: 5, pose: jImpact, label: 'impact', ease: { armL: 'whip', pelvis: lead(1.4), chest: lead(1.3), head: 'linear', armR: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 7, pose: jDepasse, label: 'dépasse', ease: 'out' },
+    { f: 10, pose: attach(jDepasse, 'chest', 'L'), label: 'tenue', ease: 'sine' },
+    { f: 21, pose: garde, label: 'garde', ease: 'inOut', shift: { armL: 2, head: 1 } },
   ],
 }

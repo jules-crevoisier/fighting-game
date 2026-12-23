@@ -18,3 +18,4 @@ __pycache__/
 *.blend[0-9]
 *.nbc
 *.nbi
+kata/out/

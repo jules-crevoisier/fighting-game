@@ -12,12 +12,42 @@ import {Performer} from './performer'
 import {type Action, type Combat, type CombatEvent, type FighterState, HZ,INTRO_FRAMES,KO_FRAMES,LIMIT,activeMove} from './combat'
 import {display,oppositePose,type Pose} from './pose'
 import {motion,entrance,untilLanding,Footwork} from './motions'
+import {ClipRig} from './clip-player'
+import {loadClips,loadKata} from './clips'
 import {clamp,mix} from './mesh'
 import {preferences as pref} from './preferences'
 import {viewport as v,fx} from './viewport'
 
+const clipsOff=typeof location!=='undefined'&&new URLSearchParams(location.search).has('ik')
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-k*dt))
 function smooth(x:number){x=clamp(x);return x*x*(3-2*x)}
+// Raccord « dead blending » (D. Holden, d'après l'inertialisation de
+// Gears of War) : la pose quittée continue sur sa lancée, freinée par un
+// amortissement, pendant que la nouvelle action prend le relais. La vitesse
+// des membres reste continue au changement d'action, sans arrêt sec.
+type Velocity=Record<string,number[]|number>
+const POSE_KEYS=['hip','body','head','far','near','fl','nl','fp','np','ft','nt','fr','nr','fk','nk','waist','tilt','grip'] as const
+function poseVelocity(a:Pose,b:Pose,dt:number,cap=7):Velocity{
+  const v:Velocity={}
+  for(const k of POSE_KEYS){
+    const x=a[k],y=b[k]
+    if(typeof x==='number')v[k]=clamp((x-(y as number))/dt,-cap,cap)
+    else v[k]=x.map((n,i)=>clamp((n-(y as number[])[i])/dt,-cap,cap))
+  }
+  return v
+}
+function coast(p:Pose,v:Velocity,t:number,halflife:number):Pose{
+  const lambda=Math.LN2/halflife,d=(1-Math.exp(-lambda*t))/lambda
+  const out={...p} as Pose
+  for(const k of POSE_KEYS){
+    const x=p[k],dv=v[k]
+    if(dv===undefined)continue
+    if(typeof x==='number')(out as any)[k]=x+(dv as number)*d
+    else (out as any)[k]=x.map((n,i)=>n+(dv as number[])[i]*d)
+  }
+  return out
+}
+const easeOut=(x:number)=>{x=clamp(x);return 1-(1-x)**3}
 const dist=(height:number)=>height/(2*Math.tan(Math.PI/12))
 type Waiting={team:Performer[],contact:Contact,shadow:SelfShadow,ready?:Promise<void>}
 // Une tâche par image pour laisser passer les gestes sur le sélecteur. Les
@@ -234,6 +264,13 @@ export class Animator {
   private reverseSpin=false
   private spring?:{offset:number,start:number,frames:number}
   private anchor=0
+  private velocity?:Velocity
+  private clips?:ClipRig
+  private clipsAsked=false
+  private launch?:Velocity
+  // Inertie du haut du corps : le buste puis la tête traînent derrière les
+  // accélérations du bassin et les rattrapent avec un léger dépassement.
+  private sway={x:NaN,vx:0,ax:0,lean:0,vl:0,nod:0,vn:0}
   constructor(readonly hero:Performer,readonly side:number,stage:number){
     const u=hero.mat.uniforms
     u.tint.value.set(['#ffa658','#79e3ff','#76ffbc','#ffe2aa'][stage])
@@ -242,7 +279,7 @@ export class Animator {
   reset(){
     this.last='idle';this.from=this.prev=undefined;this.face=this.flash=this.wind=0
     this.impact=undefined;this.time=this.lastAge=this.victoryStart=this.unfold=0
-    this.pivot=this.spring=undefined;this.anchor=0;this.reverseSpin=false
+    this.pivot=this.spring=this.velocity=this.launch=undefined;this.anchor=0;this.sway={x:NaN,vx:0,ax:0,lean:0,vl:0,nod:0,vn:0};this.reverseSpin=false
     this.feet=new Footwork()
   }
   private turn(f:FighterState,goal:Pose,pivot:Pivot,t:number){
@@ -394,6 +431,7 @@ export class Animator {
     let pose=motion(visual,t+this.side*.56,foe,this.feet)
     if(changed||landing){
       this.from=this.prev
+      this.launch=this.velocity
       this.last=f.action
       this.start=t
     }
@@ -412,8 +450,12 @@ export class Animator {
     // Au ralenti ou à 30 Hz, le premier rendu d'une réaction montre le
     // même contact qu'à 60 Hz. Le recul continue quand le gel se termine.
     const recoil=f.action==='hit'||f.action==='launch'||f.action==='ko'||f.action==='stun'||f.action==='parry'||f.action==='block'
-    const fastTime=.048
-    let tr=smooth((t-this.start+(recoil?1/HZ:Math.max(dt,.008)))/(fast?fastTime:.078))
+    // Raccords plus longs qu'avant (3 à 5 images), mais la pose quittée
+    // garde son élan : une attaque part tout de suite, une marche s'arrête
+    // en douceur au lieu de sauter vers la garde.
+    const fastTime=recoil?.07:fast?.1:.17
+    const elapsed=t-this.start+(recoil?1/HZ:Math.max(dt,.008))
+    let tr=(fast||recoil?easeOut:smooth)(elapsed/fastTime)
     // Une interruption à pleine extension (poing d’Oni au sol, charge de
     // Smog) peut retourner le torse de plus de 90°. Mesurer l’arc une fois
     // à la touche. Après le gel, répartir sa course restante sur quatre pas
@@ -437,8 +479,9 @@ export class Animator {
     }else{
       this.impact=undefined
       if(this.pivot)pose=this.turn(f,pose,this.pivot,t)
-      else if(this.from&&tr<1&&visual.age<4){
-        pose=hero.transition(this.from,pose,tr)
+      else if(this.from&&tr<1){
+        const source=this.launch?coast(this.from,this.launch,elapsed,recoil?.03:.06):this.from
+        pose=hero.transition(source,pose,tr)
         // À la sortie d'un uppercut, libérer le profil du masque pendant
         // le croisement des mains, sans changer l'instant du premier coup.
         if(f.action==='super'&&f.id===1)pose.near[1]-=.135*Math.sin(Math.PI*tr)
@@ -448,6 +491,29 @@ export class Animator {
     if(arrival!==undefined)pose=entrance(hero.index,arrival,round,t+this.side*.56)
     else if(intro>0)pose=hero.transition(pose,display(t+this.side,hero.index),intro)
     else if(previous&&!this.pivot)this.feet.align(f,pose,previous)
+    if(step>0&&!pref.reduced){
+      const w=this.sway
+      if(!Number.isFinite(w.x)||Math.abs(f.x-w.x)>1)w.x=f.x
+      const speed=(f.x-w.x)/step*facing
+      const accel=clamp((speed-w.vx)/step,-60,60)
+      w.x=f.x;w.vx=speed
+      const free=f.onGround&&!['hit','launch','ko','down','rise','stun','win'].includes(f.action)
+      const target=free?clamp(accel*.0042,-.2,.2):0
+      // Ressort amorti (≈ 6 Hz, dépassement modéré) pour le buste, la
+      // tête suit le buste avec un second ressort plus lent.
+      const k=1420,c=38,kn=900,cn=36
+      for(let n=Math.ceil(step*240),h=step/n;n>0;n--){
+        w.vl+=(k*(target-w.lean)-c*w.vl)*h;w.lean+=w.vl*h
+        w.vn+=(kn*(w.lean-w.nod)-cn*w.vn)*h;w.nod+=w.vn*h
+      }
+      w.ax=accel
+    }
+    if(Math.abs(this.sway.lean)+Math.abs(this.sway.nod)>1e-4){
+      const w=this.sway
+      pose={...pose,body:[pose.body[0],pose.body[1],pose.body[2]+w.lean],head:[pose.head[0],pose.head[1],pose.head[2]+w.nod*.8]}
+    }
+    if(this.prev&&previous&&step>0)this.velocity=poseVelocity(pose,this.prev,step)
+    else if(!previous)this.velocity=undefined
     this.prev=pose
     const x=this.place(f,foe,t,step)
     this.face=facing
@@ -458,6 +524,18 @@ export class Animator {
     hero.root.rotation.y=0
     hero.mat.uniforms.flash.value=pref.reduced?0:this.flash
     hero.duelPose(pose,t,this.wind,facing)
+    // Modèles générés : les clips capturés pilotent directement le squelette.
+    const r=hero.rig
+    if(r&&!this.clipsAsked&&!clipsOff){
+      this.clipsAsked=true
+      Promise.all([loadClips(hero.index),hero.index===0?loadKata():Promise.resolve([])]).then(([list,kata])=>{
+        this.clips=new ClipRig(r.root,new Map(list.map(c=>[Number(c.userData.meshyAction),c])),kata)
+      }).catch(()=>{})
+    }
+    if(r&&this.clips&&arrival===undefined){
+      r.driven=false
+      this.clips.update(visual,t)
+    }
     hero.express(t+this.side*.56,pref.reduced,visual,arrival!==undefined?'intro':'fight',arrival,round)
   }
 }

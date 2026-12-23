@@ -12,7 +12,10 @@
     "test:clavier": "node tools/keys-review.mjs --all",
     "test:lecons": "node tools/lessons-keyboard.mjs",
     "test:speciaux": "node tools/special-review.mjs",
-    "lan": "node --import tsx tools/lan.mjs"
+    "lan": "node --import tsx tools/lan.mjs",
+    "eclat": "node eclat/tools/serve.mjs",
+    "eclat:bake": "tsx eclat/tools/bake.ts",
+    "eclat:check": "tsc -p eclat/tsconfig.json"
   },
   "dependencies": {
     "@fontsource/anton": "^5.2.0",

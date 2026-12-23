@@ -6,6 +6,7 @@ import {Combat,type Action} from './combat'
 import {model} from './wardrobe'
 import {wear} from './lookbook'
 import {cover} from './cover'
+import {bakeoff} from './bakeoff'
 
 // Atelier local de comparaison. Retiré de la distribution par esbuild.
 export function studio(){
@@ -28,6 +29,8 @@ export function studio(){
     if(p.has('elbow'))f.sleeveGain=n('elbow',1)
     if(p.has('tailor'))f.tailoring(n('tailor',1))
     f.mat.uniforms.printIn.value=n('printIn')
+    if(p.has('graphic'))f.mat.uniforms.graphic.value=n('graphic')
+    if(p.has('inkWeight'))f.mat.uniforms.inkWeight.value=n('inkWeight')
     scene.add(f.root)
     const state=new Combat({p1:f.index,p2:1,mode:'training'}).fighters[0]
     state.age=age?Number(age):n('frame')
@@ -40,7 +43,7 @@ export function studio(){
       state.onGround=false
     }
     f.root.rotation.y=angle?Number(angle):n('angle')
-    f.root.position.x=(i%count-(count-1)*.5)*n('span',1.8)
+    f.root.position.x=(i%count-(count-1)*.5)*n('span',1.8)+n('kx')
     f.root.position.y=((rows-1)*.5-Math.floor(i/count))*height/rows
     if(p.has('detail')){
       const bone=n('detail')
@@ -74,8 +77,20 @@ export function studio(){
     f.line.visible=!p.has('noInk')&&!p.has('study')
     return {f,state,key,side}
   })
+  const bench=p.has('glb')?bakeoff(scene,p):null
+  ;(window as any).studioBench={p,fighters,bench}
   let loaded=false
-  Promise.all(fighters.map(({f})=>model(f.index).ready)).then(()=>loaded=true)
+  // ?mix=<clip Meshy> : joue un clip Mixamo sur les modèles (rig.driven=false).
+  const mixers:{f:typeof fighters[number]['f'],m:T.AnimationMixer}[]=[]
+  const mixing=__DEV__&&p.has('mix')?import('./clips').then(({loadClips})=>Promise.all(fighters.map(async({f})=>{
+    await f.rigReady
+    if(!f.rig)return
+    const clip=(await loadClips(f.index)).find(c=>c.name===p.get('mix'))
+    if(!clip)return
+    const m=new T.AnimationMixer(f.rig.root);m.clipAction(clip).play()
+    f.rig.driven=false;mixers.push({f,m})
+  }))):null
+  Promise.all([...fighters.map(({f})=>model(f.index).ready),...fighters.map(({f})=>f.rigReady),bench?.ready,mixing]).then(()=>loaded=true)
   function tick(){
     if(renderer.domElement.width!==innerWidth||renderer.domElement.height!==innerHeight){
       renderer.setSize(innerWidth,innerHeight)
@@ -102,6 +117,8 @@ export function studio(){
       else if(!p.has('rest')&&!shots)f.pose(p.has('fight')?ready(t,f.index):display(t,f.index),t)
       if(p.has('grip'))f.mat.uniforms.grip.value=key?Number(key):n('grip')
     }
+    bench?.update(n('at',performance.now()/1000))
+    for(const {m} of mixers)m.setTime(n('at',performance.now()/1000))
     const y=n('y',p.has('close')?1.98:1.28)
     camera.position.set(0,y,n('distance',p.has('close')?2.82:6.25))
     camera.lookAt(0,y,0)

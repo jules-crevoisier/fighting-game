@@ -411,8 +411,8 @@ impl Melange {
             self.monde += (but - self.monde).clamp(-1. / (0.004 * sr), 1. / (0.001 * sr));
             self.niveau += (self.m.volume - self.niveau) * glisse;
             let crete = |b: Bus| bus[b as usize][i][0].abs().max(bus[b as usize][i][1].abs());
-            for (e, c) in [(&mut self.choc, crete(Bus::Impact)), (&mut self.bete, crete(Bus::Bete))] {
-                let c = (c * 2.2).min(1.);
+            for (e, c) in [(&mut self.choc, crete(Bus::Impact) * 2.2), (&mut self.bete, crete(Bus::Bete) * 5.)] {
+                let c = c.min(1.);
                 *e += (c - *e) * if c > *e { monte } else { retombe }
             }
             self.fond += (self.fond_cible - self.fond) * if self.fond_cible > self.fond { present } else { absent };
@@ -435,7 +435,8 @@ impl Melange {
                         }
                     }
                 }
-                let bete = if b == Bus::Impact as usize || b == Bus::Bete as usize { 0. } else { self.bete * 0.7 };
+                // Un cri, même loin du micro, fait la moitié de la place d'un impact : 4 dB sur la musique et le public.
+                let bete = if b == Bus::Impact as usize || b == Bus::Bete as usize { 0. } else { self.bete * 0.5 };
                 let g = self.m.bus[b] * (-self.m.baisse[b] * self.choc.max(bete) * db).exp();
                 let g = if b == Bus::Musique as usize || b == Bus::Ambiance as usize { g * self.fond * self.vide } else { g };
                 x = x.map(|v| v * g);

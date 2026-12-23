@@ -17,7 +17,7 @@ struct Vue {
     voile_c: vec4f,
     voile_d: vec4f,
     centre: vec4f,       // point du choc à l'écran, flou, lignes
-    fin: vec4f,          // graine, impact, blanc, rapport largeur/hauteur
+    fin: vec4f,          // graine, libre, blanc, rapport largeur/hauteur
     encre: vec4f,
     fond: vec4f,         // z du plan le plus proche
     pieds: array<vec4f, 8>,

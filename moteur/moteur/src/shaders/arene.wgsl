@@ -112,6 +112,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let v = normalize(V.oeil.xyz - e.w);
     // SHIFT : le lieu n'est plus qu'une affiche. La porte est d'os, tout le reste est d'encre, seule la bête s'y découpe.
     if V.shift.w > 0. {
+        if role == 6u { discard; }
         let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); var c = encre;
         if role == 1u {
             let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;

@@ -275,8 +275,10 @@ function tendre(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], plant =
     // donc près d'où il a touché (le bassin encaisse l'élan restant), puis le corps repart et traverse.
     const e = Math.min(frames.length - 1, a + d.active - 1), fade = Math.max(4, tr - e)
     const drift = (t: number) => frames[t].P[C].clone().sub(frames[a].P[C]).multiplyScalar(1 / rig.scale)
-    // seul l'excès est repris : 2,5 cm de pénétration restent, un corps lancé ne s'arrête pas net
-    const keep = (v: T.Vector3) => v.multiplyScalar(Math.max(0, 1 - .025 / Math.max(1e-6, Math.hypot(end0.x, end0.z))))
+    // seul l'excès est repris : 2,5 cm de pénétration restent (2,5 % de la portée pour un coup court), un corps
+    // lancé ne s'arrête pas net
+    const reste = Math.min(.025, .025 * Math.abs(frames[a].P[C].z - frames[0].P[0].z) / rig.scale)
+    const keep = (v: T.Vector3) => v.multiplyScalar(Math.max(0, 1 - reste / Math.max(1e-6, Math.hypot(end0.x, end0.z))))
     const end0 = drift(e), end = keep(end0.clone())
     for (let t = a + 1; t < Math.min(frames.length, e + fade); t++) {
       const o = t <= e ? keep(drift(t)) : end.clone().multiplyScalar(1 - sm((t - e) / fade)), p = poses[t].pelvis

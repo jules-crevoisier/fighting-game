@@ -4,6 +4,7 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
+import { airsDe } from './airs.ts'
 import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
@@ -768,3 +769,6 @@ export const ko = chuteKo(garde, touchHaut)
 
 // Course de combat (boucle de 16 images) : voir course.ts.
 export const run = courseDe(brut, { ecart: .85 })
+
+// Gestes aériens (combat vertical) : voir airs.ts.
+export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, sautSommet)

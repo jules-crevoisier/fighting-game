@@ -198,5 +198,5 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
       { f: 16, pose: garde, label: 'garde', ease: 'out' },
     ],
   }
-  return { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash }
+  return { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash, sautSommet }
 }

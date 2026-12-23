@@ -527,6 +527,15 @@ impl Tissus {
                     *p += *v * h
                 }
             }
+            // Un pan de devant ne s'ouvre pas de lui-même devant les jambes : seule une cuisse peut le soulever plus haut.
+            if s.jambes.is_some() && s.arriere.is_none() && debout && !c.s.noms[s.os].starts_with("Manche_") {
+                let d = (*p - o).normalize_or(Vec3::NEG_Y);
+                let a = d.dot(Vec3::NEG_Y).clamp(-1., 1.).acos();
+                if a > OUVERTURE {
+                    *p = o + Vec3::NEG_Y.slerp(d, OUVERTURE / a) * long;
+                    *v *= 0.8
+                }
+            }
             if let Some(ecart) = s.pan {
                 for _ in 0..5 {
                     *p = (*p - o).normalize() * long + o;
@@ -924,6 +933,8 @@ fn visage(pos: &[Vec3], os: &[[u8; 4]], poids: &[[f32; 4]], tete: Vec3, e: f32, 
         })
         .collect()
 }
+/// Angle au-delà duquel un pan de devant cacherait les jambes : 35 degrés.
+const OUVERTURE: f32 = 0.61;
 /// Tout ce qui pend de la tête sans être un os du corps, et les pans de ceinture (os Pan…).
 fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
     let enfants = |i: usize| (i + 1..c.s.fin[i]).filter(move |&k| c.s.parent[k] == i && c.s.os.contains_key(&c.s.noms[k]));

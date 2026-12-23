@@ -24,7 +24,7 @@ const VUE:Record<NomCoup,Montre>={
   airPunch:{os:'RightHandMiddle1',pivot:'RightArm',angle:-.5,taille:.8,lames:LEGERE,attente:2},
   airKick:{os:'RightToeBase',pivot:'RightUpLeg',angle:-.4,taille:1.2,lames:FRANCHE,attente:2},
 }
-const GESTES=['garde','walk','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS).filter(n=>n!=='percee')]
+const GESTES=['garde','walk','run','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS).filter(n=>n!=='percee')]
 /** Le coup spécial sans jauge reprend le geste du grand spécial, en plus vif. */
 const CLIP=(n:NomCoup)=>n==='percee'?'super':n
 const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
@@ -178,8 +178,8 @@ export async function demarrer(){
       case 'appel':return b('jump',t*1.2,3)
       case 'saut':return b('jump',mix(5,29,Math.min(1,Math.max(0,(SAUT-c.vy)/(2*SAUT)))),3,false)
       case 'dash':return b('dash',Math.min(16,t*1.7+1),2)
-      // Course : la foulée suit la distance, une enjambée par mètre et demi.
-      case 'course':return b('walk',(c.pas/1.5*16)%16,3)
+      // Course : la foulée suit la distance, le cycle entier couvre 1,33 m (5 m par seconde sur 16 images).
+      case 'course':return b('run',(c.pas/1.333*16)%16,3)
       case 'bond':return b('backdash',Math.min(16,t),2,false)
       case 'coup':if(c.coup==='sweep')basse[i]=n
         return b(CLIP(c.coup!),imageCoup(i,c,gel),c.t<duel.coups[i][c.coup!].debut?3:0,!COUPS[c.coup!].air,c.y,c.coup!+'#'+debuts[i])
@@ -253,7 +253,7 @@ export async function demarrer(){
       if(choc&&choc.par!==i&&gel>0&&c.t===0){const e=duel.gelTotal-gel;x+=duel.c[choc.par].face*(.08*Math.min(1,.4+choc.fort)*lisse(0,duel.gelTotal,e)+(e%2?.012:-.012)*choc.fort*(1-e/duel.gelTotal))}
       caler(v.o,x,p.sol||p.clip!=='launch'?p.y:Math.max(0,p.y),c.face,ang)
       if(c.etat==='touche'){const k=duel.coups[1-i][c.recu!],f=Math.exp(-Math.max(0,c.t-1)/9)*(k.reaction==='ventre'?.25:.55+k.fort*.6),s=-c.face;if(k.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(v.o,o,Z,a*f*s);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(v.o,o,Z,a*f*s);plier(v.o,'Head',Y,(c.recu==='cross'?-.5:c.recu==='hook'?.75:.2)*f*s)}}
-      if(c.etat==='course'){const k=lisse(0,5,c.t);for(const [o,a] of [['Spine',.16],['Spine1',.12],['Spine2',.08],['Head',-.20]] as const)plier(v.o,o,Z,-a*k*c.face)}
+      if(c.etat==='course'){const k=lisse(0,5,c.t);for(const [o,a] of [['Spine',.14],['Spine1',.11],['Spine2',.08],['Head',-.22]] as const)plier(v.o,o,Z,-a*k*c.face)}
       if(plan&&i===q){plier(v.o,'Neck',Y,-.12*c.face);plier(v.o,'Head',Y,-.24*c.face)}
       v.o.secouer(pasFaits?(gel>0?1/240:plan?1/90:pasFaits/60):1/240);v.o.root.visible=!plan||i===q;v.o.finesse(plan||cam.h<2.2)
       const s=c.etat==='coup'&&c.coup==='super'&&!(c.touche&&c.t>COUPS.super.debut)?plan?1:lisse(4,CHARGE,c.t):c.coup==='percee'&&c.etat==='coup'&&c.t<=COUPS.percee.debut?.55*lisse(0,6,c.t):0;v.o.flammes(s,n,plan?.016:.03)

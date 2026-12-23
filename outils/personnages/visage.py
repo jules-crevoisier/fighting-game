@@ -55,7 +55,7 @@ def oeil(ce,n=24,m=32,iris=.52):
 def tex_oeil(fic,coul=(47,217,168),n=1024,regard=(0,0),iris=.36,blanc=(238,232,224)):
     from PIL import Image,ImageDraw,ImageFilter
     s=n*2; im=Image.new('RGB',(s,s),blanc); g=ImageDraw.Draw(im)
-    c=np.array(coul,float); cx,cy=s/2+regard[0]*s,s/2-regard[1]*s; R=iris*s/2*.5*1.12
+    c=np.array(coul,float); cx,cy=s/2+regard[0]*s,s/2-regard[1]*s; R=iris*s/2*.5*1.32
     Y,X=np.mgrid[0:s,0:s]; r=np.hypot(X-cx,Y-cy)/R; th=np.arctan2(Y-cy,X-cx); A=np.asarray(im).astype(float)
     A*= (1-.35*np.clip((np.hypot(X-s/2,Y-s/2)/(s/2)-.33)/.35,0,1))[...,None]**1  # blanc qui tourne
     def mix(m,col): A[:]=A*(1-m[...,None])+np.array(col)*m[...,None]

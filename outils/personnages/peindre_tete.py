@@ -45,7 +45,7 @@ C={
 def implante(x,y,z,A,rug,mix):   # Bastien : dessus fourni, côtés rasés de près, trait de rasoir net entre les deux
     haut=5.35+.12*np.clip(-y-6,0,3)*-1; bord=z-(7.35-.10*np.clip(y,-9,3)-.35*np.clip(y-3,0,9)); front=z-(8.3-.012*x*x); d=np.minimum(haut-np.abs(x),front); d=np.minimum(d,8.0-y*1.0); d=np.where(z>5.5,d,-9.)
     top=ed(-d,.10); trait=ed(np.abs(d+.10)-.07,.05)
-    cote=sm(z,1.2,4.2)*(sm(y,-6.6,-5.9)+ (np.abs(x)>6.2)*sm(y,-7.5,-6.6)).clip(0,1)*(z<11); g=rng.random(x.shape); mix(cote*(.42+.25*(g>.6))*(1-trait),(44,36,36)); mix(top*.93,(36,30,31)); rug[:]=np.maximum(rug,.85*np.maximum(top,cote*.8))
+    cote=sm(z,1.2,4.2)*(sm(y+.3*np.sin(z*3.1)+.2*np.sin(z*7.7),-7.0,-4.8)+ (np.abs(x)>6.2)*sm(y,-7.5,-6.6)).clip(0,1)*(z<11); g=rng.random(x.shape); mix(cote*(.36+.16*(g>.6))*(1-trait),(50,28,22)); mix(top*.93,(36,30,31)); rug[:]=np.maximum(rug,.85*np.maximum(top,cote*.8))
 def tondu(x,y,z):   # Ilse : côtés et nuque ras, même formule sur les deux atlas pour ne laisser aucune couture ; le dessus est plein
     bas=np.interp(y,[-6,-3,0,3,7],[4.2,2.6,2.2,.4,-2.6]); g=rng.random(x.shape); yb=y+.55*np.sin(z*1.9+.6)+.32*np.sin(z*4.3+2)+.22*np.sin(z*9.1)+.25*np.sin(z*23+y*3); ras=sm(z+.3*np.sin(y*3.1)+.2*np.sin(y*7.3),bas-1.,bas+2.8)*sm(yb,-6.6,-3.2)*(1-.35*(g>.7)*(1-sm(yb,-5.,-2.6)))*(.58+.16*(g>.55)); plein=sm(z+.10*np.clip(y,0,9)+.25*np.sin(y*4.1),9.2,11.)*sm(yb,-7.8,-5.2); return np.clip(np.maximum(ras,plein*.92),0,1)
 def peindre(p,face):
@@ -65,11 +65,11 @@ def peindre(p,face):
     for c in (True,False):
         up,lo=[V0[i][:,[0,2]] for i in VI.LID[c]]; du,s=seg(Q,up); dl,sl=seg(Q,lo); d=np.minimum(du,dl); front=(y<-6.5)
         mix(np.exp(-(du/.75)**2)*C['ob']*front*(.35+.65*s),C['ombre_oeil']); mix(np.exp(-(dl/.5)**2)*.4*C['ob']*front,C['ombre_oeil'])
-        ha=dedans(Q,np.r_[up,lo[::-1]])&(du<dl*1.5); mix(np.maximum(ed(du-(.13+.17*s if nom=='ilse' else .10+.13*s),.05),ha)*front,C['liner']); mix(ed(dl-.045,.05)*.75*front*sm(sl,.25,.7),C['liner'])
+        ha=dedans(Q,np.r_[up,lo[::-1]])&(du<dl*1.5); mix(np.maximum(ed(du-(.17+.21*s if nom=='ilse' else .13+.15*s),.05),ha)*front,C['liner']); mix(ed(dl-.045,.05)*.75*front*sm(sl,.25,.7),C['liner'])
     # sourcils : trait anguleux et plein
     for sg in (1,-1):
         L=P68[22:27] if P68[22:27][:,0].mean()*sg>0 else P68[17:22]; L=L[np.argsort(np.abs(L[:,0]))][:,[0,2]]; L=cat(L+[[0,.05]],6); L=L[1:]
-        d,s=seg(Q,L); w=np.where(s<.62,.40+.10*np.sin(s*5),.46*(1-s)/.38+.03); w=w*(1.0 if nom=='bastien' else .78)
+        d,s=seg(Q,L); w=np.where(s<.62,.40+.10*np.sin(s*5),.46*(1-s)/.38+.03); w=w*(1.12 if nom=='bastien' else 1.12)
         mb=ed(d-w,.07)*av; mix(mb,C['sourcil']); rug[:]=np.maximum(rug,.85*mb)
         if nom=='ilse' and sg<0: mix(ed(np.abs((x+4.6)+.5*(z-5.6))-.13,.06)*(d<w+.05),C['peau'])  # entaille
     # lèvres
@@ -85,7 +85,7 @@ def peindre(p,face):
     if C['cicatrice']:
         S=cat(np.array([[1.35,-5.3],[1.0,-6.0],[1.15,-6.7],[.8,-7.3]]),5); d,s=seg(Q,S); w=.10*np.sin(np.pi*np.clip(s,.05,.95)); mix(ed(d-w,.05)*(y<-6),(246,206,186)); mix(ed(np.abs(d-w-.05)-.02,.05)*.4*(y<-6),(176,96,84))
     if C['barbe']:
-        g=rng.random(x.shape); up=np.interp(np.abs(x),[0,2.2,3.2,5,6.5,7.6],[-4.6,-4.4,-3.2,-3.6,-1.6,1.8]); J=P68[8:17]; o=np.argsort(J[:,1]); zj=np.interp(y,J[o,1],J[o,2]); jaw=ed(z-up,.5)*sm(z-zj,-1.5,-.2)*sm(-y,.4,1.6)*(1-m); mo=np.exp(-((z+2.75)/.55)**2)*sm(3.6-np.abs(x),0,1.2)*(y<-8.5)*(1-m); den=np.clip(jaw*.95+mo,0,1); mix(den*.72,(58,50,50)); gr=(g>.93)*2.; mix(np.clip(gr*den,0,1)*.7,(168,162,156)); rug[:]=np.maximum(rug,.8*den)
+        g=rng.random(x.shape); up=np.interp(np.abs(x),[0,2.2,3.2,5,6.5,7.6],[-4.6,-4.4,-3.2,-3.6,-1.6,1.8]); J=P68[8:17]; o=np.argsort(J[:,1]); zj=np.interp(y,J[o,1],J[o,2]); jaw=ed(z-up,.5)*sm(z-zj,-1.5,-.2)*sm(-y,.4,1.6)*(1-m); mo=np.exp(-((z+2.75)/.55)**2)*sm(3.6-np.abs(x),0,1.2)*(y<-8.5)*(1-m); den=np.clip(jaw*.95+mo,0,1); mix(den*.66,(48,27,21)); gr=(g>.93)*2.; mix(np.clip(gr*den,0,1)*.7,(168,162,156)); rug[:]=np.maximum(rug,.8*den)
         d=np.abs(x-2.2+.25*(z-2)); 
     # cuir chevelu : ligne d'implantation
     if nom=='bastien': implante(x,y,z,A,rug,mix); return A,rug
@@ -98,24 +98,24 @@ def ombre(p,face):   # ombres placées à la main : quelques grandes formes, bor
     x,y,z=p[...,0],p[...,1],p[...,2]; O=np.full(x.shape,.5,np.float32); W=.07; J=P68[0:17]; o=np.argsort(J[:,1]); zj=np.interp(y,J[o,1],J[o,2]); k=np.zeros(x.shape,np.float32); cl=np.zeros(x.shape,np.float32)
     def forme(poly,Q,ou): 
         nonlocal k; P_=cat(np.r_[poly,poly[:1]],5); d,_=seg(Q,P_); k=np.maximum(k,ed(np.where(dedans(Q,P_),-d,d),W)*ou)
-    av=y<-5.; sous=ed(z-(zj-.35),W*2)*ed(-(z-(-11.2-.45*np.abs(x)*(y<0)+.5*np.clip(y,0,9))),W*3); k=np.maximum(k,sous*(y<4.5))
+    av=y<-5.; sous=ed(z-(zj-.35),W*2)*ed(-(z-(-11.2-.45*np.abs(x)*(y<0)+.5*np.clip(y,0,9))),W*3); k=np.maximum(k,sous*ed(z-(-3.3-1.45*(y+.2)),W*4)*ed(z-(-2.6),W*4))
     if face:
         nz=P68[33]; lb=P68[57]
         for c in(True,False):
             sg=1 if c else -1; Q=np.stack([x*sg,z],-1); cote=av&(x*sg>-.3); up=V0[VI.LID[c][0]][:,[0,2]]*[sg,1]; up=up[np.argsort(up[:,0])]; b=P68[22:27] if P68[22:27][:,0].mean()*sg>0 else P68[17:22]; b=b[:,[0,2]]*[sg,1]; b=b[np.argsort(b[:,0])]
-            t=np.linspace(0,1,9); U_=np.stack([np.interp(t,np.linspace(0,1,len(up)),up[:,i]) for i in(0,1)],-1); B_=np.stack([np.interp(t,np.linspace(0,1,len(b)),b[:,i]) for i in(0,1)],-1); h=.80-.42*t**1.4 if nom=='bastien' else .74-.44*t**1.3
+            t=np.linspace(0,1,9); U_=np.stack([np.interp(t,np.linspace(0,1,len(up)),up[:,i]) for i in(0,1)],-1); B_=np.stack([np.interp(t,np.linspace(0,1,len(b)),b[:,i]) for i in(0,1)],-1); h=.42-.20*t**1.4 if nom=='bastien' else .46-.26*t**1.3
             forme(np.r_[U_-[0,.12],(U_+(B_-U_)*h[:,None])[::-1]],Q,cote)                                    # sous l'arcade
             l=1. if c else .55; q0=np.array([[1.0,3.1],[1.25,2.0],[1.75,.75],[2.0,-.15]]); q1=np.array([[1.55,-.35],[1.15,.55],[.85,1.8],[.8,2.9]]); forme(np.r_[q0[:,:]*[1,1],q1+np.array([(1-l)*.35,0])],Q,cote)   # côté du nez
             # sous la pommette : rien ; vu en jeu, une forme dure à cet endroit se lit comme une balafre
             for cx,cz,rx,rz in((4.3,1.0,1.7,.75),): cl=np.maximum(cl,ed(np.hypot((x*sg-cx)/rx,(z-cz+.25*(x*sg-cx))/rz)-1,.12)*cote)
         Q=np.stack([x,z],-1); forme(np.array([[-1.35,nz[2]-.05],[0,nz[2]-.18],[1.35,nz[2]-.05],[.75,nz[2]-.75],[0,nz[2]-.95],[-.55,nz[2]-.7]]),Q,av); forme(np.array([[-1.5,lb[2]-.12],[0,lb[2]-.22],[1.5,lb[2]-.12],[.8,lb[2]-.75],[-.7,lb[2]-.75]]),Q,av)
-        cl=np.maximum(cl,ed(np.abs(x)-(.30-.02*z),.10)*(z>.9)*(z<4.6)*av); O=O+.16*cl
-    return O*(1-k)+.14*k
+        jo=sm(z-(zj+.55),0,.25)*(1-sm(z,1.6,2.3))*sm(-y,-1.2,-.4)*sm(np.abs(x),2.6,3.2); O=O+.36*jo; cl=np.maximum(cl,ed(np.abs(x)-(.30-.02*z),.10)*(z>.9)*(z<4.6)*av); O=O+.16*cl
+    O=np.clip(O,0,.94); return O*(1-k)+.14*k
 import os
 for mat,u0,f in (('M_Face',0,True),('M_BackHead',1,False)):
     c=f'/tmp/t/raster-{mat}-{T}.npz'
     if os.path.exists(c): z=np.load(c); p,cov=z['p'],z['cov']
     else: p,cov=raster(mat,u0); np.savez(c,p=p,cov=cov)
     m=cv2.dilate(cov.astype(np.uint8),np.ones((9,9)))>0; q=p[m]; b=gaussian_filter(rng.normal(size=(T//4,T//4)),T/360); b=cv2.resize(b/b.std(),(T,T)); BR=b[m]
-    ob_=np.full((T,T),.5,np.float32); ob_[m]=ombre(q,f); cv2.imwrite(f"{out}/{nom}-{'visage' if f else 'crane'}-ombre.png",(ob_*255+.5).astype(np.uint8)); a,r=peindre(q,f); A=np.zeros((T,T,3),np.float32)+np.array(C['peau'],np.float32); A[m]=a; R=np.full((T,T),.56,np.float32); R[m]=r; k='visage' if f else 'crane'
+    ob_=np.full((T,T),.5,np.float32); ob_[m]=ombre(q,f); ij=distance_transform_edt(~cov,return_distances=False,return_indices=True); ob_=ob_[ij[0],ij[1]]; cv2.imwrite(f"{out}/{nom}-{'visage' if f else 'crane'}-ombre.png",(ob_*255+.5).astype(np.uint8)); a,r=peindre(q,f); A=np.zeros((T,T,3),np.float32)+np.array(C['peau'],np.float32); A[m]=a; R=np.full((T,T),.56,np.float32); R[m]=r; k='visage' if f else 'crane'; ij=distance_transform_edt(~cov,return_distances=False,return_indices=True); A=A[ij[0],ij[1]]; R=R[ij[0],ij[1]]
     cv2.imwrite(f'{out}/{nom}-{k}-couleur.png',np.clip(A,0,255).astype(np.uint8)[...,::-1]); cv2.imwrite(f'{out}/{nom}-{k}-rugosite.png',(R*255).astype(np.uint8))

@@ -2,9 +2,9 @@
 // recul. Toutes les poses sont écrites en écarts par rapport à la garde du personnage, pour que chacun garde sa
 // silhouette. Mêmes noms, durées et clés que les séries écrites à la main de la Bagarreuse et du Boxeur.
 import { HAND, type Pose } from '../src/pose.ts'
-import { attach, extend, vary } from '../src/kit.ts'
+import { attach, extend, vary, within } from '../src/kit.ts'
 import { late, type Move } from '../src/motion.ts'
-import { couche } from './projection.ts'
+import { couche as coucheCommune } from './projection.ts'
 
 type V3 = [number, number, number]
 export type Reglages = {
@@ -13,6 +13,8 @@ export type Reglages = {
   genoux?: number             // ouverture des genoux vers l'extérieur dans le relevé (corps épais)
   portee?: number             // z du pied au balayage
   groupe?: number             // hauteur des pieds au sommet du saut
+  couche?: Pose               // sa pose couchée si elle n'est pas la commune (corps épais)
+  porteeAir?: number          // z du pied au coup de pied sauté
   poseAuSol?: boolean         // recul rapide sans quitter le sol (corps lourds)
   coude?: number              // écarte le gant arrière du buste en garde haute (corps de profil)
   releve?: number             // hauteur du bassin au milieu du relevé (jambes courtes : plus haut)
@@ -23,7 +25,7 @@ export type Reglages = {
   armeBalai?: number          // remonte le bassin à l'armé du balayage (cuisses courtes)
 }
 export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
-  const [bx, by, bz] = brut.pelvis.pos, Y = brut.pelvis.yaw
+  const [bx, by, bz] = brut.pelvis.pos, Y = brut.pelvis.yaw, couche = o.couche ?? coucheCommune
   const T = brut.chest.twist, HY = brut.head.yaw
   const xl = brut.legL.ball[0], xr = brut.legR.ball[0], zl = brut.legL.ball[2], zr = brut.legR.ball[2]
   const hl0 = brut.legL.heel, hr0 = brut.legR.heel, yl = brut.legL.yaw, yr = brut.legR.yaw
@@ -93,12 +95,12 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   const bouclierBas = pose({ pelvis: pv(-.015, da, -.06, 2, 8), chest: ch(2, 18), head: hd(0, 4), ...basBras(), ...jbas })
   const bouclierBas2 = vary(bouclierBas, { pelvis: { ...bouclierBas.pelvis, pos: [bx - .015, ya - .007, bz - .062] }, chest: ch(2, 19.4) })
   const bouclierBasChoc = pose({ pelvis: pv(-.025, da - .015, -.1, 2, 5), chest: ch(0, 22), head: hd(0, 13), ...basBras(-.08), legL: jbas.legL, legR: { ...brut.legR, heel: jbas.legR.heel - 10 } })
-  const touchBas = pose({
+  const touchBas = within(within(pose({
     pelvis: pv(-.025, da + .02, -.12, -4, -4), chest: ch(-5, -6, 3), head: hd(-16, -20, 6),
     armL: { space: 'world', hand: [A[0] + .16, ya + .42, A[2] - .08], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [0, -4], fingers: HAND.fist },
     armR: { space: 'world', hand: [B[0] - .19, ya + .4, B[2] - .25], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [0, -6], fingers: HAND.fist },
     legL: jbas.legL, legR: { ...brut.legR, heel: jbas.legR.heel - 12 },
-  })
+  }), 'L', .95), 'R', .95)
   const touchBas2 = vary(touchBas, { pelvis: { ...touchBas.pelvis, pos: [bx - .025, ya + .015, bz - .132] }, chest: ch(-6, -7.5, 3), head: hd(-18, -23, 7) })
   const crouchIn: Move = { name: 'crouch_in', react: true, keys: [{ f: 0, pose: garde, label: 'garde' }, { f: 6, pose: accroupi, label: 'accroupie', ease: 'out', shift: { armL: 1, armR: 1 } }] }
   const crouch: Move = { name: 'crouch', loop: true, keys: [{ f: 0, pose: accroupi, label: 'accroupie' }, { f: 16, pose: accroupi2, label: 'respire', ease: 'sine' }, { f: 32, pose: accroupi, label: 'accroupie', ease: 'sine' }] }
@@ -156,8 +158,8 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
 
   // --- Coups sautés (20 images, du « sommet » du saut au « sommet »)
   const sauteArme = pose({ pelvis: pv(0, 0, -bz, 2, -2), chest: ch(1, brut.chest.bend + 1), head: hd(0, brut.head.pitch - 3), armL: mL(.02, -.02, -.04), armR: mR(-.02, -.01, -.03), legL: { ball: [xl, g + .09, .28], yaw: yl, heel: 10, knee: [.2, .7, 1] }, legR: { ball: [xr, g + .01, -.18], yaw: yr + 10, heel: 40, knee: [-.4, .3, 1] } })
-  const sauteImpact = pose({ pelvis: pv(0, 0, -bz, 6, -16), chest: ch(8, brut.chest.bend - 1), head: hd(0, brut.head.pitch + 3), armL: mL(.06, -.06, -.18), armR: mR(-.09, -.11, -.25), legL: { ball: [xl - .03, g - .04, zb], yaw: -8, heel: -34, knee: [.1, 1, .3] }, legR: { ball: [xr, g + .09, -.1], yaw: yr + 10, heel: 50, knee: [-.5, .3, 1] } })
-  const sauteTenue = vary(sauteImpact, { legL: { ...sauteImpact.legL, ball: [xl - .03, g - .045, zb + .004] } })
+  const sauteImpact = pose({ pelvis: pv(0, 0, -bz, 6, -16), chest: ch(8, brut.chest.bend - 1), head: hd(0, brut.head.pitch + 3), armL: mL(.06, -.06, -.18), armR: mR(-.09, -.11, -.25), legL: { ball: [xl - .03, g - .04, o.porteeAir ?? zb], yaw: -8, heel: -34, knee: [.1, 1, .3] }, legR: { ball: [xr, g + .09, -.1], yaw: yr + 10, heel: 50, knee: [-.5, .3, 1] } })
+  const sauteTenue = vary(sauteImpact, { legL: { ...sauteImpact.legL, ball: [xl - .03, g - .045, (o.porteeAir ?? zb) + .004] } })
   const air = (name: string, data: Move['data'], keys: Move['keys']): Move => ({ name, air: true, data, keys })
   const jumpKick = air('jump_kick', { startup: 6, active: 4, recovery: 9, limb: 'legL' }, [
     { f: 0, pose: sautSommet, label: 'sommet' },
@@ -181,7 +183,7 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   // --- Recul rapide (17 images)
   const sol = o.poseAuSol ?? false
   const reculPousse = pose({ pelvis: pv(0, -.11, .06, 0, 11), chest: ch(0, brut.chest.bend + 10), head: hd(0, brut.head.pitch - 6), armL: mL(.01, -.1, .02), armR: mR(-.02, -.09, .03), legL: { ...brut.legL, heel: hl0 + 18 } })
-  const reculVol = pose({ pelvis: pv(-.02, -.1, -.14, -6, -10), chest: ch(-4, brut.chest.bend + 10), head: hd(0, brut.head.pitch + 1), armL: mL(.04, -.08, -.1), armR: mR(-.06, -.09, -.13), legL: { ball: [xl, sol ? 0 : .16, zl + .12], yaw: yl + 2, heel: sol ? 0 : -14, ...(sol ? {} : { knee: [.2, .3, 1] as V3 }) }, legR: { ball: [xr, sol ? .08 : .14, zr - .22], yaw: yr + 10, heel: 30 } })
+  const reculVol = pose({ pelvis: pv(-.02, -.1, -.14, sol ? 0 : -6, -10), chest: ch(-4, brut.chest.bend + 10), head: hd(0, brut.head.pitch + 1), armL: mL(.04, -.08, -.1), armR: mR(-.06, -.09, -.13), legL: { ball: [xl, sol ? 0 : .16, sol ? zl : zl + .12], yaw: sol ? yl : yl + 2, heel: sol ? hl0 : -14, ...(sol ? {} : { knee: [.2, .3, 1] as V3 }) }, legR: { ball: [xr, sol ? .08 : .14, zr - .22], yaw: yr + 10, heel: 30 } })
   const reculRecep = pose({ pelvis: pv(-.025, -.14, -.12, -2, 8), chest: ch(0, brut.chest.bend + 10), head: hd(0, brut.head.pitch - 6), armL: mL(0, -.12, -.08), armR: mR(-.02, -.11, -.07), legR: { ...brut.legR, heel: Math.max(hr0 - 12, 0) } })
   const backdash: Move = {
     name: 'backdash', ...(sol ? { pivots: ['legL'] as Move['pivots'] } : { air: [4, 10] as [number, number] }),

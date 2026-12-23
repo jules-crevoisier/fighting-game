@@ -6,7 +6,8 @@ import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { dashDe } from './elan.ts'
-import { posesProjection as P, projection } from './projection.ts'
+import { ko as chuteKo, posesProjection as P, projection } from './projection.ts'
+import { serieDe } from './serie.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.03, .9, -.02], yaw: -40, pitch: 3, roll: 0 },
@@ -273,3 +274,13 @@ const chute = [garde, tombe(P.decolle, { haut: .08, avance: .08, genou: -.08 }),
   tombe(P.sol, { sol: .05, loin: .06 }), tombe(P.rebond, { sol: .05, loin: .06 }), tombe(P.couche, { sol: .05, loin: .05, haut: .06 }), tombe(P.inerte, { sol: .05, loin: .05, haut: .06 })]
 const chuteBase = projection(garde)
 export const launch: Move = { ...chuteBase, keys: chuteBase.keys.map((k, i) => ({ ...k, pose: chute[i] })) }
+
+// --- Déplacements : la série commune (voir serie.ts). Corps lourd et épais : accroupi moins bas, jambes à peine
+// groupées en l'air, recul rapide sans quitter le sol, et sa propre pose couchée (bassin 5 cm plus haut).
+const coucheColosse = chute[6]
+const serie = serieDe(brut, garde, { poseAuSol: true, genoux: .3, accroupi: .72, groupe: .12, portee: .8, porteeAir: .78, releve: .74, tourBalai: -6, armeBalai: .06, couche: coucheColosse })
+export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, jumpPunch } = serie
+// Pas encore validés sur elle, donc pas exportés : rise, sweep, jumpKick, backdash (et le K.-O. ci-dessous).
+export const aRegler = () => ({ rise: serie.rise, sweep: serie.sweep, jumpKick: serie.jumpKick, backdash: serie.backdash, ko: koColosse })
+// --- K.-O. : voir projection.ts, avec son atterrissage et sa pose couchée.
+const koColosse = chuteKo(garde, touchHaut, .1, .14, { sol: chute[4], couche: coucheColosse })

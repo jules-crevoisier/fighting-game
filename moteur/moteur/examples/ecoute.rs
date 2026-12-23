@@ -17,6 +17,10 @@ fn main() {
     println!("sons lus en {:?}", t.elapsed());
     let p = [a.get(2).map_or("bagarreuse", |s| s), a.get(3).map_or("boxeur", |s| s)]
         .map(|id| Arc::new(Personnage::nouveau(id, &d, Arc::new(moteur::corps::charger(&d.combattant(id)).unwrap().corps)).unwrap()));
+    // VOIX=ilse,bastien : prête une voix à qui n'en a pas encore.
+    let noms = std::env::var("VOIX").unwrap_or_else(|_| format!("{},{}", p[0].id, p[1].id));
+    let (x, y) = noms.split_once(',').expect("deux noms");
+    son.voix([x, y]);
     let mut s = Scene::nouvelle(&d, p, false);
     let mut o = [Ordinateur::nouveau(0, 0.9), Ordinateur::nouveau(1, 0.85)];
     let (mut sortie, mut bloc) = (Vec::with_capacity(duree * 48000), vec![[0i16; 2]; 800]);

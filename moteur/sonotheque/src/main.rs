@@ -7,6 +7,7 @@ mod interface;
 mod lieu;
 mod musique;
 mod outils;
+mod voix;
 
 use outils::*;
 use std::path::{Path, PathBuf};
@@ -47,6 +48,11 @@ fn catalogue() -> Vec<Fiche> {
     for (b, a) in betes::BETES.iter().enumerate() {
         for (g, f) in betes::GESTES.iter().enumerate() {
             un(&format!("bete-{a}-{f}"), 3, Box::new(move |h| betes::bete(b, g, h)))
+        }
+    }
+    for (q, a) in voix::QUI.iter().enumerate() {
+        for (g, (f, k)) in voix::GESTES.iter().enumerate() {
+            un(&format!("voix-{a}-{f}"), *k, Box::new(move |h| voix::voix(q, g, h)))
         }
     }
     un("ombre-encre", 3, Box::new(betes::encre));

@@ -211,12 +211,12 @@ pub fn encre(h: &mut Hasard) -> Stereo {
 /// L'ombre touche : un coup sans claque, énorme et mat, comme une porte qu'on ferme sous l'eau.
 pub fn ombre_touche(h: &mut Hasard) -> Stereo {
     let mut p = Pile::neuve(0.9);
-    p.mono(pic(masse(0.8, 140., 38., 0.03, 0.30, 2.6, h), 1.1), 1.);
+    p.mono(pic(masse(0.8, 150., 48., 0.03, 0.22, 2.6, h), 0.6), 1.);
     p.large(h, 0.9, 0.003, |h| pic(chute(filtre(&bruit(0.8, h), Bas, |t| 220. + 2300. * (-t / 0.05).exp(), 0.9), 0.002, 0.22), 1.));
     p.large(h, 0.45, 0.01, |h| pic(crate::coups::gicle(0.6, 0.10, h), 1.)).mono(pic(claque(2, 0.6, h), 0.6), 1.);
     // Le corps du son est entre 200 et 800 Hz : il doit passer sur un téléphone.
-    p.mono(pic(resonne(0.35, 0.006, &[[215., 0.09, 1.], [338., 0.075, 1.], [521., 0.05, 0.9], [790., 0.03, 0.6]], h), 0.9), 1.);
-    p.spectre([-13., -10., -6., -5., -6., -10., -13., -16., -22.]).fin(-11.5, 2.)
+    p.mono(pic(resonne(0.35, 0.006, &[[215., 0.09, 1.], [338., 0.075, 1.], [521., 0.05, 0.9], [790., 0.03, 0.6]], h), 1.1), 1.);
+    p.spectre([-17., -13., -6., -4., -5., -9., -13., -16., -22.]).fin(-11.5, 2.)
 }
 /// Le monde s'arrête : une inspiration de 90 ms, puis plus rien. Le mélangeur fait le silence.
 pub fn shift_coupe(h: &mut Hasard) -> Stereo {

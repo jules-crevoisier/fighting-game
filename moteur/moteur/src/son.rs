@@ -4,7 +4,7 @@
 use crate::melange::{BUS, Bus, Echantillon, GROUPES, Melange, Mixage, Note, Ordre, PLACES, SR, Salle};
 use crate::scene::Bruit;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use regles::{Duel, Phase};
+use regles::{Duel, Fait, NomCoup, Phase};
 use rtrb::{Producer, RingBuffer};
 use serde::Deserialize;
 use std::collections::{HashMap, VecDeque};
@@ -92,7 +92,8 @@ pub struct Volumes {
 // ── Familles et boucles ────────────────────────────────────────────────────
 /// Où va un son, et son rang quand il n'y a plus de place.
 fn famille(nom: &str) -> (Bus, u8) {
-    const TETES: [(&str, Bus, u8); 24] = [
+    const TETES: [(&str, Bus, u8); 25] = [
+        ("voix-", Bus::Bete, 6),
         ("coup-", Bus::Impact, 6),
         ("explosion-", Bus::Impact, 7),
         ("garde-", Bus::Impact, 5),
@@ -144,6 +145,8 @@ const BOUCLES: [(&str, usize, Bus); 13] = [
     ("cataracte", 6, Bus::Ambiance),
 ];
 const _: () = assert!(BOUCLES.len() <= PLACES && GROUPES >= 7);
+/// Voies 0 et 1 : les coups de chacun. Les suivantes : sa bouche.
+const BOUCHES: usize = 2;
 const COMBAT: usize = 0;
 const MENU: usize = 6;
 /// Longueur d'une mesure, en images de son.
@@ -277,6 +280,9 @@ pub struct Son {
     /// Ardeur du public, de 0 à 1 : les coups la font monter, le calme la fait retomber.
     chaleur: f32,
     cri: f32,
+    /// Le nom de voix de chaque combattant, et l'heure de son prochain cri possible.
+    qui: [String; 2],
+    gorge: [f32; 2],
     /// Dernier échange de coups.
     echange: f32,
     corne: f32,
@@ -320,6 +326,8 @@ impl Son {
             manche: 0,
             chaleur: 0.,
             cri: 0.,
+            qui: Default::default(),
+            gorge: [0.; 2],
             echange: -9.,
             corne: 20.,
         };
@@ -583,6 +591,61 @@ impl Son {
         }
         self.fonds(0.6)
     }
+    /// Qui se bat : les sons `voix-<nom>-…` leur donnent une gorge. Un nom sans voix reste muet.
+    pub fn voix(&mut self, qui: [&str; 2]) {
+        self.qui = qui.map(String::from)
+    }
+    /// Un combattant n'a qu'une bouche : `fort` coupe ce qu'il disait, sinon il faut qu'elle soit libre.
+    fn dire(&mut self, i: usize, geste: &str, fort: bool, chance: f32, pause: f32, retard: f32, cote: f32) {
+        if self.qui[i].is_empty() || !fort && self.temps < self.gorge[i] || self.alea() > chance {
+            return;
+        }
+        let voie = Some(BOUCHES + i);
+        if fort {
+            self.envoyer(Ordre::Taire(BOUCHES + i))
+        }
+        self.gorge[i] = self.temps + pause + retard;
+        self.note(&format!("voix-{}-{geste}", self.qui[i]), 1., cote, 1., retard, voie)
+    }
+    fn gorges(&mut self, d: &Duel) {
+        let cote = d.c.each_ref().map(|c| (c.x / 6.) as f32);
+        for f in &d.faits {
+            match *f {
+                // L'effort sort juste avant l'impact, comme l'air du corps.
+                Fait::Elan { par, coup } => {
+                    let k = &d.camps[par].coups[coup];
+                    let avant = ((k.debut - d.c[par].t) as f32 / 60. - 0.06).max(0.);
+                    let (g, fort, chance) = if coup == NomCoup::Super {
+                        ("grand-coup", true, 1.)
+                    } else if k.fort >= 0.7 || coup == NomCoup::Percee {
+                        ("gros-effort", true, 0.85)
+                    } else {
+                        ("effort", false, 0.45)
+                    };
+                    self.dire(par, g, fort, chance, 0.22, avant, cote[par])
+                }
+                Fait::Impact { par, coup, bloque: false, ko } => {
+                    let (i, fort) = (1 - par, d.camps[par].coups[coup].fort >= 0.7);
+                    if ko {
+                        self.dire(i, "ko", true, 1., 9., 0.05, cote[i])
+                    } else {
+                        // Dans un long enchaînement, le corps n'a plus d'air : il crie de moins en moins.
+                        let c = 1. / (1. + d.c[i].combo as f32 * 0.15);
+                        self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, c, 0.35, 0.03, cote[i])
+                    }
+                }
+                Fait::Saut(i) | Fait::SuperSaut(i) => self.dire(i, "effort", false, 0.25, 0.3, 0., cote[i]),
+                Fait::Fin(par) => self.dire(par, "victoire", true, 1., 9., 1.1, cote[par]),
+                _ => {}
+            }
+        }
+        // Au calme, on entend celui qui n'en peut plus.
+        for i in 0..2 {
+            if d.phase == Phase::Combat && d.c[i].vie < d.physique.vie * 0.45 && self.temps - self.echange > 0.5 {
+                self.dire(i, "souffle", false, 1., 2.4, 0., cote[i])
+            }
+        }
+    }
     /// Suit le match : à appeler une fois par image pendant le combat.
     pub fn suivre(&mut self, d: &Duel) {
         self.relever();
@@ -593,6 +656,7 @@ impl Son {
         self.n = d.n;
         self.temps += dt;
         self.chaleur *= (-dt / 7.).exp();
+        self.gorges(d);
         if d.manche != self.manche {
             // Nouvelle manche : l'eau a monté, la musique repart du début.
             self.manche = d.manche;

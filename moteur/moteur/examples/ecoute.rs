@@ -20,13 +20,19 @@ fn main() {
         .map(|id| Arc::new(Personnage::nouveau(id, &d, Arc::new(moteur::corps::charger(&d.combattant(id)).unwrap().corps)).unwrap()));
     son.voix([&p[0].id, &p[1].id]);
     let mut s = Scene::nouvelle(&d, p, false);
-    let mut o = [Ordinateur::nouveau(0, 0.9), Ordinateur::nouveau(1, 0.85)];
+    // NIVEAUX="0.9 0.85" : l'adresse des deux ordinateurs, pour obtenir un autre combat. ENTREES=1 : les entrées d'abord.
+    let niveaux = std::env::var("NIVEAUX").unwrap_or_else(|_| "0.9 0.85".into());
+    let mut niveaux = niveaux.split(' ').map(|v| v.parse().unwrap());
+    let mut o = [0, 1].map(|i| Ordinateur::nouveau(i, niveaux.next().unwrap()));
+    if std::env::var("ENTREES").is_ok() {
+        s.entrer()
+    }
     let (mut sortie, mut bloc) = (Vec::with_capacity(duree * 48000), vec![[0i16; 2]; 800]);
     let mut calcul = std::time::Duration::ZERO;
     son.moment(Moment::Combat);
     let mut fini = 0;
     for n in 0..duree * 60 {
-        let c = [0, 1].map(|i| o[i].jouer(&s.duel));
+        let c = if s.entrant().is_some() { Default::default() } else { [0, 1].map(|i| o[i].jouer(&s.duel)) };
         let (manche, phase) = (s.duel.manche, s.duel.phase);
         s.tic(c);
         if phase != s.duel.phase || manche != s.duel.manche {

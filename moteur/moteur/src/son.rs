@@ -736,6 +736,13 @@ impl Son {
                     self.note("garde-metal-lourde", 1., cote[i], 0.8, 0., None);
                     self.crier("foule-ouh", 0.8, 0.2)
                 }
+                // Cueilli dans son élan ou à son retour : l'os prend tout, et le public l'a vu.
+                Fait::Contre(i) | Fait::Punition(i) => {
+                    self.note("os", 1., cote[i], 0.85, 0.01, None);
+                    self.crier("foule-ouh", if matches!(f, Fait::Contre(_)) { 0.7 } else { 0.35 }, 0.18)
+                }
+                // Pas assez de crocs : l'ombre ne part pas, et ça s'entend.
+                Fait::Refus(i) => self.note("refuse", 0.7, cote[i], 1., 0., None),
                 Fait::Blindage(i) => self.note("garde-metal-lourde", 0.7, cote[i], 0.85, 0., None),
                 Fait::Riposte(i) | Fait::Rupture(i) => {
                     self.rugir(i, "prise", 1., cote[i]);

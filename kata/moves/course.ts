@@ -1,5 +1,5 @@
-// La course de combat : buste penché, bras qui balancent, grandes foulées. Boucle de 30 images
-// (deux foulées, 4 pas par seconde, autant de temps en l'air qu'au sol : plus court, c'est un piétinement genoux hauts), sur place : le jeu déplace (`travel`). Le mouvement est écrit image par image, parce qu'un pied
+// La course de combat : buste penché, bras qui balancent, grandes foulées. Boucle de 38 images
+// (deux foulées, 3,1 pas par seconde, comme une vraie course à 5 m/s), sur place : le jeu déplace (`travel`). Le mouvement est écrit image par image, parce qu'un pied
 // posé doit reculer exactement à la vitesse du sol, puis fouetter vers l'arrière et revenir genou haut.
 import type { Pose } from '../src/pose.ts'
 import { attach, vary } from '../src/kit.ts'
@@ -8,6 +8,8 @@ import type { Move } from '../src/motion.ts'
 type V3 = [number, number, number]
 export type Course = {
   cycle?: number      // images par cycle (deux foulées) : 24 = 5 pas par seconde, la cadence d'un sprint
+  talon?: number      // flexion du pied pendant le retour (°)
+  attaque?: number    // angle du talon à la pose du pied (°)
   bras?: number       // ampleur du balancier des bras (1 = normal)
   vitesse?: number    // m/s, pour un corps de 1,78 m
   appui?: number      // images au sol par foulée (sur 8)
@@ -24,21 +26,23 @@ export type Course = {
 }
 
 export function courseDe(brut: Pose, o: Course = {}): Move {
-  const { cycle: N = 30, vitesse: V = 5, appui: S = 8, pose: zc = .3, lever: H = .42, griffe = .1, penche = 12, buste = 10, hauteur = .92, rebond = .035, epaules = 10, ecart = .7, recul = -.07, bras = 1 } = o
+  // Mesures d'une vraie course à 5 m/s (Clark et al., cuisse filmée de 3 à 10 m/s) : 3,1 pas par seconde, pied au sol
+  // 0,17 s, la cuisse ne monte qu'à 35-40° devant (pas à l'horizontale : ça, c'est un exercice de montées de genoux),
+  // elle part à 30-35° derrière à la poussée, et le talon remonte vers la fesse pendant le retour.
+  const { cycle: N = 38, vitesse: V = 5, appui: S = 10, pose: zc = .41, lever: H = .44, griffe = .1, penche = 9, buste = 9, hauteur = .89, rebond = .035, epaules = 10, ecart = .7, recul = -.04, bras = 1, talon = 40, attaque = 13 } = o
   const v = V / 60, pas = N / 2, sm = (u: number) => .5 - .5 * Math.cos(Math.PI * u)
   const bx = brut.pelvis.pos[0]
+  // Trajet du pied pendant le retour, par rapport à la hanche : il continue d'abord vers l'arrière en montant,
+  // le talon passe haut derrière la cuisse, puis le pied file bas vers l'avant et se pose en reculant déjà.
+  const zTd = zc, zTo = zc - v * S, D = .2 * (N - S) * v
+  const P: [number, number][] = [[zTo + D, 0], [zTo, 0], [zTo - .08, .26 * H / .5], [zTo + .12, H], [-.16, .8 * H], [zTd + griffe, .13], [zTd, 0], [zTd - D, 0]]
+  const cr = (i: number, t: number, k: 0 | 1) => { const [a, b, c, d] = [P[i][k], P[i + 1][k], P[i + 2][k], P[i + 3][k]]; return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) }
   const jambe = (leg: Pose['legL'], ph: number, yaw: number): Pose['legL'] => {
     ph = ((ph % N) + N) % N
     const x = leg.ball[0] * ecart
-    if (ph <= S) return { ball: [x, 0, zc - v * ph], yaw, heel: 4 + 50 * (ph / S) ** 2 }
-    // Retour : le talon fouette haut derrière, le genou monte devant, le pied dépasse sa place de pose puis
-    // revient vers le sol en reculant déjà (il « griffe »), si bien qu'il touche à la vitesse du sol.
-    // Le talon monte d'abord vers la fesse, pied encore derrière (l'autre pied se pose à ce moment) ; puis le genou
-    // part devant, pied sous le genou ; enfin le pied dépasse sa place de pose et redescend en reculant déjà.
-    const u = (ph - S) / (N - S), up = Math.sin(Math.PI * u ** .7), z0 = zc - v * S
-    const w = Math.min(1, Math.max(0, (u - .12) / .68))
-    const z = u < .8 ? z0 - .06 * Math.sin(Math.PI * Math.min(1, u / .3)) + (zc + griffe - z0) * sm(w) : zc + griffe * (1 - ((u - .8) / .2) ** 2)
-    return { ball: [x, H * up, z], yaw, heel: 54 - 50 * sm(u) + 30 * up, knee: [x > 0 ? .1 : -.1, .2, 1] }
+    if (ph <= S) return { ball: [x, 0, recul + zc - v * ph], yaw, heel: attaque + (58 - attaque) * (ph / S) ** 2 }
+    const u = (ph - S) / (N - S), i = Math.min(4, Math.floor(u * 5)), t = u * 5 - i
+    return { ball: [x, Math.max(0, cr(i, t, 1)), recul + cr(i, t, 0)], yaw, heel: 58 - (58 - attaque) * sm(Math.min(1, u / .9)) + talon * Math.sin(Math.PI * u) ** 2, knee: [x > 0 ? .1 : -.1, .1, 1] }
   }
   // Les bras balancent à l'opposé des jambes, coudes pliés, poings fermés : devant, le poing monte à hauteur du
   // menton ; derrière, il passe la hanche. Positions données par rapport à l'épaule, qui avance avec le buste penché.

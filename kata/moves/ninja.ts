@@ -245,7 +245,7 @@ export const win: Move = {
 }
 
 // --- Déplacements : la série commune (voir serie.ts), sur sa garde basse et de profil.
-const serie = serieDe(brut, garde, { groupe: .15, coude: .11, releve: .66, portee: .8, assise: -30, piedsReleve: .14, armeBalai: .15, tourBalai: 0, piedBalai: 0 })
+const serie = serieDe(brut, garde, { groupe: .15, leveAv: .08, replieAr: .25, reculAr: -.1, tourAr: 20, genouAr: [-.3, -1, .5], hautAir: .68, pencheAir: -26, porteeAir: .8, coude: .11, releve: .66, portee: .8, assise: -30, piedsReleve: .14, armeBalai: .15, tourBalai: 0, piedBalai: 0 })
 export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash } = serie
 // --- K.-O. : voir projection.ts.
 export const ko = chuteKo(garde, touchHaut, .0, .1)
@@ -354,7 +354,7 @@ export const kick: Move = {
 }
 
 // Course de combat (boucle de 16 images) : voir course.ts.
-export const run = courseDe(brut, { cycle: 28, appui: 7, pose: .27, lever: .3, griffe: .06 })
+export const run = courseDe(brut, { cycle: 36, appui: 9, lever: .4 })
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet)

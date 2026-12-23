@@ -768,7 +768,7 @@ export const backdash: Move = {
 export const ko = chuteKo(garde, touchHaut)
 
 // Course de combat (boucle de 16 images) : voir course.ts.
-export const run = courseDe(brut, { ecart: .85 })
+export const run = courseDe(brut, { ecart: .85, lever: .41 })
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, sautSommet)

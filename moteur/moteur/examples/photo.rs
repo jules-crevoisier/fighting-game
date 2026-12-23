@@ -78,6 +78,8 @@ fn main() {
             if let Some(l) = s["shift"].as_array() && l[0].as_i64() == Some(n) { scene.bascule = Some((l[1].as_u64().unwrap() as usize, n as i32)) }
             let cmd = match &mut ordi { Some(o) => [o[0].jouer(&scene.duel), o[1].jouer(&scene.duel)], None => [cmd, Commande::default()] };
             scene.tic(cmd);
+            // « faits » : écrit ce qui se passe et à quelle image, pour choisir quoi photographier.
+            if s["faits"].as_bool() == Some(true) { for f in &scene.duel.faits { println!("{n} {f:?}") } }
             if !garder.contains(&n) { continue }
             scene.composer(1., &mut im);
             let mut ui = r.ui.liste();

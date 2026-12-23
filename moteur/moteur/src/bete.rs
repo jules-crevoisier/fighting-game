@@ -166,6 +166,11 @@ impl Bete {
         let g = self.geste(nom);
         g.l[(image as usize).min(g.images - 1) * self.n + self.n - 1][0] + self.ecart.x
     }
+    /// Place de l'oeil entre deux poses, dans le dessin.
+    pub fn oeil_de(&self, a: &[Point], b: &[Point], k: f32) -> Vec2 {
+        let (a, b) = (a[self.n - 1], b[self.n - 1]);
+        vec2(a[0], a[1]).lerp(vec2(b[0], b[1]), k) + self.ecart
+    }
     /// Pose à une image donnée ; `k` : part de la nouvelle pose, le reste garde l'ancienne.
     pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [Point]) {
         let g = self.geste(nom);

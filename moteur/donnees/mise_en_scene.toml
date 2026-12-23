@@ -54,7 +54,7 @@ grande = [[0, 1, 0.11], [0.20, 0.86, 0.10], [-0.23, 0.80, 0.10], [0.48, 0.62, 0.
 geste = "jab"
 ouverture = 175
 angle = 0.12
-taille = 0.62
+taille = 0.22
 lames = "legere"
 attente = 2
 
@@ -62,7 +62,7 @@ attente = 2
 geste = "cross"
 ouverture = 176
 angle = -0.05
-taille = 0.74
+taille = 0.24
 lames = "legere"
 attente = 2
 
@@ -70,7 +70,7 @@ attente = 2
 geste = "hook"
 ouverture = 140
 angle = 0.75
-taille = 1.25
+taille = 0.5
 lames = "franche"
 attente = 2
 trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
@@ -79,7 +79,7 @@ trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
 geste = "kick"
 ouverture = 174
 angle = 0.10
-taille = 1.7
+taille = 0.5
 lames = "franche"
 attente = 2
 trace = { ouverture = 160, axe = [-0.35, 1, 0.42], part = 0.40 }
@@ -88,7 +88,7 @@ trace = { ouverture = 160, axe = [-0.35, 1, 0.42], part = 0.40 }
 geste = "uppercut"
 ouverture = 168
 angle = 1.25
-taille = 1.75
+taille = 0.5
 lames = "grande"
 attente = 3
 trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }
@@ -97,7 +97,7 @@ trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }
 geste = "sweep"
 ouverture = 174
 angle = 0.5
-taille = 1.0
+taille = 0.5
 lames = "franche"
 attente = 2
 trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
@@ -106,7 +106,7 @@ trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
 geste = "super"
 ouverture = 175
 angle = 0.03
-taille = 1.9
+taille = 0.5
 lames = "grande"
 attente = 2
 trace = { ouverture = 120, axe = [-0.08, 1, 0.2], part = 0.40 }
@@ -123,7 +123,7 @@ attente = 2
 geste = "airPunch"
 ouverture = 174
 angle = -0.5
-taille = 0.8
+taille = 0.22
 lames = "legere"
 attente = 2
 
@@ -133,7 +133,7 @@ ouverture = 174
 bascule = -0.42
 jambe = [0.92, -0.40]
 angle = -0.4
-taille = 1.2
+taille = 0.5
 lames = "franche"
 attente = 2
 
@@ -142,7 +142,7 @@ geste = "airUppercut"
 ouverture = 170
 bascule = -0.14
 angle = 1.35
-taille = 1.5
+taille = 0.5
 lames = "franche"
 attente = 2
 trace = { ouverture = 190, axe = [0, 0.12, 1], part = 0.42 }
@@ -152,7 +152,7 @@ geste = "airSmash"
 ouverture = 175
 bascule = 0.5
 angle = -1.0
-taille = 2.1
+taille = 0.5
 lames = "grande"
 attente = 2
 trace = { ouverture = 130, axe = [0, 0.12, -1], part = 0.42 }
@@ -162,7 +162,7 @@ trace = { ouverture = 130, axe = [0, 0.12, -1], part = 0.42 }
 geste = "sweep"
 ouverture = 174
 angle = 0.5
-taille = 1.0
+taille = 0.22
 lames = "franche"
 attente = 2
 trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
@@ -171,7 +171,7 @@ trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
 geste = "hook"
 ouverture = 140
 angle = 0.75
-taille = 1.25
+taille = 0.5
 lames = "franche"
 attente = 2
 trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
@@ -180,7 +180,7 @@ trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
 geste = "super"
 ouverture = 174
 angle = 0.05
-taille = 2.4
+taille = 0.5
 lames = "grande"
 attente = 2
 
@@ -188,7 +188,7 @@ attente = 2
 geste = "cross"
 ouverture = 176
 angle = -0.05
-taille = 0.74
+taille = 0.5
 lames = "legere"
 attente = 2
 
@@ -196,7 +196,7 @@ attente = 2
 geste = "hook"
 ouverture = 140
 angle = 0.75
-taille = 1.25
+taille = 0.24
 lames = "franche"
 attente = 2
 trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
@@ -205,7 +205,7 @@ trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
 geste = "uppercut"
 ouverture = 168
 angle = 1.25
-taille = 1.75
+taille = 0.5
 lames = "grande"
 attente = 3
 trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }

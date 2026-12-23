@@ -65,10 +65,11 @@ pub enum Dessin {
     Onde,
     Boule,
     Fourche,
+    Machoire,
     Gerbe,
 }
 /// Dans l'ordre où ils se peignent.
-pub const DESSINS: [Dessin; 9] = [
+pub const DESSINS: [Dessin; 10] = [
     Dessin::Cercle,
     Dessin::Biseau,
     Dessin::Bouffee,
@@ -77,6 +78,7 @@ pub const DESSINS: [Dessin; 9] = [
     Dessin::Onde,
     Dessin::Boule,
     Dessin::Fourche,
+    Dessin::Machoire,
     Dessin::Gerbe,
 ];
 /// Ce que la carte graphique reçoit pour une image : tampons réutilisés, jamais réalloués en régime établi.
@@ -120,6 +122,8 @@ pub struct Bulle {
 }
 pub enum Genre {
     Fourche { p: Vec3, taille: f32, angle: f32, lames: [Vec4; 8], vie: f32, bord: Vec4, milieu: Vec4 },
+    /// La gueule d'une bête se referme sur la victime, puis ne laisse que la trace de ses crocs.
+    Machoire { p: Vec3, taille: f32, sens: f32, angle: f32, graine: f32, vie: f32, encres: [Vec4; 2] },
     Croissant { points: Vec<Vec4>, tenue: f32, fin: f32, graine: f32, encres: [Vec4; 3] },
     Biseau { p: Vec3, sens: f32, long: f32, graine: f32, vie: f32 },
     Onde { p: Vec3, encres: [Vec4; 4], r0: f32, r1: f32, vie: f32, q: Quat, graine: f32, epais: f32 },
@@ -218,6 +222,17 @@ impl Genre {
                     y: ((dy * c - dx * s) * e).extend(0.),
                     encres: [*bord, *milieu, Vec4::ZERO, Vec4::ZERO],
                     lames: *lames,
+                })
+            }
+            Genre::Machoire { p, taille, sens, angle, graine, vie, encres } if age < *vie => {
+                let (s, c) = angle.sin_cos();
+                t.carres[Dessin::Machoire as usize].push(Carre {
+                    c: p.extend(age / vie),
+                    x: ((dx * c + dy * s) * taille * sens).extend(*graine),
+                    // Elle claque en trois images, quelle que soit sa durée.
+                    y: ((dy * c - dx * s) * taille).extend((age / 3.).min(1.)),
+                    encres: [encres[0], encres[1], Vec4::ZERO, Vec4::ZERO],
+                    ..Default::default()
                 })
             }
             Genre::Croissant { points, tenue, fin, graine, encres } if age < tenue + fin => {

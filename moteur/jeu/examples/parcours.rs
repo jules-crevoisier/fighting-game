@@ -1,6 +1,6 @@
 //! Filme le jeu du titre au bilan, sans fenêtre, avec les vrais écrans et un vrai combat entre deux ordinateurs.
 //! `cargo run --profile rapide -p fangshift --example parcours -- film.mp4 [largeur hauteur] [dossier de corps détourés]`
-//! COURT=1 : du titre au K.O. en une quarantaine de secondes, avec un SHIFT, sans passer par les options. Le son du jeu est à côté, en .wav.
+//! COURT=1 : du titre au K.O. de la troisième manche en une quarantaine de secondes, avec un SHIFT, sans passer par les options. Le son du jeu est à côté, en .wav.
 #![allow(dead_code)]
 #[path = "../src/barres.rs"]
 mod barres;
@@ -24,6 +24,9 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 
+/// Images du début de combat montrées par le film court.
+const DEBUT: i32 = 840;
+
 struct Combat {
     scene: Scene,
     ordis: [Ordinateur; 2],
@@ -35,7 +38,7 @@ struct Combat {
 impl Combat {
     fn nouveau(d: &Donnees, p: &[Arc<Personnage>; 2], essai: u32) -> Self {
         let court = std::env::var("COURT").is_ok();
-        let forces = if court { [0.95 - 0.004 * essai as f64, 0.62 + 0.003 * essai as f64] } else { [0.97 - 0.01 * essai as f64, 0.2] };
+        let forces = if court { [0.86 - 0.002 * essai as f64, 0.74 + 0.001 * essai as f64] } else { [0.97 - 0.01 * essai as f64, 0.2] };
         let ecole: Option<usize> = std::env::var("ECOLE").ok().and_then(|v| v.parse().ok());
         Combat { court, ecole: ecole.map(|r| (Cours::nouveau(r), Ecole::commencer(r))), scene: Scene::nouvelle(d, p.clone(), ecole.is_some()), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
     }
@@ -102,22 +105,27 @@ fn main() {
     r.placer(places.try_into().ok().unwrap());
 
     // Un combat que le premier gagne, et l'image de son dernier coup.
-    let essais = if std::env::var("ECOLE").is_ok() { 0 } else { 90 };
+    let essais = if std::env::var("ECOLE").is_ok() { 0 } else { 400 };
     let (essai, fin, bascule) = (1..essais)
         .find_map(|g| {
             let mut c = Combat::nouveau(&d, &p, g);
-            let (mut ko, mut shift) = (0, 0);
+            // Le début filmé doit montrer une morsure et un relevé.
+            let (mut ko, mut shift, mut mord, mut leve) = (0, 0, false, false);
             for n in 0..60 * 300 {
                 let avant = c.scene.duel.phase;
                 let libre = c.scene.duel.c[0].shift == 0;
                 c.tic();
                 c.scene.bruits.clear();
+                if n < DEBUT {
+                    mord |= c.scene.duel.faits.iter().any(|f| matches!(f, regles::Fait::Morsure { bloque: false, .. }));
+                    leve |= c.scene.duel.c.iter().any(|c| c.etat == regles::Etat::Releve)
+                }
                 if libre && c.scene.duel.c[0].shift > 0 {
                     shift = n
                 }
                 match c.scene.duel.phase {
                     Phase::Ko if avant != Phase::Ko => ko = n,
-                    Phase::Fini => return (c.scene.duel.gagnant == Some(0) && (!c.court || (180..780).contains(&(ko - shift)))).then_some((g, ko, shift)),
+                    Phase::Fini => return (c.scene.duel.gagnant == Some(0) && (!c.court || (180..900).contains(&(ko - shift)) && c.scene.duel.manche == 3 && mord && leve)).then_some((g, ko, shift)),
                     _ => {}
                 }
             }
@@ -315,7 +323,7 @@ fn main() {
                 }
                 son.suivre(&c.scene.duel);
                 // Le milieu du combat ne se filme pas.
-                if !saut && touches.len() == 1 && attente > if court { 7. } else { 2. } {
+                if !saut && touches.len() == 1 && attente > if court { DEBUT as f32 / 60. } else { 2. } {
                     saut = true;
                     son.silence();
                     c.sauter(if court { bascule - 80 } else { fin - 110 })

@@ -177,7 +177,10 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         let bord = smoothstep(0., .16, u.x) * smoothstep(1., .84, u.x); let m = me1 * .6 + me2 * .4;
         let a = smoothstep(1. - .72 * min(f, 1.2), 1.15 - .45 * min(f, 1.2), m + .16 * bord) * mix(bord, 1., f32(e.teinte.x > .5)) * select(smoothstep(1., .72, u.y), 1.15 * smoothstep(1., .94, u.y), breche) * mix(.55, .9, me2);
         if a <= .01 { discard; }
-        let jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .02;
+        // Le phare n'éclaire l'eau que dans son faisceau, et jamais jusqu'à la brûler.
+        let dp = V.phare.xyz - e.w; let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .12), dot(-normalize(dp), V.phare_d.xyz));
+        var jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .12 * cone / dot(dp, dp);
+        jour /= 1. + max(jour.r, max(jour.g, jour.b)) * .6;
         // Dans la brèche, l'écume accroche la lampe par mèches : du blanc, puis du noir entre deux.
         if breche { return vec4f(brume(mix(vec3f(.05, .10, .10), vec3f(1.05, 1., .90), smoothstep(.35, .75, m)) * jour * 1.25, e.w), a); }
         return vec4f(brume(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour, e.w), a);
@@ -233,8 +236,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     if recoit(e.w, role) && role != 5u {
         let q = vec3f(au_mur(e.w).xy, e.w.z); let d = encre_ici(e, role).xy; let k = u32(V.eau_c.w);
         c += yeux(q, d) * f32(role == 1u);
-        // Deux bêtes qui se touchent : celle qui attaque est cernée de sa couleur.
-        c += V.voix[k].rgb * .9 * smoothstep(.030, .012, abs(d[k] + .012)) * smoothstep(.02, -.06, d[1u - k]);
+        // Deux bêtes qui se touchent : celle qui attaque est cernée de sa couleur, une fois sa tête formée.
+        c += V.voix[k].rgb * .9 * smoothstep(.030, .012, abs(d[k] + .012)) * smoothstep(.02, -.06, d[1u - k]) * smoothstep(.5, .9, V.oeils[k].w);
     }
     // Pieds posés : une ombre serrée là où ils touchent.
     if role == 2u {

@@ -237,7 +237,7 @@ impl Genre {
                     c: (*p + Vec3::new(sens * long / 2., h, 0.)).extend(age / vie),
                     x: Vec3::new(long / 2. * sens, 0., 0.).extend(*graine),
                     y: Vec3::new(0., h, 0.).extend(0.),
-                    encres: [srgb(0xe9dcef), srgb(0x8f86b8), Vec4::ZERO, Vec4::ZERO],
+                    encres: [srgb(0x8f988c), srgb(0x3d4843), Vec4::ZERO, Vec4::ZERO],
                     ..Default::default()
                 })
             }

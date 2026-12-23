@@ -18,8 +18,19 @@ pub enum NomCoup {
     AirKick,
     AirUppercut,
     AirSmash,
+    /// Petit coup bas, accroupi.
+    PetitBas,
+    /// Coup debout qui descend sur la tête : passe la garde accroupie.
+    Plongeant,
+    /// Coup blindé, payé d'un croc.
+    Assaut,
+    /// Sorti de la garde ou au relevé, payé d'un croc.
+    Riposte,
+    /// Les deux coups qui sortent d'une esquive.
+    ContreLeger,
+    ContreLourd,
 }
-pub const NB_COUPS: usize = 12;
+pub const NB_COUPS: usize = 18;
 pub const COUPS: [NomCoup; NB_COUPS] = [
     NomCoup::Jab,
     NomCoup::Cross,
@@ -33,13 +44,19 @@ pub const COUPS: [NomCoup; NB_COUPS] = [
     NomCoup::AirKick,
     NomCoup::AirUppercut,
     NomCoup::AirSmash,
+    NomCoup::PetitBas,
+    NomCoup::Plongeant,
+    NomCoup::Assaut,
+    NomCoup::Riposte,
+    NomCoup::ContreLeger,
+    NomCoup::ContreLourd,
 ];
 impl NomCoup {
     /// Nom dans les fichiers de réglages.
     pub fn nom(self) -> &'static str {
         [
             "jab", "cross", "hook", "kick", "uppercut", "sweep", "percee", "super", "air_punch", "air_kick",
-            "air_uppercut", "air_smash",
+            "air_uppercut", "air_smash", "petit_bas", "plongeant", "assaut", "riposte", "contre_leger", "contre_lourd",
         ][self as usize]
     }
     pub fn lire(s: &str) -> Option<Self> {
@@ -72,10 +89,10 @@ pub enum Hauteur {
 
 /// Ce qui peut couper un coup une fois qu'il a touché : des coups, « dash », « saut ».
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Suite(u16);
+pub struct Suite(u32);
 impl Suite {
-    const DASH: u16 = 1 << 12;
-    const SAUT: u16 = 1 << 13;
+    const DASH: u32 = 1 << 30;
+    const SAUT: u32 = 1 << 31;
     pub fn coup(self, n: NomCoup) -> bool {
         self.0 >> n as usize & 1 == 1
     }
@@ -152,6 +169,15 @@ pub struct Coup {
     /// Écrase au sol au lieu de projeter : la victime rebondit.
     #[serde(default)]
     pub marteau: bool,
+    /// Bouton gardé enfoncé : le coup se charge jusqu'à ce nombre d'images avant de partir.
+    #[serde(default)]
+    pub tenue: i32,
+    /// Images de l'élan où il encaisse un coup sans s'arrêter : [première, dernière].
+    #[serde(default)]
+    pub blinde: Option<[i32; 2]>,
+    /// Images où rien ne le touche : [première, dernière].
+    #[serde(default)]
+    pub intouchable: Option<[i32; 2]>,
 }
 
 /// Le même bouton répété déroule une série : `serie.leger.jab = "cross"`.
@@ -195,8 +221,6 @@ macro_rules! physique {
 }
 physique! {
     vie: f64,
-    jauge: f64,
-    jauge_depart: f64,
     /// Demi-longueur de la rue.
     mur: f64,
     /// Écart minimal entre deux corps debout.
@@ -231,17 +255,176 @@ physique! {
     bond: i32,
     bond_longueur: f64,
     bond_coupe: i32,
-    /// Part du retour d'un coup après laquelle toute action le coupe.
+    /// Part du retour d'un coup après laquelle toute action le coupe : s'il a touché, puis s'il a été bloqué ou a raté.
     coupe_retour: f64,
+    coupe_retour_rate: f64,
     couche: i32,
     releve: i32,
     /// Nombre de fois qu'un corps en l'air peut être retouché.
     envols: i32,
     /// Images pendant lesquelles une touche enfoncée trop tôt compte encore.
     tampon: i32,
+    /// La même chose pendant une action à soi : le bouton attend qu'elle finisse.
+    tampon_long: i32,
     /// Perte de dégâts à chaque coup d'une même série, et part minimale.
     degressif: f64,
     degats_mini: f64,
+    /// Coups d'une série avant que le corps échappe à tout, et dégâts qu'elle ne peut pas dépasser, hors SHIFT puis pendant.
+    serie_max: i32,
+    plafond_serie: f64,
+    plafond_shift: f64,
+    /// Étourdissement perdu à chaque coup d'une série après le troisième, et durée minimale, en images.
+    usure: f64,
+    etourdi_mini: i32,
+    /// Coup reçu pendant son propre élan (contre) ou son retour (punition) : dégâts multipliés, images ajoutées.
+    contre: f64,
+    contre_etourdi: i32,
+    punition: f64,
+    punition_etourdi: i32,
+    /// Bouton pressé pendant l'arrêt sur l'impact, dans cette fenêtre : le coup suivant est une frappe juste.
+    juste_debut: i32,
+    juste_fin: i32,
+    juste: f64,
+    /// Garde prise moins de tant d'images avant le choc : garde juste. Et images avant de pouvoir recommencer.
+    garde_juste: i32,
+    garde_juste_repos: i32,
+    /// Part des dégâts reçus qui reste récupérable, et part regagnée en frappant.
+    grise: f64,
+    regain: f64,
+    /// Sous cette part de vie, les dégâts reçus baissent jusqu'à `cran`.
+    dos_au_mur: f64,
+    cran: f64,
+    /// Esquive : durée, images où les coups passent à côté, première image où un contre peut partir.
+    esquive: i32,
+    esquive_debut: i32,
+    esquive_fin: i32,
+    esquive_coupe: i32,
+    /// Prise : départ, images actives, durée totale si elle rate, portée, dégâts, durée de la projection.
+    prise: i32,
+    prise_actif: i32,
+    prise_ratee: i32,
+    prise_portee: f64,
+    prise_degats: f64,
+    prise_duree: i32,
+    /// Images pour s'échapper d'une prise, et images sans prise possible après un coup reçu ou bloqué.
+    echappee: i32,
+    sauf_prise: i32,
+    /// Distance d'une roulade au relevé.
+    roulade: f64,
+}
+
+macro_rules! nombres {
+    ($(#[$d:meta])* $nom:ident { $($(#[$doc:meta])* $champ:ident : $t:ty),* $(,)? }) => {
+        $(#[$d])*
+        #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        pub struct $nom { $($(#[$doc])* pub $champ: $t),* }
+    };
+}
+nombres! {
+    /// Les six crocs, partagés entre les deux ombres : ce qu'on dépense passe à l'autre.
+    Crocs {
+        total: f64,
+        depart: f64,
+        /// Images de voyage d'un croc dépensé.
+        voyage: i32,
+        assaut: f64,
+        riposte: f64,
+        volte: f64,
+        permutation: f64,
+        rupture: f64,
+        shift: f64,
+        /// Arrachés : ombre blessée, coup en contre, prise, garde juste, esquive réussie, coup bloqué par l'autre.
+        blessure: f64,
+        contre: f64,
+        prise: f64,
+        garde_juste: f64,
+        esquive: f64,
+        pression: f64,
+        /// Crocs gagnés pour cent points de vie perdus.
+        douleur: f64,
+        /// Crocs perdus par seconde de marche arrière.
+        fuite: f64,
+    }
+}
+nombres! {
+    /// Le SHIFT : la bête prend le corps et double chaque coup.
+    Shift {
+        /// Image arrêtée au déclenchement.
+        arret: i32,
+        duree: i32,
+        /// Durée si les six crocs étaient à lui.
+        duree_pleine: i32,
+        /// Écho de chaque coup : retard, part des dégâts, images d'étourdissement ajoutées, arrêt.
+        retard: i32,
+        part: f64,
+        etourdi: i32,
+        gel: i32,
+        allure: f64,
+    }
+}
+nombres! {
+    /// La rupture : souffle qui repousse celui qui frappe.
+    Rupture { debut: i32, duree: i32, rayon: f64, etourdi: i32, recul: f64 }
+}
+nombres! {
+    /// Le phare allonge les ombres à intervalle régulier. En images.
+    Phare { periode: i32, annonce: i32, duree: i32, portee: f64 }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trait {
+    Aucun,
+    /// Les frappes justes montent la cadence ; pleine, l'ordre suivant part plus vite et plus fort.
+    Cadence,
+    /// Esquiver, garder juste ou encaisser arme le prochain coup lourd.
+    Riposteur,
+}
+nombres! {
+    /// Un ordre donné à l'ombre.
+    Ordre {
+        debut: i32,
+        actif: i32,
+        retour: i32,
+        degats: f64,
+        gel: i32,
+        etourdi: i32,
+        bloque: i32,
+        recul: f64,
+        /// Part de la portée de la bête, et demi-largeur touchée.
+        portee: f64,
+        largeur: f64,
+        /// Elle touche jusqu'à cette hauteur.
+        plafond: f64,
+        /// Vitesse donnée au corps touché, en mètres par image ; [0, 0] : il reste au sol.
+        lance: [f64; 2],
+        /// Elle part du corps et court jusqu'au bout de sa portée, au lieu de surgir sous l'adversaire.
+        court: bool,
+        /// Elle ramène l'adversaire à cette distance du corps ; 0 : non.
+        tire: f64,
+    }
+}
+nombres! {
+    Bete {
+        /// Portée avec zéro croc, et ajoutée par croc, en mètres.
+        portee: f64,
+        portee_croc: f64,
+        /// Coups encaissés dehors avant d'être blessée.
+        resistance: i32,
+        /// Images avant de pouvoir ressortir, une fois rentrée ; et images blessée.
+        repos: i32,
+        blessee: i32,
+        /// Images couchée en embuscade avant de rentrer seule.
+        guet: i32,
+        /// Fois où elle peut toucher dans une même série.
+        par_serie: i32,
+        genie: Trait,
+        crans: i32,
+        morsure: Ordre,
+        propre: Ordre,
+        embuscade: Ordre,
+    }
 }
 
 /// Gestes du spécial à charges.
@@ -298,6 +481,11 @@ struct Brut {
     physique: Physique,
     serie: Series,
     charges: Charges,
+    crocs: Crocs,
+    shift: Shift,
+    rupture: Rupture,
+    phare: Phare,
+    betes: std::collections::BTreeMap<String, Bete>,
     coups: toml::Table,
 }
 
@@ -307,16 +495,38 @@ pub struct Regles {
     pub physique: Physique,
     pub serie: Series,
     pub charges: Charges,
+    pub crocs: Crocs,
+    pub shift: Shift,
+    pub rupture: Rupture,
+    pub phare: Phare,
+    pub betes: std::collections::BTreeMap<String, Bete>,
     coups: toml::Table,
 }
 impl Regles {
+    /// La bête d'un combattant ; sans nom, la première du fichier.
+    pub fn bete(&self, nom: &str) -> Result<Bete, String> {
+        if nom.is_empty() { self.betes.values().next() } else { self.betes.get(nom) }.copied().ok_or_else(|| format!("bête inconnue : « {nom} »"))
+    }
     pub fn lire(texte: &str) -> Result<Self, String> {
         let b: Brut = toml::from_str(texte).map_err(|e| e.to_string())?;
         let c = b.charges;
         if c.vol < 1 || c.vol_air < 1 || [c.lancer, c.lancer_air, c.declencher].iter().any(|[a, f]| *a < 1 || f <= a) {
             return Err("[charges] un vol dure au moins 1 image, et chaque geste agit avant sa fin".into());
         }
-        let r = Regles { physique: b.physique, serie: b.serie, charges: c, coups: b.coups };
+        if b.betes.values().flat_map(|k| [k.morsure, k.propre, k.embuscade]).any(|o| o.debut < 1 || o.actif < 1 || o.retour < 1) {
+            return Err("[betes] debut, actif et retour valent au moins 1".into());
+        }
+        let r = Regles {
+            physique: b.physique,
+            serie: b.serie,
+            charges: c,
+            crocs: b.crocs,
+            shift: b.shift,
+            rupture: b.rupture,
+            phare: b.phare,
+            betes: b.betes,
+            coups: b.coups,
+        };
         r.table(None)?;
         Ok(r)
     }
@@ -367,6 +577,7 @@ pub struct Camp {
     pub ecarts: Portees,
     /// Vitesse de déplacement, 1 pour la normale.
     pub allure: f64,
-    /// Son spécial lance des charges ; le grand spécial passe sur bas + spécial.
+    /// Son bouton d'ombre lance des charges.
     pub charges: bool,
+    pub bete: Bete,
 }

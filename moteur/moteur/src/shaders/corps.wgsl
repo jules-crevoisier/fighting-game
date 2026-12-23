@@ -183,6 +183,13 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
         q = mix(q, C.encres[3].rgb * 1.5, 1. - smoothstep(.40, .62, abs(dot(g, v))));
         c = mix(c, q, C.etat.x);
     }
+    // SHIFT : le corps que prend la bête est de sa couleur, l'autre d'os ; les plis et les ombres restent d'encre.
+    if V.shift.w > 0. {
+        let lui = abs(V.shift.w - 1. - C.autre.w) < .25; let w = dot(c, vec3f(.3, .6, .1)); let encre = vec3f(.0033, .0052, .0080);
+        let seuil = select(.075, .028, lui); let a = fwidth(w) * .7 + 1e-4;
+        c = mix(encre, select(vec3f(.888, .806, .665), V.shift.rgb, lui), smoothstep(seuil - a, seuil + a, w));
+        return vec4f(c, 1.);
+    }
     // La bête a pris le corps : l'encre coule dessus, et son bord brûle de la couleur du combattant.
     if C.autre.z > 0. {
         let q = e.w * vec3f(5., 3.2, 5.); let b = fb(vec2f(q.x + q.z, q.y - V.mur_t.y * 1.3)) * .7 + (1. - e.w.y / 2.1) * .3; let s = C.autre.z * 1.15 - b;

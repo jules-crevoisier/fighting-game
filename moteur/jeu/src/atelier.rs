@@ -55,8 +55,6 @@ const ECLAT: &[Mot] = &[
 ];
 const REGLE: &[Mot] = &[
     ("vie", "Vie", "", 100., 3000.),
-    ("jauge", "Jauge pleine", "", 10., 300.),
-    ("jauge_depart", "Jauge au départ", "", 0., 300.),
     ("mur", "Demi-longueur de la rue", "En mètres.", 2., 10.),
     ("largeur", "Écart entre deux corps", "En mètres.", 0.2, 1.2),
     ("depart", "Distance de départ", "De chacun au centre, en mètres.", 0.5, 4.),
@@ -192,6 +190,12 @@ pub fn nom_coup(n: NomCoup) -> &'static str {
         NomCoup::AirKick => "Pied aérien",
         NomCoup::AirUppercut => "Montant aérien",
         NomCoup::AirSmash => "Plongeant aérien",
+        NomCoup::PetitBas => "Petit coup bas",
+        NomCoup::Plongeant => "Plongeant",
+        NomCoup::Assaut => "Assaut blindé",
+        NomCoup::Riposte => "Riposte",
+        NomCoup::ContreLeger => "Contre léger",
+        NomCoup::ContreLourd => "Contre lourd",
     }
 }
 

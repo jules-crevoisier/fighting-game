@@ -7,7 +7,7 @@ use crate::corps::{MORPHS, Corps, Geste, Membre, Pose, Repere, Tissus, mix};
 use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids};
 use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger};
 use glam::{Quat, Vec3, Vec4, vec2};
-use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, Phase, Portees, Reaction, Table};
+use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, EtatOmbre, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, NomOrdre, Phase, Portees, Reaction, Table};
 use std::sync::Arc;
 
 fn lisse(a: f32, b: f32, x: f32) -> f32 {
@@ -56,6 +56,8 @@ pub struct Personnage {
     /// La bête qui lui sert d'ombre, s'il en a une.
     pub bete: Option<Arc<Bete>>,
     pub table: Table,
+    /// Ce que cette bête sait faire, lu dans les règles.
+    pub ordres: regles::Bete,
     coups: Vec<VueCoup>,
     fin_course: f32,
     fin_garde: f32,
@@ -79,6 +81,7 @@ fn normale(e: &[crate::donnees::Couleur; 4]) -> [Vec4; 4] {
 impl Personnage {
     pub fn nouveau(id: &str, d: &Donnees, corps: Arc<Corps>) -> Result<Self, String> {
         let fiche = d.fiche(id).ok_or_else(|| format!("combattant inconnu : {id}"))?.clone();
+        let ordres = d.regles.bete(&fiche.bete).map_err(|e| format!("{id} : {e}"))?;
         let table = d.regles.table(Some(&fiche.coups)).map_err(|e| format!("{id} : {e}"))?;
         let eclats = d.scene.eclats(&fiche.eclats).map_err(|e| format!("{id} : {e}"))?;
         let geste = |n: &str| corps.gestes.get(n).ok_or_else(|| format!("{id} : il manque le geste {n}.glb"));
@@ -131,7 +134,7 @@ impl Personnage {
         let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
         let dossier = d.combattant(id).join("bete");
         let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier)?)) } else { None };
-        Ok(Personnage { id: id.into(), bete, fiche, table, coups, fin_course, fin_garde, fin_ko, corps })
+        Ok(Personnage { id: id.into(), bete, fiche, table, ordres, coups, fin_course, fin_garde, fin_ko, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
         &self.corps.gestes[n]
@@ -204,7 +207,7 @@ impl Acteur {
     /// Les règles de ce camp face à `b` : ses coups, et ce que ses gestes atteignent sur ce corps.
     fn camp(&mut self, b: &Personnage) -> Camp {
         let (portees, ecarts) = (self.portees(b), self.ecarts(b));
-        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, charges: self.p.fiche.charges }
+        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, charges: self.p.fiche.charges, bete: self.p.ordres }
     }
     /// De combien il vole plus bas que l'autre pour que chaque coup aérien touche juste.
     fn ecarts(&mut self, b: &Personnage) -> Portees {
@@ -401,7 +404,7 @@ pub struct Scene {
     pub bascule: Option<(usize, i32)>,
     /// Image où le public s'est levé.
     foule: i32,
-    /// Secondes entre deux passages du phare.
+    /// Vaut zéro dans un lieu sans phare.
     phare: f32,
 }
 
@@ -425,23 +428,34 @@ struct Ombre {
     crocs: [f32; 2],
     agite: [f32; 2],
     attaque: bool,
+    /// Part de la bête déjà partie vers l'endroit qu'elle mord, cet endroit, et l'avancée de sa tête à l'impact.
+    bond: [f32; 2],
+    proie: f32,
+    avance: f32,
 }
 /// Ce que fait une bête à une image : le geste, son image, et si elle mord.
 struct Fait_ {
     geste: &'static str,
     image: Option<f32>,
     attaque: bool,
+    /// Part du bond, et endroit mordu.
+    bond: f32,
+    proie: f32,
 }
 impl Ombre {
     fn nouvelle(p: &Personnage, x: f32) -> Self {
         let pose = p.bete.as_ref().map_or(vec![], |b| b.repos());
-        Ombre { avant: pose.clone(), pose, geste: "guet", t: 0., depuis: 99, x: [x; 2], v: 0., y: [0.; 2], crocs: [0.; 2], agite: [0.; 2], attaque: false }
+        Ombre { avant: pose.clone(), pose, geste: "guet", t: 0., depuis: 99, x: [x; 2], v: 0., y: [0.; 2], crocs: [0.; 2], agite: [0.; 2], attaque: false, bond: [0.; 2], proie: x, avance: 0. }
     }
     fn tic(&mut self, p: &Personnage, f: Fait_, x: f32, y: f32, crocs: f32) {
         self.x[0] = self.x[1];
         self.y[0] = self.y[1];
         self.crocs[0] = self.crocs[1];
         self.agite[0] = self.agite[1];
+        self.bond = [self.bond[1], f.bond];
+        if f.bond > 0. {
+            self.proie = f.proie
+        }
         // Ressort sans rebond : elle arrive une demi-douzaine d'images après lui.
         let (k, a) = (0.055, x - self.x[1]);
         self.v += a * k - self.v * 2. * f32::sqrt(k);
@@ -452,6 +466,10 @@ impl Ombre {
         self.agite[1] += (vif + (crocs - self.crocs[1]).abs() - self.agite[1]) * if vif > self.agite[1] { 0.4 } else { 0.06 };
         self.attaque = f.attaque;
         let Some(b) = &p.bete else { return };
+        if f.attaque {
+            let elan = b.geste(f.geste).elan.map_or(0., |e| e.0);
+            self.avance = b.oeil_a(f.geste, elan)
+        }
         self.avant.copy_from_slice(&self.pose);
         if f.geste != self.geste {
             self.geste = f.geste;
@@ -468,8 +486,8 @@ impl Ombre {
         let x = mix(self.x[0], self.x[1], k);
         x + (x - cam) * 0.9 + face * 0.8
     }
-    /// `x` : place de l'oeil au guet ; `haut` : jusqu'où le mur peut montrer sa tête.
-    fn voir(&self, p: &Personnage, k: f32, face: f32, x: f32, haut: f32, v: &mut VueBete) {
+    /// `x` : place de l'oeil au guet ; `cam` : place de la caméra, pour que la gueule tombe derrière la proie vue d'elle ; `haut` : jusqu'où le mur peut montrer sa tête.
+    fn voir(&self, p: &Personnage, k: f32, face: f32, x: f32, cam: f32, haut: f32, v: &mut VueBete) {
         let crocs = mix(self.crocs[0], self.crocs[1], k);
         // Zéro croc : l'ombre humaine. Trois : la bête, sa tête au-dessus de celle du combattant. Six : elle remplit la porte.
         v.part = lisse(0.15, 1.6, crocs);
@@ -482,7 +500,9 @@ impl Ombre {
             let tete = (mix(1.7, 2.75, lisse(0., 3., crocs)) + 0.35 * lisse(3., 6., crocs)).min(haut);
             let e = tete / b.oeil.y;
             let large = e * (1. + 0.4 * lisse(3., 6., crocs));
-            let (ox, oy) = (x - face * b.oeil.x * large, mix(self.y[0], self.y[1], k) * 0.8);
+            let proie = self.proie + (self.proie - cam) * 0.9;
+            let ox = mix(x - face * b.oeil.x * large, proie - face * self.avance * large, mix(self.bond[0], self.bond[1], k));
+            let oy = mix(self.y[0], self.y[1], k) * 0.8;
             let [oeil, gueule] = b.habiller(&self.avant, &self.pose, k, |q| vec2(ox + q.x * large * face, oy + q.y * e), e, &mut v.tri);
             v.gueule = gueule;
             v.oeil = Vec4::new(oeil.x, oeil.y, 0.10 + 0.05 * e, lisse(0.75, 1., v.part))
@@ -558,18 +578,21 @@ impl Scene {
     fn phare(d: &Donnees) -> f32 {
         d.decor.lieux.first().map_or(0., |l| l.phare.periode)
     }
-    /// Où tombe le faisceau à la seconde `s`, et sa force : trois secondes sur le public, puis il descend et balaie la porte.
-    fn balayer(&self, s: f32) -> Vec4 {
-        let a = s.rem_euclid(self.phare.max(1.)) - (self.phare - 6.);
-        if self.phare < 7. || a < 0. {
+    /// Où tombe le faisceau à cette image de la manche, et sa force : annoncé sur le public, puis il descend et balaie la porte.
+    /// Les règles donnent les moments : pendant qu'il balaie, les ombres portent plus loin.
+    fn balayer(&self, n: f32) -> Vec4 {
+        let p = self.duel.reglage_phare;
+        let a = n.rem_euclid(p.periode as f32) - (p.periode - p.duree - p.annonce) as f32;
+        if self.phare <= 0. || a < 0. {
             return Vec4::ZERO;
         }
         let cloche = |u: f32| lisse(0., 0.18, u) * lisse(1., 0.82, u);
-        if a < 3. {
-            let u = a / 3.;
+        let annonce = p.annonce as f32;
+        if a < annonce {
+            let u = a / annonce;
             Vec4::new(mix(-10., 10., u), 4.3, -7.8, 0.45 * cloche(u))
         } else {
-            let u = (a - 3.) / 3.;
+            let u = (a - annonce) / p.duree as f32;
             Vec4::new(mix(9., -9., u), 1.5, -7., cloche(u))
         }
     }
@@ -622,28 +645,49 @@ impl Scene {
             }
         }
     }
-    /// Ce que fait chaque bête. Provisoire : elle répond aux gestes de son combattant, en attendant ses propres règles.
+    /// Ce que fait chaque bête, d'après les règles : elle suit son combattant, puis bondit à l'endroit qu'elle mord.
+    /// Ses gestes ont les mêmes durées que ses ordres ; l'atelier peut changer les règles, l'image se cale alors dessus.
     fn betes(&mut self) {
         for i in 0..2 {
-            let c = self.duel.c[i];
-            let fort = c.coup.is_some_and(|q| self.duel.camps[i].coups[q].fort >= 0.5);
-            let bete = &self.a[i].p.bete;
-            let mut f = Fait_ { geste: "guet", image: None, attaque: false };
-            match c.etat {
-                Etat::Coup if fort => {
-                    // L'élan et la morsure du dessin tombent sur ceux du coup.
-                    f = Fait_ { geste: "morsure", image: None, attaque: true };
-                    let k = &self.duel.camps[i].coups[c.coup.unwrap()];
-                    if let Some((elan, _)) = bete.as_ref().and_then(|b| b.geste("morsure").elan) {
-                        let (t, d) = (c.t as f32, k.debut as f32);
-                        f.image = Some(if t < d { t / d * elan } else { elan + t - d })
+            let (c, o) = (self.duel.c[i], self.duel.ombres[i]);
+            let bete = self.a[i].p.bete.clone();
+            let mut f = Fait_ { geste: "guet", image: None, attaque: false, bond: 0., proie: o.x as f32 };
+            let caler = |geste: &str, t: i32, debut: i32| {
+                let (t, d) = (t as f32, debut as f32);
+                bete.as_ref().and_then(|b| b.geste(geste).elan).map(|(elan, _)| if t < d { t / d * elan } else { elan + t - d })
+            };
+            match o.etat {
+                EtatOmbre::Ordre => {
+                    let k = self.duel.ordre_en_cours(i);
+                    f.geste = match o.ordre {
+                        NomOrdre::Morsure => "morsure",
+                        NomOrdre::Propre => "ordre",
+                        NomOrdre::Embuscade => "sortie",
+                    };
+                    f.image = caler(f.geste, o.t, k.debut);
+                    f.attaque = true;
+                    let (t, d) = (o.t as f32, k.debut as f32);
+                    let depart = if o.ordre == NomOrdre::Embuscade { 1. } else { lisse(d - 10., d - 1., t) };
+                    f.bond = depart * (1. - lisse(d + 14., d + 28., t));
+                    // Celle qui traverse le terrain touche du museau, devant elle.
+                    if k.court {
+                        f.proie += (o.sens * k.largeur) as f32
                     }
                 }
-                Etat::Touche | Etat::Envol | Etat::Couche => f.geste = "blesse",
-                Etat::Ko => f.geste = "coucher",
+                EtatOmbre::Guet => (f.geste, f.bond) = (if o.t < 24 { "coucher" } else { "embuscade" }, lisse(4., 22., o.t as f32)),
+                EtatOmbre::Rentre => f.geste = if o.t < 20 { "rentrer" } else { "guet" },
+                EtatOmbre::Blessee => f.geste = if o.t < 30 { "blesse" } else { "embuscade" },
+                EtatOmbre::Repos if c.etat == Etat::Ko => f.geste = "coucher",
+                EtatOmbre::Repos if matches!(c.etat, Etat::Touche | Etat::Envol | Etat::Couche) => f.geste = "blesse",
+                // Pendant le SHIFT, elle répète chaque coup de son combattant.
+                EtatOmbre::Repos if c.shift > 0 && c.etat == Etat::Coup => {
+                    f.geste = "morsure";
+                    f.attaque = true;
+                    f.image = caler("morsure", c.t, self.duel.camps[i].coups[c.coup.unwrap_or(NomCoup::Jab)].debut + self.duel.reglage_shift.retard)
+                }
                 _ => {}
             }
-            let crocs = self.crocs.map_or(1.8 + 3. * (c.jauge / 100.).min(1.) as f32, |l| l[i]);
+            let crocs = self.crocs.map_or(self.duel.crocs[i] as f32, |l| l[i]);
             let p = self.a[i].p.clone();
             self.ombres[i].tic(&p, f, c.x as f32, c.y as f32, crocs)
         }
@@ -663,6 +707,10 @@ impl Scene {
         self.duel.physique = d.regles.physique;
         self.duel.serie = d.regles.serie;
         self.duel.reglage_charges = d.regles.charges;
+        self.duel.reglage_crocs = d.regles.crocs;
+        self.duel.reglage_shift = d.regles.shift;
+        self.duel.reglage_rupture = d.regles.rupture;
+        self.duel.reglage_phare = d.regles.phare;
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
         self.regles = Self::mise_en_scene(d);
         self.lampe = Self::lampe(d);
@@ -896,6 +944,13 @@ impl Scene {
                 }
             }
             Etat::Ko => b("ko", p.fin_ko, 2),
+            // Gestes empruntés, en attendant ceux de Kata.
+            Etat::Esquive => b("crouch_in", (t * 0.8).min(6.), 2),
+            Etat::Prise => b("guard", decalage(13), 2),
+            Etat::Tient => b("cross", (t * 0.6).min(18.), 3),
+            Etat::Tenu | Etat::Echappe => b("hit_haut", 5., 2),
+            Etat::Rupture => b("block", 6., 2),
+            Etat::Permute => Demande { sol: y <= 0., ..b("dash", 8., 0) },
             Etat::Victoire => b("win", if c.t < 110 { t } else { (40 + (c.t - 40) % 70) as f32 }, 12),
         }
     }
@@ -930,7 +985,8 @@ impl Scene {
                     self.annoncer(&format!("MANCHE {}", self.duel.manche), 44);
                     self.bruit("manche", 0., None);
                     self.coupe = true;
-                    self.choc = None
+                    self.choc = None;
+                    self.bascule = None
                 }
                 Fait::Temps => {
                     self.annoncer("TEMPS ÉCOULÉ", 110);
@@ -957,6 +1013,56 @@ impl Scene {
                     self.bruit("coup-poing-moyen", self.cote(x), None)
                 }
                 Fait::Souffle { par, x, y, boum, touche, bloque, ko } => self.souffler(par, [x as f32, y as f32], [boum, touche, bloque, ko], g),
+                // Rendu provisoire des ombres et des crocs, en attendant la bête dessinée et l'affichage.
+                Fait::Morsure { par, x, y, bloque, ko, .. } => {
+                    let grande = !bloque;
+                    self.souffler(par, [x as f32, y as f32 + 0.9], [false, true, bloque, ko], g);
+                    if grande {
+                        let lame = self.a[par].p.fiche.couleurs.lame.map(|c| c.v());
+                        let p = Vec3::new(x as f32, y as f32 + 0.8, 0.2);
+                        self.effet(Genre::fourche(p, 1.6, std::f32::consts::FRAC_PI_2, &self.regles.lames["grande"], 10., lame), 0, 18)
+                    }
+                }
+                Fait::Echo { par, bloque, ko } => {
+                    let (x, y) = (self.duel.c[1 - par].x as f32, self.duel.c[1 - par].y as f32);
+                    self.souffler(par, [x, y + 1.1], [false, true, bloque, ko], g)
+                }
+                Fait::Projection(par) => {
+                    self.debuts[1 - par] = n;
+                    if self.duel.c[1 - par].etat == Etat::Ko {
+                        self.annoncer("K.O.", 110);
+                        self.bruit("ko", 0., None)
+                    }
+                }
+                Fait::Shift(i) => self.bascule = Some((i, n)),
+                Fait::FinShift(i) => self.bascule = self.bascule.filter(|b| b.0 != i),
+                Fait::Rupture(i) | Fait::Permutation { par: i, .. } | Fait::Volte(i) | Fait::Blindage(i) | Fait::Blessure { par: i, .. } => {
+                    let c = self.duel.c[i];
+                    let p = Vec3::new(c.x as f32, c.y as f32 + 1., 0.);
+                    let e = encres(self, i);
+                    self.effet(Genre::onde(p, e, 0.2, 2.2, 22., Vec3::new(0., 0.2, 1.), 8., 0.12), 0, 30);
+                    self.effet(Genre::gerbe(p, e, 24, Vec3::Y, 3., g, 1.), 0, 60);
+                    self.bruit("double-saut", self.cote(c.x), None)
+                }
+                Fait::Choc => self.bruit("garde-metal-lourde", 0., None),
+                Fait::Croc { .. }
+                | Fait::Refus(_)
+                | Fait::Contre(_)
+                | Fait::Punition(_)
+                | Fait::FrappeJuste(_)
+                | Fait::GardeJuste(_)
+                | Fait::GardeBrisee(_)
+                | Fait::Esquive(_)
+                | Fait::Saisie(_)
+                | Fait::Echappee
+                | Fait::Riposte(_)
+                | Fait::Guet(_)
+                | Fait::Ordre { .. }
+                | Fait::Manquee { .. }
+                | Fait::FinPhare
+                | Fait::Rentree(_)
+                | Fait::PhareAnnonce
+                | Fait::Phare => {}
                 Fait::Fin(par) => self.bruit(if par == 0 { "gagne" } else { "perdu" }, 0., None),
                 Fait::GrosPlan(i)
                 | Fait::Dash(i)
@@ -1252,7 +1358,7 @@ impl Scene {
                 self.effet(Genre::bouffee(p, 3, 0.13, (k * 7 + i as i32) as u32, 20., 1.), 0, 24)
             }
             self.foulee[i] = k;
-            let plein = c.jauge >= self.duel.physique.jauge;
+            let plein = self.duel.a_crocs(i, self.duel.reglage_crocs.shift);
             if plein && !self.pleine[i] && self.duel.phase == Phase::Combat && !self.duel.entrainement {
                 self.jouer("jauge".into(), if i == 1 { 0.45 } else { 1. }, 0., 1., 0., None)
             }
@@ -1538,7 +1644,7 @@ impl Scene {
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
-        im.phare = self.balayer(im.temps / 60.);
+        im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
         im.foule = self.foule as f32;
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
@@ -1563,7 +1669,7 @@ impl Scene {
             }
         }
         for i in 0..2 {
-            self.ombres[i].voir(&self.a[i].p, k, faces[i], x[i], 3.15, &mut im.betes[i])
+            self.ombres[i].voir(&self.a[i].p, k, faces[i], x[i], im.r.cam[0], 3.15, &mut im.betes[i])
         }
         for (v, l) in self.visages.iter().zip(&mut im.visages) {
             for ((o, a), b) in l.iter_mut().zip(v.avant).zip(v.ici) {

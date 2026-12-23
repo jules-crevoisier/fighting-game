@@ -156,3 +156,56 @@ taille = 2.1
 lames = "grande"
 attente = 2
 trace = { ouverture = 130, axe = [0, 0.12, -1], part = 0.42 }
+
+# Gestes empruntés, en attendant ceux de Kata.
+[eclats.petit_bas]
+geste = "sweep"
+ouverture = 174
+angle = 0.5
+taille = 1.0
+lames = "franche"
+attente = 2
+trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
+
+[eclats.plongeant]
+geste = "hook"
+ouverture = 140
+angle = 0.75
+taille = 1.25
+lames = "franche"
+attente = 2
+trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
+
+[eclats.assaut]
+geste = "super"
+ouverture = 174
+angle = 0.05
+taille = 2.4
+lames = "grande"
+attente = 2
+
+[eclats.riposte]
+geste = "cross"
+ouverture = 176
+angle = -0.05
+taille = 0.74
+lames = "legere"
+attente = 2
+
+[eclats.contre_leger]
+geste = "hook"
+ouverture = 140
+angle = 0.75
+taille = 1.25
+lames = "franche"
+attente = 2
+trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
+
+[eclats.contre_lourd]
+geste = "uppercut"
+ouverture = 168
+angle = 1.25
+taille = 1.75
+lames = "grande"
+attente = 3
+trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }

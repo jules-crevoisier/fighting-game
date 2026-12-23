@@ -85,6 +85,11 @@ impl Bete {
     pub fn geste(&self, nom: &str) -> &GesteBete {
         self.gestes.get(nom).unwrap_or_else(|| &self.gestes["guet"])
     }
+    /// Avancée de l'oeil à cette image d'un geste, dans le dessin.
+    pub fn oeil_a(&self, nom: &str, image: f32) -> f32 {
+        let g = self.geste(nom);
+        g.l[(image as usize).min(g.images - 1) * self.n + self.n - 1][0]
+    }
     /// Pose à une image donnée ; `k` : part de la nouvelle pose, le reste garde l'ancienne.
     pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [Point]) {
         let g = self.geste(nom);

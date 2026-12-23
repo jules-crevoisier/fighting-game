@@ -142,7 +142,7 @@ pub struct Effet {
     pub genre: Genre,
 }
 
-fn srgb(h: u32) -> Vec4 {
+pub(crate) fn srgb(h: u32) -> Vec4 {
     let c = |d: u32| crate::donnees::lineaire((h >> d & 255) as f32 / 255.);
     Vec4::new(c(16), c(8), c(0), 1.)
 }

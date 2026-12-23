@@ -6,9 +6,7 @@ use super::charte::{Fiche, OS};
 use super::suite::Reglages;
 use super::{annonces, langue};
 use crate::barres::Suivi;
-use glam::Vec4;
 use moteur::donnees::Donnees;
-use moteur::effets::Camera;
 use moteur::scene::Scene;
 use moteur::ui::{Ui, hexa_teinte, teinte};
 use regles::Phase;
@@ -34,24 +32,15 @@ pub fn regler_ui(ui: &mut Ui, r: &Reglages) {
     ui.langue = r.anglais.then_some(langue::anglais)
 }
 /// L'affichage du combat et ce que crie l'arbitre. `crie` : l'écran est assez dégagé pour qu'on le lise.
-pub fn combat(ui: &mut Ui, s: &Scene, camera: &Camera, suivi: &Suivi, f: [&Fiche; 2], n: f32, crie: bool) {
+pub fn combat(ui: &mut Ui, s: &Scene, suivi: &Suivi, f: [&Fiche; 2], n: f32, crie: bool) {
     let d = &s.duel;
     if d.plan <= 0 && !matches!(d.phase, Phase::Fini | Phase::Victoire) {
-        // Les mots passent sous les barres.
-        let [l, h] = ui.ecran;
-        for m in suivi.mots() {
-            let v = camera.projection() * camera.vue() * Vec4::new(m.x, m.y, 0., 1.);
-            let p = v.truncate() / v.w;
-            let bord = 230. * ui.k();
-            let x = ((p.x * 0.5 + 0.5) * l).clamp(bord, l - bord);
-            annonces::bref(ui, m.texte, x, ((0.5 - p.y * 0.5) * h).max(250. * ui.k()), (n - m.n as f32).max(0.) / 60., f[m.a].couleur)
-        }
         suivi.affiche(d, f, n).dessiner(ui)
     }
     if let Some(a) = &s.annonce
         && crie
     {
-        annonces::dessiner(ui, &a.texte, (n - a.n as f32).max(0.) / 60., a.duree as f32 / 60., None)
+        annonces::dessiner(ui, &a.texte, (n - a.n as f32).max(0.) / 60., a.duree as f32 / 60., d.gagnant.map(|g| f[g].couleur))
     }
 }
 pub fn bilan(s: &Suivi, scene: &Scene, f: &[Fiche], qui: [usize; 2]) -> Bilan {

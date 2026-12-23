@@ -44,7 +44,7 @@ pub fn dessiner(ui: &mut Ui, b: &Bilan, ici: usize, t: f32, bouge: f32, manette:
             let y = 196. + 66. * i as f32;
             let a = vient(t, 0.3 + 0.05 * i as f32, 0.2);
             let vu = (*n as f32 * vient(t, 0.5 + 0.08 * i as f32, 0.7)).round() as i32;
-            ui.texte(nom, x, y + 8., &Style { alpha: a, ..mot(36., 0xb9b3a4) });
+            ui.texte(nom, x, y + 8., &Style { alpha: a, ..mot(38., OS) });
             ui.texte(&vu.to_string(), 1840. + d.x, y, &Style { cale: 1., alpha: a, ..titre(56., OS) });
             ui.pinceau(vec2(x, y + 54.), vec2(x + 495. * a, y + 52.), 4., teinte(0x4a4f52), i as f32 + 2.)
         }

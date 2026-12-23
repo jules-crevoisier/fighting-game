@@ -42,9 +42,12 @@ pub struct Lettres {
 /// Par police : fichier, hauteur dans l'atlas, marge autour de la lettre, finesse du tracé avant mesure.
 const POLICES: [(Police, &str, f32, i32, i32); 2] = [(Police::Titre, "Croc.ttf", 156., 22, 4), (Police::Texte, "BarlowCondensed-SemiBold.ttf", 72., 12, 4)];
 const ATLAS: u32 = 2048;
-/// Côté et nombre des images carrées (portraits).
+/// Côté et nombre des images carrées : huit combattants, trois visages chacun.
 pub const IMAGE: u32 = 512;
 pub const IMAGES: u32 = 24;
+/// Les visages d'un combattant, `<nom><suite>.webp` : calme, frappé, à l'attaque. Le visage `v` du combattant `i` est à la place `i + v * PAR_VISAGE`.
+const VISAGES: [&str; 3] = ["", "-douleur", "-effort"];
+pub const PAR_VISAGE: usize = IMAGES as usize / VISAGES.len();
 
 /// Couleur écrite comme elle se voit (sans conversion : l'affichage se pose après l'image).
 pub fn teinte(h: u32) -> Vec4 {
@@ -634,6 +637,18 @@ impl Dessin {
     pub fn portrait_lu(&self, q: &Queue, n: usize, f: &Path) -> Result<(), String> {
         let im = image::open(f).map_err(|e| format!("{} : {e}", f.display()))?;
         self.portrait(q, n, &im.resize_to_fill(IMAGE, IMAGE, image::imageops::FilterType::CatmullRom).to_rgba8());
+        Ok(())
+    }
+    /// Tous les visages d'un combattant. Sans les deux derniers, il garde le premier.
+    pub fn visages(&self, q: &Queue, i: usize, dossier: &Path, nom: &str) -> Result<(), String> {
+        if i >= PAR_VISAGE {
+            return Err(format!("{nom} : pas plus de {PAR_VISAGE} portraits"));
+        }
+        for (v, suite) in VISAGES.iter().enumerate() {
+            let f = dossier.join(format!("{nom}{suite}.webp"));
+            let f = if f.is_file() { f } else { dossier.join(format!("{nom}.webp")) };
+            self.portrait_lu(q, i + v * PAR_VISAGE, &f)?
+        }
         Ok(())
     }
     /// La vue en volume que `Matiere::vue` posera.

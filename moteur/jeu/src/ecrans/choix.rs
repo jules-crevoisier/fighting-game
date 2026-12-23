@@ -84,11 +84,11 @@ pub fn dessiner(c: &Choix, ui: &mut Ui) {
                 let bord = x - s * (ui.largeur(&f.nom, &st) + 40.);
                 ui.texte(&f.surnom, bord, 890., &Style { cale, ..titre(50., OS) });
                 for (k, m) in coupe(&f.mot).iter().enumerate() {
-                    ui.texte(m, bord, 944. + 33. * k as f32, &Style { cale, ..mot(30., 0xb9b3a4) })
+                    ui.texte(m, bord, 942. + 36. * k as f32, &Style { cale, ..mot(33., OS) })
                 }
                 for (k, n) in ["Force", "Vitesse", "Allonge"].iter().enumerate() {
                     let xb = if i == 0 { 74. + 224. * k as f32 } else { 1190. + 224. * k as f32 };
-                    ui.texte(n, xb, 1032., &mot(28., 0xb9b3a4));
+                    ui.texte(n, xb, 1032., &mot(30., OS));
                     griffes(ui, xb + 90., 1027., f.notes[k], f.couleur, teinte(0x343a3e), c.bouge[i] - 0.05 * k as f32)
                 }
             }
@@ -98,7 +98,7 @@ pub fn dessiner(c: &Choix, ui: &mut Ui) {
                 _ => ("NIVEAU", c.niveau.as_str()),
             };
             ui.texte(haut, 960., 916., &Style { cale: 0.5, ..titre(52., OS) });
-            let st = if c.etape < 2 { mot(29., 0xb9b3a4) } else { titre(44., VERMILLON) };
+            let st = if c.etape < 2 { mot(33., OS) } else { titre(44., VERMILLON) };
             ui.texte(bas, 960., 972., &Style { cale: 0.5, ..st });
         });
 

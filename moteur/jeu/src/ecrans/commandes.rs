@@ -3,7 +3,7 @@
 
 use super::betes::{Bete, Vie};
 use super::charte::*;
-use super::options::{GRIS, feuille_os, onglets};
+use super::options::{feuille_os, onglets};
 use glam::{Affine2, Vec2, vec2};
 use moteur::ui::{Style, Ui, dechire, teinte, voile};
 
@@ -124,7 +124,7 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
                 let y = if large { y + (pas - 30. - 74. * gros) / 2. } else { y };
                 ui.texte(g.nom, 92. - 40. * (1. - v), y - 1., &Style { alpha: v, ecart: 0.02, ..titre(42. * gros, c) });
                 if large {
-                    ui.texte(g.mot, 92., y + 50. * gros, &Style { alpha: v, ..mot(32., if ici { OS } else { GRIS }) })
+                    ui.texte(g.mot, 92., y + 50. * gros, &Style { alpha: v, ..mot(36., if ici { OS } else { ENCRE }) })
                 }
                 ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(gros), 0., vec2(620., y + 4.)), |ui| combinaison(ui, 0., 0., if o.manette { g.manette } else { g.clavier }, c, if ici { ENCRE } else { OS }));
                 for k in 0..g.cout {
@@ -138,7 +138,7 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
             }
             let phrase = if large { REGLES[o.page] } else { l.get(o.ici).map_or("", |g| g.mot) };
             let depuis = if large { o.tourne } else { o.bouge };
-            ui.texte(phrase, 92., 942., &Style { alpha: vient(depuis, 0., 0.2), ..mot(36., ENCRE) });
+            ui.texte(phrase, 92., 942., &Style { alpha: vient(depuis, 0., 0.2), ..mot(38., ENCRE) });
             let pied = [("↑ ↓", "↑ ↓", "Choisir"), ("← →", "← →", "Page"), ("Échap", "B", "Retour")];
             ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(92., 1010.)), |ui| {
                 touches(ui, 0., 0., 0., &pied, o.manette, ENCRE, OS);

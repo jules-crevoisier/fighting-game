@@ -22,13 +22,13 @@ fn affiche() -> Affiche {
         grise: 1.,
         perte: 1.,
         crans: [0, 4],
-        style: if portrait == 0 { "CADENCE" } else { "CONTRE" }.into(),
+        style: if portrait == 0 { "CADENCE" } else { "RIPOSTE" }.into(),
         serie_vue: 999.,
         serie_change: 999.,
         touche: 999.,
         ..Default::default()
     };
-    Affiche { c: [camp("ILSE", 0x2fd9a8, 0), camp("BASTIEN", 0xffc043, 1)], crocs: [3., 3.], phare: None, voyages: vec![], temps: Some(99), manches: 2, n: 100., entree: 1. }
+    Affiche { c: [camp("ILSE", 0x2fd9a8, 0), camp("BASTIEN", 0xffc043, 1)], crocs: [3., 3.], phare: None, mot: None, voyages: vec![], temps: Some(99), manches: 2, n: 100., entree: 1. }
 }
 
 fn fiches() -> Vec<charte::Fiche> {
@@ -55,8 +55,8 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         a.crocs = [1.4, 3.];
         a.voyages = vec![Voyage { vers: 1, t: 0.55, rang: 0 }];
         a.temps = Some(47);
-        a.c[0] = Camp { vie: 0.62, grise: 0.74, perte: 0.74, manches: 1, crans: [2, 4], oeil: Oeil::Ouvert, combo: 7, degats: 312, serie_vue: 0., serie_change: 20., ..a.c[0].clone() };
-        a.c[1] = Camp { vie: 0.38, grise: 0.38, perte: 0.61, crans: [1, 3], oeil: Oeil::Blesse(0.7), touche: 8., ..a.c[1].clone() };
+        a.c[0] = Camp { vie: 0.62, visage: 2, grise: 0.74, perte: 0.74, manches: 1, crans: [2, 4], oeil: Oeil::Ouvert, combo: 7, degats: 312, serie_vue: 0., serie_change: 20., ..a.c[0].clone() };
+        a.c[1] = Camp { vie: 0.38, grise: 0.38, perte: 0.61, crans: [1, 3], visage: 1, oeil: Oeil::Blesse(0.7), touche: 8., ..a.c[1].clone() };
         a.dessiner(ui)
     })));
     l.push(("combat-fin", Box::new(|ui| {
@@ -69,8 +69,7 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     })));
     for (n, p) in [("combat-phare-1", barres::Phare::Annonce(0.6)), ("combat-phare-2", barres::Phare::Passage(1.))] {
         l.push((n, Box::new(move |ui| {
-            Affiche { phare: Some(p), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [3., 1.], ..affiche() }.dessiner(ui);
-            ecrans::annonces::bref(ui, "CONTRE", 620., 420., 0.2, teinte(0x2fd9a8))
+            Affiche { phare: Some(p), mot: Some(barres::Mot { texte: "CONTRE", a: 0, n: 85 }), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [3., 1.], ..affiche() }.dessiner(ui)
         })));
     }
     l.push(("choix", Box::new(|ui| ecrans::choix::dessiner(&choix(), ui))));
@@ -124,8 +123,8 @@ fn main() {
     let texture = |w, h, u| {
         d.create_texture(&TextureDescriptor { label: None, size: Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: TextureDimension::D2, format: f, usage: u, view_formats: &[] })
     };
-    for (i, n) in ["bagarreuse", "boxeur", "colosse", "ninja", "artificiere", "lutteur"].iter().enumerate() {
-        let _ = dessin.portrait_lu(&q, i, &dossier.join("portraits").join(format!("{n}.webp")));
+    for (i, n) in ["ilse", "bastien", "colosse", "ninja", "artificiere", "lutteur"].iter().enumerate() {
+        let _ = dessin.visages(&q, i, &dossier.join("portraits"), n);
     }
     let lire = |p: &str| {
         let im = image::open(p).unwrap().to_rgba8();

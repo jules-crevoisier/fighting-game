@@ -51,7 +51,7 @@ fn main() {
     let mut r = Rendu::nouveau(dev.clone(), q.clone(), f, 1, 1024, &dossier.join("polices")).unwrap();
     r.decor(&d.decor, &dossier.join("decors").join(&decor), Path::new("/tmp/cache")).unwrap();
     for (i, (id, _)) in d.fiches.iter().enumerate() {
-        r.ui.portrait_lu(&q, i, &dossier.join("portraits").join(format!("{id}.webp"))).unwrap()
+        r.ui.visages(&q, i, &dossier.join("portraits"), id).unwrap()
     }
     let mut places = vec![];
     let p = [0, 1].map(|i: usize| {
@@ -243,7 +243,7 @@ fn main() {
             (Some(c), Some(im)) if s.combat_visible() => {
                 c.scene.aspect = w as f32 / h as f32;
                 c.scene.composer(1., im);
-                combat(&mut ui, &c.scene, &im.camera, &c.suivi, [&s.fiches[0], &s.fiches[1]], c.scene.n() as f32, c.scene.n() > 1);
+                combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], c.scene.n() as f32, c.scene.n() > 1);
                 s.dessiner(&mut ui);
                 let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
                 r.dessiner(im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h])

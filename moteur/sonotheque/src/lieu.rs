@@ -172,15 +172,11 @@ pub fn phare(h: &mut Hasard) -> Stereo {
     p.pose(pic(fendu(1.6, 0.9, 110., 620., 0.7, 0.1, h), 0.9), 1., 2.2, 0.);
     p.salle(0.3, 1.6, 3000., false, h).fin(-21., 1.2)
 }
-/// Confettis, fumigène et sifflet : la fête d'en haut.
+/// La guirlande grésille en haut, très bas : des contacts qui crachent puis se calment.
 pub fn fete(h: &mut Hasard) -> Stereo {
-    let mut p = Pile::neuve(3.2);
-    for t in [0., 0.16, 0.42] {
-        p.pose(pic(chute(fixe(&bruit(0.3, h), Bande, 900., 0.6), 0.0004, 0.03), 1.), 0.8, t, h.pm() * 0.9);
-    }
-    p.large(h, 0.35, 0.2, |h| pic(forme(fixe(&bruit(2.8, h), Haut, 2300., 0.7), |t| (t / 0.2).min(1.) * (-t / 1.1).exp()), 1.));
-    p.large(h, 0.25, 0.3, |h| pic(grains(2.6, |t| 150. * (-t / 1.2).exp(), [2500., 7000.], [0.001, 0.004], h), 1.));
-    p.salle(0.35, 1.5, 4200., false, h).fin(-18., 1.2)
+    let mut p = Pile::neuve(2.6);
+    p.large(h, 0.6, 0., |h| pic(grains(2.2, |t| 110. * (-t / 0.8).exp(), [2500., 7500.], [0.0006, 0.003], h), 1.));
+    p.salle(0.3, 1.2, 4200., false, h).fin(-34., 1.)
 }
 
 // ── Corps et sol ───────────────────────────────────────────────────────────

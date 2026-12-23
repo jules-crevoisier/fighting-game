@@ -39,6 +39,7 @@ struct Vue {
     image: vec4f,        // exposition, contraste, saturation
     image_o: vec4f,
     image_l: vec4f,
+    shift: vec4f,        // couleur du combattant ; w : part de l'image en trois couleurs
     eau_c: vec4f,
     lampe_d: vec4f,      // où vise la lampe ; w : cosinus du bord de son cône
     lampes: array<vec4f, 8>,  // lampes d'appoint, deux par deux : place et portée, couleur x force

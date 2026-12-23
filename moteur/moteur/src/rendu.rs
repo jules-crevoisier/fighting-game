@@ -58,6 +58,7 @@ struct Vue {
     image: Vec4,
     image_o: Vec4,
     image_l: Vec4,
+    shift: Vec4,
     eau_c: Vec4,
     lampe_d: Vec4,
     lampes: [Vec4; 8],
@@ -1345,9 +1346,12 @@ impl Rendu {
             v.image = Vec4::new(x.image.exposition, x.image.contraste, x.image.saturation, 0.);
             v.image_o = x.image.ombres.v();
             v.image_l = x.image.lumieres.v();
-            v.phare = Vec3::from(x.phare.position).extend((x.phare.angle.to_radians() / 2.).cos());
-            v.phare_d = (im.phare.truncate() - Vec3::from(x.phare.position)).normalize_or_zero().extend(0.);
+            // La tour est derrière la porte : ce qu'on voit de son faisceau descend du haut de l'image, côté caméra.
+            let source = Vec3::new(im.phare.x * 0.25 + 2., 10.5, 5.);
+            v.phare = source.extend(x.phare.angle.to_radians().cos());
+            v.phare_d = (im.phare.truncate() - source).normalize_or_zero().extend(0.);
             v.phare_c = x.phare.couleur.0.extend(x.phare.force * im.phare.w);
+            v.shift = r.shift;
             for i in 0..2 {
                 v.oeils[i] = im.betes[i].oeil;
                 v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].sens)
@@ -1393,7 +1397,7 @@ impl Rendu {
                 encres: a.encres,
                 aura: a.aura,
                 etat: Vec4::new(a.electro, a.blanc, a.gros, a.flammes),
-                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, 0., 0.),
+                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, a.possede, 0.),
                 bord: a.bord,
             };
             q.write_buffer(&p.etat, 0, bytes_of(&etat))

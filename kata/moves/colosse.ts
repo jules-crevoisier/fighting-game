@@ -3,6 +3,7 @@
 // le gantelet attend armé contre la poitrine. Elle ne sautille pas, elle respire lourdement. Ses coups partent tard,
 // traversent tout, et elle encaisse en bougeant à peine.
 import { HAND, type Pose } from '../src/pose.ts'
+import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
@@ -387,3 +388,6 @@ export const run = courseDe(brut, { cycle: 42, appui: 9, pose: .39, lever: .26, 
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { ecart: -.04, ouvreTouche: .02, fouet: 1, plonge: .14, choc: 0, cambre: .7, replie: 1, arme: .6 })
+
+// Saisie par le lutteur : le clip de la victime (voir prises.ts), joué en même temps que sa `prise`.
+export const priseSubie = priseSubi(garde, { poses: { decolle: chute[1], sommet: chute[2], retombe: chute[3], sol: chute[4], rebond: chute[5], couche: chute[6] } })

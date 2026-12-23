@@ -159,11 +159,12 @@ for S, sg in (('Left', 1), ('Right', -1)):
     comp = pouce[1]; line = ligne(comp, None); lv = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
     # L'articulation à la base du pouce libre est juste sous la palmure, sur le bord de la main : pas plus loin dans
     # la paume, sinon elle tombe là où se replie le bout de l'index et le pouce traverse les doigts du poing fermé.
-    pb = C.get('pouce_base', .15); base = sur(line, -pb * lv)
+    cote = lambda v: v.get(S, v.get('defaut', 0)) if isinstance(v, dict) else v   # réglage par main : {"Left": .., "Right": ..}
+    pb = cote(C.get('pouce_base', .15)); base = sur(line, -pb * lv)
     J[S + 'HandThumb1'] = w + (base - w) * .35 + lat * .012
     # Pouce très écarté de la paume (gros gant) : sa racine recule dans son propre prolongement, sinon le premier os part
     # de travers et le pouce se replie sous la main.
-    pa = C.get('pouce_aligne', 0)
+    pa = cote(C.get('pouce_aligne', 0))
     if pa: J[S + 'HandThumb1'] = (1 - pa) * J[S + 'HandThumb1'] + pa * (base - unit(line[min(2, len(line) - 1)] - line[0]) * .8 * lv)
     J[S + 'HandThumb2'] = base; J[S + 'HandThumb3'] = sur(line, .5 * lv); J[S + 'HandThumb4'] = line[-1]
     chaines[S + 'Thumb'] = (comp, line, pb * lv, np.array([-np.linalg.norm(base - J[S + 'HandThumb1']), 0, (pb + .5) * lv, (pb + 1) * lv]) + 0)

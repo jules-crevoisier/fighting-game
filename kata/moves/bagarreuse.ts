@@ -2,6 +2,7 @@
 // une main basse qui provoque, une main haute qui protège. Les coups prennent un vrai élan, frappent en
 // traversant la cible et finissent sur une pose lisible à l'arrêt.
 import { HAND, type Pose } from '../src/pose.ts'
+import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
@@ -867,3 +868,6 @@ export const run = courseDe(brut)
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, sautSommet)
+
+// Saisie par le lutteur : le clip de la victime (voir prises.ts), joué en même temps que sa `prise`.
+export const priseSubie = priseSubi(garde)

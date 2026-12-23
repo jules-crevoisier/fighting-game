@@ -2,6 +2,7 @@
 // la Bagarreuse, les deux poings hauts près du menton, menton rentré. Il rebondit en permanence, ses coups sont
 // courts, droits et reviennent tout de suite en garde.
 import { HAND, type Pose } from '../src/pose.ts'
+import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
@@ -772,3 +773,6 @@ export const run = courseDe(brut, { ecart: .85, lever: .41, pose: .43 })
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, sautSommet)
+
+// Saisie par le lutteur : le clip de la victime (voir prises.ts), joué en même temps que sa `prise`.
+export const priseSubie = priseSubi(garde)

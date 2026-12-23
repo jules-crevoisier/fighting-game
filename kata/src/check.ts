@@ -307,7 +307,8 @@ export function check(rig: Rig, bk: Baked): Report {
     const off = cnt ? sum / cnt : Infinity
     add('foulee', 'Appuis qui passent sous le corps sur le cycle', cm(Math.abs(off) / s), 8, 'cm d\'écart moyen', Math.abs(off) / s <= .08)
   }
-  add('poussee', 'Accélération du corps plausible pour les appuis', accMax / s, 28, 'm/s²', accMax / s <= 28, accAt)
+  // Corps porté puis jeté par un partenaire : la force vient de lui et du sol, pas de ses propres appuis.
+  if (!move.porte) add('poussee', 'Accélération du corps plausible pour les appuis', accMax / s, 28, 'm/s²', accMax / s <= 28, accAt)
 
   // 8. Fluidité : pas de saut d'articulation, pas de tremblement
   const body = ['Hips', 'Spine2', 'Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftHand', 'RightHand'].map(I)

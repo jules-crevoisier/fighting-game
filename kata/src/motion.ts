@@ -38,6 +38,7 @@ export type Move = {
   data?: FrameData                            // coup : images de départ, actives, de retour
   pivots?: ('legL' | 'legR')[]                // pieds autorisés à pivoter sur la plante
   air?: boolean | [number, number]            // en l'air (tout le clip, ou de telle image à telle image) : le moteur porte le corps
+  porte?: boolean                             // porté par un partenaire puis jeté au sol (prise subie) : le bassin suit le partenaire, pas de correction d'équilibre
   travel?: number | ((t: number) => number)   // déplacement appliqué par le moteur : vitesse (m/s) ou distance (m) à l'image t, vers l'avant
   react?: boolean                             // le personnage subit (projeté, chute, KO) : ni équilibre ni regard à tenir
   pose?: boolean                              // hors combat (victoire) : le regard est libre
@@ -335,7 +336,7 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
   let frames = poses.map(p => solve(rig, p))
   // membre tendu d'abord (l'équilibre se règle sur les vraies masses), puis de nouveau après le déplacement du bassin
   if (adapt && m.data?.straight) frames = tendre(rig, m, poses, frames)
-  if (adapt) frames = steady(rig, m, poses, frames)
+  if (adapt && !m.porte) frames = steady(rig, m, poses, frames)
   if (adapt && m.data?.straight) frames = tendre(rig, m, poses, frames, true)
   if (adapt) {
     // Entre deux poses clés, un bras peut encore frôler le corps (trajet en ligne droite).

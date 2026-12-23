@@ -2,6 +2,7 @@
 // tendu bas devant elle mesure la distance, le poing arrière attend près de la poitrine. Elle ne rebondit pas, elle
 // reste ramassée et presque immobile, puis part d'un coup. Ses coups sont des piques courtes, sans élan visible.
 import { HAND, type Pose } from '../src/pose.ts'
+import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
@@ -441,3 +442,6 @@ export const declencher: Move = {
     { f: 17, pose: garde, label: 'garde', ease: 'inOut' },
   ],
 }
+
+// Saisie par le lutteur : le clip de la victime (voir prises.ts), joué en même temps que sa `prise`.
+export const priseSubie = priseSubi(garde)

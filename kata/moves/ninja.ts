@@ -2,6 +2,7 @@
 // tendu bas devant elle mesure la distance, le poing arrière attend près de la poitrine. Elle ne rebondit pas, elle
 // reste ramassée et presque immobile, puis part d'un coup. Ses coups sont des piques courtes, sans élan visible.
 import { HAND, type Pose } from '../src/pose.ts'
+import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
@@ -359,3 +360,6 @@ export const run = courseDe(brut, { cycle: 36, appui: 9, lever: .4 })
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, plonge: .12 })
+
+// Saisie par le lutteur : le clip de la victime (voir prises.ts), joué en même temps que sa `prise`.
+export const priseSubie = priseSubi(garde)

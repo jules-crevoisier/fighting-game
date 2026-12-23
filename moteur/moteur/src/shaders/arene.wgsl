@@ -236,8 +236,12 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     if recoit(e.w, role) && role != 5u {
         let q = vec3f(au_mur(e.w).xy, e.w.z); let d = encre_ici(e, role).xy; let k = u32(V.eau_c.w);
         c += yeux(q, d) * f32(role == 1u);
-        // Deux bêtes qui se touchent : celle qui attaque est cernée de sa couleur, une fois sa tête formée.
-        c += V.voix[k].rgb * .9 * smoothstep(.030, .012, abs(d[k] + .012)) * smoothstep(.02, -.06, d[1u - k]) * smoothstep(.5, .9, V.oeils[k].w);
+        // Deux bêtes qui se touchent : dès que la tête de celle qui attaque mord sur l'autre, tout le tour de sa tête et de son
+        // cou est tracé d'un seul trait de sa couleur, crocs compris. Ni le corps ni les filets d'encre qui pendent.
+        let o = V.oeils[k]; let sens = V.voix[k].w; var pres = 4.;
+        if o.w > .5 { for (var i = 0; i < 3; i++) { pres = min(pres, lire_encre(vec3f(o.x + sens * f32(i) * .4, o.y - f32(i) * .1, V.mur_t.x))[1u - k]); } }
+        let r = q.xy - o.xy; let ou = smoothstep(2., 1.5, length(r)) * smoothstep(-.80, -.60, r.y + .35 * min(r.x * sens, 0.));
+        c += V.voix[k].rgb * .9 * smoothstep(.034, .014, abs(d[k] + .012)) * smoothstep(.12, 0., pres) * ou * smoothstep(.5, .9, o.w);
     }
     // Pieds posés : une ombre serrée là où ils touchent.
     if role == 2u {

@@ -404,7 +404,7 @@ pub struct Scene {
     pub bascule: Option<(usize, i32)>,
     /// Image où le public s'est levé.
     foule: i32,
-    /// Secondes entre deux passages du phare.
+    /// Vaut zéro dans un lieu sans phare.
     phare: f32,
 }
 
@@ -578,18 +578,21 @@ impl Scene {
     fn phare(d: &Donnees) -> f32 {
         d.decor.lieux.first().map_or(0., |l| l.phare.periode)
     }
-    /// Où tombe le faisceau à la seconde `s`, et sa force : trois secondes sur le public, puis il descend et balaie la porte.
-    fn balayer(&self, s: f32) -> Vec4 {
-        let a = s.rem_euclid(self.phare.max(1.)) - (self.phare - 6.);
-        if self.phare < 7. || a < 0. {
+    /// Où tombe le faisceau à cette image de la manche, et sa force : annoncé sur le public, puis il descend et balaie la porte.
+    /// Les règles donnent les moments : pendant qu'il balaie, les ombres portent plus loin.
+    fn balayer(&self, n: f32) -> Vec4 {
+        let p = self.duel.reglage_phare;
+        let a = n.rem_euclid(p.periode as f32) - (p.periode - p.duree - p.annonce) as f32;
+        if self.phare <= 0. || a < 0. {
             return Vec4::ZERO;
         }
         let cloche = |u: f32| lisse(0., 0.18, u) * lisse(1., 0.82, u);
-        if a < 3. {
-            let u = a / 3.;
+        let annonce = p.annonce as f32;
+        if a < annonce {
+            let u = a / annonce;
             Vec4::new(mix(-10., 10., u), 4.3, -7.8, 0.45 * cloche(u))
         } else {
-            let u = (a - 3.) / 3.;
+            let u = (a - annonce) / p.duree as f32;
             Vec4::new(mix(9., -9., u), 1.5, -7., cloche(u))
         }
     }
@@ -982,7 +985,8 @@ impl Scene {
                     self.annoncer(&format!("MANCHE {}", self.duel.manche), 44);
                     self.bruit("manche", 0., None);
                     self.coupe = true;
-                    self.choc = None
+                    self.choc = None;
+                    self.bascule = None
                 }
                 Fait::Temps => {
                     self.annoncer("TEMPS ÉCOULÉ", 110);
@@ -1030,7 +1034,9 @@ impl Scene {
                         self.bruit("ko", 0., None)
                     }
                 }
-                Fait::Rupture(i) | Fait::Shift(i) | Fait::Permutation { par: i, .. } | Fait::Volte(i) | Fait::Blindage(i) | Fait::Blessure { par: i, .. } => {
+                Fait::Shift(i) => self.bascule = Some((i, n)),
+                Fait::FinShift(i) => self.bascule = self.bascule.filter(|b| b.0 != i),
+                Fait::Rupture(i) | Fait::Permutation { par: i, .. } | Fait::Volte(i) | Fait::Blindage(i) | Fait::Blessure { par: i, .. } => {
                     let c = self.duel.c[i];
                     let p = Vec3::new(c.x as f32, c.y as f32 + 1., 0.);
                     let e = encres(self, i);
@@ -1050,7 +1056,6 @@ impl Scene {
                 | Fait::Saisie(_)
                 | Fait::Echappee
                 | Fait::Riposte(_)
-                | Fait::FinShift(_)
                 | Fait::Guet(_)
                 | Fait::Ordre { .. }
                 | Fait::Manquee { .. }
@@ -1639,7 +1644,7 @@ impl Scene {
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
-        im.phare = self.balayer(im.temps / 60.);
+        im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
         im.foule = self.foule as f32;
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;

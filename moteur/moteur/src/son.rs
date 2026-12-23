@@ -510,7 +510,7 @@ impl Son {
                 if !cede {
                     self.note("porte-lourde", 1., 0., 1., 0.10, None)
                 }
-                self.note("foule-ko", self.r.partie.public, 0., 1., if cede { 1.15 } else { 0.22 }, None);
+                self.note("foule-ko", self.r.partie.public, 0., 1., if cede { 1.75 } else { 0.22 }, None);
                 self.note("fete", 0.9, 0., 1., 0.7, None)
             }
             // La porte s'arrache au dernier K.O. : le gond saute à 26 images, l'eau suit.

@@ -112,6 +112,7 @@ fn famille(nom: &str) -> (Bus, u8) {
         ("shift-", Bus::Impact, 9),
         ("marteau", Bus::Impact, 7),
         ("mur", Bus::Impact, 7),
+        ("rupture", Bus::Impact, 9),
         ("chute", Bus::Impact, 4),
         ("os", Bus::Impact, 4),
         ("mouille", Bus::Impact, 3),
@@ -120,6 +121,7 @@ fn famille(nom: &str) -> (Bus, u8) {
         ("foule-", Bus::Ambiance, 5),
         ("porte", Bus::Ambiance, 5),
         ("corne", Bus::Ambiance, 4),
+        ("trombe", Bus::Ambiance, 9),
         ("phare", Bus::Ambiance, 4),
         ("fete", Bus::Ambiance, 4),
         ("victoire", Bus::Musique, 9),
@@ -506,6 +508,11 @@ impl Son {
                 self.note("porte-lourde", 1., 0., 1., 0.10, None);
                 self.note("foule-ko", self.r.partie.public, 0., 1., 0.22, None);
                 self.note("fete", 0.9, 0., 1., 0.7, None)
+            }
+            // La porte s'arrache au dernier K.O. : le gond saute à 26 images, l'eau suit.
+            "rupture" => {
+                self.note("trombe", 1., cote * 0.6, 1., retard + 0.45, None);
+                self.crier("foule-oh", 1., retard + 0.95)
             }
             // La phrase de fin répond au coup de gong.
             "gagne" => self.note("victoire", 1., 0., 1., 0.55, None),

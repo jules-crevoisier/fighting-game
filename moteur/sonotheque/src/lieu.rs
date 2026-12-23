@@ -142,6 +142,49 @@ pub fn porte(gros: bool, h: &mut Hasard) -> Stereo {
     }
     p.salle(0.3, 1.8, 3400., false, h).fin(if gros { -11. } else { -17.5 }, 1.8)
 }
+/// Dernier K.O. : un tiers de la porte s'arrache. Calé sur l'image : la tôle craque, le gond saute à 26 images, la tôle frappe le fond à 47 et rebondit.
+pub fn rupture(h: &mut Hasard) -> Stereo {
+    const GOND: f64 = 26. / 60.;
+    const FOND: f64 = 47. / 60.;
+    let mut p = Pile::neuve(3.4);
+    // Elle plie : le fer se déchire de plus en plus vite, les rivets lâchent.
+    let monte = |t: f64| 0.2 + 0.8 * (t / GOND).min(1.).powi(2);
+    p.large(h, 0.8, 0., |h| pic(forme(sature(fixe(&tole(GOND, 1.4, 0.05, |t| 45. + 260. * (t / GOND).powi(2), h), Haut, 260., 0.6), 3.), monte), 0.8));
+    p.large(h, 0.6, 0., |h| pic(forme(grains(GOND, |t| 160. + 900. * (t / GOND).powi(2), [900., 6000.], [0.0006, 0.004], h), monte), 0.7));
+    // Le gond : une détonation sèche.
+    p.pose(pic(chute(bruit(0.12, h), 0.0003, 0.035), 1.), 1., GOND, 0.);
+    p.pose(pic(masse(0.4, 190., 62., 0.02, 0.10, 2.4, h), 0.9), 1., GOND, 0.);
+    p.pose(pic(tole(0.5, 1.2, 0.12, |t| if t < 0.006 { 4000. } else { 60. * (-t / 0.1).exp() }, h), 0.7), 1., GOND, 0.);
+    // Des tonnes contre la pierre, puis un rebond plus court et plus clair. La tôle bat, elle ne tinte pas.
+    for (t, g, f) in [(FOND, 1., 0.8), (FOND + 0.27, 0.45, 1.05)] {
+        p.pose(pic(masse(0.9, 105., 36., 0.04, 0.3, 2.6, h), 1.1 * g), 1., t, 0.);
+        p.large(h, g, t, |h| pic(chute(fixe(&bruit(0.5, h), Bas, 4200., 0.6), 0.0006, 0.10), 1.));
+        p.large(h, g, t, |h| pic(tole(1.3, f, 0.28, |t| if t < 0.012 { 4000. } else { 220. * (-t / 0.25).exp() }, h), 0.9));
+    }
+    p.salle(0.3, 1.7, 3800., false, h).spectre([-10., -8., -8., -8., -9., -9., -10., -12., -16.]).fin(-9.5, 2.)
+}
+/// Une grande tôle : des dizaines de résonances sans rapport entre elles, vite éteintes, que des chocs au hasard font battre. `chocs` : par seconde.
+fn tole(d: f64, f: f64, tient: f64, chocs: impl Fn(f64) -> f64, h: &mut Hasard) -> S {
+    let l: Vec<Mode> = (0..48).map(|k| {
+        let u = (k as f64 + h.f()) / 48.;
+        [70. * f * 90f64.powf(u), tient * (1. - 0.7 * u) * h.entre(0.6, 1.2), h.entre(0.5, 1.) * (1. - 0.5 * u)]
+    }).collect();
+    let e: S = (0..n(d)).map(|i| if h.f() < chocs(i as f64 / SR) / SR { h.pm() as f32 } else { 0. }).collect();
+    modes(&e, &l)
+}
+/// L'eau que la porte retenait : elle jaillit, tombe en masse, et ne s'arrête plus avant la fin.
+pub fn trombe(h: &mut Hasard) -> Stereo {
+    let d = 9.;
+    let mut p = Pile::neuve(d);
+    let v = move |t: f64| (t / 0.35).min(1.).powf(1.5) * (1. - 0.45 * ((t - 0.6) / 2.5).clamp(0., 1.)) * ((d - 0.3 - t) / 2.5).clamp(0., 1.);
+    p.large(h, 1., 0., |h| pic(forme(fixe(&fixe(&bruit(d - 0.2, h), Haut, 70., 0.6), Bas, 1500., 0.5), v), 1.));
+    p.large(h, 0.7, 0., |h| {
+        let l = lent(d - 0.2, 9., h);
+        pic(forme(fixe(&bruit(d - 0.2, h), Bande, 900., 0.4).into_iter().zip(l).map(|(a, l)| a * (0.6 + 0.4 * l)).collect(), v), 1.)
+    });
+    p.large(h, 0.6, 0.1, |h| pic(forme(eau(d - 0.3, |_| 1600., [200., 3200.], h), v), 1.));
+    p.salle(0.3, 1.6, 4200., false, h).spectre([-10., -8., -7., -8., -9., -10., -12., -15., -20.]).fin(-20., 1.4)
+}
 /// Corne de brume : une membrane énorme, très loin, et sa réponse sur l'autre rive.
 pub fn corne(h: &mut Hasard) -> Stereo {
     let mut p = Pile::neuve(6.5);

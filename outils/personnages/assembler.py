@@ -104,7 +104,7 @@ if __name__=='__main__':
         L=comp(BF,len(B)); n=np.bincount(L[BF[:,0]]); B,BF,BU=garde(B,BF,BU,L[BF[:,0]]==n.argmax())
         piece('gant_g','cuir_gants',G,GF,GU,'ilse-gant'); piece('gant_d','cuir_gants',*miroir(G,GF,GU),'ilse-gant')
         # ciré noué
-        V,F,U=cuit('ilse-cire'); cs=.62; V=(V-[.098,.03,.83])*[cs,cs*1.0,cs]+[0,.015,.285]; V=degage(V,F,B,BF,.012); V,F,U=plis(V,F,U); piece('cire','tissu_cire',V,F,U,'ilse-cire')
+        V,F,U=cuit('ilse-cire'); cs=.62; V=(V-[.098,.03,.83])*[cs,cs*1.0,cs]+[0,.015,.285]; V=degage(V,F,B,BF,.012); V,F,U=plis(V,F,U); k=1.74/1.90; import cire as CI; V,F,U=CI.retaille((V+[0,0,.95])*k,F,U,coupe); V=V/k-[0,0,.95]; piece('cire','tissu_cire',V,F,U,'ilse-cire')
         H=np.load('/tmp/w/ch_c.npz'); HV,HF=H['V'].astype(float),H['F'].astype(int)
     else:
         # gants de boxe : le modèle est une main droite (doigts +z, paume -y, pouce +x)

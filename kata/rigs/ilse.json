@@ -334,7 +334,11 @@
    "Cire"
   ],
   "tissu_repli": "Hips",
-  "tissu_bloc": "Hips"
+  "tissu_bloc": "Hips",
+  "gants": {
+   "Left": "Gant_G",
+   "Right": "Gant_D"
+  }
  },
  "chaines": {
   "Manche_G": {
@@ -424,5 +428,6 @@
   }
  },
  "voxel": 0.012,
- "lissage_couture": 12
+ "lissage_couture": 12,
+ "phalange_fondu": 0.42
 }

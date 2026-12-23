@@ -517,8 +517,9 @@ for S, sg in (('Left', 1), ('Right', -1)):
         cols = [ensure(f'{S}Hand{f}{q}') for q in (1, 2, 3)]
         a = abscisse[comp]; L = cum[1:] - cum[:-1]
         w1 = lisse(ramp(a, cum[0] + (.0 if f != 'Thumb' else -.2 * L[0]), cum[0] + .45 * L[0]))      # main → 1re phalange
-        w2 = lisse(ramp(a, cum[1] - .22 * L[1], cum[1] + .22 * L[1]))                                 # 1re → 2e
-        w3 = lisse(ramp(a, cum[2] - .22 * L[2], cum[2] + .22 * L[2]))                                 # 2e → 3e
+        pf = C.get('phalange_fondu', .22)      # demi-largeur du fondu à chaque articulation, en part de phalange (plus large sur des doigts à gros polygones)
+        w2 = lisse(ramp(a, cum[1] - pf * L[1], cum[1] + pf * L[1]))                                 # 1re → 2e
+        w3 = lisse(ramp(a, cum[2] - pf * L[2], cum[2] + pf * L[2]))                                 # 2e → 3e
         Wt[comp] = 0
         Wt[comp, hand] = 1 - w1; Wt[comp, cols[0]] = w1 * (1 - w2); Wt[comp, cols[1]] = w2 * (1 - w3); Wt[comp, cols[2]] = w3
     if C.get('doigts', True):
@@ -563,6 +564,28 @@ for S, sg in (('Left', 1), ('Right', -1)):
                 Wt[zone] = .5 * Wt[zone] + .5 * acc[zone] / np.maximum(cnt[zone], 1)[:, None]
             print(f'pouce {S} : {int(zone.sum())} sommets adoucis autour de sa base')
         print(f'base du pouce {S} : {int((f1 + f2 > .3).sum())} sommets de paume suivent le pouce')
+    # Gant porté sur la main nue (objet à part) : chaque point du cuir prend le poids de la peau qu'il recouvre, doigt par
+    # doigt. Calculés à part, ses poids sautaient de la main à la 2e phalange d'un voisin à l'autre et le cuir partait en pointes.
+    if PARTIES and PARTIES.get('gants', {}).get(S) and C.get('doigts', True):
+        g_ = np.nonzero(de(PARTIES['gants'][S]) & (doigt_de < 0))[0]
+        ip = np.nonzero((doigt_de >= 0) & (Pw[:, 0] * sg > 0))[0]
+        kd = kdtree.KDTree(len(ip))
+        for i in ip: kd.insert(Pw[i], int(i))
+        kd.balance(); pris = np.zeros(nw, bool)
+        for i in g_:
+            r_ = kd.find_n(Pw[i], 4)
+            ec = PARTIES.get('gant_ecart', .012)
+            if r_[0][2] > ec: continue
+            p_ = np.array([1 / (d_ + 1e-4) for _, _, d_ in r_]); f_ = min(1, 2 * (1 - r_[0][2] / ec))      # plein poids jusqu'à mi-écart, puis fondu avec ce qu'il avait
+            Wt[i] = (1 - f_) * Wt[i] + f_ * (p_[:, None] * Wt[[j for _, j, _ in r_]]).sum(0) / p_.sum(); pris[i] = True
+        for _ in range(2): e = Ew[pris[Ew[:, 0]] | pris[Ew[:, 1]]]; pris[e.ravel()] = True      # deux rangs autour, pour fondre la frontière
+        pris &= de(PARTIES['gants'][S]) & (doigt_de < 0)
+        e = Ew[pris[Ew[:, 0]] & pris[Ew[:, 1]]]
+        for _ in range(PARTIES.get('gant_lissage', 4)):
+            acc = np.zeros_like(Wt); cnt = np.zeros(nw)
+            np.add.at(acc, e[:, 0], Wt[e[:, 1]]); np.add.at(acc, e[:, 1], Wt[e[:, 0]]); np.add.at(cnt, e[:, 0], 1); np.add.at(cnt, e[:, 1], 1)
+            m_ = pris & (cnt > 0); Wt[m_] = .5 * Wt[m_] + .5 * acc[m_] / cnt[m_][:, None]
+        print(f'gant {S} : {int(pris.sum())} sommets sur {len(g_)} suivent la peau qu\'ils recouvrent')
     # Os de torsion : le poids de l'os se répartit le long du membre en « chapeaux » aux nœuds 0, 1/3, 2/3, 1
     for seg, nxt in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg')):
         A, B = J[S + seg], J[S + nxt]; axs = B - A; L = np.linalg.norm(axs); axs /= L
@@ -575,6 +598,18 @@ for S, sg in (('Left', 1), ('Right', -1)):
 idx = np.argsort(-Wt, axis=1)[:, 4:]
 np.put_along_axis(Wt, idx, 0, axis=1)
 Wt /= Wt.sum(1, keepdims=True)
+if PARTIES and PARTIES.get('gants') and C.get('doigts', True):
+    # Dernier filet sur les gants : là où deux voisins du maillage suivent encore des os différents à plus de 40 %, on moyenne
+    # ces sommets avec leurs voisins, le long des arêtes seulement (deux doigts ne se mélangent que là où le cuir les relie).
+    g_ = de(*PARTIES['gants'].values()); e = Ew[g_[Ew[:, 0]] & g_[Ew[:, 1]]]
+    for _ in range(PARTIES.get('gant_filet', 8)):
+        d_ = np.abs(Wt[e[:, 0]] - Wt[e[:, 1]]).sum(1) / 2; m_ = np.zeros(nw, bool); m_[e[d_ > .4].ravel()] = True
+        if not m_.any(): break
+        acc = np.zeros_like(Wt); cnt = np.zeros(nw)
+        np.add.at(acc, e[:, 0], Wt[e[:, 1]]); np.add.at(acc, e[:, 1], Wt[e[:, 0]]); np.add.at(cnt, e[:, 0], 1); np.add.at(cnt, e[:, 1], 1)
+        Wt[m_] = .5 * Wt[m_] + .5 * acc[m_] / cnt[m_][:, None]
+    idx = np.argsort(-Wt, axis=1)[:, 4:]; np.put_along_axis(Wt, idx, 0, axis=1); Wt /= Wt.sum(1, keepdims=True)
+    print(f'gants : {int(m_.sum())} sommets encore en saut après le filet')
 if PARTIES:      # raccords bord à bord entre deux objets (cou : tête contre corps) : mêmes poids des deux côtés, sinon une fente s'ouvre
     kb = kdtree.KDTree(nw)
     for i in range(nw): kb.insert(Pw[i], i)

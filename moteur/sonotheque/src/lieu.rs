@@ -35,72 +35,6 @@ pub fn echo(h: &mut Hasard) -> Stereo {
 }
 
 // ── Voix d'hommes et de femmes, pour le public ─────────────────────────────
-const VOYELLES: [[f64; 4]; 6] =
-    [[730., 1090., 2440., 3400.], [570., 840., 2410., 3300.], [440., 1020., 2240., 3300.], [530., 1840., 2480., 3500.], [300., 870., 2240., 3200.], [660., 1720., 2410., 3400.]];
-fn mele(a: [f64; 4], b: [f64; 4], k: f64) -> [f64; 4] {
-    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
-}
-/// Quelqu'un parle : des syllabes sans mots.
-fn bavarde(d: f64, vif: f64, h: &mut Hasard) -> S {
-    let (femme, mut t, mut l) = (h.f() < 0.45, 0., vec![]);
-    let f = if femme { h.entre(175., 240.) } else { h.entre(95., 145.) };
-    while t < d {
-        // Une phrase, puis un silence où il écoute.
-        for _ in 0..(3. + 7. * h.f()) as usize {
-            let s = h.entre(0.10, 0.24) / (0.8 + 0.4 * vif);
-            l.push((t, s, VOYELLES[(h.f() * 6.) as usize], f * h.entre(0.88, 1.2 + 0.35 * vif), h.entre(0.5, 1.)));
-            t += s * h.entre(1., 1.35)
-        }
-        t += h.entre(0.3, 2.6) / (0.5 + vif)
-    }
-    let ici = |t: f64| l.partition_point(|s| s.0 <= t).max(1) - 1;
-    let k = if femme { 1.17 } else { 1. };
-    Gorge {
-        d,
-        ton: &|t| {
-            let s = &l[ici(t)];
-            s.3 * (1.06 - 0.12 * ((t - s.0) / s.1).min(1.))
-        },
-        force: &|t| {
-            let s = &l[ici(t)];
-            s.4 * (PI * ((t - s.0) / s.1).clamp(0., 1.)).sin().max(0.).powf(0.6)
-        },
-        bouche: &|t| {
-            let i = ici(t);
-            let (a, b) = (l[i.saturating_sub(1)].2, l[i].2);
-            mele(a, b, ((t - l[i].0) / 0.06).min(1.)).map(|f| f * k)
-        },
-        rauque: h.entre(0.05, 0.25),
-        souffle: 0.12,
-    }
-    .chanter(h)
-}
-/// Un cri tenu, d'une voyelle à l'autre.
-#[allow(clippy::too_many_arguments)]
-fn crie(d: f64, f0: f64, f1: f64, a: usize, b: usize, monte: f64, rauque: f64, h: &mut Hasard) -> S {
-    let femme = h.f() < 0.4;
-    // Chaque gorge a sa longueur : sinon la foule chante d'une seule bouche.
-    let (k, f) = (if femme { 1.17 } else { 1. } * h.entre(0.86, 1.16), if femme { h.entre(1.45, 1.8) } else { h.entre(0.85, 1.2) });
-    let tr = h.entre(4.5, 7.);
-    Gorge {
-        d,
-        ton: &|t| f * (f0 + (f1 - f0) * (t / d).powf(0.7)) * (1. + 0.015 * (t * tr * std::f64::consts::TAU).sin()),
-        force: &|t| (t / monte).min(1.).powf(0.8) * (1. - ((t - d * 0.55) / (d * 0.45)).clamp(0., 1.)).powf(1.3),
-        bouche: &|t| mele(VOYELLES[a], VOYELLES[b], (t / d * 1.3).min(1.)).map(|f| f * k),
-        rauque,
-        souffle: 0.45,
-    }
-    .chanter(h)
-}
-/// Réunit des gens là-haut, sur les deux quais : chacun sa place, sa distance, son retard.
-fn quais(p: &mut Pile, nb: usize, etale: f64, tour: bool, h: &mut Hasard, f: impl Fn(&mut Hasard) -> S) {
-    for _ in 0..nb {
-        let loin = h.entre(0.35, 1.);
-        let x = pic(fixe(&f(h), Bas, 9000. - 4500. * loin, 0.7), 1.);
-        let (g, r, c) = ((1.1 - loin) * h.entre(0.6, 1.), etale * h.f() * h.f(), if h.f() < 0.5 { -1. } else { 1. } * h.entre(0.25, 0.95));
-        if tour { p.boucle(&x, g, h.f() * 60., c) } else { p.pose(x, g, r, c) };
-    }
-}
 
 // ── Boucles : elles se referment sans couture ──────────────────────────────
 fn plate(d: f64, h: &mut Hasard, f: impl Fn(&[f32]) -> S) -> S {
@@ -155,34 +89,6 @@ pub fn nuit(h: &mut Hasard) -> Pile {
         p.boucle(&pic(fixe(&x, Bas, 1900., 0.7), 0.075 * h.entre(0.6, 1.)), 1., t + h.pm() * 0.2, -0.6);
     }
     p.salle(0.35, 1.8, 3600., true, h).spectre([-6., -6., -8., -10., -12., -13., -15., -17., -23.]);
-    p
-}
-/// Le public qui attend : on parle, on rit, un verre tinte.
-pub fn murmure(chaud: f64, h: &mut Hasard) -> Pile {
-    let d = 32.;
-    let mut p = Pile::neuve(d);
-    quais(&mut p, 26, 0., true, h, |h| bavarde(d - 0.5, chaud, h));
-    let nb = (6. + 60. * chaud) as usize;
-    for _ in 0..nb {
-        // Encouragements lancés par-dessus les autres.
-        let (a, b) = [(2, 3), (0, 0), (3, 0), (1, 4)][(h.f() * 4.) as usize];
-        let x = crie(h.entre(0.25, 0.8), h.entre(150., 230.), h.entre(150., 260.), a, b, 0.04, 0.3, h);
-        p.boucle(&pic(fixe(&x, Bas, 3200., 0.7), 0.35 + 0.35 * chaud), h.entre(0.5, 1.), h.f() * d, h.pm() * 0.95);
-    }
-    if chaud > 0.5 {
-        // Les pieds et les mains sur la rambarde.
-        for k in 0..64 {
-            let x = resonne(0.3, 0.004, &[[92., 0.08, 1.], [171., 0.06, 0.8], [306., 0.04, 0.5]], h);
-            p.boucle(&pic(x, 0.45), h.entre(0.4, 1.), k as f64 * 0.5 + h.pm() * 0.03, h.pm() * 0.9);
-        }
-        p.boucle(&pic(forme(plate(d, h, |x| fixe(x, Bande, 850., 0.5)), |t| 0.6 + 0.4 * (t * 2. * PI / 8.).sin()), 0.5), 1., 0., 0.);
-    } else {
-        for _ in 0..7 {
-            let x = resonne(0.4, 0.001, &accorde(&[[2350., 0.09, 1.], [4100., 0.06, 0.6], [6200., 0.04, 0.3]], h.entre(0.8, 1.25), 1.), h);
-            p.boucle(&pic(x, 0.10), 1., h.f() * d, h.pm() * 0.9);
-        }
-    }
-    p.salle(0.4, 1.5, 3200., true, h).spectre([-24., -18., -11., -6., -5., -7., -11., -18., -27.]);
     p
 }
 /// L'eau qui entre : filets de la manche 2, puis cataracte de la manche 3.

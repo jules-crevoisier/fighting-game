@@ -203,6 +203,52 @@ fn main() {
         touches = vec![(2.6, Lieu::Titre, Valide), (1.3, Lieu::Menu, Valide), (1.0, Lieu::Choix, Valide), (0.6, Lieu::Choix, Valide), (0.5, Lieu::Choix, Valide), (4.0, Lieu::Bilan, Bas)]
     }
     touches.reverse();
+    // BANC=1 : ce que le processeur dépense par image, sur tout un combat. La carte graphique est attendue hors mesure.
+    if std::env::var("BANC").is_ok() {
+        drop(ffmpeg.stdin.take());
+        let mut c = Combat::nouveau(&d, &p, essai);
+        let mut im = c.scene.image();
+        c.scene.aspect = 16. / 9.;
+        let mut temps: [Vec<f32>; 5] = Default::default();
+        let mut ui = r.ui.liste();
+        while c.scene.duel.phase != Phase::Fini && c.scene.n() < 6000 {
+            let mut t = std::time::Instant::now();
+            let mut l = [0.; 5];
+            let mut pas = |k: usize| {
+                l[k] = t.elapsed().as_secs_f32() * 1000.;
+                t = std::time::Instant::now()
+            };
+            c.tic();
+            pas(0);
+            c.scene.composer(1., &mut im);
+            pas(1);
+            ui.vider([1920, 1080]);
+            regler_ui(&mut ui, &s.reglages);
+            combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], c.scene.n() as f32, true);
+            pas(2);
+            let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
+            // Sans vraie carte, dessiner est lent : une image sur vingt suffit à mesurer l'envoi.
+            let dessine = c.scene.n() % 20 == 0;
+            if dessine {
+                r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h]);
+                pas(3);
+                dev.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            }
+            l[4] = l[..3].iter().sum();
+            for (k, (v, x)) in temps.iter_mut().zip(l).enumerate() {
+                if k != 3 || dessine {
+                    v.push(x)
+                }
+            }
+        }
+        println!("{} images", temps[4].len());
+        for (nom, mut v) in ["règles et gestes", "pose et étoffes", "affichage", "envoi à la carte", "total sans l'envoi"].into_iter().zip(temps) {
+            v.sort_by(f32::total_cmp);
+            let a = |k: f32| v[((v.len() - 1) as f32 * k) as usize];
+            println!("{nom:<20} milieu {:.3} ms, 1 sur 100 {:.3} ms, 1 sur 1000 {:.3} ms, pire {:.3} ms", a(0.5), a(0.99), a(0.999), a(1.))
+        }
+        return;
+    }
     // PHOTOS=1 : une image de chaque écran, sans film.
     if std::env::var("PHOTOS").is_ok() {
         drop(ffmpeg.stdin.take());

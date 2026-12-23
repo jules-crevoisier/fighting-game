@@ -150,7 +150,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
         c += a.c * .8 * (mat * valeurs(nd, m) + f0 * brillant(n, v, la, fil, m) * m.force * 1.4) * creux;
     }
     if V.phare_c.w > 0. {
-        let q = V.phare.xyz - e.w; let lp = normalize(q); let k = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz)); let lv = vue_n(lp);
+        let q = V.phare.xyz - e.w; let lp = normalize(q); let k = smoothstep(V.phare.w, mix(V.phare.w, 1., .12), dot(-lp, V.phare_d.xyz)); let lv = vue_n(lp);
         c += V.phare_c.rgb * V.phare_c.w * .16 / dot(q, q) * k * (mat * valeurs(dot(n, lv), m) + f0 * brillant(n, v, lv, fil, m) * m.force);
     }
     // Ce que la matière renvoie du lieu : franc pour le métal, à peine un voile pour le tissu.

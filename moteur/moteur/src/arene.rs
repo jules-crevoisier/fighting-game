@@ -30,6 +30,8 @@ pub enum Role {
     Ciel = 4,
     /// Spectateurs, animés par une image de positions.
     Foule = 5,
+    /// Eau qui jaillit de la porte.
+    Jet = 6,
 }
 #[derive(Clone)]
 pub struct Matiere {
@@ -217,6 +219,7 @@ impl Arene {
                 "eau" => Role::Eau,
                 "ciel" => Role::Ciel,
                 "foule" => Role::Foule,
+                "jet" => Role::Jet,
                 _ => role,
             };
             let x: serde_json::Value = n.extras().as_ref().and_then(|x| serde_json::from_str(x.get()).ok()).unwrap_or_default();
@@ -420,7 +423,7 @@ impl Arene {
         let uv1: Vec<[f32; 2]> = l.read_tex_coords(1).map(|v| v.into_f32().collect()).unwrap_or_else(|| vec![[0.; 2]; n]);
         // Attributs à nous : nombres à virgule, rangés sans trou ou non.
         let propre = |nom: &str| -> Option<(Vec<f32>, usize)> {
-            let a = prim.attributes().find(|(s, _)| matches!(s, gltf::Semantic::Extras(x) if x == nom || x.strip_prefix('_') == nom.strip_prefix('_')))?.1;
+            let a = prim.attributes().find(|(s, _)| matches!(s, gltf::Semantic::Extras(x) if x.trim_start_matches('_') == nom.trim_start_matches('_')))?.1;
             if a.data_type() != gltf::accessor::DataType::F32 {
                 return None;
             }
@@ -455,13 +458,14 @@ impl Arene {
         }
         Ok(())
     }
-    /// Place des noeuds qui bougent, à l'instant `t` en secondes.
-    pub fn bouger(&self, t: f32, l: &mut Vec<(u32, Affine3A)>) {
+    /// Place des noeuds qui bougent, à l'instant `t` en secondes. `depuis` : secondes écoulées depuis le dernier choc que ressent un noeud `reac_`.
+    pub fn bouger(&self, t: f32, depuis: impl Fn(&str) -> f32, l: &mut Vec<(u32, Affine3A)>) {
         l.clear();
         for (i, m) in self.mobiles.iter().enumerate() {
             let (p, q) = match m.cles.last() {
-                Some(fin) if fin.0 > 0. && !m.nom.starts_with("reac_") => {
-                    let f = t.rem_euclid(fin.0) * 30.;
+                Some(fin) if fin.0 > 0. => {
+                    // Un objet qui réagit joue son mouvement une fois, puis reste posé.
+                    let f = if m.nom.starts_with("reac_") { depuis(&m.nom).clamp(0., fin.0) } else { t.rem_euclid(fin.0) } * 30.;
                     let k = (f as usize).min(m.cles.len() - 1);
                     let (a, b) = (&m.cles[k], &m.cles[(k + 1).min(m.cles.len() - 1)]);
                     (a.1.lerp(b.1, f.fract()), a.2.slerp(b.2, f.fract()))

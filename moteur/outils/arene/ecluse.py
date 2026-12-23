@@ -1,6 +1,6 @@
 """L'Écluse : construit l'arène du premier duel dans Blender (module bpy).
 usage : python3 ecluse.py <dossier des sources> <sortie.blend>"""
-import bpy, bmesh, json, math, os, sys
+import bpy, bmesh, json, math, os, random, sys
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import formes
@@ -169,14 +169,16 @@ def lampions():
     """Guirlandes tendues d'un quai à l'autre, haut dans le cadre."""
     c = Tas(); P = []; r = 0.10; l = Tas()
     l.tour((0, -0.07 - r * 1.05, 0), [(0.05, -r), (r * 0.72, -r * 0.8), (r, -r * 0.3), (r, r * 0.3), (r * 0.72, r * 0.8), (0.05, r)], 14, teinte=1)
-    un = l.donner("vent_lampions", "lampion", "vent", 60); k = 0
+    un = l.donner("vent_lampions", "lampion", "vent", 60); k = 0; froid = un.data.copy(); froid.materials[0] = matiere("lampion_eteint"); T_ = random.Random(4)
+    for me in (un.data, froid):  # la hauteur du papier lit le dégradé de la flamme
+        for b in me.loops: q = me.vertices[b.vertex_index].co; me.uv_layers[0].data[b.index].uv = (math.atan2(q.y, q.x) / math.tau + 0.5, min(max((q.z + 0.07 + 2.05 * r) / (2 * r), 0.01), 0.99))
     for (a, b, creux, n) in (((-6.3, 6.0, -10.3), (-2.1, 5.95, -10.3), 0.55, 9), ((-2.1, 5.95, -10.3), (2.1, 6.0, -10.3), 0.6, 9), ((2.1, 6.0, -10.3), (6.3, 5.95, -10.3), 0.55, 9), ((-7, 6.0, 1.4), (-5.6, 5.55, -6), 0.5, 7), ((7, 6.0, 1.2), (5.9, 5.6, -5.6), 0.5, 7), ((-13, 5.8, -9.5), (-5.6, 5.5, -6.2), 0.6, 8), ((13, 5.8, -9.5), (5.9, 5.5, -6.2), 0.6, 8)):
         pts = chainette(a, b, creux, 40); c.tube(pts, 0.008, 5)
         for i in range(1, n):
             p = pts[round(i * 40 / n)]
             c.tube([p, p - Vector((0, 0.07, 0))], 0.004, 4)
             q = p - Vector((0, 0.07 + r * 1.05, 0)); P.append(q)
-            o = objet(f"vent_lampions_{k}", un.data, None, "vent") if k else un; o.location = B(p); k += 1
+            o = objet(f"vent_lampions_{k}", froid if k in (6, 17, 33) else un.data, None, "vent") if k else un; o.location = B(p); o.scale = (T_.choice((0.7, 0.85, 1.0, 1.15, 1.3)),) * 3; k += 1
     for s in (-1, 1):
         for z in ((-6, -2.2, 1.4) if s < 0 else (-5.2, -3.4, 1.2)):
             x = s * (5.75 if z < -5 else 6.6 if z < -2 else 7.1)
@@ -309,11 +311,29 @@ def objets():
     b = Tas()  # premier plan : bittes et amarre
     for s in (-1, 1):
         b.tour((s * 6.6, 0, 2.1), [(0.26, 0), (0.24, 0.1), (0.17, 0.16), (0.15, 0.62), (0.24, 0.7), (0.24, 0.8), (0.12, 0.86), (0.0, 0.87)], 24)
-    b.tour((1.02, 0, 5.2), [(0.17, 0), (0.12, 0.1), (0.12, 0.54), (0.145, 0.57), (0.145, 0.63), (0.08, 0.67), (0.0, 0.68)], 24); b.tube(chainette((1.0, 0.6, 5.2), (3.4, 0.55, 5.0), 0.25, 18), 0.03, 8)
-    for k in range(3): b.tour((1.02, 0.34 + k * 0.055, 5.2), [(0.1, 0), (0.16, 0.012), (0.17, 0.028), (0.16, 0.044), (0.1, 0.056)], 24)
+    b.tour((1.02, -4, 5.2), [(0.17, 0), (0.12, 0.1), (0.12, 0.54), (0.145, 0.57), (0.145, 0.63), (0.08, 0.67), (0.0, 0.68)], 24); b.tube(chainette((1.0, -3.4, 5.2), (3.4, -3.45, 5.0), 0.25, 18), 0.03, 8)
+    for k in range(3): b.tour((1.02, -3.66 + k * 0.055, 5.2), [(0.1, 0), (0.16, 0.012), (0.17, 0.028), (0.16, 0.044), (0.1, 0.056)], 24)
     for s in (-1, 1):
         b.tour((s * 5.7, 0, 3.6), [(0.19, 0), (0.18, 2.9), (0.0, 3.0)], 18); b.tube(chainette((s * 5.7, 1.7, 3.6), (s * 7.2, 2.3, 1.0), 0.5, 18), 0.035, 8)
     b.donner("bittes", "bois_noir", lisse=40)
+
+def jets():
+    """Nappes d'eau qui jaillissent de la porte. Le moteur les fait couler ; ici, seulement leur forme. teinte rouge : 0 filet d'un joint, 1 nappe du bas."""
+    m = matiere("jet"); m.surface_render_method = "BLENDED"; m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.5
+    def nappe(nom, x, l0, l1, y, z, v, genre, bas=0.0, nu=14, nv=20):
+        fin = math.sqrt(2 * (y - bas) / 9.81); P = []; F = []; U = []
+        for j in range(nv + 1):
+            t = fin * j / nv; l = l0 + (l1 - l0) * j / nv
+            for i in range(nu + 1): u = i / nu; P.append(B(x + (u - 0.5) * l, y - 4.905 * t * t, z + v * t * (0.9 + 0.1 * math.sin(u * 9)))); U.append((u, 1 - j / nv))
+        for j in range(nv):
+            for i in range(nu): a = j * (nu + 1) + i; F.append((a, a + 1, a + nu + 2, a + nu + 1))
+        me = bpy.data.meshes.new(nom); me.from_pydata(P, [], F); uv = me.uv_layers.new(name="UVMap"); c = me.color_attributes.new("teinte", "BYTE_COLOR", "CORNER"); me.color_attributes.active_color = c
+        for b in me.loops: uv.data[b.index].uv = U[b.vertex_index]; c.data[b.index].color = (genre, 0, 0, 1)
+        me.shade_smooth(); me.materials.append(m); o = objet(nom, me, None, "jets"); o.hide_render = True
+    k = 0
+    for x, l, y in ((-2.8, 0.42, 1.85), (0.0, 0.65, 1.85), (2.8, 0.36, 1.85), (-1.4, 0.24, 1.85), (1.4, 0.30, 3.3), (-4.05, 0.22, 2.7), (4.05, 0.22, 2.2)):
+        for v in (1.0, 1.45): nappe(f"jet_{k}", x, l * 0.6, l * 1.5, y, PORTE_Z + 0.02, v, 0); k += 1
+    for v, y in ((1.8, 0.30), (3.0, 0.24)): nappe(f"jet_{k}", 0, 8.3, 8.5, y, PORTE_Z + 0.02, v, 1, 0.08, 40, 10); k += 1
 
 def adoucir(im, k_=1.0):
     """Éteint les rouges vifs et rapproche les habits de la nuit verte : la foule ne doit jamais attirer l'œil."""
@@ -335,7 +355,6 @@ def foule():
     for z, y in GRADINS:  # debout sur le chaland, têtes au-dessus de la porte
         x = -5.6 + r.uniform(0, 0.4)
         while x < 5.7: P.append((x, y, z + r.uniform(-0.2, 0.2), DEBOUT)); x += r.uniform(0.5, 0.95)
-    for x in (-3.9, -3.35, -2.5, -2.0, -1.08, -0.62, 0.42, 2.3, 2.85, 3.9): P.append((x + r.uniform(-0.15, 0.15), 0.70 - r.uniform(0, 0.09), 5.25 + r.uniform(0, 0.15), DEVANT))  # les parieurs, au bord de la dalle, de dos
     for s in (-1, 1):
         k = 0.03
         while k < 0.62:
@@ -354,8 +373,8 @@ def foule():
     bpy.context.scene["foule"] = [float(v) for l in L for v in l]; print("foule", len(L))
 
 ECHELLE = {"granit": 2.2, "paves": 1.6, "bois_noir": 1.8, "bois_use": 1.8, "bois_peint": 2.4, "fer": 1.2, "enduit": 3.0, "tuile": 2.0, "toile": 0.7, "tole_chaulee": 1, "dalle": 1, "ciel": 1}
-LUEURS = {"lampion": ((1.0, 0.33, 0.05), 0.75), "fenetre": ((1.0, 0.45, 0.14), 0.9), "fanal": ((0.95, 0.93, 0.8), 14.0)}
-UNIS = {"corde": (0.05, 0.05, 0.045), "phare": (0.32, 0.36, 0.33), "lampion": (0.75, 0.42, 0.16), "fenetre": (0.02, 0.04, 0.045), "fanal": (0.8, 0.8, 0.7), "bassin": (0.012, 0.03, 0.03)}
+LUEURS = {"lampion": ((1.0, 0.33, 0.05), 1.3), "fenetre": ((1.0, 0.45, 0.14), 0.9), "fanal": ((0.95, 0.93, 0.8), 14.0)}
+UNIS = {"lampion_eteint": (0.10, 0.075, 0.05), "corde": (0.05, 0.05, 0.045), "phare": (0.32, 0.36, 0.33), "lampion": (0.75, 0.42, 0.16), "fenetre": (0.02, 0.04, 0.045), "fanal": (0.8, 0.8, 0.7), "bassin": (0.012, 0.03, 0.03)}
 def habiller(cartes):
     """Branche les cartes peintes sur les matières, sous une forme que glTF sait écrire."""
     for m in bpy.data.materials:
@@ -365,6 +384,10 @@ def habiller(cartes):
         if m.name in UNIS:
             b.inputs["Base Color"].default_value = (*UNIS[m.name], 1); b.inputs["Roughness"].default_value = 0.7
             if m.name in LUEURS: c, f = LUEURS[m.name]; b.inputs["Emission Color"].default_value = (*c, 1); b.inputs["Emission Strength"].default_value = f
+            if m.name == "lampion":
+                import numpy as np
+                v, u = np.mgrid[0:64, 0:64] / 63; f = (0.30 + 0.95 * np.exp(-((v - 0.42) / 0.30) ** 2)) * (0.86 + 0.14 * np.cos(v * 60)); q = np.ones((64, 64, 4), "f4"); q[..., :3] = np.clip(f[..., None] * np.array([1.0, 0.62 + 0.0, 0.26]) + (np.clip(f - 0.95, 0, 1)[..., None] * [0, .5, .5]), 0, 1)
+                im = bpy.data.images.new("lampion_flamme", 64, 64); im.pixels.foreach_set(q.ravel()); im.pack(); t = a.nodes.new("ShaderNodeTexImage"); t.image = im; L(t.outputs[0], b.inputs["Emission Color"])
             continue
         uv = a.nodes.new("ShaderNodeUVMap"); uv.uv_map = "UVMap"; ma = a.nodes.new("ShaderNodeMapping"); e = 1 / ECHELLE[m.name]; ma.inputs["Scale"].default_value = (e, e, e); L(uv.outputs[0], ma.inputs[0])
         def image(c, brut):
@@ -386,7 +409,8 @@ if __name__ == "__main__":
     porte(); tetes(); bajoyers(); escalier(); sol(); chaland(); garde_corps(); ville(); objets(); delaver()
     placer(barque("barque", 5.2, 1.9, 0.8), 5.55, 0.10, -4.15, cap=38, roulis=-27)
     P = lampions()
-    foule()
+    foule(); jets()
+    bpy.context.scene.render.fps = 30
     habiller(sys.argv[1] + "/cartes")
     bpy.context.scene["lampions"] = [c for p in P for c in p]
     bpy.context.scene["reactions"] = json.dumps(REACTIONS); print(REACTIONS); n = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"); print("faces", n)

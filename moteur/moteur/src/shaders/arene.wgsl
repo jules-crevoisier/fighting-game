@@ -26,6 +26,8 @@ fn danser(s: i32, retard: f32) -> vec3f {
     let b = M.boucle; let t = V.mur_t.y * 30. + retard; let n = max(b.y - b.x, 1.);
     var p = pas_de_danse(s, b.x + modulo(t, n - 1.));
     let j = (V.mur_t.y - V.foule.x) * 30. - modulo(retard, 13.); let m = b.w - b.z - 1.;
+    let c = (V.mur_t.y - V.foule.z) * 30. - modulo(retard, 5.); let mc = M.danse.z - M.danse.y - 1.;
+    if c > 0. && c < mc { p = mix(p, pas_de_danse(s, M.danse.y + c), smoothstep(0., 4., c) * smoothstep(mc, mc - 10., c)); }
     if j > 0. && j < m { p = mix(p, pas_de_danse(s, b.z + j), smoothstep(0., 5., j) * smoothstep(m, m - 12., j)); }
     return p * M.danse.x;
 }
@@ -72,10 +74,10 @@ fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
     var c = vec3f(0.);
     for (var i = 0; i < 2; i++) {
         let o = V.oeils[i]; if o.w <= 0. { continue; }
-        // Une fente couchée, un halo qui bave dans l'encre.
-        let d = (w.xy - o.xy) / o.z; let e = length(vec2f(d.x, d.y * 1.9 + d.x * .25 * V.voix[i].w));
+        // Une fente taillée à angles vifs, penchée vers la proie, et un halo qui bave dans l'encre.
+        let d = (w.xy - o.xy) / o.z; let f = abs(d.y + d.x * .28 * V.voix[i].w); let e = max(abs(d.x) * .62 + f * 1.75, f * 2.6);
         if d_autre[1 - i] < 0. && i32(V.eau_c.w) != i { continue; }
-        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * vec3f(1., .82, .8) * o.w * .20 * exp(-length(d) * 1.25);
+        c += V.voix[i].rgb * o.w * mix(1.6, 1.0, step(.5, V.voix[i].r)) * smoothstep(1.03, .93, e) + V.voix[i].rgb * mix(vec3f(1.), vec3f(1.25, .50, .25), step(.5, V.voix[i].r)) * o.w * .20 * exp(-length(d) * 1.25);
     }
     return c;
 }
@@ -106,6 +108,19 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let role = u32(M.plus.x);
     if V.mur_t.z > .5 && (e.w.y < V.eau.x + .004 || role == 2u || role == 3u) { discard; }
     let v = normalize(V.oeil.xyz - e.w);
+    // SHIFT : le lieu n'est plus qu'une affiche. La porte est d'os, tout le reste est d'encre, seule la bête s'y découpe.
+    if V.shift.w > 0. {
+        let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); var c = encre;
+        if role == 1u {
+            let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;
+            c = mix(encre, os, smoothstep(-a, a, k) * smoothstep(.10, .14, e.w.y));
+            let o = yeux(vec3f(au_mur(e.w).xy, e.w.z), d.xy); c = mix(c, V.shift.rgb, step(.5, max(o.r, max(o.g, o.b))));
+        } else if role == 2u || role == 3u {
+            let f = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
+            let m = textureSampleLevel(miroir, lineaire, e.pos.xy * V.ecran.zw, 0.).rgb; c = mix(encre, m, smoothstep(.45, .55, f) * .9);
+        }
+        return vec4f(c, 1.);
+    }
     if role == 3u {
         // L'eau qui revient : fine, elle suit les creux de la dalle ; ses vagues tremblent sous les pieds.
         let fl = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
@@ -115,7 +130,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         let l = normalize(V.lampe.xyz - e.w);
         var r = reflet_du_sol(e, n, .004) * V.eau.z + eclat(n, v, l, .09, vec3f(.02)) / max(fr, .05) * PI * projecteur(e.w) * ombre_lampe(e.w, vec3f(0., 1., 0.));
         for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); r += eclat(n, v, a.l, .12, vec3f(.02)) / max(fr, .05) * PI * a.c; } }
-        let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25);
+        // Sombre sous les combattants, claire vers la porte : les jambes se détachent.
+        let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25) * mix(.40, 1., smoothstep(-1.5, -6., e.w.z));
         let a = fr + (1. - fr) * bu;
         return vec4f(brume((r * fr + corps * (1. - fr) * bu) / a, e.w), a * smoothstep(0., .006, fond));
     }
@@ -123,7 +139,21 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     if t.a < M.forces.w { discard; }
     let me = textureSample(mesures, fine, e.uv).rgb; let em = textureSample(emissions, fine, e.uv).rgb * M.emission.rgb;
     if role == 4u { return vec4f(brume(em, e.w), 1.); }
-    let g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
+    if role == 6u {
+        // Eau sous pression : des mèches qui filent, déchirées sur les bords et de plus en plus blanches en tombant.
+        let f = select(V.brume_h.y, V.brume_h.z, e.teinte.x > .5); if f <= .01 { discard; }
+        let u = e.uv; let t = V.mur_t.y; let large = select(9., 90., e.teinte.x > .5);
+        let me1 = br(vec2f(u.x * large, u.y * 2.2 - t * 3.4)); let me2 = br(vec2f(u.x * large * 2.7 + 9., u.y * 5. - t * 5.1));
+        let bord = smoothstep(0., .16, u.x) * smoothstep(1., .84, u.x); let m = me1 * .6 + me2 * .4;
+        let a = smoothstep(1. - .72 * min(f, 1.2), 1.15 - .45 * min(f, 1.2), m + .16 * bord) * mix(bord, 1., f32(e.teinte.x > .5)) * smoothstep(1., .72, u.y) * mix(.55, .9, me2);
+        if a <= .01 { discard; }
+        let jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .02;
+        return vec4f(brume(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour, e.w), a);
+    }
+    var g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
+    let facette = normalize(cross(dpdx(e.w), dpdy(e.w)));
+    // Un spectateur qui se lève n'a plus les normales de sa pose assise : là où elles mentent, on prend celle du triangle.
+    if role == 5u { let k = facette * select(-1., 1., dot(facette, v) > 0.); g = normalize(mix(k, g, smoothstep(.55, .9, dot(k, g)))); }
     var n = relief_n(g, e.w, e.uv);
     var rug = clamp(me.g * M.forces.x, .05, 1.); let metal = me.b * M.forces.y; var albedo = t.rgb; var eau = 0.;
     if role == 2u {
@@ -141,17 +171,19 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     // Le regard va au centre de la porte : la lampe y brûle, les côtés s'éteignent.
     if role == 1u { jour *= 1. + .55 * exp(-e.w.x * e.w.x / 9. - pow(e.w.y - 1.7, 2.) / 3.5); }
     else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
+    var encre_mur = 1.;
     if e.w.z < -4.2 {
         // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.
         let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
         jour *= mix(1., smoothstep(-.012, .012, k) * (1. - .45 * exp(-max(k, 0.) / .16)), la);
         c *= mix(1., mix(.04, 1., smoothstep(-.02, .10, k)), la);
+        encre_mur = smoothstep(-.012, .05, k);
     } else if role != 5u { jour *= ombre_lampe(e.w, g); }
     c += (diffus * max(dot(n, l), 0.) + eclat(n, v, l, rug, f0) * PI * f32(role != 5u)) * jour;
     if role == 5u {
         // Le public : une masse sombre, détourée par les lampions.
-        c *= .42; let ras = pow(1. - max(dot(n, v), 0.), 3.); c += (vec3f(1., .45, .14) * .10 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .4) * ras;
-        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .22; } }
+        c *= .85; let ras = pow(1. - max(dot(n, v), 0.), 4.); c += (vec3f(1., .45, .14) * .26 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .10) * ras;
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .42; } }
     }
     if V.phare_c.w > 0. {
         var ombre = 1.; if e.w.z < -4.2 { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
@@ -160,7 +192,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     }
     // Lueur des coups.
     let dc = V.lieu.xyz - e.w; let rc = length(dc);
-    c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * 2.2 / (1. + rc * rc * .55);
+    c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * select(2.2 / (1. + rc * rc * .55), encre_mur * 5. / (1. + rc * rc * .16), e.w.z < -4.2 && role != 5u);
     // Reflets du lieu, éteints là où la lumière cuite dit qu'il fait sombre.
     let fr = f0 + (max(vec3f(1. - rug), f0) - f0) * pow(1. - max(dot(n, v), 0.), 5.);
     if role == 2u { c += reflet_du_sol(e, n * vec3f(.35, 1., .35), mix(.06, .004, eau)) * mix(fr * (1. - rug), vec3f(.05 + .9 * pow(1. - max(dot(n, v), 0.), 4.)), eau) * V.eau.z; }
@@ -188,6 +220,7 @@ struct Ciel { @builtin(position) pos: vec4f, @location(0) u: vec2f }
     return Ciel(vec4f(q, 1., 1.), q);
 }
 @fragment fn voir(e: Ciel) -> @location(0) vec4f {
+    if V.shift.w > 0. { return vec4f(.0033, .0052, .0080, 1.); }
     let d = transpose(mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz)) * normalize(vec3f(e.u.x / V.proj[0][0], e.u.y / V.proj[1][1], -1.));
     return vec4f(mix(panorama(d, 0.), V.brume.rgb, .35), 1.);
 }

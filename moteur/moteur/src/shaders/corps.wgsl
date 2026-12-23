@@ -73,9 +73,9 @@ fn etoffe(g: u32) -> Etoffe {
         case 0u: { return Etoffe(.13, .62, .50, .5, 0., .25, .06); }
         case 1u: { return Etoffe(.30, .90, .10, 1.6, 0., 0., .35); }
         case 2u: { return Etoffe(.16, .50, .34, .9, 1., .20, .08); }
-        case 3u: { return Etoffe(.05, .42, .36, 1.5, 0., .05, .30); }
-        case 4u: { return Etoffe(.10, .55, .30, 1.1, 1., .30, .22); }
-        case 6u: { return Etoffe(.05, .40, .16, 1.8, 0., .05, .40); }
+        case 3u: { return Etoffe(.06, .46, .42, .75, 0., .08, .10); }
+        case 4u: { return Etoffe(.12, .55, .30, .8, 1., .18, .12); }
+        case 6u: { return Etoffe(.06, .44, .22, .8, 0., .05, .12); }
         case 7u: { return Etoffe(.04, .30, .22, 1.6, 0., 0., 1.0); }
         default: { return Etoffe(.06, .50, .85, .10, 0., .45, 0.); }
     }
@@ -117,10 +117,10 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let nl = mix(dot(n, l), dot(g, l), .25); let jour = valeurs(nl, m) * smoothstep(.25, .75, po) * mix(.75, 1., creux);
     // Sous la peau, le sang rougit la limite de l'ombre.
     let sang = peau * smoothstep(.34, .0, abs(nl - .04)) * po;
-    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.33, .27, peau);
-    // La peau plafonne : le dessin du visage reste lisible en pleine lampe.
-    { let k = max(c.r, max(c.g, c.b)); let h = .42; if peau > 0. && k > h { c *= mix(1., (h + (1. - exp((h - k) / .30)) * .30) / k, peau); } }
-    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8)) * max(f0, vec3f(.045)) * e0 * brillant(n, v, l, fil, m) * m.force * po * creux;
+    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.20, .25, peau);
+    // Tout plafonne sans changer de teinte : un jaune en pleine lampe reste jaune, le dessin du visage reste lisible.
+    { let k = max(c.r, max(c.g, c.b)); let h = mix(.30, .42, peau); if k > h { c *= (h + (1. - exp((h - k) / .32)) * .32) / k; } }
+    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .45)) * max(f0, vec3f(.045)) * e0 * brillant(n, v, l, fil, m) * m.force * po * creux;
     // Lampes d'appoint : contre-jour froid, lampions.
     for (var i = 0u; i < 4u; i++) {
         if V.lampes[i * 2u + 1u].w <= 0. { continue; }
@@ -168,9 +168,9 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     // Lumière de bord : seulement là où, du côté de la lumière, il n'y a plus rien derrière.
     let dir = normalize(vec2f(mix(1., C.autre.y, V.mur_t.w), .35)); let k = dot(g.xy, dir);
     if k > .12 && V.mur_t.z < .5 {
-        let lb = V.traits.z * clamp(pow(V.proj[1][1] / z, .7), .5, 1.4) * smoothstep(.12, .75, k);
+        let lb = V.traits.z * mix(1., .6, V.mur_t.w) * clamp(pow(V.proj[1][1] / z, .7), .5, 1.4) * smoothstep(.12, .75, k);
         let bo = libre(ecran_uv(e.pos) + dir * lb * vec2f(V.ecran.y * V.ecran.z, 1.), z + .14) * smoothstep(.12, .2, k);
-        c = mix(c, t * .5 + mix(V.bord.rgb * .72, C.bord.rgb * 1.5, V.mur_t.w), bo * V.bord.w * (1. - vi));
+        c = mix(c, t * .5 + mix(V.bord.rgb * .72, C.bord.rgb * .9, V.mur_t.w), bo * V.bord.w * (1. - vi));
     }
     // Lueur de l'effet : un second jour, coloré, avec la même limite nette.
     let d = (V.vue * vec4f(V.lieu.xyz, 1.)).xyz + e.p; let r = length(d);
@@ -182,6 +182,13 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
         q = mix(q, C.encres[2].rgb, smoothstep(.20 - a, .20 + a, w));
         q = mix(q, C.encres[3].rgb * 1.5, 1. - smoothstep(.40, .62, abs(dot(g, v))));
         c = mix(c, q, C.etat.x);
+    }
+    // SHIFT : le corps que prend la bête est de sa couleur, l'autre d'os ; les plis et les ombres restent d'encre.
+    if V.shift.w > 0. {
+        let lui = abs(V.shift.w - 1. - C.autre.w) < .25; let w = dot(c, vec3f(.3, .6, .1)); let encre = vec3f(.0033, .0052, .0080);
+        let seuil = select(.075, .028, lui); let a = fwidth(w) * .7 + 1e-4;
+        c = mix(encre, select(vec3f(.888, .806, .665), V.shift.rgb, lui), smoothstep(seuil - a, seuil + a, w));
+        return vec4f(c, 1.);
     }
     // La bête a pris le corps : l'encre coule dessus, et son bord brûle de la couleur du combattant.
     if C.autre.z > 0. {

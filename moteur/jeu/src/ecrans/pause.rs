@@ -1,0 +1,23 @@
+//! La pause : une bouchée d'encre prise dans le combat, qui reste visible à droite.
+
+use super::charte::*;
+use glam::{Affine2, Vec2, Vec4, vec2};
+use moteur::ui::{Matiere, Ui, rect, teinte, voile};
+
+pub const MOTS: [&str; 6] = ["REPRENDRE", "RECOMMENCER", "COMMANDES", "OPTIONS", "COMBATTANTS", "MENU"];
+
+pub fn dessiner(ui: &mut Ui, ici: usize, t: f32, bouge: f32, c: Vec4, manette: bool) {
+    let (p, d) = (page(ui), debord(ui));
+    ui.sous(p, |ui| {
+        let r = toute(ui);
+        let v = vient(t, 0., 0.2);
+        ui.forme(&rect(r[0], r[1], r[2], r[3]), &Matiere::uni(voile(teinte(ENCRE), 0.42 * v)));
+        morsure(ui, 610., v, Some(c));
+        let x = 92. - d.x;
+        fendu(ui, "PAUSE", x - 300. * (1. - v), 84. - d.y, &titre(170., OS), 6. + 60. * (1. - v), -0.12);
+        colonne(ui, &Colonne { mots: &MOTS, ici, t, bouge, x, y: 318., taille: 98., c });
+        ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(x, 1016. + d.y)), |ui| {
+            touches(ui, 0., 0., 0., &[("Entrée", "A", "Valider"), ("Échap", "B", "Reprendre")], manette, 0xb9b3a4, ENCRE);
+        })
+    })
+}

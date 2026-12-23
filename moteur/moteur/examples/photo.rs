@@ -42,12 +42,15 @@ fn main() {
             Arc::new(Personnage::nouveau(id, &d, Arc::new(m.corps)).unwrap())
         });
         r.placer(places.try_into().ok().unwrap());
-        let mut scene = Scene::nouvelle(&d, p, s["ordinateurs"].is_null());
+        let mut scene = Scene::nouvelle(&d, p, s["vie"].is_null() && s["ordinateurs"].is_null());
         // « crocs » : taille des deux bêtes ; « manche » : lumière et eau de cette manche.
         let crocs = s["crocs"].as_array().cloned();
         if let Some(c) = &crocs && c[0].is_number() { scene.crocs = Some([0, 1].map(|i| c[i].as_f64().unwrap() as f32)) }
         r.manche = s["manche"].as_u64().unwrap_or(1) as usize - 1;
         scene.aspect = w as f32 / h as f32;
+        // « vie » : celle des deux au départ, pour voir un K.O. ; « phare » : image du tour où en est le faisceau.
+        if let Some(v) = s["vie"].as_array() { for i in 0..2 { scene.duel.c[i].vie = v[i].as_f64().unwrap() } }
+        if let Some(n) = s["phare"].as_i64() { scene.duel.phare = n as i32 }
         let mut im = scene.image();
         // « ordinateurs » : [niveau, niveau, graine], deux ordinateurs jouent un vrai match à la place du script.
         let mut ordi = s["ordinateurs"].as_array().map(|l| [0, 1].map(|i| Ordinateur::avec_graine(i, l[i].as_f64().unwrap(), l[2].as_u64().unwrap() * 613 + i as u64 * 17 + 3)));

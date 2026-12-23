@@ -4,5 +4,5 @@ bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); f = sys.argv[3]; s = open(f).rea
 for nom, duree in json.loads(bpy.context.scene["reactions"]):
     for quand in ("chute", "lourd", "ko"): s += f'[[reactions]]\nnoeud = "{nom}"\nquand = "{quand}"\nduree = {duree:.2f}\n'
 for n in range(1, 23):
-    a, b = map(int, np.load(f"{sys.argv[2]}/foule/pret/{n}.npz")["coupes"]); s += f"[foule.{n}]\ncalme = [0, {a}]\njoie = [{a}, {a + b}]\n"
+    a, c, b = map(int, np.load(f"{sys.argv[2]}/foule/pret/{n}.npz")["coupes"]); s += f"[foule.{n}]\ncalme = [0, {a}]\nchoc = [{a}, {a + c}]\njoie = [{a + c}, {a + c + b}]\n"
 open(f, "w").write(s)

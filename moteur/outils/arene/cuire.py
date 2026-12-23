@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lumieres
 from formes import B
 CARTES = {"sol_dalle": ("sol", 1024, 780), "mur_porte": ("mur", 1024, 448), "mur_porte_joints": ("mur", 1024, 448)}
-IGNORES = {"ciel", "lampion", "fenetre", "fanal"}
+IGNORES = {"ciel", "lampion", "lampion_eteint", "fenetre", "fanal"}
 t0 = time.time()
 def dire(*a): print(f"[{time.time() - t0:5.0f}s]", *a, flush=True)
 
@@ -22,7 +22,7 @@ def decouper(o, pas):
 def preparer():
     s = bpy.context.scene; S = []
     for o in list(s.objects):
-        if o.type != "MESH" or o.name.startswith("foule_"): continue
+        if o.type != "MESH" or o.name.startswith(("foule_", "jet_")): continue
         if o.data.materials and o.data.materials[0].name in IGNORES: continue
         if o.name in CARTES:
             g, w, h = CARTES[o.name]; o["lumiere"] = g; me = o.data; u = me.uv_layers.new(name="lumiere"); a = np.zeros(len(me.loops) * 2, "f4"); me.uv_layers[0].data.foreach_get("uv", a); u.data.foreach_set("uv", a); continue

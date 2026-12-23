@@ -110,7 +110,7 @@ pub fn situation(r: &Regles, ids: [&str; 2], ecart: f64, releve: bool, bord: boo
 #[test]
 fn chaque_attaque_a_deux_reponses() {
     let r = commun::regles();
-    for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+    for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
         for (titre, ecart, releve, bord) in SITUATIONS {
             let d = situation(&r, ids, ecart, releve, bord);
             for a in &ATTAQUES {

@@ -90,6 +90,26 @@ pub enum Poids {
 fn un() -> f64 {
     1.
 }
+/// Ce que les écrans disent d'un combattant. Tout a une valeur par défaut.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Affiche {
+    /// Sa couleur dans tous les écrans, « #rrggbb ».
+    pub couleur: String,
+    /// Sa bête : « murene » ou « dogue ».
+    pub bete: String,
+    /// Le nom de sa bête, ou de son style.
+    pub surnom: String,
+    /// Force, vitesse, allonge, de 1 à 5.
+    pub notes: [i32; 3],
+    /// Place qu'il prend dans les écrans : plus de 1 recule la caméra, pour les carrures larges.
+    pub recul: f32,
+}
+impl Default for Affiche {
+    fn default() -> Self {
+        Affiche { couleur: "#2fd9a8".into(), bete: "murene".into(), surnom: String::new(), notes: [3; 3], recul: 1. }
+    }
+}
 /// La fiche d'un combattant (`combattants/<nom>/fiche.toml`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +120,8 @@ pub struct Fiche {
     pub double: String,
     #[serde(default)]
     pub mot: String,
+    #[serde(default)]
+    pub affiche: Affiche,
     #[serde(default = "un")]
     pub allure: f64,
     /// Son spécial lance des charges explosives (réglées dans `regles.toml`).
@@ -338,6 +360,8 @@ pub struct Eau {
     /// Hauteur de la surface ; sous le sol, il n'y a que des flaques.
     pub niveau: f32,
     pub couleur: Couleur,
+    /// Force de l'eau qui passe la porte, de 0 à 1 : filets aux joints, nappe du bas.
+    pub jets: [f32; 2],
 }
 /// Le mur qui reçoit les ombres vivantes.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -345,17 +369,36 @@ pub struct Eau {
 pub struct Mur {
     pub z: f32,
     pub encre: Couleur,
+    /// Jusqu'où une tête de bête s'écarte du centre au guet, en mètres : elle reste sur la partie claire du mur.
+    pub tetes: f32,
 }
 impl Default for Mur {
     fn default() -> Self {
-        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap() }
+        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap(), tetes: 3.1 }
     }
 }
 /// Première et dernière image de chaque boucle.
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Spectateur {
     pub calme: [f32; 2],
+    /// Un gros coup : il se penche.
+    #[serde(default)]
+    pub choc: [f32; 2],
+    /// Un K.O. : il se lève.
     pub joie: [f32; 2],
+}
+/// Un objet du décor que les chocs font bouger.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Reaction {
+    pub noeud: String,
+    pub quand: Secousse,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Secousse {
+    Chute = 0,
+    Lourd = 1,
+    Ko = 2,
 }
 /// `arene.toml` : tout ce qui se règle d'une arène en volume.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -374,6 +417,7 @@ pub struct Lieu {
     pub mur: Mur,
     /// Images de l'animation de chaque spectateur.
     pub foule: BTreeMap<String, Spectateur>,
+    pub reactions: Vec<Reaction>,
     /// Hauteur de rue visible, si l'arène en demande une autre que `mise_en_scene.toml`.
     pub cadre: Option<f32>,
 }
@@ -419,6 +463,13 @@ pub struct Options {
     pub combattants: [String; 2],
     pub niveau: f64,
     pub decor: String,
+    /// Force des secousses de caméra et des éclairs, taille du petit texte : 1 par défaut.
+    pub secousses: f32,
+    pub eclairs: f32,
+    pub texte: f32,
+    /// « fr » ou « en ».
+    pub langue: String,
+    pub mesures: bool,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -432,9 +483,14 @@ impl Default for Options {
             musique: 1.,
             effets: 1.,
             ambiance: 1.,
-            combattants: ["bagarreuse".into(), "boxeur".into()],
+            combattants: ["ilse".into(), "bastien".into()],
             niveau: 0.5,
             decor: "ecluse".into(),
+            secousses: 1.,
+            eclairs: 1.,
+            texte: 1.,
+            langue: "fr".into(),
+            mesures: false,
         }
     }
 }

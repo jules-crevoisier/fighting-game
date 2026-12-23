@@ -41,7 +41,7 @@ if __name__ == "__main__":
     import lumieres
     n = int(o.get("round", 1)); lumieres.allumer(n)
     for x in s.objects:
-        if x.name.startswith("vent_lampions") or x.name == "cables": x.visible_shadow = False
+        if x.name.startswith(("vent_lampions", "vent_fanion", "cordes_f")) or x.name == "cables": x.visible_shadow = False
     for g, t in (("bete", o.get("betes")),):
         if t: betes(float(t))
     s.render.engine = "CYCLES"; s.cycles.samples = int(o.get("ech", 32)); s.cycles.use_denoising = True; s.cycles.max_bounces = 5

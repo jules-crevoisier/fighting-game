@@ -1,6 +1,6 @@
 """Calcule la lumière cuite de l'Écluse et écrit le dossier du décor.
 usage : python3 cuire.py scene.blend <dossier de sortie> [qualite=1] [rounds=1,2,3] [sonde=0]"""
-import bpy, sys, os, time, math, json, numpy as np
+import bpy, sys, os, time, math, json, struct, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lumieres
 from formes import B
@@ -22,7 +22,7 @@ def decouper(o, pas):
 def preparer():
     s = bpy.context.scene; S = []
     for o in list(s.objects):
-        if o.type != "MESH" or o.name.startswith(("foule_", "jet_")): continue
+        if o.type != "MESH" or o.name.startswith(("foule_", "jet_", "vent_fanion")): continue
         if o.data.materials and o.data.materials[0].name in IGNORES: continue
         if o.name in CARTES:
             g, w, h = CARTES[o.name]; o["lumiere"] = g; me = o.data; u = me.uv_layers.new(name="lumiere"); a = np.zeros(len(me.loops) * 2, "f4"); me.uv_layers[0].data.foreach_get("uv", a); u.data.foreach_set("uv", a); continue
@@ -64,6 +64,16 @@ def ecrire_exr(f, a):
     import OpenEXR; OpenEXR.File({"compression": OpenEXR.ZIP_COMPRESSION, "type": OpenEXR.scanlineimage}, {"RGB": np.ascontiguousarray(a, dtype=np.float16)}).write(f)
 def nettoyer(a):
     import cv2; return np.maximum(cv2.bilateralFilter(cv2.medianBlur(a.astype("f4"), 3), 9, 0.35 * float(np.median(a)) + 0.005, 4), 0)
+def teintes(f):
+    """Blender écrit une couleur blanche en COLOR_0 et nos teintes en COLOR_1, or un moteur ne lit que la première : on remet la nôtre devant."""
+    b = open(f, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); k = 0
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            a = p["attributes"]
+            if "COLOR_1" in a: a["COLOR_0"] = a.pop("COLOR_1"); k += 1
+    t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4); reste = b[20 + n:]
+    open(f, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(t) + len(reste)) + struct.pack("<I4s", len(t), b"JSON") + t + reste); dire("teintes remises", k)
+
 def sonde(n, f, q):
     s = bpy.context.scene; lumieres.allumer(n)
     for l in [l for l in bpy.data.objects if l.name.startswith("chantier")]: bpy.data.objects.remove(l)
@@ -77,9 +87,9 @@ if __name__ == "__main__":
     bpy.ops.wm.open_mainfile(filepath=a[1]); s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.max_bounces = 4; s.cycles.use_denoising = False; s.cycles.sample_clamp_indirect = 4
     S = preparer(); dire("sommets", sum(len(x.data.vertices) for x in S), "objets", len(S))
     for x in s.objects:
-        if x.name.startswith("vent_lampions"): x.visible_shadow = False
+        if x.name.startswith(("vent_lampions", "vent_fanion", "cordes_f")): x.visible_shadow = False
     f = d + "/../passes.npz"
-    if o.get("garder") and os.path.exists(f): z = np.load(f, allow_pickle=True); V, I = z["V"].item(), z["I"].item()
+    if o.get("garder") == "1" and os.path.exists(f): z = np.load(f, allow_pickle=True); V, I = z["V"].item(), z["I"].item()
     else: V, I = cuire(S, q, lumieres.PASSES); np.savez(f, V=np.array(V, dtype=object), I=np.array(I, dtype=object))
     for n in R:
         m = lumieres.melange(n)
@@ -98,4 +108,4 @@ if __name__ == "__main__":
         x.data = F[n]; x["decalage"] = int(L[i * 7 + 6])
     if "sources" in o: import shutil; shutil.copy(o["sources"] + "/cartes/eau.png", d)
     bpy.ops.export_scene.gltf(filepath=f"{d}/arene.glb", export_format="GLB", export_extras=True, export_attributes=True, export_apply=False, export_lights=False, export_cameras=False, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False, export_yup=True, export_image_format="AUTO", export_vertex_color="ACTIVE", export_tangents=False)
-    dire("arene.glb", os.path.getsize(f"{d}/arene.glb") // 1000000, "Mo")
+    teintes(f"{d}/arene.glb"); dire("arene.glb", os.path.getsize(f"{d}/arene.glb") // 1000000, "Mo")

@@ -319,7 +319,7 @@ impl Affiche {
         ui.forme_large(&l, 7., &encre());
         ui.forme(&l, &papier(c.couleur));
         let coup = (1. - c.touche / 10.).max(0.);
-        // Une ombre plus grande que lui, puis le visage, coiffure entière. Un coup le tasse et le repousse.
+        // Une ombre plus grande que lui, puis le visage, trop grand pour la case. Un coup le tasse et le repousse.
         let image = c.portrait + c.visage * PAR_VISAGE;
         let grand = [742., -70., 300., 300.];
         ui.forme(&l, &Matiere::image(image, grand).silhouette(ombre(c.couleur, 1.)));

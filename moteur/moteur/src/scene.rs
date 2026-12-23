@@ -558,6 +558,17 @@ impl Scene {
     fn phare(d: &Donnees) -> f32 {
         d.decor.lieux.first().map_or(0., |l| l.phare.periode)
     }
+    /// Le phare s'annonce avant de balayer la porte ; le SHIFT coupe tout au moment où l'image bascule.
+    fn lieu_entendu(&mut self) {
+        let tour = (self.phare * 60.) as i32;
+        // Le son culmine à 3 s, le faisceau passe au centre de la porte 4,5 s après être apparu.
+        if self.phare >= 7. && self.n.rem_euclid(tour) == tour - 270 {
+            self.jouer("phare".into(), 1., 0., 1., 0., None)
+        }
+        if self.bascule.is_some_and(|(_, debut)| debut == self.n) {
+            self.jouer("shift".into(), 1., 0., 1., 0., None)
+        }
+    }
     /// Où tombe le faisceau à la seconde `s`, et sa force : trois secondes sur le public, puis il descend et balaie la porte.
     fn balayer(&self, s: f32) -> Vec4 {
         let a = s.rem_euclid(self.phare.max(1.)) - (self.phare - 6.);
@@ -705,6 +716,7 @@ impl Scene {
         self.duel.pas(cmd);
         self.reagir();
         self.pas_entendus();
+        self.lieu_entendu();
         self.betes();
         self.grimacer();
         self.peindre();

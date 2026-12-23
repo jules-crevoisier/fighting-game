@@ -1,6 +1,6 @@
 # L'Écluse. Unités : mètres, secondes, lumière linéaire. « force » d'une lampe : couleur x lumière = couleur x force / distance² sur une face tournée vers elle (déjà divisé par pi), comme dans les cartes cuites.
 nom = "L'Écluse"
-cadre = 3.3
+cadre = 3.65
 
 [lampe]            # projecteur de chantier, au ras de la dalle, hors champ
 position = [0.0, 0.5, 4.5]
@@ -34,8 +34,8 @@ densite = 0.010
 hauteur = 2.2
 
 [image]
-exposition = 1.45
-contraste = 1.22
+exposition = 1.35
+contraste = 1.3
 
 [sol]
 rect = [-9.0, -7.2, 9.0, 6.5]
@@ -56,41 +56,131 @@ angle = 9.0
 eau = { niveau = 0.015 }
 [round.3]
 eau = { niveau = 0.11 }
-image = { exposition = 1.5 }
+image = { exposition = 1.4 }
 
+[[reactions]]
+noeud = "reac_bouee"
+quand = "chute"
+duree = 0.43
+[[reactions]]
+noeud = "reac_bouee"
+quand = "lourd"
+duree = 0.43
+[[reactions]]
+noeud = "reac_bouee"
+quand = "ko"
+duree = 0.43
+[[reactions]]
+noeud = "reac_seau"
+quand = "chute"
+duree = 0.53
+[[reactions]]
+noeud = "reac_seau"
+quand = "lourd"
+duree = 0.53
+[[reactions]]
+noeud = "reac_seau"
+quand = "ko"
+duree = 0.53
+[[reactions]]
+noeud = "reac_caisse"
+quand = "chute"
+duree = 0.30
+[[reactions]]
+noeud = "reac_caisse"
+quand = "lourd"
+duree = 0.30
+[[reactions]]
+noeud = "reac_caisse"
+quand = "ko"
+duree = 0.30
+[[reactions]]
+noeud = "reac_cageot"
+quand = "chute"
+duree = 0.60
+[[reactions]]
+noeud = "reac_cageot"
+quand = "lourd"
+duree = 0.60
+[[reactions]]
+noeud = "reac_cageot"
+quand = "ko"
+duree = 0.60
+[[reactions]]
+noeud = "reac_panier"
+quand = "chute"
+duree = 0.57
+[[reactions]]
+noeud = "reac_panier"
+quand = "lourd"
+duree = 0.57
+[[reactions]]
+noeud = "reac_panier"
+quand = "ko"
+duree = 0.57
 [foule.1]
-calme = [0, 180]
-joie = [180, 300]
+calme = [0, 138]
+joie = [138, 246]
 [foule.2]
-calme = [0, 180]
-joie = [180, 248]
+calme = [0, 138]
+joie = [138, 206]
 [foule.3]
-calme = [0, 168]
-joie = [168, 206]
+calme = [0, 138]
+joie = [138, 176]
 [foule.4]
-calme = [0, 180]
-joie = [180, 267]
+calme = [0, 138]
+joie = [138, 225]
 [foule.5]
-calme = [0, 168]
-joie = [168, 212]
+calme = [0, 138]
+joie = [138, 182]
 [foule.6]
-calme = [0, 180]
-joie = [180, 218]
+calme = [0, 138]
+joie = [138, 176]
 [foule.7]
-calme = [0, 180]
-joie = [180, 267]
+calme = [0, 138]
+joie = [138, 225]
 [foule.8]
-calme = [0, 180]
-joie = [180, 300]
+calme = [0, 138]
+joie = [138, 246]
 [foule.9]
-calme = [0, 180]
-joie = [180, 248]
+calme = [0, 44]
+joie = [44, 112]
 [foule.10]
-calme = [0, 180]
-joie = [180, 267]
+calme = [0, 138]
+joie = [138, 225]
 [foule.11]
-calme = [0, 180]
-joie = [180, 224]
+calme = [0, 138]
+joie = [138, 182]
 [foule.12]
-calme = [0, 180]
-joie = [180, 300]
+calme = [0, 138]
+joie = [138, 246]
+[foule.13]
+calme = [0, 138]
+joie = [138, 206]
+[foule.14]
+calme = [0, 38]
+joie = [38, 125]
+[foule.15]
+calme = [0, 138]
+joie = [138, 225]
+[foule.16]
+calme = [0, 138]
+joie = [138, 182]
+[foule.17]
+calme = [0, 138]
+joie = [138, 246]
+[foule.18]
+calme = [0, 138]
+joie = [138, 182]
+[foule.19]
+calme = [0, 138]
+joie = [138, 225]
+[foule.20]
+calme = [0, 138]
+joie = [138, 206]
+[foule.21]
+calme = [0, 138]
+joie = [138, 206]
+[foule.22]
+calme = [0, 138]
+joie = [138, 176]

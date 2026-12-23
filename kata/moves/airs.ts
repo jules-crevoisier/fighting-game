@@ -7,6 +7,7 @@ import { late, lead, type Move } from '../src/motion.ts'
 
 type V3 = [number, number, number]
 export type Airs = {
+  jambeAr?: Pose['legR']   // jambe arrière dépliée de départ, si le sommet la tient repliée
   groupe?: number     // montée des pieds quand elle se groupe (m) : moins pour des cuisses courtes ou épaisses
   cambre?: number     // part de la cambrure (0 à 1) : un buste épais se cambre moins
   ecart?: number      // écartement des jambes en plus (m), pour des cuisses épaisses
@@ -25,6 +26,9 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   const pv = (dz: number, dyaw: number, pitch: number): Pose['pelvis'] => ({ pos: [px, py, pz + dz], yaw: Y + dyaw, pitch, roll: 0 })
   const jL = (dy: number, dz: number, more: Partial<Pose['legL']> = {}): Pose['legL'] => ({ ...L, ball: [L.ball[0] + ecart, L.ball[1] + dy, L.ball[2] + dz], ...more })
   const jR = (dy: number, dz: number, more: Partial<Pose['legR']> = {}): Pose['legR'] => ({ ...R, ball: [R.ball[0] - ecart, R.ball[1] + dy, R.ball[2] + dz], ...more })
+  // Jambe arrière dépliée (ruée, touchée) quand le sommet du saut la tient repliée sous le corps
+  const R2 = o.jambeAr ?? R
+  const jR2 = (dy: number, dz: number, more: Partial<Pose['legR']> = {}): Pose['legR'] => ({ ...R2, ball: [R2.ball[0] - ecart, R2.ball[1] + dy, R2.ball[2] + dz], ...more })
   const poing = (hand: V3, elbow: V3, palm: V3, clav: [number, number] = [4, 4]) => ({ space: 'world' as const, hand, elbow, palm, clav, fingers: HAND.fist })
   const hd = (tour: number, pitch: number): Pose['head'] => ({ yaw: brut.head.yaw + tour * .6, pitch: HP + pitch, roll: 0 })   // la tête suit à moitié le corps
   const A = brut.armL.hand as V3, Bh = brut.armR.hand as V3
@@ -82,7 +86,7 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   // devant, jambes à la traîne.
   const elanAllonge = pose({ pelvis: pv(.04, 20, 26), chest: { twist: T, bend: B + 6, lean: 0 }, head: hd(0, -12),
     armL: gL(-.02, -.06, .2), armR: gR(0, -.04, .1),
-    legL: jL(-.02, -.3 * allonge, { heel: 50 }), legR: jR(.1, -.42 * allonge, { heel: 70 }) })
+    legL: jL(-.02, -.3 * allonge, { heel: 50 }), legR: jR2(.1, -.42 * allonge, { heel: 70 }) })
   const elanTenue = vary(elanAllonge, { pelvis: pv(.045, 20, 27) })
   const airDash: Move = {
     name: 'air_dash', air: true,
@@ -98,10 +102,10 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   // elle reste suspendue, ouverte. Le clip finit sur cette pose tenue.
   const touchee = ouverte({ pelvis: pv(-.06, -6, -14 * cambre), chest: { twist: T - 6, bend: B - 10 * cambre, lean: 0 }, head: hd(-8, -12),
     armL: gL(.08, .02, -.02), armR: gR(-.06, .04, -.04),
-    legL: jL(.02 * choc, .12 * choc), legR: jR(.04 * choc, .16 * choc) })
+    legL: jL(.02 * choc, .12 * choc), legR: jR2(.04 * choc, .16 * choc) })
   const casse = ouverte({ pelvis: pv(-.1, -8, -20 * cambre), chest: { twist: T - 8, bend: B - 12 * cambre, lean: 0 }, head: hd(-10, -16),
     armL: gL(.12, .08, -.04), armR: gR(-.1, .1, -.06),
-    legL: jL(-.04 * choc, .22 * choc), legR: jR(0, .26 * choc) })
+    legL: jL(-.04 * choc, .22 * choc), legR: jR2(0, .26 * choc) })
   const casseTenue = vary(casse, { pelvis: pv(-.106, -8, -20 * cambre) })
   const airHit: Move = {
     name: 'air_hit', air: true, react: true,

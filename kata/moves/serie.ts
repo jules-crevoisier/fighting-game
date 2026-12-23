@@ -18,6 +18,9 @@ export type Reglages = {
   tourAr?: number             // rotation du pied arrière replié (°)
   genouAr?: [number, number, number]  // direction du genou arrière replié
   reculAr?: number            // pied arrière plus loin derrière en l'air (m)
+  arKick?: [number, number]   // pied arrière au coup de pied sauté : hauteur et recul en plus (m)
+  genouKick?: [number, number, number]  // direction du genou arrière au coup de pied sauté
+  tourAir?: number            // rotation du bassin vers l'avant à l'impact du coup de pied sauté (°)
   hautAir?: number            // hauteur du pied à l'impact du coup de pied sauté (m)
   pencheAir?: number          // bascule du bassin à l'impact du coup de pied sauté (°, négatif = en arrière)
   ecart?: number              // écarte le pied qui fauche (cuisses épaisses)
@@ -168,8 +171,8 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   }
 
   // --- Coups sautés (20 images, du « sommet » du saut au « sommet »)
-  const sauteArme = pose({ pelvis: pv(0, 0, -bz, 2, -2), chest: ch(1, brut.chest.bend + 1), head: hd(0, brut.head.pitch - 3), armL: mL(.02, -.02, -.04), armR: mR(-.02, -.01, -.03), legL: { ball: [xl, gl + .09, .28], yaw: yl, heel: 10, knee: [.2, .7, 1] }, legR: { ball: [xr, gr + .01, -.18 + dzr], yaw: yr + 10 + yrA, heel: 40, knee: kr([-.4, .3, 1]) } })
-  const sauteImpact = pose({ pelvis: pv(0, 0, -bz, 6, o.pencheAir ?? -16), chest: ch(8, brut.chest.bend - 1), head: hd(0, brut.head.pitch + 3), armL: mL(.06, -.06, -.18), armR: mR(-.09, -.11, -.25), legL: { ball: [xl - .03, o.hautAir ?? gl - .04, o.porteeAir ?? zb], yaw: -8, heel: -34, knee: [.1, 1, .3] }, legR: { ball: [xr, gr + .09, -.1 + dzr], yaw: yr + 10 + yrA, heel: 50, knee: kr([-.5, .3, 1]) } })
+  const sauteArme = pose({ pelvis: pv(0, 0, -bz, 2, -2), chest: ch(1, brut.chest.bend + 1), head: hd(0, brut.head.pitch - 3), armL: mL(.02, -.02, -.04), armR: mR(-.02, -.01, -.03), legL: { ball: [xl, gl + .09, .28], yaw: yl, heel: 10, knee: [.2, .7, 1] }, legR: { ball: [xr, gr + (o.replieAr ? -.05 : .01), -.18 + dzr], yaw: yr + 10 + yrA, heel: 40, knee: kr([-.4, .3, 1]) } })
+  const sauteImpact = pose({ pelvis: pv(0, 0, -bz, o.tourAir ?? 6, o.pencheAir ?? -16), chest: ch(8, brut.chest.bend - 1), head: hd(0, brut.head.pitch + 3), armL: mL(.06, -.06, -.18), armR: mR(-.09, -.11, -.25), legL: { ball: [xl - .03, o.hautAir ?? gl - .04, o.porteeAir ?? zb], yaw: -8, heel: -34, knee: [.1, 1, .3] }, legR: { ball: [xr, gr + (o.hautAir ? o.arKick?.[0] ?? -.08 : .09), -.1 + dzr + (o.arKick?.[1] ?? 0)], yaw: yr + 10 + yrA, heel: 50, knee: o.genouKick ?? kr([-.5, .3, 1]) } })
   const sauteTenue = vary(sauteImpact, { legL: { ...sauteImpact.legL, ball: [xl - .03, (o.hautAir ?? gl - .04) - .005, (o.porteeAir ?? zb) + .004] } })
   const air = (name: string, data: Move['data'], keys: Move['keys']): Move => ({ name, air: true, data, keys })
   const jumpKick = air('jump_kick', { startup: 6, active: 4, recovery: 9, limb: 'legL', straight: true }, [

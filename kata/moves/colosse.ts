@@ -383,7 +383,7 @@ export const kick: Move = {
 }
 
 // Course de combat (boucle de 16 images) : voir course.ts.
-export const run = courseDe(brut, { cycle: 42, appui: 10, pose: .43, lever: .26, hauteur: .86, ecart: .9, bras: .7, talon: 12 })
+export const run = courseDe(brut, { cycle: 42, appui: 9, pose: .39, lever: .26, hauteur: .92, ecart: .9, bras: .7, talon: 12 })
 
 // Gestes aériens (combat vertical) : voir airs.ts.
 export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { ecart: -.04, fouet: 1, plonge: .14, choc: 0, cambre: .7, replie: 1, arme: .6 })

@@ -35,18 +35,39 @@ fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
     } else { c = lire(u); }
     c += textureSampleLevel(lueur, lineaire, vec2f(u.x, 1. - u.y), 0.).rgb * .55;
     if V.mur_t.w > .5 {
-        // Étalonnage : exposition, contraste autour du gris moyen, teintes, puis une épaule douce pour les hautes lumières.
+        // Étalonnage : exposition, contraste autour du gris moyen, teintes, puis une épaule douce. Tout se fait sur la force
+        // de la lumière et non couleur par couleur : le jade reste jade et l'or reste or, même très éclairés.
         c = max(c, vec3f(0.)) * V.image.x;
-        c = .18 * pow(c / .18, vec3f(V.image.y));
+        c *= pow(max(dot(c, vec3f(.27, .67, .06)), 1e-5) / .18, V.image.y - 1.);
         c = max(mix(vec3f(dot(c, vec3f(.27, .67, .06))), c, V.image.z), vec3f(0.));
         c = c * V.image_l.rgb + V.image_o.rgb * (1. - smoothstep(vec3f(0.), vec3f(.25), c));
-        let a = .62; c = select(c, a + (1. - a) * (1. - exp((a - c) / (1. - a))), c > vec3f(a));
+        let a = .55; let m = max(c.r, max(c.g, c.b));
+        if m > a { let k = a + (1. - a) * (1. - exp((a - m) / (1. - a))); c = mix(c * k / m, vec3f(k), .55 * smoothstep(1.1, 5., m)); }
+    }
+    // Le faisceau du phare dans l'air humide : une nappe qui descend du haut de l'image.
+    if V.mur_t.w > .5 && V.phare_c.w > 0. {
+        let d = transpose(mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz)) * normalize(vec3f((u.x * 2. - 1.) / V.proj[0][0], (u.y * 2. - 1.) / V.proj[1][1], -1.));
+        let a = V.phare_d.xyz; let w = V.oeil.xyz - V.phare.xyz; let b = dot(d, a); let q = max(1. - b * b, 1e-3);
+        let s = max((b * dot(a, w) - dot(d, w)) / q, 0.); let t = max(dot(a, V.oeil.xyz + d * s - V.phare.xyz), 1.);
+        let loin = distance(V.oeil.xyz + d * s, V.phare.xyz + a * t) / (t * sqrt(1. - V.phare.w * V.phare.w));
+        let grain = .75 + .5 * fb(u * vec2f(6., 3.) + V.mur_t.y * vec2f(.15, .05));
+        c += V.phare_c.rgb * exp(-loin * loin * 1.6) * grain * .10 * V.phare_c.w / 900. * mix(1., .45, 1. - libre(u, 40.));
     }
     var f = 1.;
     if V.centre.w > 0. || impact > .5 { f = libre(u, 40.); }
     if V.centre.w > 0. { c = mix(c, vec3f(1., .96, .9) * 1.2, V.centre.w * trait_vitesse(p, 90., graine) * mix(.15, 1., f)); }
-    c *= 1. - .32 * smoothstep(.45, 1.15, length((u - .5) * vec2f(as_ * .62, 1.)));
+    c *= 1. - mix(.32, .58, V.mur_t.w) * smoothstep(mix(.45, .38, V.mur_t.w), 1.15, length((u - .5) * vec2f(as_ * .62, 1.)));
     c = mix(c, vec3f(1.), V.fin.z);
+    // SHIFT : une demi-seconde en trois couleurs, l'encre, l'os et celle du combattant.
+    if V.shift.w > 0. {
+        let corps = libre(u, 40.); let o = V.ecran.zw * 1.6;
+        // Le fond est lu un peu flou : de grands aplats, pas de grain.
+        var m = c; for (var i = 0; i < 8; i++) { let a = f32(i) * .785; m += lire(u + vec2f(cos(a), sin(a)) * o * (1. + f32(i & 1))); }
+        let l = dot(mix(c, m / 9., corps), vec3f(.3, .59, .11)); let vif = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); let t = trait_vitesse(p, 70., graine);
+        let fond = mix(select(os, encre, l < .13), encre, t); let fin_ = select(select(os, V.shift.rgb, l < .34), encre, l < .055);
+        c = mix(c, mix(fin_, fond, corps), V.shift.w);
+    }
     if impact > .5 {
         let l = dot(c, vec3f(.35, .5, .15)); let t = max(trait_vitesse(p, 56., graine), trait_vitesse(p * .8, 120., graine + 4.)); let n = vec3f(.012, .004, .02);
         let a = V.encre.rgb; let un = impact < 1.5;

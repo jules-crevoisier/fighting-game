@@ -5,7 +5,6 @@ use glam::{Affine2, Vec2, Vec4, vec2};
 use moteur::ui::{Matiere, Police, Style, Ui, croc, dechire, hasard, teinte};
 
 pub const ENCRE: u32 = 0x0b1016;
-pub const NUIT: u32 = 0x12302f;
 pub const OS: u32 = 0xf2e8d5;
 pub const VERMILLON: u32 = 0xe5341f;
 

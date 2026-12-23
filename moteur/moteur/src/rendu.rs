@@ -2,10 +2,9 @@
 //! Tout ce qui se dessine est compilé au chargement : aucun à-coup au premier impact.
 
 use crate::arene::{self, Arene};
-use crate::bete::Bete;
-use crate::corps::Maillage;
+use crate::corps::{Genre, MORPHS, Maillage, MatiereCorps};
 use crate::donnees::{Decor, Lieu, Lumiere};
-use crate::ombre::{self, Ombres, PeauBete};
+use crate::ombre::{self, Ombres};
 use crate::effets::{Carre, DESSINS, Dessin, RUBAN, Trait};
 use crate::scene::Image;
 use crate::textures::{self, Forme, Texture};
@@ -59,6 +58,11 @@ struct Vue {
     image: Vec4,
     image_o: Vec4,
     image_l: Vec4,
+    shift: Vec4,
+    eau_c: Vec4,
+    lampe_d: Vec4,
+    lampes: [Vec4; 8],
+    foule: Vec4,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -80,6 +84,9 @@ pub struct Peau {
     fixe: Buffer,
     index: Buffer,
     etages: [Range<u32>; 3],
+    parts: [Vec<Range<u32>>; 3],
+    deltas: Buffer,
+    morphs: usize,
     n: u32,
 }
 /// Une image préparée hors du fil de dessin, prête à partir sur la carte.
@@ -89,13 +96,13 @@ pub enum Prete {
     Simple(image::RgbaImage, bool),
 }
 impl Prete {
-    pub fn lire(o: &[u8], f: Forme, comprime: bool, cache: &Path) -> Result<Self, String> {
+    pub fn lire(o: &[u8], f: Forme, max: u32, comprime: bool, cache: &Path) -> Result<Self, String> {
         let couleur = f == Forme::Couleur;
         if o.is_empty() {
             return Ok(Prete::Simple(image::RgbaImage::from_pixel(1, 1, image::Rgba([128, 128, 255, 255])), couleur));
         }
         if comprime {
-            return Ok(Prete::Comprimee(textures::preparer(o, f, if couleur { 4096 } else { 2048 }, cache)?, f));
+            return Ok(Prete::Comprimee(textures::preparer(o, f, max, cache)?, f));
         }
         let mut im = image::load_from_memory(o).map_err(|e| e.to_string())?.into_rgba8();
         while im.width() > 2048 {
@@ -104,8 +111,63 @@ impl Prete {
         Ok(Prete::Simple(im, couleur))
     }
 }
-/// Une tenue : couleurs et relief.
-pub struct Tenue(BindGroup);
+/// Une tenue : couleurs, relief et mesures de chaque matière du corps.
+pub struct Tenue(Vec<BindGroup>);
+/// Les images des deux tenues d'un combattant, lues et compressées hors du fil de dessin.
+pub struct Vestiaire {
+    images: Vec<Prete>,
+    tenues: [Vec<(Genre, [usize; 3])>; 2],
+}
+impl Vestiaire {
+    /// Pour chaque matière : son fichier, sinon celui de tout le corps, sinon l'image rangée dans le modèle.
+    pub fn lire(dossier: &Path, matieres: &[MatiereCorps], comprime: bool, cache: &Path) -> Result<Self, String> {
+        let fichier = |noms: &[String]| {
+            noms.iter().flat_map(|n| ["png", "webp", "jpg"].map(|e| dossier.join(format!("{n}.{e}")))).find(|f| f.is_file())
+        };
+        enum Source {
+            Fichier(std::path::PathBuf),
+            Dedans(usize, usize),
+            Unie([u8; 4]),
+        }
+        let mut sources: Vec<(String, Source, Forme)> = vec![];
+        let mut tenues: [Vec<_>; 2] = Default::default();
+        for (t, tenue) in tenues.iter_mut().enumerate() {
+            for (m, x) in matieres.iter().enumerate() {
+                let i = [("couleur", Forme::Couleur), ("relief", Forme::Relief), ("matiere", Forme::Mesures)].into_iter().enumerate().map(|(k, (nom, forme))| {
+                    let court = x.nom.split('_').next().unwrap_or("corps").to_string();
+                    let base = [x.nom.clone(), court, "corps".into()];
+                    let mut l: Vec<String> = if t == 1 { base.iter().map(|b| format!("{b}-{nom}-2")).collect() } else { vec![] };
+                    l.extend(base.iter().map(|b| format!("{b}-{nom}")));
+                    let ancienne = if t == 0 { "tenue-a" } else { "tenue-b" }.to_string();
+                    let s = match fichier(&l) {
+                        Some(f) => (f.display().to_string(), Source::Fichier(f)),
+                        None if k == 0 && fichier(&[ancienne.clone()]).is_some() => (ancienne.clone(), Source::Fichier(fichier(&[ancienne]).unwrap())),
+                        None if !x.images[k].is_empty() => (format!("{m}/{k}"), Source::Dedans(m, k)),
+                        None => (format!("unie {k}"), Source::Unie([[190, 180, 170, 255], [128, 128, 255, 255], [255, 170, 0, 255]][k])),
+                    };
+                    sources.iter().position(|v| v.0 == s.0).unwrap_or_else(|| {
+                        sources.push((s.0, s.1, forme));
+                        sources.len() - 1
+                    })
+                });
+                let i: Vec<usize> = i.collect();
+                tenue.push((x.genre, [i[0], i[1], i[2]]))
+            }
+        }
+        let images = sources
+            .into_iter()
+            .map(|(nom, s, f)| {
+                let r = match s {
+                    Source::Fichier(p) => std::fs::read(&p).map_err(|e| e.to_string()).and_then(|o| Prete::lire(&o, f, 4096, comprime, cache)),
+                    Source::Dedans(m, k) => Prete::lire(&matieres[m].images[k], f, if f == Forme::Couleur { 4096 } else { 2048 }, comprime, cache),
+                    Source::Unie(c) => Ok(Prete::Simple(image::RgbaImage::from_pixel(1, 1, image::Rgba(c)), f == Forme::Couleur)),
+                };
+                r.map_err(|e| format!("{nom} : {e}"))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Vestiaire { images, tenues })
+    }
+}
 /// La place d'un combattant à l'écran : sa peau déformée et son état.
 struct Place {
     peau: Arc<Peau>,
@@ -113,6 +175,7 @@ struct Place {
     os: Buffer,
     sortie: Buffer,
     etat: Buffer,
+    visage: Buffer,
     calcul: BindGroup,
     lien: BindGroup,
     palette: Vec<Affine3A>,
@@ -128,6 +191,8 @@ struct Batie {
     /// Par manche, une liaison par matière.
     matieres: [Vec<BindGroup>; 3],
     sondes: [TextureView; 3],
+    #[allow(dead_code)]
+    foule: Vec<TextureView>,
     eau: TextureView,
     bouges: Vec<(u32, Affine3A)>,
 }
@@ -367,7 +432,7 @@ impl Dessins {
         let (nue, complete) = ([Some(bouge.clone())], [Some(bouge), Some(fixe)]);
         let seule = [Some(&f.vue_seule)];
         let vue_corps = [Some(&f.vue), Some(&f.corps)];
-        let vue_tenue = [Some(&f.vue), Some(&f.corps), Some(&f.tenue)];
+        let vue_tenue = [Some(&f.vue), Some(&f.corps), Some(&f.tenue), Some(&f.lieu)];
         let (vue_decor, vue_effets, vue_image) = ([Some(&f.vue), Some(&f.decor)], [Some(&f.vue), Some(&f.effets)], [Some(&f.vue), Some(&f.image)]);
         let base = Plan {
             nom: "",
@@ -499,12 +564,12 @@ impl Rendu {
             vue: forme(d, "vue", tout, &[u, pr, pr, cmp, fil]),
             vue_seule: forme(d, "vue seule", tout, &[u]),
             corps: forme(d, "corps", tout, &[u]),
-            tenue: forme(d, "tenue", ShaderStages::FRAGMENT, &[co, co, fil]),
-            peau: forme(d, "peau", ShaderStages::COMPUTE, &[stockage(true), stockage(true), stockage(false)]),
+            tenue: forme(d, "tenue", ShaderStages::FRAGMENT, &[co, co, co, fil, u]),
+            peau: forme(d, "peau", ShaderStages::COMPUTE, &[stockage(true), stockage(true), stockage(false), stockage(true), stockage(true)]),
             decor: forme(d, "decor", tout, &[co, co, co, fil, u]),
             effets: forme(d, "effets", tout, &[stockage(true); 3]),
             image: forme(d, "image", ShaderStages::FRAGMENT, &[co, co]),
-            matiere: forme(d, "matière", ShaderStages::FRAGMENT, &[co, co, co, co, co, fil, u]),
+            matiere: forme(d, "matière", tout, &[co, co, co, co, co, fil, u, co]),
             lieu: forme(d, "lieu", tout, &[stockage(true), co, co, co, co]),
         };
         let lissage = if lissage >= 4 { 4 } else { 1 };
@@ -605,6 +670,9 @@ impl Rendu {
             fixe: tampon(d, "peau fixe", cast_slice(&fixe), BufferUsages::VERTEX),
             index: tampon(d, "triangles", cast_slice(&m.index), BufferUsages::INDEX),
             etages: m.etages.clone(),
+            parts: m.parts.clone(),
+            deltas: tampon(d, "expressions", if m.deltas.is_empty() { &[0; 16] } else { cast_slice(&m.deltas) }, BufferUsages::STORAGE),
+            morphs: m.morphs,
             n: m.sommets.len() as u32,
         })
     }
@@ -659,9 +727,15 @@ impl Rendu {
             Prete::Simple(i, srgb) => self.image_simple(i, *srgb),
         }
     }
-    pub fn tenue(&self, couleurs: &Prete, relief: &Prete) -> Arc<Tenue> {
-        let (c, r) = (self.prete(couleurs), self.prete(relief));
-        Arc::new(Tenue(lier(&self.device, &self.formes.tenue, &[t(&c), t(&r), s(&self.anisotrope)])))
+    pub fn vetir(&self, v: &Vestiaire) -> [Arc<Tenue>; 2] {
+        let images: Vec<_> = v.images.iter().map(|p| self.prete(p)).collect();
+        [0, 1].map(|k| {
+            let l = v.tenues[k].iter().map(|(genre, i)| {
+                let u = tampon(&self.device, "genre", cast_slice(&[*genre as u32 as f32, 0., 0., 0.]), BufferUsages::UNIFORM);
+                lier(&self.device, &self.formes.tenue, &[t(&images[i[0]]), t(&images[i[1]]), t(&images[i[2]]), s(&self.pavage), u.as_entire_binding()])
+            });
+            Arc::new(Tenue(l.collect()))
+        })
     }
     pub fn placer(&mut self, l: [(Arc<Peau>, Arc<Tenue>); 2]) {
         let d = &self.device;
@@ -672,8 +746,9 @@ impl Rendu {
                 let os = vide("os", 256 * 48, BufferUsages::STORAGE | BufferUsages::COPY_DST);
                 let sortie = vide("peau posée", peau.n as u64 * PEAU, BufferUsages::STORAGE | BufferUsages::VERTEX);
                 let etat = vide("état", size_of::<Etat>() as u64, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+                let visage = vide("visage", (MORPHS + 1) as u64 * 4, BufferUsages::STORAGE | BufferUsages::COPY_DST);
                 Place {
-                    calcul: lier(d, &self.formes.peau, &[peau.sommets.as_entire_binding(), os.as_entire_binding(), sortie.as_entire_binding()]),
+                    calcul: lier(d, &self.formes.peau, &[peau.sommets.as_entire_binding(), os.as_entire_binding(), sortie.as_entire_binding(), peau.deltas.as_entire_binding(), visage.as_entire_binding()]),
                     lien: lier(d, &self.formes.corps, &[etat.as_entire_binding()]),
                     palette: vec![Affine3A::IDENTITY; 256],
                     peau,
@@ -681,6 +756,7 @@ impl Rendu {
                     os,
                     sortie,
                     etat,
+                    visage,
                 }
             })
             .collect()
@@ -750,6 +826,28 @@ impl Rendu {
         let cartes: Vec<_> = a.cartes.iter().map(|c| suite(c, false, [0.; 3])).collect();
         let c = lieux[0].ciel.0 * 0.4;
         let sondes = suite(&a.sondes, true, c.to_array());
+        let danses: std::collections::HashMap<u32, (TextureView, f32)> = a
+            .foule
+            .iter()
+            .map(|(n, f)| {
+                let x = d.create_texture_with_data(
+                    &self.queue,
+                    &TextureDescriptor {
+                        label: Some("spectateur"),
+                        size: Extent3d { width: f.cote[0], height: f.cote[1], depth_or_array_layers: 1 },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: TextureDimension::D2,
+                        format: TextureFormat::Rgb10a2Unorm,
+                        usage: TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    },
+                    util::TextureDataOrder::LayerMajor,
+                    cast_slice(&f.points),
+                );
+                (*n, (x.create_view(&Default::default()), f.ampleur))
+            })
+            .collect();
         let matieres = [0, 1, 2].map(|r| {
             a.matieres
                 .iter()
@@ -757,19 +855,31 @@ impl Rendu {
                     let i = |k: usize, defaut| m.images[k].map_or(defaut, |i| &images[i]);
                     let carte = m.lumiere.map(|g| &cartes[g][r]);
                     let aussi = m.lumiere.is_some_and(|g| a.cartes[g].iter().any(|c| c.is_some()));
+                    let (danse, ampleur) = m.foule.and_then(|n| danses.get(&n)).map_or((&blanc, 0.), |(t, a)| (t, *a));
+                    let boucle = m.foule.and_then(|n| lieux[r].foule.get(&n.to_string())).map_or(Vec4::ZERO, |f| Vec4::new(f.calme[0], f.calme[1], f.joie[0], f.joie[1]));
                     let u = [
                         Vec4::from(m.couleur),
                         Vec3::from(m.emission).extend(0.),
                         Vec4::new(m.rugosite, m.metal, m.relief, m.coupe),
-                        Vec4::new(m.role as u32 as f32, aussi as u32 as f32, m.melange as u32 as f32, 0.),
+                        Vec4::new(m.role as u32 as f32, aussi as u32 as f32, m.melange as u32 as f32, m.nue as u32 as f32),
+                        boucle,
+                        Vec4::new(ampleur, 0., 0., 0.),
                     ];
                     let u = tampon(d, "matière", cast_slice(&u), BufferUsages::UNIFORM);
-                    let l = [t(i(0, &blanc)), t(i(1, &plat)), t(i(2, &mesures)), t(i(3, &blanc)), t(carte.unwrap_or(&noir)), s(&self.pavage), u.as_entire_binding()];
+                    let l = [t(i(0, &blanc)), t(i(1, &plat)), t(i(2, &mesures)), t(i(3, &blanc)), t(carte.unwrap_or(&noir)), s(&self.pavage), u.as_entire_binding(), t(danse)];
                     lier(d, &self.formes.matiere, &l)
                 })
                 .collect()
         });
-        let places: Vec<_> = a.places.iter().map(arene::lignes).collect();
+        let places: Vec<_> = a
+            .places
+            .iter()
+            .zip(&a.decalages)
+            .map(|(m, d)| {
+                let l = arene::lignes(m);
+                [l[0], l[1], l[2], [*d, 0., 0., 0.]]
+            })
+            .collect();
         log::info!("arène : {} triangles, {} matières, {} appels, {} images", a.triangles, a.matieres.len(), a.lots.len(), a.images.len());
         self.batie = Some(Batie {
             sommets: tampon(d, "arène", cast_slice(&a.sommets), BufferUsages::VERTEX),
@@ -779,18 +889,12 @@ impl Rendu {
             matieres,
             sondes,
             eau: a.eau.as_ref().map_or_else(|| self.unie([0, 255, 0, 255], false), |i| self.image(&i.t, i.forme)),
+            foule: danses.into_values().map(|d| d.0).collect(),
             bouges: vec![],
             a,
             lieux,
         });
         self.cibles = None
-    }
-    /// Les bêtes des deux camps.
-    pub fn betes(&mut self, l: [Option<Arc<PeauBete>>; 2]) {
-        self.ombres.placer(l)
-    }
-    pub fn peau_bete(&self, b: &Bete) -> Arc<PeauBete> {
-        Ombres::peau(&self.device, b)
     }
     pub fn decor(&mut self, x: &Decor, dossier: &Path, cache: &Path) -> Result<(), String> {
         if !x.lieux.is_empty() {
@@ -843,7 +947,14 @@ impl Rendu {
         let demi = if self.batie.is_some() { taille.map(|v| (v / 2).max(1)) } else { [1, 1] };
         let miroir = cible(d, "miroir", demi, self.hdr, 1, lu);
         let vide = cible(d, "miroir du miroir", [1, 1], self.hdr, 1, lu);
-        let lieux = self.batie.as_ref().map_or(vec![], |b| {
+        // Hors d'une arène en volume, les corps lisent un lieu vide.
+        let rien = || {
+            let n = self.unie([0; 4], false);
+            let l = tampon(d, "places", &[0; 64], BufferUsages::STORAGE);
+            let g = lier(d, &self.formes.lieu, &[l.as_entire_binding(), t(&n), t(&n), t(&n), t(&n)]);
+            vec![[g.clone(), g]]
+        };
+        let lieux = self.batie.as_ref().map_or_else(rien, |b| {
             (0..3)
                 .map(|r| {
                     [&miroir, &vide].map(|m| lier(d, &self.formes.lieu, &[b.places.as_entire_binding(), t(&b.sondes[r]), t(&b.eau), t(&self.ombres.encre), t(m)]))
@@ -937,9 +1048,8 @@ impl Rendu {
             p.set_pipeline(&self.d.corps_miroir);
             for &i in &qui {
                 p.set_bind_group(1, &self.places[i].lien, &[]);
-                p.set_bind_group(2, &self.places[i].tenue.0, &[]);
-                p.set_vertex_buffer(1, self.places[i].peau.fixe.slice(..));
-                self.poser(&mut p, i, 2)
+                p.set_bind_group(3, &c.lieux[self.manche.min(2)][1], &[]);
+                self.habiller(&mut p, i, 2)
             }
             self.lieu(&mut p, b, &c.lieux, 1)
         }
@@ -968,9 +1078,8 @@ impl Rendu {
             p.set_pipeline(&self.d.corps);
             for &i in &qui {
                 p.set_bind_group(1, &self.places[i].lien, &[]);
-                p.set_bind_group(2, &self.places[i].tenue.0, &[]);
-                p.set_vertex_buffer(1, self.places[i].peau.fixe.slice(..));
-                self.poser(&mut p, i, etage(i))
+                p.set_bind_group(3, &c.lieux[self.manche.min(c.lieux.len() - 1)][0], &[]);
+                self.habiller(&mut p, i, etage(i))
             }
             for &i in &qui {
                 p.set_pipeline(&self.d.trait_[im.poses[i].racine.miroir as usize]);
@@ -1081,6 +1190,9 @@ impl Rendu {
         let (mut avant, mut matiere, mut ciel) = (usize::MAX, usize::MAX, false);
         for l in &b.a.lots {
             let x = &b.a.matieres[l.matiere];
+            if x.role == arene::Role::Eau && b.lieux[r].eau.niveau <= 0. {
+                continue;
+            }
             let k = if x.melange { 2 } else { (x.coupe > 0.) as usize };
             // Le ciel après tout ce qui est plein, avant ce qui est transparent.
             if k == 2 && !ciel {
@@ -1103,6 +1215,17 @@ impl Rendu {
         if !ciel && !b.a.lots.is_empty() {
             p.set_pipeline(&self.d.ciel[m]);
             p.draw(0..3, 0..1)
+        }
+    }
+    /// Le corps, matière par matière.
+    fn habiller(&self, p: &mut RenderPass, i: usize, etage: usize) {
+        let x = &self.places[i];
+        p.set_vertex_buffer(0, x.sortie.slice(..));
+        p.set_vertex_buffer(1, x.peau.fixe.slice(..));
+        p.set_index_buffer(x.peau.index.slice(..), IndexFormat::Uint32);
+        for (part, lien) in x.peau.parts[etage].iter().zip(&x.tenue.0) {
+            p.set_bind_group(2, lien, &[]);
+            p.draw_indexed(part.clone(), 0, 0..1)
         }
     }
     fn poser(&self, p: &mut RenderPass, i: usize, etage: usize) {
@@ -1206,8 +1329,16 @@ impl Rendu {
             v.mur = Vec4::new(origine[0], origine[1], ombre::MUR[0], ombre::MUR[1]);
             v.mur_t = Vec4::new(x.mur.z, s, 0., 1.);
             v.lampe = lampe.extend(x.lampe.force);
-            v.lampe_c = x.lampe.couleur.0.extend(0.);
+            v.lampe_c = x.lampe.couleur.0.extend(x.lampe.rayon);
+            let (demi, fondu) = ((x.lampe.angle.to_radians() / 2.).cos(), x.lampe.fondu.clamp(0.02, 1.));
+            v.lampe_d = (Vec3::from(x.lampe.vise) - Vec3::from(x.lampe.position)).normalize_or(Vec3::NEG_Z).extend(demi);
+            v.foule = Vec4::new(im.foule / 60., fondu, 0., 0.);
+            for (i, a) in x.lampes.iter().take(4).enumerate() {
+                v.lampes[i * 2] = Vec3::from(a.position).extend(a.portee.max(0.1));
+                v.lampes[i * 2 + 1] = (a.couleur.0 * a.force).extend(1.)
+            }
             v.ciel = x.ciel.0.extend(1.);
+            v.eau_c = x.eau.couleur.0.extend(if im.betes[1].devant { 1. } else { 0. });
             v.sol_r = Vec4::from(x.sol.rect);
             v.eau = Vec4::new(x.eau.niveau, 0., x.sol.reflet, 1.);
             v.brume = x.brume.couleur.0.extend(x.brume.densite);
@@ -1215,23 +1346,28 @@ impl Rendu {
             v.image = Vec4::new(x.image.exposition, x.image.contraste, x.image.saturation, 0.);
             v.image_o = x.image.ombres.v();
             v.image_l = x.image.lumieres.v();
-            v.phare = Vec3::from(x.phare.position).extend(x.phare.angle.to_radians().cos());
-            v.phare_d = (im.phare.truncate() - Vec3::from(x.phare.position)).normalize_or_zero().extend(0.);
+            // La tour est derrière la porte : ce qu'on voit de son faisceau descend du haut de l'image, côté caméra.
+            let source = Vec3::new(im.phare.x * 0.25 + 2., 10.5, 5.);
+            v.phare = source.extend(x.phare.angle.to_radians().cos());
+            v.phare_d = (im.phare.truncate() - source).normalize_or_zero().extend(0.);
             v.phare_c = x.phare.couleur.0.extend(x.phare.force * im.phare.w);
+            v.shift = r.shift;
             for i in 0..2 {
                 v.oeils[i] = im.betes[i].oeil;
-                v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].lieu.w)
+                v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].sens)
             }
             self.ombres.ecrire(q, origine, lampe.extend(x.mur.z), s, &im.betes);
             b.a.bouger(s, &mut b.bouges);
             for (n, m) in &b.bouges {
-                q.write_buffer(&b.places, *n as u64 * 48, cast_slice(&arene::lignes(m)))
+                q.write_buffer(&b.places, *n as u64 * 64, cast_slice(&arene::lignes(m)))
             }
-            let miroir = Mat4::from_scale(Vec3::new(1., -1., 1.));
+            // Le miroir est posé sur l'eau dès qu'elle dépasse la dalle.
+            let h = x.eau.niveau.max(0.);
+            let miroir = Mat4::from_translation(Vec3::Y * 2. * h) * Mat4::from_scale(Vec3::new(1., -1., 1.));
             let mut w = v;
             w.vp = v.vp * miroir;
             w.vue = v.vue * miroir;
-            w.oeil.y = -v.oeil.y;
+            w.oeil.y = 2. * h - v.oeil.y;
             w.mur_t.z = 1.;
             w.ecran = Vec4::new((w.ecran.x / 2.).floor(), (w.ecran.y / 2.).floor(), w.ecran.z * 2., w.ecran.w * 2.);
             q.write_buffer(&self.vue_miroir, 0, bytes_of(&w))
@@ -1251,11 +1387,17 @@ impl Rendu {
                 *l = [t.x_axis, t.y_axis, t.z_axis]
             }
             q.write_buffer(&p.os, 0, cast_slice(&lignes[..n]));
+            if p.peau.morphs > 0 {
+                let mut f = [0f32; MORPHS + 1];
+                f[0] = p.peau.morphs as f32;
+                f[1..].copy_from_slice(&im.visages[i]);
+                q.write_buffer(&p.visage, 0, cast_slice(&f))
+            }
             let etat = Etat {
                 encres: a.encres,
                 aura: a.aura,
                 etat: Vec4::new(a.electro, a.blanc, a.gros, a.flammes),
-                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, 0., 0.),
+                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, a.possede, 0.),
                 bord: a.bord,
             };
             q.write_buffer(&p.etat, 0, bytes_of(&etat))

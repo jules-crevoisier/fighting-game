@@ -8,8 +8,16 @@ struct Corps {
 @group(1) @binding(0) var<uniform> C: Corps;
 @group(2) @binding(0) var carte: texture_2d<f32>;
 @group(2) @binding(1) var relief: texture_2d<f32>;
-@group(2) @binding(2) var texture_lisse: sampler;
+@group(2) @binding(2) var mesure: texture_2d<f32>;
+@group(2) @binding(3) var texture_lisse: sampler;
+@group(2) @binding(4) var<uniform> G: vec4f; // genre de la matière
 
+struct Place { m: mat3x4f, plus: vec4f }
+@group(3) @binding(0) var<storage, read> lieu_places: array<Place>;
+@group(3) @binding(1) var sonde: texture_2d<f32>;
+fn panorama(d: vec3f, flou: f32) -> vec3f {
+    return textureSampleLevel(sonde, texture_lisse, vec2f(atan2(d.z, d.x) / 6.2831853 + .5, acos(clamp(d.y, -1., 1.)) / 3.14159265), flou * 7.).rgb;
+}
 struct Entree {
     @location(0) p: vec3f, @location(1) n: vec2f, @location(2) lisse: vec2f, @location(3) rond: vec2f,
     @location(4) uv: vec2f, @location(5) visage: f32,
@@ -50,7 +58,88 @@ fn bosse(n: vec3f, vp: vec3f, uv: vec2f) -> vec3f {
     m = vec3f(m.xy * vec2f(.85, -.85), m.z);
     return normalize(t * k * m.x + u * k * m.y + n * m.z);
 }
+// Ce que chaque matière fait de la lumière.
+struct Etoffe {
+    bord: f32,      // flou de la limite entre jour et ombre
+    mi: f32,        // force de la valeur du milieu
+    rug: f32,       // rugosité du reflet
+    force: f32,     // force du reflet
+    file: f32,      // reflet étiré le long du fil
+    velours: f32,   // clarté rasante
+    miroir: f32,    // ce qu'elle renvoie du lieu
+}
+fn etoffe(g: u32) -> Etoffe {
+    switch g {
+        case 0u: { return Etoffe(.13, .62, .50, .5, 0., .25, .06); }
+        case 1u: { return Etoffe(.30, .90, .10, 1.6, 0., 0., .35); }
+        case 2u: { return Etoffe(.16, .50, .34, .9, 1., .20, .08); }
+        case 3u: { return Etoffe(.05, .42, .36, 1.5, 0., .05, .30); }
+        case 4u: { return Etoffe(.10, .55, .30, 1.1, 1., .30, .22); }
+        case 6u: { return Etoffe(.05, .40, .16, 1.8, 0., .05, .40); }
+        case 7u: { return Etoffe(.04, .30, .22, 1.6, 0., 0., 1.0); }
+        default: { return Etoffe(.06, .50, .85, .10, 0., .45, 0.); }
+    }
+}
+// Trois valeurs : ombre, milieu, jour. Les limites sont peintes, pas calculées par un dégradé.
+fn valeurs(nl: f32, m: Etoffe) -> f32 { return m.mi * smoothstep(-m.bord, m.bord, nl - .02) + (1. - m.mi) * smoothstep(-m.bord * 1.4, m.bord * 1.4, nl - .42); }
+fn brillant(n: vec3f, v: vec3f, l: vec3f, fil: vec3f, m: Etoffe) -> f32 {
+    let h = normalize(l + v); let nl = smoothstep(-.02, .22, dot(n, l));
+    if m.file > .5 { let th = dot(fil, h); let s = sqrt(max(1. - th * th, 0.)); return pow(s, 2.2 / (m.rug * m.rug * m.rug * m.rug + .004)) * nl * .55; }
+    let a = max(m.rug * m.rug, .02); let nh = max(dot(n, h), 0.); let d = nh * nh * (a * a - 1.) + 1.;
+    // Le reflet a un coeur net et un voile autour : peint, mais juste.
+    let g = min(a * a / (d * d), 60. * a) ; return (g * .04 / (a * a) * .35 + .5 * smoothstep(.35, .6, a * a / (d * d) * .35 + 0. * g)) * nl;
+}
+fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
+    let genre = u32(G.x); let brut = textureSample(carte, texture_lisse, e.uv).rgb; let me = textureSample(mesure, texture_lisse, e.uv).rgb;
+    let n = n0; let g = g0; let v = normalize(e.p); let vue3 = mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz);
+    let lu = dot(brut, vec3f(.3, .6, .1));
+    var m = etoffe(genre); var peau = f32(genre == 0u);
+    if genre == 8u {
+        // Modèle d'une seule matière : la peau se devine à sa couleur, tout le reste est de la toile mate.
+        peau = smoothstep(.08, .22, brut.r - brut.b) * smoothstep(.10, .26, lu) * smoothstep(.16, .30, brut.g);
+        m.rug = mix(.85, .5, peau); m.force = mix(.10, .5, peau); m.bord = mix(.06, .13, peau); m.mi = mix(.5, .62, peau); m.velours = mix(.45, .25, peau); m.miroir = mix(.0, .06, peau);
+    } else { m.rug = clamp(mix(m.rug, me.g, .6), .06, 1.); }
+    // L'occlusion peinte creuse les plis, davantage dans l'ombre.
+    let creux = mix(1., me.r, .85); let pied = mix(.45, 1., smoothstep(0., .9, e.w.y));
+    let metal = select(me.b, 1., genre == 7u) * f32(genre != 8u);
+    let mat = brut * (1. - metal); let f0 = mix(vec3f(.045), brut, metal);
+    let nw = n * vue3; // du repère de la caméra à celui du monde
+    let fil = normalize((V.vue * vec4f(0., 1., 0., 0.)).xyz - n * dot((V.vue * vec4f(0., 1., 0., 0.)).xyz, n) + 1e-5);
+    // Ombre : l'air de la nuit, plus la lumière orange renvoyée par le mur et la dalle.
+    var amb = panorama(nw, 1.) * 1.15 + V.ciel.rgb * .4 + V.lampe_c.rgb * V.lampe.w * .0011 * (.6 + .4 * abs(nw.z)) * vec3f(1., .8, .6);
+    amb *= creux * pied;
+    var c = mat * amb * mix(vec3f(1.), vec3f(1.18, .95, .82), peau);
+    // Lampe de chantier.
+    let l = normalize((V.vue * vec4f(V.lampe.xyz, 1.)).xyz + e.p); let e1 = projecteur(e.w);
+    // La peau et les étoffes gardent leur couleur : sur les corps, la lampe tire vers l'os.
+    let e0 = mix(e1, vec3f(.95, .86, .72) * max(e1.r, .0), .55);
+    let po = mix(portee(e.o), 1., vi * .65);
+    let nl = mix(dot(n, l), dot(g, l), .25); let jour = valeurs(nl, m) * smoothstep(.25, .75, po) * mix(.75, 1., creux);
+    // Sous la peau, le sang rougit la limite de l'ombre.
+    let sang = peau * smoothstep(.34, .0, abs(nl - .04)) * po;
+    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.33, .27, peau);
+    // La peau plafonne : le dessin du visage reste lisible en pleine lampe.
+    { let k = max(c.r, max(c.g, c.b)); let h = .42; if peau > 0. && k > h { c *= mix(1., (h + (1. - exp((h - k) / .30)) * .30) / k, peau); } }
+    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8)) * max(f0, vec3f(.045)) * e0 * brillant(n, v, l, fil, m) * m.force * po * creux;
+    // Lampes d'appoint : contre-jour froid, lampions.
+    for (var i = 0u; i < 4u; i++) {
+        if V.lampes[i * 2u + 1u].w <= 0. { continue; }
+        let a = appoint(i, e.w); let la = vue_n(a.l); let nd = dot(n, la);
+        c += a.c * .8 * (mat * valeurs(nd, m) + f0 * brillant(n, v, la, fil, m) * m.force * 1.4) * creux;
+    }
+    if V.phare_c.w > 0. {
+        let q = V.phare.xyz - e.w; let lp = normalize(q); let k = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz)); let lv = vue_n(lp);
+        c += V.phare_c.rgb * V.phare_c.w * .16 / dot(q, q) * k * (mat * valeurs(dot(n, lv), m) + f0 * brillant(n, v, lv, fil, m) * m.force);
+    }
+    // Ce que la matière renvoie du lieu : franc pour le métal, à peine un voile pour le tissu.
+    let fr = pow(1. - max(dot(n, v), 0.), 4.); let q = reflect(-v, n) * vue3;
+    c += panorama(q, m.rug) * mix(f0, vec3f(1.), fr * (1. - m.rug)) * m.miroir * 2. * creux * mix(vec3f(1.), brut * 2., metal);
+    if genre == 7u { c += brut * e0 * .5 * smoothstep(.02, .10, q.y) * (1. - smoothstep(.35, .42, q.y)); }
+    c += mat * m.velours * fr * (amb * 2. + e0 * .12 * po);
+    return c;
+}
 @fragment fn peindre(e: Trajet, @builtin(front_facing) devant: bool) -> @location(0) vec4f {
+    if V.mur_t.z > .5 && e.w.y < V.eau.x { discard; }
     var g = normalize(e.n) * select(-1., 1., (devant != (C.autre.x > .5)) != (V.mur_t.z > .5));
     var n = bosse(g, e.p, e.uv);
     let v = normalize(e.p); let l = normalize(mix(V.dir.xyz, (V.vue * vec4f(V.lampe.xyz, 1.)).xyz + e.p, V.mur_t.w)); let h = normalize(l + v); let up = normalize(vue_n(vec3f(0., 1., 0.)));
@@ -70,20 +159,12 @@ fn bosse(n: vec3f, vp: vec3f, uv: vec2f) -> vec3f {
     ombre += t * V.sol.rgb * .42 * max(0., -dot(n, up));
     ombre *= mix(1., .74, 1. - net(-.5, nl, .06));
     var c = mix(ombre, jour, s);
-    if V.mur_t.w > .5 {
-        // Arène en volume : la lampe donne sa couleur au jour, le ciel la sienne à l'ombre.
-        let r = distance(V.lampe.xyz, e.w);
-        let f = V.lampe_c.rgb * V.lampe.w / (r * r + 1.) * .15;
-        let bas = mix(.55, 1., smoothstep(0., 1.1, e.w.y));
-        c = mix(t * (V.ciel.rgb * V.ciel.w * 1.6 * bas + f * .05), t * f * (.86 + .3 * smoothstep(.35, 1., nl)), s);
-        if V.phare_c.w > 0. {
-            let q = V.phare.xyz - e.w; let lp = normalize(q);
-            c += t * V.phare_c.rgb * V.phare_c.w * .3 * net(.1, dot(n, vue_n(lp)), .05) * smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz));
-        }
-    }
+    if V.mur_t.w > .5 { c = peindre_en_volume(e, g, n, vi); }
+    else {
     // Reflet serré, discret : cuir, cheveux, peau tendue.
     let hn = max(dot(n, h), 0.);
     c += t * .5 * net(.93, hn, .02) * s * (1. - chaud * .6) + vec3f(.05) * net(.965, hn, .008) * s * (1. - chaud);
+    }
     // Lumière de bord : seulement là où, du côté de la lumière, il n'y a plus rien derrière.
     let dir = normalize(vec2f(mix(1., C.autre.y, V.mur_t.w), .35)); let k = dot(g.xy, dir);
     if k > .12 && V.mur_t.z < .5 {
@@ -101,6 +182,13 @@ fn bosse(n: vec3f, vp: vec3f, uv: vec2f) -> vec3f {
         q = mix(q, C.encres[2].rgb, smoothstep(.20 - a, .20 + a, w));
         q = mix(q, C.encres[3].rgb * 1.5, 1. - smoothstep(.40, .62, abs(dot(g, v))));
         c = mix(c, q, C.etat.x);
+    }
+    // La bête a pris le corps : l'encre coule dessus, et son bord brûle de la couleur du combattant.
+    if C.autre.z > 0. {
+        let q = e.w * vec3f(5., 3.2, 5.); let b = fb(vec2f(q.x + q.z, q.y - V.mur_t.y * 1.3)) * .7 + (1. - e.w.y / 2.1) * .3; let s = C.autre.z * 1.15 - b;
+        let ras = pow(1. - max(dot(g, v), 0.), 2.5);
+        c = mix(c, vec3f(.003, .005, .008) + C.bord.rgb * (pow(ras, 1.8) * .9 + .012 * net(.55, dot(n, l), .04) + .10 * net(.97, max(dot(n, h), 0.), .01)), smoothstep(-.02, .02, s));
+        c += C.bord.rgb * 2.2 * smoothstep(.05, .0, abs(s)) * step(C.autre.z, .99);
     }
     c = mix(c, vec3f(1., .896, .624), C.etat.y);
     return vec4f(c, 1.);

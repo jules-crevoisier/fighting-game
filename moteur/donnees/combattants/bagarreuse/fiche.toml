@@ -3,7 +3,8 @@ rang = 1                       # place dans la sélection
 nom = "BAGARREUSE"
 double = "RIVALE"              # son nom avec l'autre tenue
 mot = "Enchaîne de près, poings et pieds."
-allure = 1.0                   # vitesse de déplacement
+bete = "murene"                # son ombre, réglée dans regles.toml
+allure = 1.06                  # vitesse de déplacement
 corps = 0.33                   # demi-largeur du corps, en mètres
 matiere = "poing"              # ce qui frappe à l'oreille : poing, gant, glace, metal
 poids = "normal"               # poids des pas : vif, normal, lourd
@@ -16,14 +17,14 @@ surnom = "LA MURÈNE"
 notes = [3, 4, 5]                # force, vitesse, allonge, de 1 à 5
 
 [couleurs]
-gerbe = ["#fffbe8", "#ffc64a", "#ff3a2e", "#4a0720"]   # étincelles et ondes : coeur, vif, plein, bord
-lame = ["#ff7a1e", "#ffd23c"]                          # éclat du coup : bord, milieu
-arc = ["#fff3dc", "#ff5a48", "#2a0a30"]                # trace du membre
-lueur = "#ff8a3c"                                      # lumière jetée sur les corps
-corps = ["#3a0524", "#d3173c", "#ff7a35", "#ffe7a0"]   # corps touché par un coup lourd
-impact = "#ff2338"                                     # image d'impact du grand spécial
-aura = ["#ff8420", "#ff2436"]
-voile = ["#170a45", "#6a49f2"]                         # fond du gros plan : ombre, lumière
+gerbe = ["#f2e8d5", "#8ff5d6", "#2fd9a8", "#0b1016"]   # étincelles et ondes : coeur, vif, plein, bord
+lame = ["#2fd9a8", "#d8fff2"]                          # éclat du coup : bord, milieu
+arc = ["#f2e8d5", "#7ff0cc", "#0f6b52"]                # trace du membre
+lueur = "#2fd9a8"                                      # lumière jetée sur les corps
+corps = ["#0b1016", "#0f6b52", "#2fd9a8", "#d8fff2"]   # corps touché par un coup lourd
+impact = "#2fd9a8"                                     # image d'impact du grand spécial
+aura = ["#d8fff2", "#2fd9a8"]
+voile = ["#0b1016", "#12302f"]                         # fond du gros plan : ombre, lumière
 
 [victoire]
 hauteur = 0.95

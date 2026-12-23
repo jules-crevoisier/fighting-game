@@ -186,7 +186,7 @@ impl Genre {
                 }
             })
             .collect();
-        Genre::Bouffee { bulles, vie, encres: [srgb(0xcfd6ee), srgb(0x8d96be), srgb(0x4d5384)] }
+        Genre::Bouffee { bulles, vie, encres: [srgb(0x7d6a54), srgb(0x4a4038), srgb(0x1d1b1c)] }
     }
     /// `chemin` : du plus ancien au contact. `pivot` : l'épaule ou la hanche. `large` : part du rayon couverte.
     pub fn croissant(chemin: &[Vec3], pivot: Vec3, large: f32, tenue: f32, fin: f32, graine: f32, encres: [Vec4; 3]) -> Self {

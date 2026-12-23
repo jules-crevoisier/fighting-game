@@ -3,10 +3,12 @@
 //! Rien n'est alloué pendant le combat, et rien n'est réglé ici : les nombres viennent de `donnees/regles.toml`.
 
 mod duel;
+mod ombre;
 mod ordinateur;
 mod reglages;
 
-pub use duel::{Charge, Combattant, Duel, Etat, Fait, Phase};
+pub use duel::{Appuis, Charge, Combattant, Duel, Etat, Fait, Phase};
+pub use ombre::{Echo, EtatOmbre, NomOrdre, Ombre, Voyage};
 pub use ordinateur::Ordinateur;
 pub use reglages::*;
 

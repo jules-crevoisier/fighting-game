@@ -1,5 +1,5 @@
 // Une arène en volume : lumière cuite, lampe de chantier et phare en direct, encre des ombres vivantes, sol en miroir, brume.
-struct Matiere { couleur: vec4f, emission: vec4f, forces: vec4f, plus: vec4f } // forces : rugosité, métal, relief, découpe ; plus : rôle, carte de lumière
+struct Matiere { couleur: vec4f, emission: vec4f, forces: vec4f, plus: vec4f, boucle: vec4f, danse: vec4f } // forces : rugosité, métal, relief, découpe ; plus : rôle, carte de lumière, transparente, sans cuisson ; boucle : images du calme et de la joie ; danse : ampleur
 @group(1) @binding(0) var couleurs: texture_2d<f32>;
 @group(1) @binding(1) var reliefs: texture_2d<f32>;
 @group(1) @binding(2) var mesures: texture_2d<f32>;
@@ -7,19 +7,36 @@ struct Matiere { couleur: vec4f, emission: vec4f, forces: vec4f, plus: vec4f } /
 @group(1) @binding(4) var cuite: texture_2d<f32>;
 @group(1) @binding(5) var fine: sampler;
 @group(1) @binding(6) var<uniform> M: Matiere;
-@group(2) @binding(0) var<storage, read> places: array<mat3x4f>;
+@group(1) @binding(7) var danse: texture_2d<f32>;
+struct Place { m: mat3x4f, plus: vec4f } // plus : décalage de l'animation
+@group(2) @binding(0) var<storage, read> places: array<Place>;
 @group(2) @binding(1) var sonde: texture_2d<f32>;
 @group(2) @binding(2) var flaques: texture_2d<f32>;
 @group(2) @binding(3) var encre: texture_2d<f32>;
 @group(2) @binding(4) var miroir: texture_2d<f32>;
 
-struct Coin { @builtin(position) pos: vec4f, @location(0) w: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) uv1: vec2f, @location(4) lum: vec3f }
+struct Coin { @builtin(position) pos: vec4f, @location(0) w: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) uv1: vec2f, @location(4) lum: vec3f, @location(5) teinte: vec3f }
 fn partage(v: u32) -> vec3f { return vec3f(vec3u(v & 511u, (v >> 9u) & 511u, (v >> 18u) & 511u)) * exp2(f32(v >> 27u) - 24.); }
+fn pas_de_danse(s: i32, image: f32) -> vec3f {
+    let h = f32(textureDimensions(danse).y) - 1.; let a = clamp(image, 0., h); let i = i32(a);
+    return mix(textureLoad(danse, vec2i(s, i), 0).xyz, textureLoad(danse, vec2i(s, min(i + 1, i32(h))), 0).xyz, fract(a)) * 2. - 1.;
+}
+// Un spectateur tourne sur sa boucle calme ; au coup lourd il se lève, chacun avec son retard.
+fn danser(s: i32, retard: f32) -> vec3f {
+    let b = M.boucle; let t = V.mur_t.y * 30. + retard; let n = max(b.y - b.x, 1.);
+    var p = pas_de_danse(s, b.x + modulo(t, n - 1.));
+    let j = (V.mur_t.y - V.foule.x) * 30. - modulo(retard, 13.); let m = b.w - b.z - 1.;
+    if j > 0. && j < m { p = mix(p, pas_de_danse(s, b.z + j), smoothstep(0., 5., j) * smoothstep(m, m - 12., j)); }
+    return p * M.danse.x;
+}
 @vertex fn batir(@builtin(instance_index) i: u32, @location(0) p: vec3f, @location(1) n: vec2f, @location(2) uv: vec2f, @location(3) uv1: vec2f, @location(4) plus: vec4f, @location(5) lum: u32) -> Coin {
-    let m = places[i]; var w = vec4f(p, 1.) * m; let t = V.mur_t.y;
+    let m = places[i].m; var q = p;
+    if M.danse.x > 0. { q += danser(i32(round(uv1.x * 65535.)), places[i].plus.x); }
+    var w = vec4f(q, 1.) * m; let t = V.mur_t.y;
+    if u32(M.plus.x) == 3u { w = vec3f(mix(V.sol_r.x, V.sol_r.z, p.x), V.eau.x, mix(V.sol_r.y, V.sol_r.w, p.z)); }
     // Le vent : deux ondes lentes qui traversent la place.
     w += plus.x * vec3f(sin(t * 1.3 + w.x * .9 + w.y * .7) * .6 + sin(t * 2.9 + w.x * 2.3) * .25, 0., cos(t * 1.1 + w.x * .7) * .5) * .09;
-    return Coin(V.vp * vec4f(w, 1.), w, vec4f(direction(n), 0.) * m, uv, uv1, partage(lum));
+    return Coin(V.vp * vec4f(w, 1.), w, vec4f(direction(n), 0.) * m, uv, uv1, partage(lum), plus.yzw);
 }
 fn panorama(d: vec3f, flou: f32) -> vec3f {
     let u = vec2f(atan2(d.z, d.x) / 6.2831853 + .5, acos(clamp(d.y, -1., 1.)) / 3.14159265);
@@ -48,75 +65,115 @@ fn ombre_lampe(w: vec3f, n: vec3f) -> f32 {
     for (var i = 0; i < 8; i++) { let a = f32(i) * 2.4 + g; s += ombre_a(c, vec2f(cos(a), sin(a)) * sqrt((f32(i) + .5) / 8.) * r); }
     return s / 8.;
 }
-fn lire_encre(w: vec3f) -> vec4f { let u = (w.xy - V.mur.xy) / V.mur.zw; return textureSampleLevel(encre, lineaire, vec2f(u.x, 1. - u.y), 0.); }
-fn yeux(w: vec3f) -> vec3f {
+// Là où le rayon de la lampe qui passe par w touche le mur : l'encre se pose aussi sur ce qui est devant lui.
+fn au_mur(w: vec3f) -> vec3f { return vec3f(V.lampe.xy + (w.xy - V.lampe.xy) * (V.lampe.z - V.mur_t.x) / max(V.lampe.z - w.z, .5), w.z); }
+fn lire_encre(w: vec3f) -> vec4f { let u = (w.xy - V.mur.xy) / V.mur.zw; if any(u < vec2f(0.)) || any(u > vec2f(1.)) { return vec4f(4.); } return textureSampleLevel(encre, lineaire, vec2f(u.x, 1. - u.y), 0.); }
+fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
     var c = vec3f(0.);
     for (var i = 0; i < 2; i++) {
         let o = V.oeils[i]; if o.w <= 0. { continue; }
         // Une fente couchée, un halo qui bave dans l'encre.
         let d = (w.xy - o.xy) / o.z; let e = length(vec2f(d.x, d.y * 1.9 + d.x * .25 * V.voix[i].w));
-        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) + .55 * exp(-length(d) * .55) );
+        if d_autre[1 - i] < 0. && i32(V.eau_c.w) != i { continue; }
+        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * vec3f(1., .82, .8) * o.w * .20 * exp(-length(d) * 1.25);
     }
     return c;
 }
-@fragment fn eclairer(e: Coin, @builtin(front_facing) devant: bool) -> @location(0) vec4f {
+const PI: f32 = 3.14159265;
+// Vagues courtes de l'eau peu profonde, et ronds autour des pieds.
+fn vagues(p: vec2f) -> vec2f {
+    let t = V.mur_t.y; var g = vec2f(0.);
+    for (var i = 0; i < 4; i++) {
+        let a = f32(i) * 1.9 + .4; let d = vec2f(cos(a), sin(a)); let k = 5. + f32(i) * 6.3;
+        g += d * cos(dot(p, d) * k + t * sqrt(k) * 1.5 + br(p * 1.3 + f32(i)) * 5.) * .013;
+    }
+    for (var i = 0; i < 8; i++) {
+        let d = p - V.pieds[i].xz; let r = length(d) + 1e-3;
+        g += d / r * sin(r * 34. - t * 11.) * exp(-r * 4.5) * .10 * clamp(1. - V.pieds[i].y * 4., 0., 1.);
+    }
+    return g;
+}
+fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
+    let u = e.pos.xy * V.ecran.zw + n.xz * vec2f(.35, .5) * min(1., 6. / e.pos.w); var m = vec3f(0.);
+    // Plus la surface est rugueuse, plus le reflet s'étire vers le bas.
+    for (var i = 0; i < 6; i++) {
+        let g = vec2f(h2(e.pos.xy + f32(i)), h2(e.pos.yx - f32(i))) - .5;
+        m += textureSampleLevel(miroir, lineaire, clamp(u + vec2f(g.x * flou * .4, (f32(i) - 2.5 + g.y) * flou * .45), vec2f(.002), vec2f(.998)), 0.).rgb;
+    }
+    return m / 6.;
+}
+@fragment fn eclairer(e: Coin) -> @location(0) vec4f {
     let role = u32(M.plus.x);
-    if V.mur_t.z > .5 && (e.w.y < .004 || role >= 2u) { discard; }
-    var t = textureSample(couleurs, fine, e.uv) * M.couleur;
-    if t.a < M.forces.w { discard; }
-    let me = textureSample(mesures, fine, e.uv).rgb;
+    if V.mur_t.z > .5 && (e.w.y < V.eau.x + .004 || role == 2u || role == 3u) { discard; }
     let v = normalize(V.oeil.xyz - e.w);
+    if role == 3u {
+        // L'eau qui revient : fine, elle suit les creux de la dalle ; ses vagues tremblent sous les pieds.
+        let fl = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
+        let fond = V.eau.x + (fl - .62) * .05; if fond <= 0. { discard; }
+        let g = vagues(e.w.xz) * smoothstep(0., .08, fond); let n = normalize(vec3f(-g.x, 1., -g.y));
+        let fr = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.); let bu = (1. - exp(-fond * 9. / max(v.y, .12))) * .85;
+        let l = normalize(V.lampe.xyz - e.w);
+        var r = reflet_du_sol(e, n, .004) * V.eau.z + eclat(n, v, l, .09, vec3f(.02)) / max(fr, .05) * PI * projecteur(e.w) * ombre_lampe(e.w, vec3f(0., 1., 0.));
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); r += eclat(n, v, a.l, .12, vec3f(.02)) / max(fr, .05) * PI * a.c; } }
+        let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25);
+        let a = fr + (1. - fr) * bu;
+        return vec4f(brume((r * fr + corps * (1. - fr) * bu) / a, e.w), a * smoothstep(0., .006, fond));
+    }
+    let image = textureSample(couleurs, fine, e.uv); let t = vec4f(image.rgb * M.couleur.rgb * e.teinte, image.a * M.couleur.a);
+    if t.a < M.forces.w { discard; }
+    let me = textureSample(mesures, fine, e.uv).rgb; let em = textureSample(emissions, fine, e.uv).rgb * M.emission.rgb;
+    if role == 4u { return vec4f(brume(em, e.w), 1.); }
     let g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
     var n = relief_n(g, e.w, e.uv);
-    var rug = clamp(me.g * M.forces.x, .04, 1.); let metal = me.b * M.forces.y; var albedo = t.rgb;
-    var eau = 0.;
+    var rug = clamp(me.g * M.forces.x, .05, 1.); let metal = me.b * M.forces.y; var albedo = t.rgb; var eau = 0.;
     if role == 2u {
-        let u = (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy);
-        let f = textureSample(flaques, fine, u);
-        eau = f.r * V.eau.w; rug = mix(rug * mix(.55, 1., f.g), .05, eau);
-        albedo *= mix(.72, .42, eau); n = normalize(mix(n, vec3f(0., 1., 0.), eau * .92));
+        let f = textureSample(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy));
+        eau = f.r; rug = mix(rug * mix(.55, 1., f.g), .05, eau);
+        albedo *= mix(.80, .45, eau); n = normalize(mix(n, vec3f(0., 1., 0.), eau * .95));
     }
-    // Lumière cuite : carte, sommets, ou à défaut un ciel simple.
+    // Lumière cuite : carte ou sommets ; ce qui n'en a pas prend celle du panorama.
     var cuit = e.lum + textureSampleLevel(cuite, lineaire, e.uv1, 0.).rgb * M.plus.y;
-    cuit += V.ciel.rgb * (.55 + .45 * n.y) * V.ciel.w * step(max(cuit.r, max(cuit.g, cuit.b)), 1e-5) * step(M.plus.y, .5);
+    if M.plus.w > .5 { cuit = panorama(n, 1.) + V.ciel.rgb * (.55 + .45 * n.y); }
     let f0 = mix(vec3f(.04), albedo, metal); let diffus = albedo * (1. - metal);
     var c = diffus * cuit * me.r;
-    // Lampe de chantier.
-    let dl = V.lampe.xyz - e.w; let r2 = dot(dl, dl); let l = dl * inverseSqrt(r2);
-    // Le projecteur a un coeur : la lumière tombe vers les bords.
-    let axe = normalize(vec3f(dl.x * .8, dl.y * .9 + .9, dl.z));
-    var jour = V.lampe.w / (r2 + 1.) * smoothstep(-.12, .06, l.z + .35) * mix(.10, 1.25, smoothstep(.62, .99, abs(axe.z)));
-    if role == 1u {
-        let d = lire_encre(e.w); let k = min(d.x, d.y);
-        // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour.
-        jour *= mix(.0, 1., smoothstep(-.012, .012, k)) * (1. - .45 * exp(-max(k, 0.) / .16));
-        c *= mix(.10, 1., smoothstep(-.02, .10, k));
-    } else { jour *= ombre_lampe(e.w, g); }
-    c += (diffus * max(dot(n, l), 0.) / 3.14159 + eclat(n, v, l, rug, f0)) * jour * V.lampe_c.rgb;
-    // Phare : un cône blanc qui balaie.
+    // Lampe de chantier, coupée par les corps et par l'encre des ombres vivantes.
+    let l = normalize(V.lampe.xyz - e.w); var jour = projecteur(e.w);
+    // Le regard va au centre de la porte : la lampe y brûle, les côtés s'éteignent.
+    if role == 1u { jour *= 1. + .55 * exp(-e.w.x * e.w.x / 9. - pow(e.w.y - 1.7, 2.) / 3.5); }
+    else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
+    if e.w.z < -4.2 {
+        // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.
+        let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
+        jour *= mix(1., smoothstep(-.012, .012, k) * (1. - .45 * exp(-max(k, 0.) / .16)), la);
+        c *= mix(1., mix(.04, 1., smoothstep(-.02, .10, k)), la);
+    } else if role != 5u { jour *= ombre_lampe(e.w, g); }
+    c += (diffus * max(dot(n, l), 0.) + eclat(n, v, l, rug, f0) * PI * f32(role != 5u)) * jour;
+    if role == 5u {
+        // Le public : une masse sombre, détourée par les lampions.
+        c *= .42; let ras = pow(1. - max(dot(n, v), 0.), 3.); c += (vec3f(1., .45, .14) * .10 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .4) * ras;
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .22; } }
+    }
     if V.phare_c.w > 0. {
+        var ombre = 1.; if e.w.z < -4.2 { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
         let dp = V.phare.xyz - e.w; let lp = normalize(dp); let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz));
-        c += (diffus * max(dot(n, lp), 0.) / 3.14159 + eclat(n, v, lp, rug, f0)) * cone * V.phare_c.rgb * V.phare_c.w;
+        c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * ombre * V.phare_c.rgb * V.phare_c.w * .30 / dot(dp, dp);
     }
     // Lueur des coups.
     let dc = V.lieu.xyz - e.w; let rc = length(dc);
     c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * 2.2 / (1. + rc * rc * .55);
     // Reflets du lieu, éteints là où la lumière cuite dit qu'il fait sombre.
-    let q = reflect(-v, n); let fr = f0 + (max(vec3f(1. - rug), f0) - f0) * pow(1. - max(dot(n, v), 0.), 5.);
-    var ciel = panorama(q, rug) * clamp(dot(cuit, vec3f(.4)) * 2. + .15, 0., 1.);
-    if role == 2u {
-        let o = n.xz * vec2f(.05, .09) * mix(1.6, .5, eau); let u = e.pos.xy * V.ecran.zw + vec2f(o.x, -abs(o.y) * .4);
-        // Plus le sol est rugueux, plus le reflet s'étire vers le bas.
-        var m = vec3f(0.); let flou = mix(.05, .004, eau);
-        for (var i = 0; i < 6; i++) { m += textureSampleLevel(miroir, lineaire, u + vec2f(0., (f32(i) - 2.) * flou * .5) + (vec2f(h2(e.pos.xy + f32(i)), h2(e.pos.yx - f32(i))) - .5) * flou * .5, 0.).rgb; }
-        ciel = m / 6.;
-        c += ciel * (mix(.10, .16, eau) + .84 * pow(1. - max(dot(n, v), 0.), 4.)) * mix(1. - rug, 1., eau) * V.eau.z;
-    } else { c += ciel * fr * me.r; }
-    var em = textureSample(emissions, fine, e.uv).rgb * M.emission.rgb;
+    let fr = f0 + (max(vec3f(1. - rug), f0) - f0) * pow(1. - max(dot(n, v), 0.), 5.);
+    if role == 2u { c += reflet_du_sol(e, n * vec3f(.35, 1., .35), mix(.06, .004, eau)) * mix(fr * (1. - rug), vec3f(.05 + .9 * pow(1. - max(dot(n, v), 0.), 4.)), eau) * V.eau.z; }
+    else { c += panorama(reflect(-v, n), rug) * clamp(dot(cuit, vec3f(.4)) * 2. + .15, 0., 1.) * fr * me.r; }
     c += em;
-    if role == 1u { c += yeux(e.w); }
+    if e.w.z < -4.2 && role != 5u {
+        let q = vec3f(au_mur(e.w).xy, e.w.z); let d = lire_encre(q).xy; let k = u32(V.eau_c.w);
+        c += yeux(q, d) * f32(role == 1u);
+        // Deux bêtes qui se touchent : celle qui attaque est cernée de sa couleur.
+        c += V.voix[k].rgb * .9 * smoothstep(.030, .012, abs(d[k] + .012)) * smoothstep(.02, -.06, d[1u - k]);
+    }
     // Pieds posés : une ombre serrée là où ils touchent.
-    if role >= 2u {
+    if role == 2u {
         var ct = 1.;
         for (var i = 0; i < 8; i++) { let d = (e.w.xz - V.pieds[i].xz) * vec2f(1., 1.4); ct *= 1. - .8 * exp(-dot(d, d) / .012) * clamp(1. - V.pieds[i].y * 5., 0., 1.); }
         c *= mix(.12, 1., ct);

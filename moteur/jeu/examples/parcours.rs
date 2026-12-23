@@ -13,9 +13,8 @@ use ecrans::lien::{bilan, combat, fiches, regler_ui};
 use ecrans::suite::{Lieu, Ordre, Reglages, Suite};
 use entrees::Menu::{self, *};
 use moteur::donnees::Donnees;
-use moteur::rendu::{self, Prete, Rendu};
+use moteur::rendu::{self, Rendu, Vestiaire};
 use moteur::scene::{Personnage, Scene};
-use moteur::textures::Forme;
 use regles::{Ordinateur, Phase};
 use std::io::Write;
 use std::path::Path;
@@ -57,13 +56,12 @@ fn main() {
         let id = &d.fiches[i].0;
         let dossier = d.combattant(id);
         let m = moteur::corps::charger(&dossier).unwrap();
-        let lire = |o: &[u8], f| Prete::lire(o, f, r.comprime(), Path::new("/tmp/cache")).unwrap();
-        let tenue = r.tenue(&lire(&std::fs::read(dossier.join("tenue-a.webp")).unwrap(), Forme::Couleur), &lire(&m.relief, Forme::Relief));
+        let v = Vestiaire::lire(&dossier, &m.matieres, r.comprime(), Path::new("/tmp/cache")).unwrap();
+        let [tenue, _] = r.vetir(&v);
         places.push((r.peau(&m.maillage), tenue));
         Arc::new(Personnage::nouveau(id, &d, Arc::new(m.corps)).unwrap())
     });
     r.placer(places.try_into().ok().unwrap());
-    r.betes([0, 1].map(|i: usize| p[i].bete.as_ref().map(|b| r.peau_bete(b))));
 
     // Un combat que le premier gagne, et l'image de son dernier coup.
     let (essai, fin) = (1..40)
@@ -205,7 +203,7 @@ fn main() {
             (Some(c), Some(im)) if s.combat_visible() => {
                 c.scene.aspect = w as f32 / h as f32;
                 c.scene.composer(1., im);
-                combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], c.scene.n() as f32, c.scene.n() > 1);
+                combat(&mut ui, &c.scene, &im.camera, &c.suivi, [&s.fiches[0], &s.fiches[1]], c.scene.n() as f32, c.scene.n() > 1);
                 s.dessiner(&mut ui);
                 let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
                 r.dessiner(im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h])

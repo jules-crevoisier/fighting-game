@@ -18,11 +18,10 @@ use ecrans::suite::{Lieu, NIVEAUX, Ordre, Reglage, Reglages, Suite};
 use entrees::Entrees;
 use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
-use moteur::rendu::{self, Peau, Prete, Rendu, Tenue};
+use moteur::corps;
+use moteur::rendu::{self, Peau, Rendu, Tenue, Vestiaire};
 use moteur::scene::{Image, Personnage, Scene};
 use moteur::son::{Moment, Son, Volumes};
-use moteur::textures::Forme;
-use moteur::corps;
 use moteur::ui::{Matiere, Police, Style, Ui, rect, teinte};
 use regles::{Commande, Etat, NomCoup, Ordinateur, Phase};
 use std::path::{Path, PathBuf};
@@ -44,7 +43,7 @@ struct Pret {
 struct Lu {
     id: String,
     modele: corps::Modele,
-    images: [Prete; 3],
+    images: Vestiaire,
 }
 /// Ce qui se joue : combattants, niveau, mode.
 #[derive(Clone, Copy)]
@@ -239,15 +238,7 @@ impl Jeu {
             for (id, dossier) in l {
                 let lu = (|| {
                     let modele = corps::charger(&dossier)?;
-                    let o = |n: &str| std::fs::read(dossier.join(n)).map_err(|e| format!("{id}/{n} : {e}"));
-                    let (a, b) = (o("tenue-a.webp")?, o("tenue-b.webp")?);
-                    let lire = |o: &[u8], f| Prete::lire(o, f, comprime, &cache);
-                    let images = std::thread::scope(|s| {
-                        let (x, y) = (s.spawn(|| lire(&a, Forme::Couleur)), s.spawn(|| lire(&b, Forme::Couleur)));
-                        let r = lire(&modele.relief, Forme::Relief);
-                        let j = |f: std::thread::ScopedJoinHandle<Result<Prete, String>>| f.join().map_err(|_| "image illisible".to_string())?;
-                        Ok::<_, String>([j(x)?, j(y)?, r?])
-                    })?;
+                    let images = Vestiaire::lire(&dossier, &modele.matieres, comprime, &cache).map_err(|e| format!("{id} : {e}"))?;
                     Ok(Lu { id: id.clone(), modele, images })
                 })();
                 if tx.send(lu).is_err() {
@@ -264,8 +255,7 @@ impl Jeu {
         let pret = l.and_then(|l| {
             let peau = r.peau(&l.modele.maillage);
             let p = Arc::new(Personnage::nouveau(&l.id, &self.d, Arc::new(l.modele.corps))?);
-            let [a, b, relief] = &l.images;
-            Ok(Pret { p, peau, tenues: [r.tenue(a, relief), r.tenue(b, relief)] })
+            Ok(Pret { p, peau, tenues: r.vetir(&l.images) })
         });
         match pret {
             Ok(p) => self.prets.push(p),
@@ -299,9 +289,6 @@ impl Jeu {
         if self.poses != Some(qui) {
             let place = |i: usize, t: usize| (self.prets[i].peau.clone(), self.prets[i].tenues[t].clone());
             self.carte.as_mut().unwrap().r.placer([place(qui[0], 0), place(qui[1], (qui[0] == qui[1]) as usize)]);
-            let r = &mut self.carte.as_mut().unwrap().r;
-            let betes = qui.map(|i| self.prets[i].p.bete.as_ref().map(|b| r.peau_bete(b)));
-            r.betes(betes);
             self.poses = Some(qui)
         }
     }
@@ -436,7 +423,7 @@ impl Jeu {
             for c in &mut p.image.r.corps {
                 c.blanc *= e
             }
-            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k, self.suite.lieu != Lieu::Combat || self.suite.en_combat() || self.tau > 1.);
+            combat(ui, &p.scene, &p.image.camera, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k, self.suite.lieu != Lieu::Combat || self.suite.en_combat() || self.tau > 1.);
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             let (x, y) = (p.scene.personnage(0).clone(), p.scene.personnage(1).clone());
@@ -629,7 +616,7 @@ impl Jeu {
         scene.composer(k, image);
         if !essai {
             let p = self.partie.as_ref().unwrap();
-            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32, true)
+            combat(ui, &p.scene, &p.image.camera, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32, true)
         }
         if let Some(e) = &self.erreur {
             erreur(ui, e)

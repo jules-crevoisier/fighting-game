@@ -4,7 +4,7 @@ use crate::ecrans::charte::*;
 use glam::{Affine2, Vec2, Vec4, vec2};
 use crate::ecrans::betes::Bete;
 use moteur::ui::{Matiere, Style, Ui, dechire, hasard, teinte};
-use regles::{Duel, Phase};
+use regles::{Duel, EtatOmbre, Fait, Phase, Trait};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Oeil {
@@ -49,12 +49,32 @@ pub struct Voyage {
     pub t: f32,
     pub rang: usize,
 }
+/// Le phare qui passe : ce qui reste, de 1 à 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Phare {
+    /// Il arrive.
+    Annonce(f32),
+    /// Il éclaire : les bêtes portent plus loin.
+    Passage(f32),
+}
+/// Un mot bref près d'un corps.
+#[derive(Clone, Copy, Debug)]
+pub struct Mot {
+    pub texte: &'static str,
+    /// À qui il fait honneur.
+    pub a: usize,
+    pub n: i32,
+    /// Où, en mètres.
+    pub x: f32,
+    pub y: f32,
+}
 #[derive(Clone, Default)]
 pub struct Affiche {
     pub c: [Camp; 2],
     /// Crocs de chacun, de 0 à 6, fractions comprises.
     pub crocs: [f32; 2],
     pub voyages: Vec<Voyage>,
+    pub phare: Option<Phare>,
     pub temps: Option<i32>,
     pub manches: i32,
     /// Horloge du combat, en images.
@@ -117,6 +137,9 @@ impl Affiche {
         for v in &self.voyages {
             self.voyage(ui, v)
         }
+        if let Some(p) = self.phare {
+            self.phare(ui, p)
+        }
         // À nu : plus un croc, la gencive saigne.
         for (i, q) in [a, b].into_iter().enumerate() {
             if q < 0.02 && (self.n / 18.) as i32 % 2 == 0 {
@@ -134,6 +157,36 @@ impl Affiche {
         for i in 0..2 {
             let s = if i == 0 { miroir() } else { Affine2::IDENTITY };
             ui.sous(s, |ui| oeil(ui, vec2(118., 32.), self.c[i].couleur, self.c[i].oeil, self.n + i as f32 * 90.))
+        }
+    }
+
+    /// Sous la mâchoire : un pinceau de lumière qui balaie, trois griffures qui s'effacent, puis le trait du temps qui reste.
+    fn phare(&self, ui: &mut Ui, p: Phare) {
+        let (o, y) = (teinte(0xffe9b0), 196.);
+        let st = Style { cale: 0.5, epais: 0.08, ..titre(38., OS) };
+        match p {
+            Phare::Annonce(r) => {
+                let v = vient(1. - r, 0., 0.08);
+                let a = (1. - 2. * r) * 0.9;
+                let bout = |e: f32| vec2(0., y - 6.) + Vec2::from_angle(std::f32::consts::FRAC_PI_2 - a + e) * vec2(620., 210.);
+                ui.forme(&[vec2(-6., y - 40.), vec2(6., y - 40.), bout(-0.17), bout(0.17)], &Matiere::uni(moteur::ui::voile(o, 0.30 * v)));
+                ui.texte("LE PHARE ARRIVE", 0., y, &Style { alpha: v, ..st });
+                for k in 0..3 {
+                    // Une griffure par seconde.
+                    let e = (r * 3. - k as f32).clamp(0., 1.);
+                    let q = vec2(-26. + 26. * k as f32, y + 48.);
+                    let l = [q + vec2(9., 0.), q + vec2(17., 2.), q + vec2(17. - 16. * e, 2. + 26. * e), q + vec2(9. - 14. * e, 31. * e)];
+                    if e > 0. {
+                        ui.forme_large(&l, 4., &encre());
+                        ui.forme(&l, &papier(o))
+                    }
+                }
+            }
+            Phare::Passage(r) => {
+                let v = vient(1. - r, 0., 0.05);
+                ui.pinceau(vec2(-230. * r, y + 58.), vec2(230. * r, y + 56.), 22., o, 6.);
+                ui.texte("OMBRES LONGUES", 0., y, &Style { couleur: o, taille: 38. * (1.6 - 0.6 * v), ..st })
+            }
         }
     }
 
@@ -358,6 +411,11 @@ pub struct Suivi {
     pub donnes: [f32; 2],
     pub meilleure: [i32; 2],
     pub duree: i32,
+    shift: [i32; 2],
+    pleine: [bool; 2],
+    mots: Vec<Mot>,
+    /// Crocs arrachés à l'autre pendant le duel.
+    pub crocs: [f32; 2],
     /// Sons d'affichage à jouer.
     pub sons: Vec<&'static str>,
 }
@@ -372,6 +430,46 @@ impl Suivi {
             self.debut = n
         }
         self.duree += (d.phase == Phase::Combat) as i32;
+        self.mots.retain(|m| n - m.n < 48);
+        for f in &d.faits {
+            // Le mot se pose sur celui à qui il arrive, et prend la couleur de celui qui l'a mérité.
+            let (texte, sur, a) = match *f {
+                Fait::Contre(i) => ("CONTRE", i, 1 - i),
+                Fait::Punition(i) => ("PUNITION", i, 1 - i),
+                Fait::GardeBrisee(i) => ("GARDE BRISÉE", i, 1 - i),
+                Fait::GardeJuste(i) => ("GARDE JUSTE", i, i),
+                Fait::Esquive(i) => ("ESQUIVE", i, i),
+                Fait::Blindage(i) => ("BLINDAGE", i, i),
+                Fait::Riposte(i) => ("RIPOSTE", i, i),
+                Fait::Rupture(i) => ("RUPTURE", i, i),
+                Fait::Blessure { par, .. } => ("BÊTE BLESSÉE", 1 - par, par),
+                Fait::Echappee => ("ÉCHAPPÉE", 0, 0),
+                Fait::Refus(i) => {
+                    if i == 0 {
+                        self.sons.push("refuse")
+                    }
+                    ("PAS ASSEZ DE CROCS", i, i)
+                }
+                Fait::Croc { vers, combien, paye } => {
+                    self.crocs[vers] += if paye { 0. } else { combien as f32 };
+                    continue;
+                }
+                _ => continue,
+            };
+            let x = if let Fait::Blessure { x, .. } = *f { x } else { d.c[sur].x };
+            // Un corps, un mot : le dernier remplace celui d'avant.
+            self.mots.retain(|m| (m.x - x as f32).abs() > 0.6);
+            self.mots.push(Mot { texte, a, n, x: x as f32, y: d.c[sur].y as f32 + 2.05 })
+        }
+        for i in 0..2 {
+            let s = d.c[i].shift;
+            self.shift[i] = if s > 0 { self.shift[i].max(s) } else { 0 };
+            let pleine = d.crocs[i] >= d.reglage_crocs.total - 0.05;
+            if pleine && !self.pleine[i] {
+                self.sons.push("jauge-pleine")
+            }
+            self.pleine[i] = pleine
+        }
         for i in 0..2 {
             let (c, v) = (&d.c[i], (d.c[i].vie / d.physique.vie) as f32);
             if v < self.vie[i] - 1e-4 {
@@ -403,6 +501,9 @@ impl Suivi {
             }
         }
     }
+    pub fn mots(&self) -> &[Mot] {
+        &self.mots
+    }
     /// `n` : horloge du combat, en images, qui avance entre deux images aussi.
     pub fn affiche(&self, d: &Duel, f: [&Fiche; 2], n: f32) -> Affiche {
         let camp = |i: usize| Camp {
@@ -410,7 +511,20 @@ impl Suivi {
             couleur: f[i].couleur,
             portrait: f[i].portrait,
             vie: self.vie[i],
-            grise: self.vie[i],
+            grise: (self.vie[i] + (d.c[i].grise / d.physique.vie) as f32).min(1.),
+            crans: [d.c[i].crans, d.camps[i].bete.crans],
+            style: match d.camps[i].bete.genie {
+                Trait::Cadence => "CADENCE",
+                Trait::Riposteur => "RIPOSTE",
+                Trait::Aucun => "",
+            }
+            .into(),
+            oeil: match d.ombres[i].etat {
+                EtatOmbre::Blessee => Oeil::Blesse(1. - (d.ombres[i].t as f32 / d.camps[i].bete.blessee.max(1) as f32).min(1.)),
+                _ if d.ombres[i].dehors() || d.c[i].shift > 0 => Oeil::Ouvert,
+                _ => Oeil::Ferme,
+            },
+            shift: d.c[i].shift as f32 / self.shift[i].max(1) as f32,
             perte: self.perte[i],
             manches: d.c[i].manches,
             combo: self.combo[i],
@@ -421,11 +535,30 @@ impl Suivi {
             fin: f[i].bete == Bete::Murene,
             ..Default::default()
         };
-        let part = |i: usize| 3. * (d.c[i].jauge / d.physique.jauge) as f32;
+// Un croc payé pour un SHIFT ne part qu'à la fin : il ne traverse que sur ses dernières images.
+        let route = d.reglage_crocs.voyage.max(1);
+        let entre = n.fract();
+        let mut voyages = vec![];
+        for v in d.voyages.iter().filter(|v| v.reste <= route) {
+            let t = (1. - (v.reste as f32 - entre) / route as f32).clamp(0., 1.);
+            voyages.extend((0..v.combien.ceil() as usize).map(|rang| Voyage { vers: v.vers, t, rang }))
+        }
+        let p = d.reglage_phare;
+        let u = d.phare % p.periode.max(1);
+        let phare = if d.phase != Phase::Combat {
+            None
+        } else if u >= p.periode - p.duree {
+            Some(Phare::Passage((p.periode - u) as f32 / p.duree.max(1) as f32))
+        } else if u >= p.periode - p.duree - p.annonce {
+            Some(Phare::Annonce((p.periode - p.duree - u) as f32 / p.annonce.max(1) as f32))
+        } else {
+            None
+        };
         Affiche {
             c: [camp(0), camp(1)],
-            crocs: [part(0), part(1)],
-            voyages: vec![],
+            crocs: d.crocs.map(|v| v as f32),
+            voyages,
+            phare,
             temps: (!d.entrainement).then_some((d.temps as f32 / 60.).ceil() as i32),
             manches: d.physique.manches,
             n,

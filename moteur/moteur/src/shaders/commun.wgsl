@@ -39,6 +39,11 @@ struct Vue {
     image: vec4f,        // exposition, contraste, saturation
     image_o: vec4f,
     image_l: vec4f,
+    shift: vec4f,        // couleur du combattant ; w : part de l'image en trois couleurs
+    eau_c: vec4f,
+    lampe_d: vec4f,      // où vise la lampe ; w : cosinus du bord de son cône
+    lampes: array<vec4f, 8>,  // lampes d'appoint, deux par deux : place et portée, couleur x force
+    foule: vec4f,        // dernière fois que le public s'est levé, en secondes ; y : part fondue du cône de la lampe
 }
 @group(0) @binding(0) var<uniform> V: Vue;
 @group(0) @binding(1) var prof: texture_depth_2d;
@@ -62,6 +67,17 @@ fn direction(e: vec2f) -> vec3f {
     let t = max(-v.z, 0.);
     v = vec3f(v.x + select(t, -t, v.x >= 0.), v.y + select(t, -t, v.y >= 0.), v.z);
     return normalize(v);
+}
+// Lumière de la lampe de chantier sur une face tournée vers elle, sans les ombres.
+fn projecteur(w: vec3f) -> vec3f {
+    let d = w - V.lampe.xyz; let r2 = dot(d, d); let bord = V.lampe_d.w;
+    return V.lampe_c.rgb * V.lampe.w / max(r2, .4) * smoothstep(bord, mix(bord, 1., V.foule.y), dot(d, V.lampe_d.xyz) * inverseSqrt(r2));
+}
+// Lampe d'appoint i : vers elle, et sa lumière.
+struct Appoint { l: vec3f, c: vec3f }
+fn appoint(i: u32, w: vec3f) -> Appoint {
+    let a = V.lampes[i * 2u]; let d = a.xyz - w; let r = max(length(d), .1); let k = r / a.w; let f = max(1. - k * k * k * k, 0.);
+    return Appoint(d / r, V.lampes[i * 2u + 1u].rgb * f * f / (r * r));
 }
 fn vue_n(n: vec3f) -> vec3f { return (V.vue * vec4f(n, 0.)).xyz; }
 fn h1(n: f32) -> f32 { return fract(sin(n) * 43758.5453); }

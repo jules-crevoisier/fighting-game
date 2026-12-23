@@ -7,7 +7,7 @@ export const BOUTONS:Bouton[]=['gauche','droite','haut','bas','leger','lourd','s
 export const rien=():Commande=>({gauche:false,droite:false,haut:false,bas:false,leger:false,lourd:false,special:false,dash:false})
 
 export type Reaction='haut'|'ventre'|'envol'|'fauche'
-export type NomCoup='jab'|'cross'|'hook'|'kick'|'uppercut'|'sweep'|'percee'|'super'|'airPunch'|'airKick'
+export type NomCoup='jab'|'cross'|'hook'|'kick'|'uppercut'|'sweep'|'percee'|'super'|'airPunch'|'airKick'|'airUppercut'|'airSmash'
 export type Coup={
   /** Images avant l'impact, images où il peut toucher, images pour revenir en garde. */ debut:number,actif:number,retour:number
   degats:number
@@ -33,16 +33,21 @@ export const COUPS:Record<NomCoup,Coup>={
   // Coup spécial sans jauge : un grand direct qui traverse l'écran et finit une série.
   percee:{debut:14,actif:4,retour:22,degats:120,gel:10,etourdi:0,bloque:17,recul:.8,avance:1.5,pas:6,reaction:'envol',hauteur:'milieu',suite:['super','dash'],fort:1},
   super:{debut:20,actif:4,retour:24,degats:320,gel:16,etourdi:0,bloque:26,recul:3.4,avance:1.3,pas:6,reaction:'envol',hauteur:'milieu',suite:[],fort:2},
-  airPunch:{debut:4,actif:6,retour:8,degats:55,gel:5,etourdi:20,bloque:12,recul:.25,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:['airPunch','airKick'],fort:.4,air:true},
-  airKick:{debut:6,actif:7,retour:10,degats:85,gel:7,etourdi:24,bloque:15,recul:.45,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:[],fort:.6,air:true},
+  // En l'air, tout s'enchaîne : le montant relance le corps vers le haut, le plongeant l'écrase au sol où il rebondit.
+  airPunch:{debut:4,actif:6,retour:8,degats:50,gel:5,etourdi:20,bloque:12,recul:.25,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:['airPunch','airKick','airUppercut','airSmash','saut','dash'],fort:.4,air:true},
+  airKick:{debut:6,actif:7,retour:10,degats:75,gel:7,etourdi:24,bloque:15,recul:.45,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:['airPunch','airUppercut','airSmash','saut','dash'],fort:.6,air:true},
+  airUppercut:{debut:6,actif:6,retour:12,degats:80,gel:8,etourdi:24,bloque:15,recul:.2,avance:0,pas:1,reaction:'envol',hauteur:'milieu',suite:['airSmash','saut','dash'],fort:.8,air:true},
+  airSmash:{debut:9,actif:7,retour:14,degats:110,gel:11,etourdi:0,bloque:18,recul:.4,avance:0,pas:1,reaction:'envol',hauteur:'haut',suite:[],fort:1,air:true},
 }
 export const VIE=1000,JAUGE=100,MUR=4.7,LARGEUR=.62,GROS_PLAN=30,CHARGE=8,MANCHES=2,DUREE=60*60
-export const SAUT=6.9/60,/** Images pour se relever. */RELEVE=20
-const MARCHE=2.7/60,ARRIERE=2.1/60,PESANTEUR=24/3600,APPEL=3,DASH=8,/** Première image où un bond peut être coupé. */ COUPE_DASH=2,COUPE_BOND=6,ARRIERE_BOND=15,COURSE=5.2/60,/** Part du retour après laquelle toute action coupe la fin du geste. */ COUPE_RETOUR=.35,COUCHE=20,ENVOLS=5,TAMPON=16
+export const SAUT=8.7/60,/** Images pour se relever. */RELEVE=20
+const MARCHE=2.7/60,ARRIERE=2.1/60,PESANTEUR=27/3600,APPEL=3,/** Depuis la position accroupie, on saute bien plus haut. */SUPER_SAUT=11.6/60,DOUBLE_SAUT=8/60,/** Course en l'air : durée, longueur, première image coupable. */DASH_AIR=14,LONG_DASH_AIR=1.7,COUPE_DASH_AIR=4,/** Hauteur maximale d'un saut de poursuite. */POURSUITE=14.4/60,DASH=8,/** Première image où un bond peut être coupé. */ COUPE_DASH=2,COUPE_BOND=6,ARRIERE_BOND=15,COURSE=5.2/60,/** Part du retour après laquelle toute action coupe la fin du geste. */ COUPE_RETOUR=.35,COUCHE=20,ENVOLS=9,TAMPON=16
 
 /** Le même bouton répété déroule une série complète, du plus faible au plus fort. */
 const SERIE_LEGERE:{[n in NomCoup]?:NomCoup}={jab:'cross',cross:'hook',hook:'kick',kick:'percee',sweep:'kick',uppercut:'percee'},SERIE_LOURDE:{[n in NomCoup]?:NomCoup}={kick:'uppercut',uppercut:'percee',sweep:'uppercut'}
-export type Etat='libre'|'accroupi'|'appel'|'saut'|'dash'|'course'|'bond'|'coup'|'touche'|'bloque'|'envol'|'couche'|'releve'|'ko'|'victoire'
+/** En l'air, J répété : poing, pied, montant, puis plongeant. */
+const SERIE_AIR:{[n in NomCoup]?:NomCoup}={airPunch:'airKick',airKick:'airUppercut',airUppercut:'airSmash'}
+export type Etat='libre'|'accroupi'|'appel'|'saut'|'dash'|'dash air'|'course'|'bond'|'coup'|'touche'|'bloque'|'envol'|'couche'|'releve'|'ko'|'victoire'
 export type Combattante={
   x:number,y:number,vx:number,vy:number,face:1|-1
   etat:Etat,/** Images passées dans cet état. */ t:number
@@ -51,16 +56,16 @@ export type Combattante={
   /** Dernier coup reçu, et images d'immobilité restantes. */ recu:NomCoup|null,reste:number,recul:number,ageRecul:number
   /** Garde tenue pendant que l'autre attaque. */ garde:boolean
   /** Marche en cours : -1 recule, 1 avance. */ marche:number,pas:number
-  combo:number,degatsCombo:number,envols:number,/** Le coup en cours suit un autre coup : son pas va plus loin. */suite:boolean,/** Écrasée au sol : 1 en descente, 2 pendant le rebond. */ecrase:0|1|2,manches:number
+  combo:number,degatsCombo:number,envols:number,/** Le coup en cours suit un autre coup : son pas va plus loin. */suite:boolean,/** Écrasée au sol : 1 en descente, 2 pendant le rebond. */ecrase:0|1|2,/** Rebonds déjà pris dans cette série, au sol et contre le bord. */rebonds:number,/** Actions aériennes encore permises avant de retoucher le sol. */sauts:number,dashs:number,/** Images depuis le double saut : le corps fait un tour sur lui-même. */vrille:number,/** Sens de la course en l'air. */sensAir:1|-1,manches:number
 }
 export type Fait=
   |{type:'elan',par:0|1,coup:NomCoup}
   |{type:'impact',par:0|1,coup:NomCoup,bloque:boolean,ko:boolean}
   |{type:'gros plan',par:0|1}
-  |{type:'dash'|'bond'|'saut'|'reception'|'chute'|'releve'|'marteau',par:0|1}
+  |{type:'dash'|'bond'|'saut'|'reception'|'chute'|'releve'|'marteau'|'super saut'|'double saut'|'dash air'|'mur'|'reprise',par:0|1}
   |{type:'manche'|'combat'|'fin'|'temps',par:0|1}
 
-const naitre=(x:number,face:1|-1):Combattante=>({x,y:0,vx:0,vy:0,face,etat:'libre',t:0,coup:null,touche:false,vie:VIE,jauge:50,recu:null,reste:0,recul:0,ageRecul:99,garde:false,marche:0,pas:0,combo:0,degatsCombo:0,envols:0,suite:false,ecrase:0,manches:0})
+const naitre=(x:number,face:1|-1):Combattante=>({x,y:0,vx:0,vy:0,face,etat:'libre',t:0,coup:null,touche:false,vie:VIE,jauge:50,recu:null,reste:0,recul:0,ageRecul:99,garde:false,marche:0,pas:0,combo:0,degatsCombo:0,envols:0,suite:false,ecrase:0,rebonds:0,sauts:1,dashs:1,vrille:99,sensAir:1,manches:0})
 const freine=(t:number)=>1-(1-Math.min(1,Math.max(0,t)))**3
 
 const adapter=(s:Style):Table=>Object.fromEntries(Object.entries(COUPS).map(([n,k])=>[n,{...k,...s.coups?.[n as NomCoup]}])) as Table
@@ -72,6 +77,7 @@ export class Duel {
   temps=DUREE;manche=1;phase:'annonce'|'combat'|'ko'|'victoire'|'fini'='annonce';age=0;gagnant:0|1|null=null;n=0
   /** Horloge des touches : elle s'arrête avec l'image, une touche tapée pendant l'arrêt n'est donc jamais perdue. */ private h=0
   faits:Fait[]=[]
+  /** Dernière image où bas était tenu, pour le super saut. */private accroupie:[number,number]=[-99,-99];/** Saut qui poursuit un corps lancé en l'air. */private poursuite:[boolean,boolean]=[false,false]
   private avant:[Commande,Commande]=[rien(),rien()]
   private tampon:[Partial<Record<Bouton,number>>,Partial<Record<Bouton,number>>]=[{},{}]
   /** Direction tenue au moment de l'appui : bas + lourd reste un uppercut même si bas est relâché aussitôt. */
@@ -99,6 +105,7 @@ export class Duel {
   private retenir(cmd:[Commande,Commande]){this.avant=[{...cmd[0]},{...cmd[1]}]}
   /** Une touche enfoncée un peu trop tôt compte quand même : elle est gardée quelques images. */
   private lire(i:0|1,c:Commande){
+    if(c.bas)this.accroupie[i]=this.h
     // Tant qu'elle reste enfoncée et n'a pas servi, elle ne se périme pas.
     for(const b of ['leger','lourd','special','dash'] as const)if(c[b]&&this.avant[i][b]&&this.tampon[i][b]!==undefined)this.tampon[i][b]=this.h
     for(const b of BOUTONS)if(c[b]&&!this.avant[i][b]){this.tampon[i][b]=this.h;this.sens[i][b]={...c}}
@@ -117,8 +124,14 @@ export class Duel {
     const m=this.c[i],air=m.y>0
     if(!air&&this.demande(i,'special',false))return m.jauge>=JAUGE?'super':'percee'
     const la=(b:'leger'|'lourd')=>this.sens[i][b]??c
-    if(this.demande(i,'leger',false))return air?'airPunch':la('leger').bas?(apres==='sweep'?'uppercut':'sweep'):(apres&&SERIE_LEGERE[apres])??'jab'
-    if(this.demande(i,'lourd',false))return air?'airKick':la('lourd').bas?'uppercut':(m.face>0?la('lourd').droite:la('lourd').gauche)&&!apres?'hook':(apres&&SERIE_LOURDE[apres])??'kick'
+    if(air){
+      if(this.demande(i,'special',false))return 'airSmash'
+      if(this.demande(i,'leger',false))return la('leger').bas?'airUppercut':(apres&&SERIE_AIR[apres])??'airPunch'
+      if(this.demande(i,'lourd',false))return la('lourd').bas||apres==='airKick'?'airSmash':la('lourd').haut?'airUppercut':'airKick'
+      return null
+    }
+    if(this.demande(i,'leger',false))return la('leger').bas?(apres==='sweep'?'uppercut':'sweep'):(apres&&SERIE_LEGERE[apres])??'jab'
+    if(this.demande(i,'lourd',false))return la('lourd').bas?'uppercut':(m.face>0?la('lourd').droite:la('lourd').gauche)&&!apres?'hook':(apres&&SERIE_LOURDE[apres])??'kick'
     return null
   }
   /** suite : enchaîné depuis un autre coup, l'élan est déjà en partie pris. */
@@ -128,7 +141,7 @@ export class Duel {
     if(n==='super')m.jauge=0;this.faits.push({type:'elan',par:i,coup:n})
   }
   /** Bouton gardé enfoncé pendant que ses coups touchent : la série continue toute seule. */
-  private tenir(c:Commande,n:NomCoup){return c.leger&&!c.bas?SERIE_LEGERE[n]??null:c.lourd&&!c.bas?SERIE_LOURDE[n]??null:null}
+  private tenir(c:Commande,n:NomCoup){return c.leger&&!c.bas?(COUPS[n].air?SERIE_AIR:SERIE_LEGERE)[n]??null:c.lourd&&!c.bas?SERIE_LOURDE[n]??null:null}
   private regarder(i:0|1){const m=this.c[i],a=this.c[1-i];if(Math.abs(a.x-m.x)>.02)m.face=a.x>m.x?1:-1}
   /** Toute action qui peut couper ce que le combattant est en train de faire. Rend vrai si une action est partie. */
   private agir(i:0|1,c:Commande,o:{course?:boolean,garde?:boolean,marche?:boolean}={}){
@@ -139,10 +152,26 @@ export class Duel {
     if(o.garde&&arriere||o.marche&&(avant||arriere||c.bas)){this.poser(m,'libre');return true}
     return false
   }
-  private sauter(i:0|1,c:Commande,elan=1){const m=this.c[i];delete this.tampon[i].haut;this.poser(m,'appel');m.vx=((c.droite?1:0)-(c.gauche?1:0))*elan;this.faits.push({type:'saut',par:i})}
+  private sauter(i:0|1,c:Commande,elan=1,poursuite=false){const m=this.c[i];delete this.tampon[i].haut;this.poser(m,'appel');m.vx=((c.droite?1:0)-(c.gauche?1:0))*elan;this.poursuite[i]=poursuite;this.haute[i]=!poursuite&&this.h-this.accroupie[i]<=13;this.faits.push({type:this.haute[i]?'super saut':'saut',par:i})}
+  private haute:[boolean,boolean]=[false,false]
+  /** Après un coup qui envoie en l'air : un saut calculé pour rejoindre le corps en quinze images. */
+  private poursuivre(i:0|1,c:Commande){this.sauter(i,c,1,true)}
+  private viserCorps(i:0|1){const m=this.c[i],a=this.c[1-i as 0|1],T=15;this.regarder(i);m.vy=Math.min(POURSUITE,Math.max(.075,a.vy+(a.y-m.y-.1)/T));m.vx=a.vx+m.face*Math.max(-.02,Math.min(.075,(Math.abs(a.x-m.x)-.72)/T))}
+  /** Ce qu'on peut faire en l'air : frapper, ressauter, filer. enchaine : le coup en cours a touché. */
+  private agirEnAir(i:0|1,c:Commande,apres:NomCoup|null,permis?:Coup['suite']):boolean{
+    const m=this.c[i],a=this.c[1-i as 0|1],k=this.choisir(i,c,apres)??(permis&&apres?this.tenir(c,apres):null)
+    if(k&&(!permis||permis.includes(k))){this.lancer(i,k);if(!permis&&a.y<=0)this.regarder(i);return true}
+    if(m.sauts>0&&(!permis||permis.includes('saut'))&&this.demande(i,'haut')){
+      m.sauts--;this.poser(m,'saut');m.vrille=0
+      if(a.etat==='envol'&&a.y>.5&&Math.abs(a.x-m.x)<2.6)this.viserCorps(i),m.vy=Math.max(m.vy,.09);else{m.vy=DOUBLE_SAUT;m.vx=((c.droite?1:0)-(c.gauche?1:0))*3.4/60}
+      this.faits.push({type:'double saut',par:i});return true
+    }
+    if(m.dashs>0&&(!permis||permis.includes('dash'))&&this.demande(i,'dash')){m.dashs--;if(permis)this.regarder(i);m.sensAir=(c.gauche&&!c.droite?-1:c.droite&&!c.gauche?1:m.face) as 1|-1;this.poser(m,'dash air');m.vy=0;m.vx=0;this.faits.push({type:'dash air',par:i});return true}
+    return false
+  }
 
   private bouger(i:0|1,c:Commande,actif:boolean){
-    const m=this.c[i],a=this.c[1-i as 0|1];m.t++;m.ageRecul++
+    const m=this.c[i],a=this.c[1-i as 0|1];m.t++;m.ageRecul++;m.vrille++;if(m.y<=0&&m.etat!=='appel'){m.sauts=m.dashs=1}
     // Le recul d'un coup reçu part vite et s'amortit en onze images.
     if(m.ageRecul<=11&&m.recul){const d=m.recul*(freine(m.ageRecul/11)-freine((m.ageRecul-1)/11)),x=m.x+d;m.x=Math.max(-MUR,Math.min(MUR,x));if(m.x!==x&&a.y<=0)a.x-=x-m.x}
     m.garde=false
@@ -155,8 +184,9 @@ export class Duel {
         if(c.bas){if(m.etat!=='accroupi')this.poser(m,'accroupi');break}
         if(m.etat!=='libre')this.poser(m,'libre')
         const al=this.styles[i].allure??1,v=m.garde?0:avant&&!arriere?MARCHE*al:arriere&&!avant?-ARRIERE*al:0,s=Math.sign(v);if(s!==m.marche){m.marche=s;m.t=0;m.pas=0}m.pas+=Math.abs(v);m.x+=v*m.face;break}
-      case 'appel':if(m.t>=APPEL){this.poser(m,'saut');m.vx*=3.1/60;m.vy=SAUT;m.y=.001}break
-      case 'saut':{const k=this.choisir(i,c,null);if(k&&this.coups[i][k].air){this.lancer(i,k);this.tomber(i)}else this.tomber(i);break}
+      case 'appel':if(m.t>=APPEL){this.poser(m,'saut');if(this.poursuite[i]&&a.etat==='envol')this.viserCorps(i);else{m.vx*=3.4/60;m.vy=this.haute[i]?SUPER_SAUT:SAUT}m.y=.001}break
+      case 'dash air':{const d=(t:number)=>lisse(-3,DASH_AIR,t);m.x+=m.sensAir*LONG_DASH_AIR*(d(m.t)-d(m.t-1));if(m.t>=COUPE_DASH_AIR&&this.agirEnAir(i,c,null)){m.vx=m.sensAir*.055;if(m.etat==='coup')m.vy=.02;break}if(m.t>=DASH_AIR){this.poser(m,'saut');m.vx=m.sensAir*.045;m.vy=0}break}
+      case 'saut':{this.agirEnAir(i,c,null);const arriere=m.face>0?c.gauche:c.droite;m.garde=arriere&&a.etat==='coup';this.tomber(i);break}
       // Bond avant : court, coupé dès la deuxième image par un coup, un saut ou un recul. Direction gardée : il devient une course.
       case 'dash':{
         m.x+=m.face*.95*(lisse(0,DASH,m.t)-lisse(0,DASH,m.t-1));const avant=m.face>0?c.droite:c.gauche
@@ -168,7 +198,17 @@ export class Duel {
       case 'bond':m.x-=m.face*1.05*(lisse(1,9,m.t)-lisse(1,9,m.t-1));if(m.t>=COUPE_BOND&&this.agir(i,c,{garde:a.etat==='coup'}))break;if(m.t>=ARRIERE_BOND)this.poser(m,'libre');break
       case 'coup':{
         const n=m.coup!,k=this.coups[i][n]
-        if(k.air){if(m.touche&&m.t>k.debut){const s=this.choisir(i,c,null);if(s&&k.suite.includes(s)){this.lancer(i,s);this.tomber(i);break}}if(m.t>k.debut+k.actif+k.retour){m.etat='saut';m.coup=null;m.t=20}this.tomber(i);break}
+        if(k.air){
+          // L'élan rapproche du corps en vol : le poing arrive dessus, jamais à côté.
+          if(!m.touche&&m.t<=k.debut&&a.etat==='envol'&&!a.ecrase&&Math.abs(a.x-m.x)<1.7&&Math.abs(a.y-m.y)<1.5){
+            const r=k.debut-m.t+1,h=a.y-(n==='airUppercut'?.80:n==='airSmash'?-.30:n==='airKick'?-.15:.10)-m.y,l=Math.abs(a.x-m.x)-this.portees[i][n]+.05
+            m.y=Math.max(.05,m.y+Math.max(-.16,Math.min(.10,h/r)));m.x+=m.face*Math.max(-.07,Math.min(.07,l/r))
+          }
+          if(m.touche&&m.t>k.debut&&this.agirEnAir(i,c,n,k.suite))break
+          if(!m.touche&&m.t>=k.debut+k.actif+k.retour*COUPE_RETOUR&&this.agirEnAir(i,c,null))break
+          if(m.t>k.debut+k.actif+k.retour)this.poser(m,'saut')
+          this.tomber(i);break
+        }
         if(n==='super'&&m.t===CHARGE){this.plan=GROS_PLAN;this.auteur=i;this.faits.push({type:'gros plan',par:i})}
         // Pas d'approche : tout le déplacement se fait pendant que le pied avant est levé.
         const p=m.t-(k.debut-k.pas);if(k.avance&&p>=1&&p<=k.pas){const d=(a.x-m.x)*m.face-this.portees[i][n],r=k.pas-p+1,av=k.avance+(m.suite?.6:0);m.x+=m.face*Math.min(av/k.pas*1.6,Math.max(0,d>av+.6?av*.8/k.pas:d/r))}
@@ -176,15 +216,20 @@ export class Duel {
         if(m.touche&&m.t>k.debut){
           const s=this.choisir(i,c,n)??this.tenir(c,n);if(s&&k.suite.includes(s)){this.lancer(i,s,true);break}
           if(k.suite.includes('dash')&&this.demande(i,'dash')){this.poser(m,'dash');this.faits.push({type:'dash',par:i});break}
-          if(k.suite.includes('saut')&&(c.haut||this.demande(i,'haut',false))&&(a.etat==='envol'||a.etat==='touche')){this.sauter(i,c);m.vx=m.face*Math.min(1.3,Math.max(.25,(Math.abs(a.x-m.x)-.45)*1.2));break}
+          if(k.suite.includes('saut')&&(c.haut||this.demande(i,'haut',false))&&(a.etat==='envol'||a.etat==='touche')){this.poursuivre(i,c);break}
         }
         // La fin du retour appartient au joueur : la première action demandée la coupe, un déplacement un peu plus tard qu'un coup.
         {const u=m.t-k.debut-k.actif;if(n!=='super'&&u>=k.retour*COUPE_RETOUR&&this.agir(i,c,{garde:u>=k.retour*.5,marche:u>=k.retour*.6}))break}
         if(m.t>=k.debut+k.actif+k.retour)this.poser(m,'libre');break}
       case 'touche':case 'bloque':if(m.y>0)this.tomber(i);if(--m.reste<=0&&m.y<=0){this.poser(m,'libre');a.combo=0;a.degatsCombo=0}break
-      case 'envol':{m.vy-=PESANTEUR;m.y+=m.vy;m.x+=m.vx;if(m.y<=0&&m.vy<0&&m.ecrase===1){m.y=0;m.ecrase=2;m.vy=.087;m.vx=Math.sign(m.vx)*.048;this.faits.push({type:'marteau',par:i})}else if(m.y<=0&&m.vy<0){m.y=0;m.vx=0;m.ecrase=0;this.poser(m,m.vie<=0?'ko':'couche');this.faits.push({type:'chute',par:i})}break}
+      case 'envol':{
+        // Le bord de la rue renvoie le corps, une fois par série.
+        m.vy-=PESANTEUR;m.y+=m.vy;m.x+=m.vx;if(Math.abs(m.x)>=MUR&&Math.abs(m.vx)>.055&&m.y>.3&&!m.ecrase&&m.rebonds<2&&m.vie>0){m.rebonds+=2;m.vx*=-.45;m.vy=.125;this.faits.push({type:'mur',par:i})}
+        // Reprise : passé le plus fort du choc, une direction ou un saut remet le combattant d'aplomb.
+        if(m.vie>0&&!m.ecrase&&m.t>34&&m.y>.6&&m.vy<0&&actif&&(this.demande(i,'haut')||this.demande(i,'dash'))){this.poser(m,'saut');m.vy=.06;m.vx=((c.droite?1:0)-(c.gauche?1:0))*3.4/60;m.vrille=0;m.envols=0;m.rebonds=0;a.combo=0;a.degatsCombo=0;this.faits.push({type:'reprise',par:i});break}
+        if(m.y<=0&&m.vy<0&&m.ecrase===1){m.y=0;m.ecrase=2;m.vy=m.rebonds%2?.087:.142;m.rebonds|=1;m.vx=Math.sign(m.vx)*(m.vy>.1?.022:.048);this.faits.push({type:'marteau',par:i})}else if(m.y<=0&&m.vy<0){m.y=0;m.vx=0;m.ecrase=0;this.poser(m,m.vie<=0?'ko':'couche');this.faits.push({type:'chute',par:i})}break}
       case 'couche':if(m.t>=COUCHE){this.poser(m,'releve');a.combo=0;a.degatsCombo=0;this.faits.push({type:'releve',par:i})}break
-      case 'releve':if(m.t>=RELEVE){this.poser(m,'libre');m.envols=0}break
+      case 'releve':if(m.t>=RELEVE){this.poser(m,'libre');m.envols=0;m.rebonds=0}break
       default:
     }
     if(this.entrainement&&m.etat==='libre'&&m.t>40){m.vie=Math.min(VIE,m.vie+12);m.jauge=JAUGE}
@@ -201,21 +246,23 @@ export class Duel {
     const m=this.c[i],a=this.c[1-i as 0|1];if(m.etat!=='coup'||m.touche)return
     const n=m.coup!,k=this.coups[i][n];if(m.t<k.debut||m.t>=k.debut+k.actif)return
     const d=(a.x-m.x)*m.face,P=this.portees[i][n]
+    // L'uppercut au sol ne craint pas les coups qui viennent d'en haut.
+    if(k.air&&m.y>.25&&a.etat==='coup'&&a.coup==='uppercut'&&a.t>=3&&a.t<this.coups[1-i as 0|1].uppercut.debut+this.coups[1-i as 0|1].uppercut.actif)return
     if(a.etat==='couche'||a.etat==='releve'||a.etat==='ko'||a.etat==='victoire'||a.vie<=0&&a.etat!=='envol'||a.etat==='bond'&&a.t<8)return
     if(a.etat==='envol'&&a.envols>=ENVOLS)return
-    if(d<-.15||d>P+.20)return
-    const e=a.y-m.y;if(k.air?e>.5||e<-1.35:n==='sweep'?a.y>.25:n==='uppercut'||n==='super'||n==='percee'?a.y>1.7:a.y>1.25)return
+    if(d<(k.air?-.4:-.15)||d>P+(k.air&&a.y>0?.45:.20))return
+    const e=a.y-m.y;if(k.air?e>(n==='airUppercut'?1.5:1.05)||e<-1.35:n==='sweep'?a.y>.25:n==='uppercut'?a.y>2.1:n==='super'||n==='percee'?a.y>1.7:a.y>1.25)return
     m.touche=true
     // Le corps touché se place à la bonne distance du poing : l'impact est toujours net.
     if(!k.air&&d>P)m.x+=m.face*(d-P)
     if(!k.air&&d<P){const x=m.x+m.face*P;a.x=Math.max(-MUR,Math.min(MUR,x));if(a.x!==x)m.x=a.x-m.face*P}
     // Un corps en l'air descend à hauteur du poing : le spécial ne frappe jamais sous lui.
     if((n==='super'||n==='percee')&&a.y>.4)a.y=.4
-    const arriere=a.face>0?cmd.gauche:cmd.droite,bas=cmd.bas,peut=a.etat==='libre'||a.etat==='accroupi'||a.etat==='bloque'
-    const bloque=peut&&arriere&&a.y<=0&&(k.hauteur==='milieu'||(k.hauteur==='bas')===bas)
+    const arriere=a.face>0?cmd.gauche:cmd.droite,bas=cmd.bas,peut=a.etat==='libre'||a.etat==='accroupi'||a.etat==='bloque'||a.etat==='saut'
+    const bloque=peut&&arriere&&(a.y>0||k.hauteur==='milieu'||(k.hauteur==='bas')===bas)
     a.recu=n;a.ageRecul=0;this.gel=this.gelTotal=bloque?Math.round(k.gel*(k.fort>1?.5:.8)):k.gel
     if(bloque){
-      a.garde=true;this.poser(a,'bloque');a.garde=true;a.reste=k.bloque;a.recul=m.face*Math.max(.35,Math.min(k.fort>=2?1.2:.65,k.recul*1.1));a.vie=Math.max(1,a.vie-Math.round(k.degats*(k.fort>=1?.12:.04)));m.jauge=Math.min(JAUGE,m.jauge+k.degats*.05)
+      a.garde=true;this.poser(a,'bloque');a.garde=true;a.reste=k.bloque;if(a.y>0){a.vx=m.face*.02;a.vy=Math.max(.02,a.vy)}a.recul=m.face*Math.max(.35,Math.min(k.fort>=2?1.2:.65,k.recul*1.1));a.vie=Math.max(1,a.vie-Math.round(k.degats*(k.fort>=1?.12:.04)));m.jauge=Math.min(JAUGE,m.jauge+k.degats*.05)
       this.faits.push({type:'impact',par:i,coup:n,bloque:true,ko:false});return
     }
     m.combo++;const dg=Math.max(1,Math.round(k.degats*Math.max(.25,1-.09*(m.combo-1))));m.degatsCombo+=dg;a.vie=Math.max(0,a.vie-dg)
@@ -223,8 +270,15 @@ export class Duel {
     a.combo=0;const ko=a.vie<=0&&this.phase==='combat'
     if(k.reaction==='envol'||k.reaction==='fauche'||a.y>0||a.etat==='envol'){
       a.envols=a.etat==='envol'?a.envols+1:1;this.poser(a,'envol');a.recul=0
-      const s=n==='super';a.vy=s||n==='percee'?.075:n==='uppercut'?.128:k.reaction==='fauche'?.045:n==='kick'?.085:.095-.008*a.envols;a.vx=m.face*(s?.098:n==='percee'?.075:n==='uppercut'?.020:k.reaction==='fauche'?.018:n==='kick'?.052:.026);a.y=Math.max(a.y,.02);a.ecrase=0
+      const s=n==='super';a.vy=s||n==='percee'?.075:n==='uppercut'?.205:k.reaction==='fauche'?.045:n==='kick'?.085:.095-.008*a.envols;a.vx=m.face*(s?.098:n==='percee'?.085:n==='uppercut'?.016:k.reaction==='fauche'?.018:n==='kick'?.052:.026);a.y=Math.max(a.y,.02);a.ecrase=0
       if(k.marteau){a.ecrase=1;a.y=Math.max(a.y,.35);a.vy=-a.y/4;a.vx=m.face*.09}
+      if(k.air){
+        // Les deux corps restent ensemble en l'air : celui qui frappe flotte, celui qui reçoit est tenu à hauteur du coup.
+        const h=Math.max(.3,1-.07*a.envols),e=m.y+(n==='airKick'?-.15:.1)-a.y;m.vy=Math.max(m.vy,.05*h);m.vx=m.face*.026;a.vx=m.face*(.030+Math.max(-.03,Math.min(.03,(P-d)*.08)))
+        if(n==='airUppercut'){a.y+=Math.max(0,Math.min(.35,m.y+.8-a.y));a.vy=.135*h;a.vx=m.face*.02;m.vy=.07*h}
+        else if(n==='airSmash'){a.ecrase=1;a.vy=-.27;a.vx=m.face*.035;m.vy=.045}
+        else a.vy=.058*h+Math.max(-.03,Math.min(.03,e/16))
+      }
     }else{this.poser(a,'touche');a.reste=Math.max(9,k.etourdi-Math.max(0,m.combo-4)*2);a.recul=m.face*k.recul}
     if(ko){this.gel=this.gelTotal=Math.max(this.gel,18);if(a.etat==='touche'){this.poser(a,'ko');a.recul=m.face*Math.max(.3,k.recul*.6)}this.finir(i)}
     this.faits.push({type:'impact',par:i,coup:n,bloque:false,ko})
@@ -245,11 +299,21 @@ export class Ordinateur {
     if(this.suite.length){const [x,n]=this.suite[0];Object.assign(c,x);if(d.gel===0&&d.plan===0)this.suite[0]=[x,n-1];if(n<=1)this.suite.shift();return c}
     if(m.etat==='touche'||m.etat==='envol'||m.etat==='couche'||m.etat==='releve'){this.repos=4+this.hasard()*20*(1-N);return c}
     // Enchaîne quand son coup a touché.
+    // En l'air : il frappe si le corps est à portée, sinon il ressaute ou file vers lui.
+    if(m.y>0&&(m.etat==='saut'||m.etat==='dash air'||m.etat==='coup'&&m.touche)){
+      const e=a.y-m.y,pres=dist<1.35&&e<1&&e>-1.3,vole=a.etat==='envol';if(d.gel>0||d.n%5)return c
+      if(vole||m.etat!=='coup'){const h=this.hasard();if(pres&&h<.35+.6*N){if(m.coup==='airUppercut'||h<.12)c.special=true;else if(h<.75)c.leger=true;else c.lourd=true}else if(vole&&a.y>.8&&h<.7*N){if(m.sauts)c.haut=true;else if(m.dashs){c.dash=true;c[av]=true}}}
+      return c
+    }
+    // Il monte chercher le corps qu'il vient de lancer.
+    if(m.etat==='coup'&&m.touche&&m.coup==='uppercut'&&a.etat==='envol'&&d.gel>0){if(this.hasard()<.08+.3*N)c.haut=true;return c}
     if(m.etat==='coup'&&m.touche){if(d.gel>0&&this.hasard()<.05+.26*N){if(m.jauge>=JAUGE&&this.hasard()<.4)c.special=true;else if(this.hasard()<.6)c.leger=true;else{c.lourd=true;c.bas=this.hasard()<.5}}return c}
     if(m.etat!=='libre'&&m.etat!=='accroupi')return c
+    // Attaque venue d'en haut : l'uppercut la contre.
+    if(a.y>.7&&a.etat!=='envol'&&a.vy<0&&dist<1.3&&this.hasard()<.10*N){this.suite=[[{bas:true,lourd:true},2]];return c}
     if(--this.repos>0){if(dist>1.7)c[av]=true;else if(this.repos%50>34)c[ar]=true;return c}
     const h=this.hasard();this.repos=10+this.hasard()*55*(1.15-N)
-    if(dist>2.3){this.suite=h<.35?[[{dash:true,[av]:true},2]]:h<.5?[[{haut:true,[av]:true},3],[{},16],[{lourd:true},2]]:[[{[av]:true},18]]}
+    if(dist>2.3){this.suite=h<.35?[[{dash:true,[av]:true},2]]:h<.5?[[{haut:true,[av]:true},3],[{},12]]:h<.62?[[{bas:true},2],[{haut:true,[av]:true},3],[{},16],[{dash:true,[av]:true},2],[{},4]]:[[{[av]:true},18]]}
     else if(dist>1.35)this.suite=h<.4?[[{lourd:true},2]]:h<.65?[[{[av]:true},8],[{leger:true},2]]:h<.8?[[{[av]:true,lourd:true},2]]:[[{[ar]:true},14]]
     else this.suite=m.jauge>=JAUGE&&h<.12?[[{special:true},2]]:h<.5?[[{leger:true},2]]:h<.65?[[{bas:true,leger:true},2]]:h<.78?[[{bas:true,lourd:true},2]]:h<.9?[[{lourd:true},2]]:[[{dash:true,[ar]:true},2]]
     return c

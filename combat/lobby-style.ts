@@ -56,7 +56,7 @@ export const STYLE=`
 
 /* Commandes */
 [data-s=commandes]{background:#0d0a1ceb;overflow:auto}[data-s=commandes] .page{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:calc(1.5*var(--u));padding:calc(2*var(--u)) var(--d) calc(3*var(--u)) var(--g)}[data-s=commandes] h2{margin:0;font-size:calc(5*var(--u))}
-[data-s=commandes] table{border-collapse:collapse;width:100%;max-width:62em;font-size:max(15px,calc(1.75*var(--u)))}[data-s=commandes] th{text-align:left;color:#fff1d699;font-weight:600;padding:0 1em .4em 0}[data-s=commandes] td{padding:.36em 1em .36em 0;border-top:1px solid #fff1d62e}[data-s=commandes] td+td{color:var(--ambre)}[data-s=commandes] p{margin:0}
+[data-s=commandes] table{border-collapse:collapse;width:100%;max-width:62em;font-size:max(15px,calc(1.75*var(--u)))}[data-s=commandes] th{text-align:left;color:#fff1d699;font-weight:600;padding:0 1em .4em 0}[data-s=commandes] td{padding:.26em 1em .26em 0;border-top:1px solid #fff1d62e}[data-s=commandes] td+td{color:var(--ambre)}[data-s=commandes] p{margin:0}
 
 .aide{position:absolute;right:var(--d);bottom:calc(env(safe-area-inset-bottom) + 1.4*var(--u));margin:0;font-size:max(12px,calc(1.2*var(--u)));color:#fff1d6b3}@media (pointer:coarse){.aide{display:none}}
 #lobby [data-s=choix] .aide{left:0;right:0;text-align:center}

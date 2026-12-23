@@ -324,7 +324,7 @@ impl Affiche {
         let grand = [742., -70., 300., 300.];
         ui.forme(&l, &Matiere::image(image, grand).silhouette(ombre(c.couleur, 1.)));
         let souffle = 1.5 * (self.n * 0.05).sin();
-        let cadre = [782. + 10. * coup, -34. + souffle + 9. * coup, 214. - 6. * coup, 214. - 14. * coup];
+        let cadre = [790. + 10. * coup, -22. + souffle + 9. * coup, 194. - 6. * coup, 194. - 14. * coup];
         let m = Matiere::image(image, cadre);
         ui.forme(&l, &if coup > 0.6 { m.silhouette(teinte(OS)) } else { m });
         // Les manches gagnées : des griffures dans le coin du portrait.

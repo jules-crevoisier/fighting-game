@@ -999,7 +999,7 @@ impl Scene {
                 }
                 Fait::Impact { par, coup, bloque, ko } => self.impact(par, coup, bloque, ko, g),
                 Fait::Combat => {
-                    self.annoncer("COMBAT !", 32);
+                    self.annoncer("COMBAT !", 24);
                     self.bruit("combat", 0., None)
                 }
                 Fait::Manche => {

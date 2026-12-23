@@ -1,7 +1,7 @@
 rang = 2
 nom = "BASTIEN"
 double = "RIVAL"
-mot = "Des poings droits et francs."
+mot = "Il encaisse, avance, écrase."
 bete = "dogue"
 allure = 0.88
 corps = 0.33
@@ -14,7 +14,7 @@ couleur = "#ffc043"            # sa couleur partout dans les écrans
 bete = "dogue"                # murene ou dogue
 surnom = "LE DOGUE"
 notes = [5, 2, 3]                # force, vitesse, allonge, de 1 à 5
-recul = 1.35                    # carrure large : les écrans reculent
+recul = 1.2                     # carrure large : les écrans reculent
 
 [couleurs]
 gerbe = ["#f2e8d5", "#ffe09a", "#ffc043", "#0b1016"]

@@ -102,6 +102,21 @@ fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
     return c;
 }
 const PI: f32 = 3.14159265;
+// La nuit : le lieu entier passe en bleu profond, seuls les lampions et les coups restent chauds.
+fn nuit(c: vec3f, k: f32) -> vec3f { let l = dot(c, vec3f(.3, .6, .1)); let q = mix(vec3f(.03, .13, .52), vec3f(.13, .50, 1.05), smoothstep(.02, .8, l)); return mix(c, q * l * .85, k); }
+// La bête : une lumière vivante sous une peau d'encre. Bord brûlant, muscles qui coulent le long du corps, coeur sombre.
+fn lueur_bete(p: vec2f, d: f32, g: vec2f, i: u32) -> vec3f {
+    let v = V.voix[i].rgb; let t = V.mur_t.y; let fonce = v * v * vec3f(.55, .55, .75) * .55;
+    if d >= 0. { return v * (.42 * exp(-d / .07) + .20 * exp(-d / .45)); }
+    let k = -d; let fil = vec2f(-g.y, g.x);
+    // Traits de pinceau couchés le long du corps, plus serrés vers le bord.
+    let trait_ = fb(vec2f(dot(p, fil) * 1.6 + p.x * .5 - t * .5, k * 15. + fb(p * 1.4) * 1.8));
+    let bord = exp(-k / .022); let chair = smoothstep(.34, .02, k);
+    var c = fonce * .55 + v * chair * .28;
+    c += v * smoothstep(.55, .63, trait_) * mix(.12, .75, chair);
+    c = mix(c, c * .25, smoothstep(.45, .36, trait_) * .8);
+    return c + mix(v, vec3f(1.), .5) * bord * 1.5;
+}
 // Vagues courtes de l'eau peu profonde, et ronds autour des pieds.
 fn vagues(p: vec2f) -> vec2f {
     let t = V.mur_t.y; var g = vec2f(0.);
@@ -183,7 +198,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         jour /= 1. + max(jour.r, max(jour.g, jour.b)) * .6;
         // Dans la brèche, l'écume accroche la lampe par mèches : du blanc, puis du noir entre deux.
         if breche { return vec4f(brume(mix(vec3f(.05, .10, .10), vec3f(1.05, 1., .90), smoothstep(.35, .75, m)) * jour * 1.25, e.w), a); }
-        return vec4f(brume(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour, e.w), a);
+        return vec4f(brume(nuit(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour * 1.6, .9), e.w), a);
     }
     var g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
     let facette = normalize(cross(dpdx(e.w), dpdy(e.w)));
@@ -232,8 +247,17 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let fr = f0 + (max(vec3f(1. - rug), f0) - f0) * pow(1. - max(dot(n, v), 0.), 5.);
     if role == 2u { c += reflet_du_sol(e, n * vec3f(.35, 1., .35), mix(.06, .004, eau)) * mix(fr * (1. - rug), vec3f(.05 + .9 * pow(1. - max(dot(n, v), 0.), 4.)), eau) * V.eau.z; }
     else { c += panorama(reflect(-v, n), rug) * clamp(dot(cuit, vec3f(.4)) * 2. + .15, 0., 1.) * fr * me.r; }
+    c = nuit(c, select(select(.80, .72, role == 2u), select(.95, .55, role == 5u), role == 1u || role == 5u)) * select(1., .95, role == 1u);
     c += em;
     if recoit(e.w, role) && role != 5u {
+        { let z = encre_ici(e, role).xy; let pp = au_mur(e.w).xy; let arr = u32(1. - V.eau_c.w); let dev = 1u - arr;
+          let haut = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
+          let q0 = lire_encre(vec3f(pp + vec2f(-.06, 0.), V.mur_t.x)).xy; let q1 = lire_encre(vec3f(pp + vec2f(.06, 0.), V.mur_t.x)).xy;
+          let r0 = lire_encre(vec3f(pp + vec2f(0., -.06), V.mur_t.x)).xy; let r1 = lire_encre(vec3f(pp + vec2f(0., .06), V.mur_t.x)).xy;
+          let gx = q1 - q0; let gy = r1 - r0; let ga = normalize(vec2f(gx[arr], gy[arr]) + 1e-4); let gd = normalize(vec2f(gx[dev], gy[dev]) + 1e-4);
+          c *= mix(1., .12, step(min(z.x, z.y), 0.) * haut);
+          c += lueur_bete(pp, z[arr], ga, arr) * select(1., 0., z[dev] < 0.) * haut * .75;
+          c += lueur_bete(pp + 7., z[dev], gd, dev) * haut * .75; }
         let q = vec3f(au_mur(e.w).xy, e.w.z); let d = encre_ici(e, role).xy; let k = u32(V.eau_c.w);
         c += yeux(q, d) * f32(role == 1u);
         // Deux bêtes qui se touchent : dès que la tête de celle qui attaque mord sur l'autre, tout le tour de sa tête et de son
@@ -261,5 +285,5 @@ struct Ciel { @builtin(position) pos: vec4f, @location(0) u: vec2f }
 @fragment fn voir(e: Ciel) -> @location(0) vec4f {
     if V.shift.w > 0. { return vec4f(.0033, .0052, .0080, 1.); }
     let d = transpose(mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz)) * normalize(vec3f(e.u.x / V.proj[0][0], e.u.y / V.proj[1][1], -1.));
-    return vec4f(mix(panorama(d, 0.), V.brume.rgb, .35), 1.);
+    return vec4f(nuit(mix(panorama(d, 0.), V.brume.rgb, .35), .85), 1.);
 }

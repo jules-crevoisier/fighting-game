@@ -25,6 +25,18 @@ pub struct VueBete {
     /// Oeil sur le mur : place, rayon, éclat.
     pub oeil: Vec4,
 }
+impl VueBete {
+    /// Porte la bête ailleurs sur le mur : son oeil en `o`, sa taille multipliée par `k`.
+    pub fn placer(&mut self, o: Vec2, k: f32) {
+        let de = self.oeil.truncate().truncate();
+        let va = |q: Vec2| o + (q - de) * k;
+        for q in &mut self.tri {
+            *q = va(Vec2::from(*q)).into()
+        }
+        self.gueule = va(self.gueule);
+        self.oeil = Vec4::new(o.x, o.y, self.oeil.z * k, self.oeil.w)
+    }
+}
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Place {

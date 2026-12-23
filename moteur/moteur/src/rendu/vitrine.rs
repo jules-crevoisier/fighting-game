@@ -18,10 +18,14 @@ pub struct Cadre {
     pub coupe: [f32; 4],
     /// D'où vient la lampe : -1 à gauche, 1 à droite.
     pub lampe: f32,
+    /// Force de la lampe, et de l'air autour : peu d'air, un visage à moitié dans la nuit.
+    pub jour: [f32; 2],
+    /// Le contre-jour, qui découpe le corps sur le noir.
+    pub contre: Vec3,
 }
 impl Default for Cadre {
     fn default() -> Self {
-        Cadre { vise: Vec3::Y, place: [0.5; 2], metres: 2.2, ouverture: 24., plongee: 0., coupe: [0., 0., 1., 1.], lampe: -1. }
+        Cadre { vise: Vec3::Y, place: [0.5; 2], metres: 2.2, ouverture: 24., plongee: 0., coupe: [0., 0., 1., 1.], lampe: -1., jour: [1.; 2], contre: Vec3::new(4.6, 6.2, 7.6) }
     }
 }
 fn regard(oeil: Vec3, vers: Vec3) -> Mat4 {
@@ -98,6 +102,20 @@ impl Rendu {
         self.ui.poser_vue(&self.device, v)
     }
 
+    /// Le décor seul, vu d'où l'on veut, pour servir de fond aux écrans : il ne se redessine que si on le redemande.
+    pub fn toile(&mut self, im: &mut Image, l: &Lumiere, corps: [&crate::corps::Corps; 2], oeil: Vec3, vers: Vec3, ouverture: f32, taille: [u32; 2]) {
+        let z = (oeil - vers).normalize();
+        let x = Vec3::Y.cross(z).normalize();
+        im.camera = crate::effets::Camera { p: oeil, q: Quat::from_mat3(&Mat3::from_cols(x, z.cross(x), z)), aspect: taille[0] as f32 / taille[1] as f32, ouverture };
+        for c in &mut im.r.corps {
+            c.visible = false
+        }
+        let v = cible(&self.device, "toile", taille, self.sortie, 1, TextureUsages::TEXTURE_BINDING);
+        let ui = self.ui.liste();
+        self.dessiner(im, l, corps, &ui, &v, [0, 0, taille[0], taille[1]], taille);
+        self.ui.poser_lieu(&self.device, v)
+    }
+
     /// Dessine les corps demandés, tels que `im` les pose, dans la vue que l'interface étale avec `Matiere::vue`.
     pub fn vitrine(&mut self, im: &mut Image, l: &Lumiere, corps: [&crate::corps::Corps; 2], cadres: [Option<Cadre>; 2], taille: [u32; 2]) {
         self.ouvrir_vitrine(taille);
@@ -147,7 +165,7 @@ impl Rendu {
         let mut proj = crate::effets::Camera { p: oeil, q: Default::default(), aspect, ouverture: c.ouverture }.projection();
         proj.z_axis.x = 1. - 2. * c.place[0];
         proj.z_axis.y = 2. * c.place[1] - 1.;
-        let lampe = c.vise + Vec3::new(2.6 * c.lampe, 1.5, 3.6);
+        let lampe = c.vise + Vec3::new(2.7 * c.lampe, 1.6, 3.6);
         let vers = (c.vise - lampe).normalize();
         // L'ombre se lit dans un cône serré autour du buste, tout le corps tient dedans.
         let ombre = cone(0.75, 1.2, 12.) * regard(lampe, c.vise - Vec3::Y * 0.1);
@@ -162,25 +180,29 @@ impl Rendu {
             dir: vue.transform_vector3(vers_nous).extend(self.cote_ombre as f32),
             ambiance: l.ambiance.v(),
             sol: l.sol.v(),
-            bord: l.bord.0.extend(l.force_bord),
-            traits: Vec4::new(l.contour, l.interieur, l.largeur_bord, temps),
+            bord: l.bord.0.extend(1.),
+            traits: Vec4::new(l.contour, l.interieur, l.largeur_bord * 2.2, temps),
             fin: Vec4::new(0., 0., 0., aspect),
             ..Zeroable::zeroed()
         };
-        let force = 50.;
+        let force = 50. * c.jour[0];
         v.lieu = Vec3::splat(99.).extend(0.);
         v.mur_t = Vec4::new(-7., temps / 60., 0., 1.);
         v.lampe = lampe.extend(force);
-        v.lampe_c = Couleur::lire("#ffd9ae").unwrap().0.extend(0.03);
+        v.lampe_c = Couleur::lire("#fff0dc").unwrap().0.extend(0.03);
         v.lampe_d = vers.extend(0.2);
         v.foule = Vec4::new(-99., 0.5, 0., 0.);
-        v.ciel = Vec4::new(0.20, 0.25, 0.27, 1.);
-        let appoints = [(Vec3::new(-2.4 * c.lampe, 1.2, -2.2), "#9fe0ea", 9.), (Vec3::new(1.8 * c.lampe, 0.6, -2.6), "#ffb066", 4.)];
-        for (k, (p, teinte, force)) in appoints.into_iter().enumerate() {
+        // Le dessin refroidit les étoffes à l'ombre : ce ciel chaud compense, un tissu blanc reste blanc.
+        v.ciel = (Vec3::new(0.95, 0.70, 0.30) * c.jour[1]).extend(1.);
+        let appoints = [
+            // De face et de l'autre côté : un blanc reste blanc dans l'ombre.
+            (Vec3::new(-2.2 * c.lampe, 0.4, 3.2), Vec3::new(1., 0.95, 0.9) * 2.6 * c.jour[1]),
+            (Vec3::new(-2.4 * c.lampe, 1.2, -2.2), c.contre), (Vec3::new(1.8 * c.lampe, 0.6, -2.6), Vec3::new(1.6, 1.4, 1.2) * c.jour[0])];
+        for (k, (p, teinte)) in appoints.into_iter().enumerate() {
             v.lampes[k * 2] = (c.vise + p).extend(9.);
-            v.lampes[k * 2 + 1] = (Couleur::lire(teinte).unwrap().0 * force).extend(1.)
+            v.lampes[k * 2 + 1] = teinte.extend(1.)
         }
-        v.image = Vec4::new(1.25, 1.16, 1.05, 0.);
+        v.image = Vec4::new(1.45, 1.18, 1.06, 0.);
         v.image_l = Vec4::ONE;
         v
     }

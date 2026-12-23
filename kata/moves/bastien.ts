@@ -7,6 +7,7 @@ import { attach, between, extend, vary } from '../src/kit.ts'
 import type { Move } from '../src/motion.ts'
 import { serieDe } from './serie.ts'
 import { reactionsDe } from './reactions.ts'
+import { couche, ko as chuteKo, projection } from './projection.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.02, .855, 0], yaw: -52, pitch: 6, roll: 0 },
@@ -45,7 +46,7 @@ export const attente: Move = {
 const serie = serieDe(brut, garde, { vitesse: 1.1, quart: 6, leve: .035, ecrase: .075, rase: true })   // pas courts qui écrasent, le pied ne quitte presque pas le sol
 export const { walk, back } = serie
 // Il encaisse sans céder : la tête part, le bloc bouge à peine.
-export const { hitHautFort } = reactionsDe(brut, garde, { recul: 1.25, cambre: .55, bas: .7, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .3 })
+export const { hitHautFort } = reactionsDe(brut, garde, { recul: 1.25, cambre: .55, bas: .7, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .3, blocR: [-.34, 1.16, -.16] })
 export const { hitVentreFort } = reactionsDe(brut, garde, { recul: .6, cambre: .5, bas: .6, plie: .8, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .8 })
 
 // --- Victoire : las, mais immense. Il avance le pied et s'ouvre de trois quarts, ramasse le bord de son peignoir,
@@ -312,3 +313,90 @@ export const uppercut: Move = {
     { f: 36, pose: garde, label: 'garde', ease: 'sine', shift: { head: 1 } },
   ],
 }
+
+// --- Touché (coups légers) : il encaisse comme un mur qu'on cogne. La tête part en arrière, visible, les deux gants
+// s'ouvrent de chaque côté du visage au lieu de le couvrir, le bassin recule à peine : c'est le buste qui absorbe.
+const tHaut = attach(vary(brut, {
+  pelvis: { pos: [-.035, .86, -.07], yaw: -52, pitch: -6, roll: 0 },
+  chest: { twist: -14, bend: -12, lean: 5 },
+  head: { yaw: -22, pitch: -28, roll: 10 },
+  armL: { space: 'world', hand: [.4, 1.22, .34], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [10, -4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.42, 1.14, -.1], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [10, -6], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 0 },
+}), 'chest')
+const tHaut2 = vary(tHaut, { pelvis: { pos: [-.035, .855, -.085], yaw: -53, pitch: -7, roll: 0 }, chest: { twist: -15, bend: -13.5, lean: 5 }, head: { yaw: -24, pitch: -31, roll: 11 } })
+export const hitHaut: Move = {
+  name: 'hit_haut', react: true, visage: [{ nom: 'douleur', de: 1, a: 12 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: tHaut, label: 'touché', ease: 'out', shift: { armL: 1, armR: 1 } },
+    { f: 8, pose: tHaut2, label: 'encaisse', ease: 'out' },
+    { f: 26, pose: garde, label: 'garde', ease: 'inOut', shift: { head: -2 } },
+  ],
+}
+// Touché au ventre : le ventre rentre, les épaules tombent en avant, mais le menton reste levé et les gants s'écartent
+// sur les côtes : on voit ses dents serrées.
+const tVentre = attach(vary(brut, {
+  pelvis: { pos: [-.03, .82, -.11], yaw: -44, pitch: 16, roll: 0 },
+  chest: { twist: -6, bend: 30, lean: -3 },
+  head: { yaw: -4, pitch: 2, roll: 0 },
+  armL: { space: 'world', hand: [.3, .98, .3], elbow: [.9, -.4, -.2], palm: [-.8, .3, -.5], clav: [-2, 10], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.3, .94, .08], elbow: [-.8, -.5, -.2], palm: [.8, -.1, .4], clav: [-2, 10], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 12 },
+  legR: { ...brut.legR, heel: 26 },
+}), 'chest')
+const tVentre2 = vary(tVentre, { pelvis: { pos: [-.03, .812, -.122], yaw: -45, pitch: 17.5, roll: 0 }, chest: { twist: -6, bend: 32, lean: -3 }, head: { yaw: -4, pitch: 4, roll: 0 } })
+export const hitVentre: Move = {
+  name: 'hit_ventre', react: true, visage: [{ nom: 'douleur', de: 1, a: 14 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: tVentre, label: 'plié', ease: 'out', shift: { head: 1 } },
+    { f: 10, pose: tVentre2, label: 'souffle coupé', ease: 'out' },
+    { f: 28, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
+// Projeté par un coup qui soulève : voir projection.ts (bras ouverts, menton vers le ciel).
+export const launch = projection(garde)
+
+// --- Se relever depuis la fin de la projection : il se redresse assis d'un coup de reins, ramène les pieds sous lui,
+// bascule le poids dessus et repousse le sol, gants déjà remontés.
+const releveAssis: Pose = attach({
+  pelvis: { pos: [-.04, .27, -.04], yaw: -30, pitch: -30, roll: 0 },
+  chest: { twist: 0, bend: 26, lean: 0 },
+  head: { yaw: -10, pitch: 6, roll: 0 },
+  armL: { space: 'world', hand: [.36, .5, .3], elbow: [.7, -.3, -.4], palm: [-.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.42, .6, .2], elbow: [-.7, -.3, -.4], palm: [.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+  legL: { ball: [.22, 0, .66], yaw: 10, heel: 0, knee: [.7, 1, .3] },
+  legR: { ball: [-.36, 0, .6], yaw: -36, heel: 0, knee: [-1.7, 1, .3] },
+}, 'chest')
+const releveAccroupi: Pose = attach({
+  pelvis: { pos: [-.03, .61, .18], yaw: -38, pitch: 5, roll: 0 },
+  chest: { twist: -4, bend: 8, lean: 0 },
+  head: { yaw: -4, pitch: -2, roll: 0 },
+  armL: { space: 'world', hand: [.16, .92, .6], elbow: [.6, -.6, -.3], palm: [-.9, -.1, -.3], clav: [0, 2], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.26, .86, .38], elbow: [-.7, -.5, -.3], palm: [.7, -.4, .4], clav: [0, 0], fingers: HAND.fist },
+  legL: { ball: [.15, 0, .52], yaw: -4, heel: 0, knee: [.3, .4, 1] },
+  legR: { ball: [-.3, 0, .12], yaw: -52, heel: 46, knee: [-1.4, .3, .5] },
+}, 'chest')
+const relevePousse: Pose = attach(vary(brut, {
+  pelvis: { pos: [-.02, .8, .06], yaw: -42, pitch: 12, roll: 0 },
+  chest: { twist: -6, bend: 16, lean: 0 },
+  armL: { ...brut.armL, hand: [.11, 1.26, .46] },
+  armR: { ...brut.armR, hand: [-.15, 1.2, .24] },
+  legL: { ...brut.legL, ball: [.13, 0, .42] },
+  legR: { ball: [-.17, .07, -.12], yaw: -50, heel: 38 },
+}), 'chest')
+export const rise: Move = {
+  name: 'rise', react: true, free: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: couche, label: 'couché' },
+    { f: 8, pose: releveAssis, label: 'assis', ease: 'inOut', shift: { armL: 1, armR: 2 } },
+    { f: 15, pose: releveAccroupi, label: 'accroupi', ease: 'sine', shift: { chest: -2, legR: 1 } },
+    { f: 21, pose: relevePousse, label: 'pousse', ease: 'sine', offBalance: true },
+    { f: 26, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}
+
+// --- K.-O. : voir projection.ts. La chute commence par la pose « touché en haut ».
+export const ko = chuteKo(garde, tHaut)

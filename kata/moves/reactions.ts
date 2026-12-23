@@ -7,7 +7,7 @@ import { attach, vary } from '../src/kit.ts'
 import type { Move } from '../src/motion.ts'
 
 type V3 = [number, number, number]
-export type Reactions = { recul?: number, bas?: number, cambre?: number, plie?: number, bras?: number, serre?: boolean, visse?: number, pied?: number, cede?: number, epaules?: number }
+export type Reactions = { recul?: number, bas?: number, cambre?: number, plie?: number, bras?: number, serre?: boolean, visse?: number, pied?: number, cede?: number, epaules?: number, blocR?: V3 }
 
 export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
   const { recul = 1, bas = 1, cambre = 1, plie = 1, bras = 0, serre = true, visse = 1, pied = .1, cede = 1, epaules = 0 } = o
@@ -25,7 +25,7 @@ export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
   // Le bloc : coudes serrés, mais le gant avant est chassé vers l'épaule par le coup, pour qu'on voie la tête claquer.
   const bloc = serre ? {} : {
     armL: { ...main(.34, 1.2, .4, [.7, -.8, -.2], [-.9, -.1, -.3], HAND.fist), clav: [14 * epaules, 6] as [number, number] },
-    armR: { ...main(-.27, 1.12, -.04, [-.6, -.9, -.2], [.9, -.1, .3], HAND.fist), clav: [14 * epaules, 4] as [number, number] },
+    armR: { ...main(...(o.blocR ?? [-.27, 1.12, -.04] as V3), [-.6, -.9, -.2], [.9, -.1, .3], HAND.fist), clav: [14 * epaules, 4] as [number, number] },
   }
   const hautRejet = attach(vary(brut, {
     pelvis: bassin(-.07 - .05 * cede, -.11, -8 * visse - 10, -14),

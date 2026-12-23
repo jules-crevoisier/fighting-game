@@ -187,3 +187,34 @@ export const assaut: Move = {
     { f: 52, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
+
+// --- Esquive (20 images) : elle se dérobe comme une anguille. En quatre images la tête a quitté la ligne : le bassin
+// part en arrière et s'enfonce, le buste se couche de côté, épaules loin derrière les hanches, la main avant reste
+// tendue là où elle était, comme un leurre. Tenue jusqu'à 11, puis elle remonte par l'épaule.
+const eqFuit = attach(vary(brut, {
+  pelvis: { pos: [-.06, .76, -.2], yaw: -66, pitch: -8, roll: -6 },
+  chest: { twist: -12, bend: -6, lean: 20 },
+  head: { yaw: -16, pitch: 12, roll: 14 },
+  armL: { space: 'world', hand: [.16, 1.0, .34], elbow: [.6, -.5, -.3], palm: [-.8, -.4, -.4], clav: [0, 4], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.26, 1.12, -.26], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, yaw: -72, heel: 0 },
+}), 'chest')
+const eqTenue = attach(vary(brut, {
+  pelvis: { pos: [-.065, .74, -.22], yaw: -68, pitch: -9, roll: -7 },
+  chest: { twist: -13, bend: -7, lean: 22 },
+  head: { yaw: -16, pitch: 12, roll: 15 },
+  armL: { space: 'world', hand: [.16, .97, .32], elbow: [.6, -.5, -.3], palm: [-.8, -.4, -.4], clav: [0, 4], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.27, 1.1, -.28], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, yaw: -72, heel: 0 },
+}), 'chest')
+const eqRemonte = attach(vary(brut, { pelvis: { pos: [-.04, .82, -.1], yaw: -58, pitch: -4, roll: -2 }, chest: { twist: -9, bend: 1, lean: 10 }, head: { ...brut.head, roll: 9 } }), 'chest')
+export const esquive: Move = {
+  name: 'esquive', pose: true, pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 4, pose: eqFuit, label: 'hors de la ligne', ease: 'out', shift: { armL: 2 } },
+    { f: 11, pose: eqTenue, label: 'tenue', ease: 'sine' },
+    { f: 16, pose: eqRemonte, label: 'remonte', ease: 'sine', shift: { head: 1, armL: 1 } },
+    { f: 20, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

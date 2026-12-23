@@ -205,3 +205,31 @@ export const assaut: Move = {
     { f: 52, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
+
+// --- Esquive (20 images) : il ne recule pas, il roule. L'épaule avant monte et couvre le menton, le buste tourne et
+// plonge sous la ligne du coup, genoux pliés, gants serrés : le coup glisse sur son dos. Puis il se redéplie, déjà chargé.
+const eqRoule = attach(vary(brut, {
+  pelvis: { pos: [-.03, .76, -.04], yaw: -66, pitch: 12, roll: 4 },
+  chest: { twist: -16, bend: 26, lean: -8 },
+  head: { yaw: -24, pitch: 20, roll: -6 },
+  armL: { space: 'world', hand: [.14, 1.08, .3], elbow: [.7, -.5, -.3], palm: [-.9, -.1, -.3], clav: [10, 8], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.2, 1.04, .08], elbow: [-.5, -.8, -.4], palm: [.8, -.2, .4], clav: [4, 2], fingers: HAND.fist },
+}), 'chest')
+const eqSous = attach(vary(brut, {
+  pelvis: { pos: [-.03, .73, -.02], yaw: -58, pitch: 14, roll: 0 },
+  chest: { twist: -8, bend: 30, lean: 0 },
+  head: { yaw: -10, pitch: 22, roll: 0 },
+  armL: { space: 'world', hand: [.16, 1.0, .34], elbow: [.7, -.5, -.3], palm: [-.9, -.1, -.3], clav: [8, 6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.2, .98, .12], elbow: [-.5, -.8, -.4], palm: [.8, -.2, .4], clav: [4, 2], fingers: HAND.fist },
+}), 'chest')
+const eqSort = attach(vary(brut, { pelvis: { pos: [-.02, .8, .02], yaw: -48, pitch: 9, roll: -3 }, chest: { twist: -4, bend: 20, lean: 6 } }), 'chest')
+export const esquive: Move = {
+  name: 'esquive', pose: true,
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 4, pose: eqRoule, label: 'hors de la ligne', ease: 'out' },
+    { f: 10, pose: eqSous, label: 'passe dessous', ease: 'sine', shift: { head: 1 } },
+    { f: 15, pose: eqSort, label: 'ressort', ease: 'sine' },
+    { f: 20, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

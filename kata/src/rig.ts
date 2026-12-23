@@ -116,6 +116,7 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
     const skin = json.skins[nd.skin]
     const ibm = accessor(json, bin, skin.inverseBindMatrices).data
     for (const prim of json.meshes[nd.mesh].primitives) {
+      if (json.materials?.[prim.material]?.extras?.kata_tissu) continue     // étoffe libre (ciré, peignoir) : le moteur la simule, elle ne grossit pas le corps
       const P = accessor(json, bin, prim.attributes.POSITION), Jn = accessor(json, bin, prim.attributes.JOINTS_0), W = accessor(json, bin, prim.attributes.WEIGHTS_0)
       const v = new T.Vector3(), m = new T.Matrix4()
       for (let k = 0; k < P.count; k++) {
@@ -136,7 +137,7 @@ function fitCapsules(rig: Rig, world: T.Matrix4[]): Capsule[] {
   const X = new T.Vector3(1, 0, 0)
   joints.forEach((j, i) => {
     const n = j.name, P = pts[i]
-    if (P.length < 12 || /End$|Eye|Twist|^Queue|^Pan|^Tresse/.test(n)) return   // cheveux (Queue…) : pilotés par le moteur, pas un volume du corps   // cheveux (Queue…) : pilotés par le moteur, pas un volume du corps
+    if (P.length < 12 || /End$|Eye|Oeil|Twist|^Queue|^Pan|^Tresse|^Manche|^Meche|^Dos\d/.test(n)) return   // cheveux (Queue…) : pilotés par le moteur, pas un volume du corps   // cheveux (Queue…) : pilotés par le moteur, pas un volume du corps
     const side = /^Left/.test(n) ? 'L' : /^Right/.test(n) ? 'R' : 'C'
     const base = n.replace(/^(Left|Right)/, '')
     const torso = /^(Hips|Spine\d?)$/.test(n)

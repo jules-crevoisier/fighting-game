@@ -26,20 +26,52 @@ unit = lambda v: v / np.linalg.norm(v)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
-body = next(o for o in bpy.data.objects if o.type == 'MESH')
-bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
-bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+PARTIES = C.get('parties')       # corps livré en plusieurs objets (Corps, Gant_G, Tete, Cire…) : { chaleur: [...], tete: [...], yeux: {...}, tissu: [...] }
+if PARTIES:
+    objs = sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: (o.name != 'Corps', o.name))
+    NOMS = [o.name for o in objs]
+    for o in objs:
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        g = o.vertex_groups.new(name='obj:' + o.name); g.add(list(range(len(o.data.vertices))), 1., 'REPLACE')
+        if o.name in PARTIES.get('tissu', []):          # marque lue par Kata : cette matière est une étoffe libre, pas un volume du corps
+            for m_ in o.data.materials:
+                if m_: m_['kata_tissu'] = 1
+    body = objs[0]
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    for m_ in bpy.data.materials:          # vêtement ample taillé dans le corps (short flottant) : Kata ne le compte pas dans le volume du membre
+        if m_.name in PARTIES.get('matieres_amples', []): m_['kata_tissu'] = 1
+    part = np.full(len(body.data.vertices), -1)
+    gi = {g.index: NOMS.index(g.name[4:]) for g in body.vertex_groups if g.name.startswith('obj:')}
+    for v in body.data.vertices:
+        for g in v.groups:
+            if g.group in gi: part[v.index] = gi[g.group]
+    for g in [g for g in body.vertex_groups]: body.vertex_groups.remove(g)
+    print('objets réunis :', {nm: int((part == k).sum()) for k, nm in enumerate(NOMS)})
+else:
+    body = next(o for o in bpy.data.objects if o.type == 'MESH')
+    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+    bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    part = np.zeros(len(body.data.vertices), int); NOMS = ['Corps']
 for o in list(bpy.data.objects):
     if o is not body: bpy.data.objects.remove(o)
 body.name = C['nom']
 n = len(body.data.vertices)
 P = np.array([v.co[:] for v in body.data.vertices])
 E = np.array([e.vertices[:] for e in body.data.edges])
-# sommets soudés par position (le fichier les dédouble le long des coutures de texture)
-_, inv = np.unique(np.round(P, 5), axis=0, return_inverse=True)
+# sommets soudés par position (le fichier les dédouble le long des coutures de texture), jamais d'un objet à l'autre
+_, inv = np.unique(np.c_[np.round(P, 5), part], axis=0, return_inverse=True)
 inv = inv.ravel(); nw = inv.max() + 1
 Pw = np.zeros((nw, 3)); Pw[inv] = P
+partw = np.zeros(nw, int); partw[inv] = part
+de = lambda *noms: np.isin(partw, [NOMS.index(x) for x in noms if x in NOMS])      # sommets soudés de ces objets
+chair = de(*PARTIES['chaleur']) if PARTIES else np.ones(nw, bool)                # ce que la chaleur des os pèse : corps et gants
+Pc = Pw[chair]
 Ew = np.unique(np.sort(inv[E], axis=1), axis=0); Ew = Ew[Ew[:, 0] != Ew[:, 1]]
 
 def composantes(mask):
@@ -60,11 +92,11 @@ for k in [k for k in J if k.startswith('Left')]:
 def centre(a, b, t, rayon):
     """Centre de la section du membre a→b à la fraction t (milieu de la boîte englobante de la tranche)."""
     ax = b - a; L = np.linalg.norm(ax); ax /= L
-    s = (Pw - a) @ ax; r = np.linalg.norm((Pw - a) - np.outer(s, ax), axis=1)
+    s = (Pc - a) @ ax; r = np.linalg.norm((Pc - a) - np.outer(s, ax), axis=1)
     m = (np.abs(s - t * L) < .012) & (r < rayon)
     if m.sum() < 8: return a + ax * t * L
     u = unit(np.cross(ax, [0, 0, 1]) if abs(ax[2]) < .9 else np.cross(ax, [1, 0, 0])); v = np.cross(ax, u)
-    d = Pw[m] - (a + ax * t * L)
+    d = Pc[m] - (a + ax * t * L)
     return a + ax * t * L + u * (np.min(d @ u) + np.max(d @ u)) / 2 + v * (np.min(d @ v) + np.max(d @ v)) / 2
 
 doigt_de = np.full(nw, -1); abscisse = np.zeros(nw); chaines = {}
@@ -76,8 +108,19 @@ for S, sg in (('Left', 1), ('Right', -1)):
     # ------------------------------------------------------------ main : axe, paume, doigts
     w, el = J[S + 'Hand'], J[S + 'ForeArm']
     ax = unit(w - el)
+    if not C.get('doigts', True):
+        # Gant de boxe, poing fermé : pas de doigts à plier. Kata a tout de même besoin des os de la main pour orienter la
+        # paume ; on les pose dans le gant, sans leur donner de sommets.
+        loin = Pc[(np.linalg.norm(Pc - w, axis=1) < C.get('poing_rayon', .3)) & (Pc[:, 0] * sg > 0) & ((Pc - w) @ ax > .02)]
+        axm = unit(loin.mean(0) - w) if len(loin) > 20 else ax
+        lat = unit(np.cross(axm, np.cross([0, -1, 0], axm)))      # vers le pouce : l'avant du personnage, bras le long du corps
+        Lm = C.get('poing_long', .16)
+        for k, f in enumerate(DOIGTS):
+            for q, d_ in enumerate((.5, .75, .9, 1.)): J[f'{S}Hand{f}{q + 1}'] = w + axm * Lm * d_ + lat * (.03 - .02 * k)
+        for q, (d_, l_) in enumerate(((.12, .03), (.32, .05), (.5, .055), (.65, .06))): J[f'{S}HandThumb{q + 1}'] = w + axm * Lm * d_ + lat * l_
+        continue
     s = (Pw - w) @ ax; r = np.linalg.norm((Pw - w) - np.outer(s, ax), axis=1)
-    main = (s > -.02) & (r < .17) & (Pw[:, 0] * sg > 0)
+    main = (s > -.02) & (r < .17) & (Pw[:, 0] * sg > 0) & chair
     # la main pend contre la cuisse : on ne garde que ce qui tient au poignet
     pres = (s > -.01) & (s < .03) & (r < C.get('rayon_poignet', .03))
     garde = np.zeros(nw, bool)
@@ -193,6 +236,8 @@ for S, sg in (('Left', 1), ('Right', -1)):
 
 # ---------------------------------------------------------------- squelette
 PARENT = {'Spine': 'Hips', 'Spine1': 'Spine', 'Spine2': 'Spine1', 'Neck': 'Spine2', 'Head': 'Neck', 'HeadTop_End': 'Head'}
+for k in J:
+    if k.startswith('Oeil'): PARENT[k] = 'Head'          # un os par œil, au centre du globe : le moteur fait tourner le regard
 queue = sorted(k for k in J if k.startswith('Queue'))
 for i, k in enumerate(queue): PARENT[k] = 'Head' if i == 0 else queue[i - 1]
 # Autres chaînes souples pilotées par le moteur (pans de ceinture, tresses…) : { préfixe: { parent, zone } } dans le .json.
@@ -236,11 +281,22 @@ bpy.ops.object.mode_set(mode='OBJECT')
 me = bpy.data.meshes.new('soude')
 keep = np.unique(inv[np.array([p.vertices[:] for p in body.data.polygons if len(p.vertices) == 3])], axis=0)
 keep = keep[(keep[:, 0] != keep[:, 1]) & (keep[:, 1] != keep[:, 2]) & (keep[:, 0] != keep[:, 2])]
-me.from_pydata(Pw.tolist(), [], keep.tolist()); me.update()
+tous = keep.copy()          # toutes les faces soudées : sert à lisser les poids des tissus le long de leur propre maillage
+keep = keep[chair[keep[:, 0]]]          # tête, yeux, cheveux et tissus ne sont pas pesés par la chaleur : ils reprennent plus bas le poids de la chair la plus proche
+ich = np.nonzero(chair)[0]; vers = np.full(nw, -1); vers[ich] = np.arange(len(ich))      # la copie ne contient que la chair
+me.from_pydata(Pw[ich].tolist(), [], vers[keep].tolist()); me.update()
 tmp = bpy.data.objects.new('soude', me); bpy.context.scene.collection.objects.link(tmp)
-for b in arm.data.bones: b.use_deform = not any(s in b.name for s in ('Hand', 'Twist', '_End')) or b.name.endswith('Hand')
+for b in arm.data.bones: b.use_deform = not any(s in b.name for s in ('Hand', 'Twist', '_End', 'Oeil')) or b.name.endswith('Hand')
 for b in arm.data.bones:          # les chaînes à zone sont pesées à la main plus bas : elles ne prennent rien à la chaleur des os
     if any(b.name == PRE + k for ks in chaine_os.values() for k in ks): b.use_deform = False
+VOXEL = C.get('voxel', 0)      # corps fait de plusieurs coques qui se chevauchent : la chaleur échoue. On pèse une enveloppe refaite en voxels, puis chaque sommet reprend le poids de l'enveloppe.
+if VOXEL:
+    bpy.ops.object.select_all(action='DESELECT'); tmp.select_set(True); bpy.context.view_layer.objects.active = tmp
+    so = tmp.modifiers.new('epais', 'SOLIDIFY'); so.thickness = VOXEL * 1.6; so.offset = 0          # les coques ouvertes (short, débardeur, gant) disparaîtraient des voxels
+    bpy.ops.object.modifier_apply(modifier='epais')
+    rm = tmp.modifiers.new('enveloppe', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = VOXEL; rm.adaptivity = 0
+    bpy.ops.object.modifier_apply(modifier='enveloppe')
+    print(f'enveloppe en voxels de {VOXEL * 1000:.0f} mm : {len(tmp.data.vertices)} sommets')
 bpy.ops.object.select_all(action='DESELECT'); tmp.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active = arm
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
 if not tmp.vertex_groups or not any(v.groups for v in tmp.data.vertices): raise SystemExit('poids automatiques impossibles sur ce maillage')
@@ -250,14 +306,35 @@ bpy.ops.object.vertex_group_smooth(group_select_mode='ALL', factor=.5, repeat=C.
 bpy.ops.object.mode_set(mode='OBJECT')
 names = [g.name for g in tmp.vertex_groups]
 Wt = np.zeros((nw, len(names)))
-for v in tmp.data.vertices:
-    for g in v.groups: Wt[v.index, g.group] = g.weight
+if VOXEL:
+    We = np.zeros((len(tmp.data.vertices), len(names))); Pe = np.array([v.co[:] for v in tmp.data.vertices])
+    for v in tmp.data.vertices:
+        for g in v.groups: We[v.index, g.group] = g.weight
+    bon = np.nonzero(We.sum(1) > 1e-6)[0]; ke = kdtree.KDTree(len(bon))
+    for i in bon: ke.insert(Pe[i], int(i))
+    ke.balance()
+    for i in ich:
+        acc = np.zeros(len(names)); tot = 0.
+        for _, j, d in ke.find_n(Pw[i], 8): w_ = 1 / (d + VOXEL * .5) ** 2; acc += w_ * We[j]; tot += w_
+        Wt[i] = acc / tot
+else:
+    for v in tmp.data.vertices:
+        for g in v.groups: Wt[ich[v.index], g.group] = g.weight
 sans = Wt.sum(1) < 1e-6
+if VOXEL and C.get('lissage_chair', 8):      # l'enveloppe a deux parois sur les coques minces : on lisse ensuite le long du vrai maillage
+    ar = np.unique(np.sort(np.vstack([tous[:, [0, 1]], tous[:, [1, 2]], tous[:, [0, 2]]]), axis=1), axis=0)
+    ar = ar[chair[ar[:, 0]] & chair[ar[:, 1]]]; deg = np.zeros(nw); np.add.at(deg, ar[:, 0], 1); np.add.at(deg, ar[:, 1], 1)
+    for _ in range(C.get('lissage_chair', 8)):
+        som = np.zeros_like(Wt); np.add.at(som, ar[:, 0], Wt[ar[:, 1]]); np.add.at(som, ar[:, 1], Wt[ar[:, 0]])
+        m_ = chair & (deg > 0); Wt[m_] = .5 * Wt[m_] + .5 * som[m_] / deg[m_][:, None]
 if sans.any():      # sommets isolés que la chaleur n'a pas atteints : poids du sommet pesé le plus proche
-    kd = kdtree.KDTree(int((~sans).sum())); ok = np.nonzero(~sans)[0]
+    ok = np.nonzero(~sans & chair)[0]; kd = kdtree.KDTree(len(ok))
     for i in ok: kd.insert(Pw[i], int(i))
     kd.balance()
-    for i in np.nonzero(sans)[0]: Wt[i] = Wt[kd.find(Pw[i])[1]]
+    for i in np.nonzero(sans)[0]:      # mélange des 8 plus proches : un seul voisin donnait des poids en dents de scie sur les tissus
+        acc = np.zeros(Wt.shape[1]); tot = 0.
+        for _, j, d in kd.find_n(Pw[i], 8): w_ = 1 / (d + .003) ** 2; acc += w_ * Wt[j]; tot += w_
+        Wt[i] = acc / tot
     print(f'{int(sans.sum())} sommets sans poids, repris sur leur voisin')
 bpy.data.objects.remove(tmp)
 col = lambda k: names.index(PRE + k)
@@ -293,10 +370,59 @@ def sur_chaine(masque, os_):
         if s_ + 1 < len(qc) and u > .5: Wt[i, qc[s_]] = 1.5 - u; Wt[i, qc[s_ + 1]] = u - .5        # fondu autour de chaque articulation
         elif s_ > 0 and u < .5: Wt[i, qc[s_]] = .5 + u; Wt[i, qc[s_ - 1]] = .5 - u
         else: Wt[i, qc[s_]] = 1
+# La cuisse ne tire ni la taille ni l'autre côté du corps : au-dessus de l'articulation de la hanche son poids revient au bassin.
+for S, sg in (('Left', 1), ('Right', -1)):
+    cu = [k for k, nm in enumerate(names) if nm.startswith(PRE + S + 'UpLeg')]; zh = J[S + 'UpLeg'][2]
+    f_ = np.maximum(ramp(Pw[:, 2], zh + .06, zh + .16), ramp(-sg * Pw[:, 0], .0, .05))
+    pris = Wt[:, cu].sum(1) * f_; Wt[:, cu] *= (1 - f_)[:, None]; Wt[:, col('Hips')] += pris
+if PARTIES:
+    hc, nk = col('Head'), col('Neck')
+    # Tissus : ils reprennent le poids de la chair la plus proche, mais jamais celui de la tête, du cou ni des mains.
+    tis = de(*PARTIES.get('tissu', []))
+    if tis.any():
+        interdits = [k for k, nm in enumerate(names) if any(x in nm for x in ('Head', 'Neck', 'Hand', 'ForeArm'))]
+        perdu = Wt[np.ix_(tis, interdits)].sum(1)
+        tmp_ = Wt[tis]; tmp_[:, interdits] = 0; tmp_[:, col(PARTIES.get('tissu_repli', 'Spine2'))] += perdu; Wt[tis] = tmp_
+        # ni celui des jambes : une étoffe qui tombe des hanches suit le bassin (ou sa chaîne), sinon chaque pas la déchire
+        jambes = [k for k, nm in enumerate(names) if any(x in nm for x in ('UpLeg', 'Leg', 'Foot', 'Toe'))]
+        perdu = Wt[np.ix_(tis, jambes)].sum(1); tmp_ = Wt[tis]; tmp_[:, jambes] = 0; tmp_[:, col('Hips')] += perdu; Wt[tis] = tmp_
+        # puis lissage le long du tissu lui-même : deux points voisins sur l'étoffe ne doivent pas suivre deux os sans lien
+        ar = np.unique(np.sort(np.vstack([tous[:, [0, 1]], tous[:, [1, 2]], tous[:, [0, 2]]]), axis=1), axis=0)
+        ar = ar[tis[ar[:, 0]] & tis[ar[:, 1]]]; deg = np.zeros(nw); np.add.at(deg, ar[:, 0], 1); np.add.at(deg, ar[:, 1], 1)
+        for _ in range(C.get('lissage_tissu', 24)):
+            som = np.zeros_like(Wt); np.add.at(som, ar[:, 0], Wt[ar[:, 1]]); np.add.at(som, ar[:, 1], Wt[ar[:, 0]])
+            m_ = tis & (deg > 0); Wt[m_] = .5 * Wt[m_] + .5 * som[m_] / deg[m_][:, None]
+    # Tête, cheveux : entièrement sur la tête ; sous le menton seulement, fondu vers le poids du cou voisin.
+    z0, z1 = PARTIES.get('cou', [0, 0])
+    for nm in PARTIES.get('tete', []):
+        m = de(nm); f_ = np.ones((int(m.sum()), 1))
+        if nm == 'Tete' and z1 > z0:      # le fondu ne touche que l'arrière du dessous de la mâchoire : devant `cou_y`, tout suit la tête
+            f_ = np.maximum(lisse(ramp(Pw[m, 2], z0, z1)), ramp(PARTIES.get('cou_y', 0) - Pw[m, 1], 0, .03))[:, None]
+        t_ = Wt[m] * (1 - f_); t_[:, hc] += f_[:, 0]; Wt[m] = t_
+    for nm, os_ in PARTIES.get('yeux', {}).items():
+        c_ = ensure(os_); m = de(nm); Wt[m] = 0; Wt[m, c_] = 1
 for pre_, ch_ in CHAINES.items():
     ks = chaine_os[pre_]; cs = [ensure(k) for k in ks if not k.endswith('_End')]; pc = col(ch_['parent'])
+    if 'rayon' in ch_:
+        # Mèche : pas de boîte. Lui appartient ce qui est à moins de `rayon` de sa ligne d'os et plus près d'elle que des autres mèches ;
+        # le poids passe du parent à la chaîne le long du premier os, pour que la racine reste accrochée au crâne.
+        def vers_ligne(ks_):
+            pts = np.array([J[k] for k in ks_]); best = np.full(nw, 1e9); absc = np.zeros(nw); cum = 0.
+            for a_, b_ in zip(pts[:-1], pts[1:]):
+                L_ = np.linalg.norm(b_ - a_); u = np.clip(((Pw - a_) @ (b_ - a_)) / (L_ * L_), 0, 1); d_ = np.linalg.norm(Pw - (a_ + u[:, None] * (b_ - a_)), axis=1)
+                m_ = d_ < best; best[m_] = d_[m_]; absc[m_] = cum + u[m_] * L_; cum += L_
+            return best, absc, np.linalg.norm(pts[1] - pts[0])
+        d0, ab, l0 = vers_ligne(ks); dedans = (d0 < ch_['rayon']) & de(ch_['objet'])
+        for autre, c2 in CHAINES.items():
+            if autre != pre_ and 'rayon' in c2: dedans &= d0 <= vers_ligne(chaine_os[autre])[0]
+        Wt[:, pc] += Wt[:, cs].sum(1) * ~dedans
+        for c in cs: Wt[~dedans, c] = 0
+        sur_chaine(dedans, ks)
+        f_ = lisse(np.clip(ab[dedans] / l0, 0, 1))[:, None]; t_ = Wt[dedans] * f_; t_[:, pc] += 1 - f_[:, 0]; Wt[dedans] = t_
+        print(f'{int(dedans.sum())} sommets donnés à la mèche {pre_}'); continue
     z = ch_['zone']          # [x min, x max, y min, y max, z min, z max] : tout ce qui est dedans appartient à la chaîne, rien dehors
     dedans = (Pw[:, 0] > z[0]) & (Pw[:, 0] < z[1]) & (Pw[:, 1] > z[2]) & (Pw[:, 1] < z[3]) & (Pw[:, 2] > z[4]) & (Pw[:, 2] < z[5])
+    if 'objet' in ch_: dedans &= de(ch_['objet'])       # seulement le tissu de cet objet : la jambe qui passe dans la boîte reste à la jambe
     Wt[:, pc] += Wt[:, cs].sum(1) * ~dedans
     for c in cs: Wt[~dedans, c] = 0
     sur_chaine(dedans, ks)
@@ -304,6 +430,14 @@ for pre_, ch_ in CHAINES.items():
     haut = dedans & (Pw[:, 2] > z[5] - .04); f_ = ((z[5] - Pw[haut, 2]) / .04)[:, None]
     Wt[haut] *= f_; Wt[haut, pc] += 1 - f_[:, 0]
     print(f'{int(dedans.sum())} sommets donnés à la chaîne {pre_}')
+if PARTIES and CHAINES and PARTIES.get('tissu'):      # bord des zones : la boîte coupe net dans l'étoffe, on fond la couture sur quelques arêtes
+    tis = de(*PARTIES['tissu'], *sorted({c_['objet'] for c_ in CHAINES.values() if 'rayon' in c_}))      # étoffes et chevelures à mèches
+    ar = np.unique(np.sort(np.vstack([tous[:, [0, 1]], tous[:, [1, 2]], tous[:, [0, 2]]]), axis=1), axis=0)
+    ar = ar[tis[ar[:, 0]] & tis[ar[:, 1]]]; deg = np.zeros(nw); np.add.at(deg, ar[:, 0], 1); np.add.at(deg, ar[:, 1], 1)
+    if Wt.shape[1] < len(names): Wt = np.hstack([Wt, np.zeros((nw, len(names) - Wt.shape[1]))])
+    for _ in range(C.get('lissage_couture', 6)):
+        som = np.zeros_like(Wt); np.add.at(som, ar[:, 0], Wt[ar[:, 1]]); np.add.at(som, ar[:, 1], Wt[ar[:, 0]])
+        m_ = tis & (deg > 0); Wt[m_] = .5 * Wt[m_] + .5 * som[m_] / deg[m_][:, None]
 # Mèches longues : les sommets que le rig d'origine (Meshy) donnait aux cheveux et qui pendent sous le crâne suivent
 # la chaîne, même plaqués contre le dos. Sans ça la chaleur des os les donne au buste et ils s'étirent en fils.
 CH = C.get('cheveux')
@@ -344,7 +478,7 @@ if 'tete' in R:     # au-dessus de la base du crâne, ce qui suit déjà surtout
 for S, sg in (('Left', 1), ('Right', -1)):
     # Doigts : chaque sommet d'un doigt ne dépend que de la main et de la chaîne de ce doigt.
     hand = col(S + 'Hand')
-    for f in DOIGTS + ['Thumb']:
+    for f in (DOIGTS + ['Thumb'] if C.get('doigts', True) else []):
         comp, line, back, cum = chaines[S + f]
         cols = [ensure(f'{S}Hand{f}{q}') for q in (1, 2, 3)]
         a = abscisse[comp]; L = cum[1:] - cum[:-1]
@@ -353,47 +487,48 @@ for S, sg in (('Left', 1), ('Right', -1)):
         w3 = lisse(ramp(a, cum[2] - .22 * L[2], cum[2] + .22 * L[2]))                                 # 2e → 3e
         Wt[comp] = 0
         Wt[comp, hand] = 1 - w1; Wt[comp, cols[0]] = w1 * (1 - w2); Wt[comp, cols[1]] = w2 * (1 - w3); Wt[comp, cols[2]] = w3
-    # Palmures : entre deux doigts, la peau qui ne fait partie d'aucun doigt restait entièrement sur la main, collée à des
-    # voisins entièrement sur un doigt ; poing fermé, elle pointait en épines sur les jointures. Autour de cette frontière,
-    # chaque sommet prend la moyenne de ses voisins proches (noyau de 5 mm, trois passes).
-    dgt = np.nonzero((doigt_de >= 0) & (Pw[:, 0] * sg > 0))[0]
-    if len(dgt):
-        pres = np.nonzero((Wt[:, hand] > .5) & (doigt_de < 0))[0]
-        pres = pres[np.linalg.norm(Pw[pres] - Pw[dgt].mean(0), axis=1) < .12]
-        dmin = np.array([np.linalg.norm(Pw[dgt] - Pw[i], axis=1).min() for i in pres])
-        bord = pres[dmin < C.get('palmure', .012)]
-        if len(bord):
-            tous = np.r_[pres, dgt]
-            zone = np.array([i for i in tous if np.linalg.norm(Pw[bord] - Pw[i], axis=1).min() < .016])
-            D2 = ((Pw[zone][:, None] - Pw[tous][None]) ** 2).sum(2); G = np.exp(-D2 / (2 * .005 ** 2)); G /= G.sum(1, keepdims=True)
-            for _ in range(3): Wt[zone] = G @ Wt[tous]
-            print(f'palmures {S} : {len(bord)} sommets de frontière, {len(zone)} adoucis')
-    # Base du pouce : la chair de la paume autour du métacarpien et de la première phalange (cachée dans la main) suit
-    # le pouce, en fondu avec la distance. Sinon le pouce libre tourne seul et la peau s'étire entre lui et la paume.
-    comp, line, back, cum = chaines[S + 'Thumb']
-    T1, T2, T3 = J[S + 'HandThumb1'], J[S + 'HandThumb2'], line[0]; lv_ = cum[3] - back; c1, c2 = ensure(S + 'HandThumb1'), ensure(S + 'HandThumb2')
-    def dseg(a_, b_):
-        u = np.clip((Pw - a_) @ (b_ - a_) / np.dot(b_ - a_, b_ - a_), 0, 1); return np.linalg.norm(Pw - (a_ + np.outer(u, b_ - a_)), axis=1)
-    paume = (Wt[:, hand] > .05) & (doigt_de < 0)
-    f2 = lisse(np.clip(1 - dseg(T2, T3) / (C.get('thenar', .55) * lv_), 0, 1)) * paume
-    f1 = lisse(np.clip(1 - dseg(T1, T2) / (C.get('thenar', .55) * lv_), 0, 1)) * paume * (1 - f2)
-    h0 = Wt[:, hand].copy()
-    Wt[:, c2] += h0 * f2; Wt[:, c1] += h0 * f1; Wt[:, hand] = h0 * (1 - f2 - f1)
-    # Pouce loin de sa position de référence (gros gant) : la peau entre pouce et paume se déchirait. On adoucit les poids
-    # de proche en proche le long des arêtes, sur quelques rangs autour de la frontière du pouce.
-    if C.get('pouce_lisse', 0):
-        dans = np.zeros(nw, bool); dans[comp] = True
-        zone = np.zeros(nw, bool); fr = Ew[dans[Ew[:, 0]] != dans[Ew[:, 1]]]; zone[fr.ravel()] = True
-        for _ in range(C.get('pouce_rangs', 3)):
-            e = Ew[zone[Ew[:, 0]] | zone[Ew[:, 1]]]; zone[e.ravel()] = True
-        zone &= (doigt_de < 0) | dans
-        e = Ew[zone[Ew[:, 0]] | zone[Ew[:, 1]]]
-        for _ in range(C['pouce_lisse']):
-            acc = np.zeros_like(Wt); cnt = np.zeros(nw)
-            np.add.at(acc, e[:, 0], Wt[e[:, 1]]); np.add.at(acc, e[:, 1], Wt[e[:, 0]]); np.add.at(cnt, e[:, 0], 1); np.add.at(cnt, e[:, 1], 1)
-            Wt[zone] = .5 * Wt[zone] + .5 * acc[zone] / np.maximum(cnt[zone], 1)[:, None]
-        print(f'pouce {S} : {int(zone.sum())} sommets adoucis autour de sa base')
-    print(f'base du pouce {S} : {int((f1 + f2 > .3).sum())} sommets de paume suivent le pouce')
+    if C.get('doigts', True):
+        # Palmures : entre deux doigts, la peau qui ne fait partie d'aucun doigt restait entièrement sur la main, collée à des
+        # voisins entièrement sur un doigt ; poing fermé, elle pointait en épines sur les jointures. Autour de cette frontière,
+        # chaque sommet prend la moyenne de ses voisins proches (noyau de 5 mm, trois passes).
+        dgt = np.nonzero((doigt_de >= 0) & (Pw[:, 0] * sg > 0))[0]
+        if len(dgt):
+            pres = np.nonzero((Wt[:, hand] > .5) & (doigt_de < 0))[0]
+            pres = pres[np.linalg.norm(Pw[pres] - Pw[dgt].mean(0), axis=1) < .12]
+            dmin = np.array([np.linalg.norm(Pw[dgt] - Pw[i], axis=1).min() for i in pres])
+            bord = pres[dmin < C.get('palmure', .012)]
+            if len(bord):
+                tous = np.r_[pres, dgt]
+                zone = np.array([i for i in tous if np.linalg.norm(Pw[bord] - Pw[i], axis=1).min() < .016])
+                D2 = ((Pw[zone][:, None] - Pw[tous][None]) ** 2).sum(2); G = np.exp(-D2 / (2 * .005 ** 2)); G /= G.sum(1, keepdims=True)
+                for _ in range(3): Wt[zone] = G @ Wt[tous]
+                print(f'palmures {S} : {len(bord)} sommets de frontière, {len(zone)} adoucis')
+        # Base du pouce : la chair de la paume autour du métacarpien et de la première phalange (cachée dans la main) suit
+        # le pouce, en fondu avec la distance. Sinon le pouce libre tourne seul et la peau s'étire entre lui et la paume.
+        comp, line, back, cum = chaines[S + 'Thumb']
+        T1, T2, T3 = J[S + 'HandThumb1'], J[S + 'HandThumb2'], line[0]; lv_ = cum[3] - back; c1, c2 = ensure(S + 'HandThumb1'), ensure(S + 'HandThumb2')
+        def dseg(a_, b_):
+            u = np.clip((Pw - a_) @ (b_ - a_) / np.dot(b_ - a_, b_ - a_), 0, 1); return np.linalg.norm(Pw - (a_ + np.outer(u, b_ - a_)), axis=1)
+        paume = (Wt[:, hand] > .05) & (doigt_de < 0)
+        f2 = lisse(np.clip(1 - dseg(T2, T3) / (C.get('thenar', .55) * lv_), 0, 1)) * paume
+        f1 = lisse(np.clip(1 - dseg(T1, T2) / (C.get('thenar', .55) * lv_), 0, 1)) * paume * (1 - f2)
+        h0 = Wt[:, hand].copy()
+        Wt[:, c2] += h0 * f2; Wt[:, c1] += h0 * f1; Wt[:, hand] = h0 * (1 - f2 - f1)
+        # Pouce loin de sa position de référence (gros gant) : la peau entre pouce et paume se déchirait. On adoucit les poids
+        # de proche en proche le long des arêtes, sur quelques rangs autour de la frontière du pouce.
+        if C.get('pouce_lisse', 0):
+            dans = np.zeros(nw, bool); dans[comp] = True
+            zone = np.zeros(nw, bool); fr = Ew[dans[Ew[:, 0]] != dans[Ew[:, 1]]]; zone[fr.ravel()] = True
+            for _ in range(C.get('pouce_rangs', 3)):
+                e = Ew[zone[Ew[:, 0]] | zone[Ew[:, 1]]]; zone[e.ravel()] = True
+            zone &= (doigt_de < 0) | dans
+            e = Ew[zone[Ew[:, 0]] | zone[Ew[:, 1]]]
+            for _ in range(C['pouce_lisse']):
+                acc = np.zeros_like(Wt); cnt = np.zeros(nw)
+                np.add.at(acc, e[:, 0], Wt[e[:, 1]]); np.add.at(acc, e[:, 1], Wt[e[:, 0]]); np.add.at(cnt, e[:, 0], 1); np.add.at(cnt, e[:, 1], 1)
+                Wt[zone] = .5 * Wt[zone] + .5 * acc[zone] / np.maximum(cnt[zone], 1)[:, None]
+            print(f'pouce {S} : {int(zone.sum())} sommets adoucis autour de sa base')
+        print(f'base du pouce {S} : {int((f1 + f2 > .3).sum())} sommets de paume suivent le pouce')
     # Os de torsion : le poids de l'os se répartit le long du membre en « chapeaux » aux nœuds 0, 1/3, 2/3, 1
     for seg, nxt in (('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg')):
         A, B = J[S + seg], J[S + nxt]; axs = B - A; L = np.linalg.norm(axs); axs /= L
@@ -450,11 +585,18 @@ if not POSE_A:
         vs = [v.index for v in body.data.vertices if any(g.group == gi and g.weight > .99 for g in v.groups)]
         c0 = np.mean([np.array(body.data.vertices[i].co) for i in vs], axis=0)
         print('DBG avant : n', len(vs), 'dist centroïde → tête I2', np.linalg.norm(c0 - DBG[PRE + 'LeftHandIndex2'][2]).round(4), 'groupes du 1er', [(gn[g.group], round(g.weight, 3)) for g in body.data.vertices[vs[0]].groups], 'monde corps', np.array(body.matrix_world).round(3).tolist(), 'monde arm', np.array(arm.matrix_world).round(3).tolist())
+    avant = np.array([v.co[:] for v in body.data.vertices])
     for v in body.data.vertices:
         co = np.array([*v.co, 1.]); acc = np.zeros(4); tot = 0.
         for g in v.groups:
             if g.weight > 0 and gn[g.group] in Mb: acc += g.weight * (Mb[gn[g.group]] @ co); tot += g.weight
         if tot > 0: v.co = Vector(acc[:3] / tot)
+    FORMES = body.data.shape_keys.key_blocks if body.data.shape_keys else []
+    if FORMES:       # formes du visage : chaque forme garde son écart à la pose de base
+        apres = np.array([v.co[:] for v in body.data.vertices]); dep = apres - avant
+        for kb in FORMES:
+            q = np.array([d.co[:] for d in kb.data]) + dep
+            kb.data.foreach_set('co', q.ravel())
     body.data.update()
     if '--dbg' in sys.argv:
         c1 = np.mean([np.array(body.data.vertices[i].co) for i in vs], axis=0)
@@ -470,12 +612,15 @@ if not POSE_A:
     # (elle est enfant de l'armature) : tout le squelette se retrouvait 1 cm sous le corps, énorme pour des doigts.
     dz = -min(v.co.z for v in body.data.vertices)
     for v in body.data.vertices: v.co.z += dz
+    for kb in FORMES:
+        for d in kb.data: d.co.z += dz
     body.data.update()
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode='EDIT')
     for eb in arm.data.edit_bones: eb.head.z += dz; eb.tail.z += dz
     bpy.ops.object.mode_set(mode='OBJECT')
 tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
+print('articulations :', {k: [round(float(x), 3) for x in J[k]] for k in ('LeftArm', 'LeftForeArm', 'LeftHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot')})
 print(f'{C["nom"]} : {len(body.data.vertices)} sommets, {tris} triangles, {len(arm.data.bones)} os')
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_yup=True, export_animations=False, export_skins=True, export_all_influences=False, export_apply=False)
+bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_yup=True, export_animations=False, export_skins=True, export_all_influences=False, export_apply=False, export_morph=True, export_morph_normal=False, export_extras=True)

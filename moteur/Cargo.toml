@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["regles", "moteur", "jeu"]
+members = ["regles", "moteur", "jeu", "sonotheque"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -106,6 +106,21 @@ impl Loge {
             // Le corps se tourne vers nous.
             pose.racine.q = Quat::from_rotation_y(-face * f32::to_radians(tour)) * pose.racine.q;
             let tete = pose.lieu(p[i].corps.r.tete);
+            // Une garde haute cache la bouche : les poings descendent sous le menton.
+            if self.fete.is_none() {
+                for [ep, bras, _, main, bout] in p[i].corps.r.bras {
+                    let poing = (pose.lieu(main) + pose.lieu(bout)) * 0.5;
+                    let trop = poing.y - (tete.y - 0.10);
+                    let bras_poing = poing - pose.lieu(bras);
+                    if trop > 0. && poing.distance(tete) < 0.4 {
+                        let axe = bras_poing.cross(Vec3::NEG_Y).normalize_or_zero();
+                        let tourne = Quat::from_scaled_axis(axe * (trop / Vec3::new(bras_poing.x, 0., bras_poing.z).length().max(0.1)).min(0.7));
+                        let porte = pose.orientation(ep);
+                        pose.q[bras] = porte.inverse() * tourne * porte * pose.q[bras];
+                        pose.suivre(&p[i].corps, bras)
+                    }
+                }
+            }
             // Les hauteurs de cadrage sont comptées depuis la tête : grand ou petit, chacun a le regard au même endroit.
             let vise = if c.metres < 1.4 { Vec3::new(tete.x, 0., tete.z) } else { Vec3::ZERO };
             // Au face à face, seul le visage compte : la carrure peut déborder.

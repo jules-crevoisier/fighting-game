@@ -8,6 +8,7 @@ mod atelier;
 mod barres;
 mod ecrans;
 mod entrees;
+mod finesse;
 mod mesures;
 
 use atelier::{Atelier, Avancee, Vue};
@@ -18,6 +19,7 @@ use ecrans::ecole::Cours;
 use ecrans::lien::{bilan, combat, fiches, regler_ui};
 use ecrans::suite::{Lieu, NIVEAUX, Ordre, Reglage, Reglages, Suite};
 use entrees::Entrees;
+use finesse::Finesse;
 use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
 use moteur::corps;
@@ -113,6 +115,10 @@ struct Jeu {
     avant: Instant,
     /// Retard ou avance de l'horloge sur le temps réel, en secondes.
     ecart: f64,
+    finesse: Finesse,
+    /// Durée de la dernière image et période de l'écran, en millisecondes.
+    dt: f32,
+    periode: f32,
     m: Mesures,
     erreur: Option<String>,
 }
@@ -175,6 +181,9 @@ fn main() {
             tau: 0.,
             avant: Instant::now(),
             ecart: 0.,
+            finesse: Finesse::nouvelle(),
+            dt: 0.,
+            periode: 16.7,
             m: Mesures::nouvelles(),
             erreur: None,
         };
@@ -343,6 +352,8 @@ impl Jeu {
         self.m.image(dt);
         let hz = self.fenetre.as_ref().and_then(|f| f.current_monitor()).and_then(|m| m.refresh_rate_millihertz()).map_or(60., |v| v as f64 / 1000.);
         let periode = 1. / hz;
+        self.dt = dt as f32 * 1000.;
+        self.periode = periode as f32 * 1000.;
         let mut pas = dt.min(0.1);
         if self.options.synchro {
             let k = (dt / periode).round().max(1.);
@@ -459,7 +470,11 @@ impl Jeu {
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             let (x, y) = (p.scene.personnage(0).clone(), p.scene.personnage(1).clone());
-            let taille = ecran.map(|v| ((v as f32 * self.options.definition.clamp(0.4, 2.)) as u32).max(1));
+            if self.options.automatique && self.suite.en_combat() {
+                self.finesse.image(c.r.carte_ms, self.dt, self.periode)
+            }
+            let part = self.options.definition.clamp(0.4, 2.) * if self.options.automatique { self.finesse.part() } else { 1. };
+            let taille = ecran.map(|v| ((v as f32 * part) as u32).max(1));
             c.r.dessiner(&mut p.image, &self.d.scene.lumiere, [&x.corps, &y.corps], ui, &vue, [0, 0, ecran[0], ecran[1]], taille)
         } else {
             self.suite.dessiner(ui);

@@ -5,7 +5,7 @@ use crate::bete::{Bete, Point};
 use crate::ombre::VueBete;
 use crate::corps::{MORPHS, Corps, Geste, Membre, Pose, Repere, Tissus, mix};
 use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids, Secousse};
-use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger};
+use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger, srgb};
 use glam::{Quat, Vec3, Vec4, vec2};
 use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, EtatOmbre, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, NomOrdre, Phase, Portees, Reaction, Table};
 use std::sync::Arc;
@@ -542,7 +542,14 @@ impl Ombre {
             } else {
                 (ox, oy)
             };
-            let [oeil, gueule] = b.habiller(&self.avant, &self.pose, k, |q| vec2(ox + q.x * large * face, oy + q.y * e), e, &mut v.tri, &mut v.plis);
+            // Une tête qui se dresse ne passe jamais derrière le public : la bête se tasse pour rester entière sur la porte.
+            let mut dresser = |r: f32| (b.habiller(&self.avant, &self.pose, k, |q| vec2(ox + q.x * large * r * face, oy + q.y * e * r), e * r, &mut v.tri, &mut v.plis), v.tri.iter().fold(0., |m: f32, q| m.max(q[1])));
+            let (mut tete, sommet) = dresser(1.);
+            let plafond = haut + 0.55;
+            if geant <= 0. && sommet > plafond {
+                tete = dresser(((plafond - oy) / (sommet - oy)).max(0.5)).0
+            }
+            let [oeil, gueule] = tete;
             v.gueule = gueule;
             v.oeil = Vec4::new(oeil.x, oeil.y, 0.10 + 0.05 * e, lisse(0.75, 1., v.part))
         }
@@ -1789,7 +1796,7 @@ impl Scene {
         let gros = choc.is_some_and(|h| h.fort >= 2.) && gel > 0;
         let aef = ae as f32;
         if let Some(h) = choc {
-            r.force = if ae >= 0 { (-aef / 5.).exp() * (0.9 + h.fort * 1.1) * if h.bloque { 0.4 } else { 1. } } else { 0. };
+            r.force = if ae >= 0 { (-aef / 5.).exp().max(if gel > 0 { 0.6 } else { 0. }) * (0.9 + h.fort * 1.1) * if h.bloque { 0.4 } else { 1. } } else { 0. };
             r.lieu = h.p + Vec3::new(0.05, 0., 0.3)
         }
         let auteur = if plan { q } else { choc.map_or(0, |h| h.par) };
@@ -1804,10 +1811,13 @@ impl Scene {
         for (i, v) in r.corps.iter_mut().enumerate() {
             if let Some(h) = choc {
                 let victime = h.par != i;
-                v.electro = if gros { if victime { 1. } else { 0.55 } } else { 0. };
-                v.blanc = if victime && !h.bloque && age == h.attente && h.fort > 0.5 { 0.28 } else { 0. }
+                // Une seule image de blanc, à l'instant du choc. Après, le corps garde ses couleurs et c'est l'étincelle qui l'éclaire.
+                let eclair = victime && age == h.attente;
+                v.electro = if gros && eclair { 1. } else { 0. };
+                v.blanc = if !gros && eclair && !h.bloque && h.fort > 0.5 { 0.28 } else { 0. }
             }
-            v.encres = c.corps.map(|c| c.v())
+            let [fond, ombre, ..] = c.corps.map(|c| c.v());
+            v.encres = [fond, ombre, srgb(0xf8f4ec), srgb(0xf8f4ec)]
         }
         let fin_gel = choc.map_or(0, |h| n - h.n - gel_total);
         let retombe = |d: f32| if gel > 0 { 1. } else { (-(fin_gel.max(0) as f32) / d).exp() };
@@ -1824,8 +1834,8 @@ impl Scene {
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
         r.shift = Vec4::ZERO;
         r.manche = (self.duel.manche.max(1) - 1) as usize;
-        // Image d'impact des plus gros coups : quatre images dans les mêmes trois encres que le SHIFT.
-        if choc.is_some_and(|h| h.fort >= 2.) && !plan && (-2..2).contains(&fin_gel) {
+        // Image d'impact des plus gros coups, quand l'arrêt se relâche : deux images dans les mêmes trois encres que le SHIFT.
+        if choc.is_some_and(|h| h.fort >= 2.) && !plan && gel == 0 && (0..2).contains(&fin_gel) {
             r.shift = c.lueur.0.extend(1. + auteur as f32)
         }
         r.corps.iter_mut().for_each(|c| c.possede = 0.);

@@ -256,11 +256,13 @@ impl Bete {
             let bout = |m: &[(Vec2, f32)]| m[m.len() - 1].0 - m[0].0;
             let r = h[0].1;
             // Le dogue relève la truffe : le museau se lit de profil au lieu de tomber droit.
-            let d = Vec2::from_angle(if chien { 0.16 } else { 0. }).rotate(bout(h).normalize_or(Vec2::X));
+            // Il ne la dresse jamais à la verticale : de profil, on ne verrait plus qu'une mâchoire qui passe pour une patte.
+            let d = bout(h).normalize_or(Vec2::X);
+            let d = if chien { Vec2::from_angle((d.y.atan2(d.x) + 0.16).clamp(-1.2, 0.62)) } else { d };
             let long = bout(h).length() * if chien { 1.25 } else { 1.22 };
             let o = h[0].0 + d * r * 0.55 - d.perp() * r * 0.15;
             // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.
-            let ouvre = (-d.angle_to(bout(b).normalize_or(Vec2::X))).max(0.30);
+            let ouvre = (-d.angle_to(bout(b).normalize_or(Vec2::X))).clamp(0.30, 1.05);
             let e = Vec2::from_angle(-ouvre).rotate(d);
             for (m, x) in [(&t.haut, d), (&t.bas, e)] {
                 for c in m.0.chunks_exact(3) {

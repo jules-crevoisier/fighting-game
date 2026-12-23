@@ -168,7 +168,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     // SHIFT : le lieu n'est plus qu'une affiche. La porte est d'os, tout le reste est d'encre, seule la bête s'y découpe.
     if V.shift.w > 0. {
         if role == 6u { discard; }
-        let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); var c = encre;
+        let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.939, .905, .838); var c = encre;
         if role == 1u {
             let d = encre_ici(e, role); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;
             c = mix(encre, os, smoothstep(-a, a, k) * smoothstep(.10, .14, e.w.y));
@@ -256,7 +256,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     c += (diffus * max(dot(n, l), 0.) + eclat(n, v, l, rug, f0) * PI * f32(role != 5u)) * jour;
     if role == 5u {
         // Le public : une masse sombre, détourée par les lampions.
-        c *= .85; let ras = pow(1. - max(dot(n, v), 0.), 4.); c += (vec3f(1., .45, .14) * .26 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .10) * ras;
+        let ras = pow(1. - max(dot(n, v), 0.), 4.); c += vec3f(.10, .17, .16) * .010 * ras;
         for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .42; } }
     }
     if V.phare_c.w > 0. {
@@ -276,6 +276,11 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     c = nuit(c, select(select(.97, .92, role == 2u), .95, role == 1u || role == 5u)) * select(1., .95, role == 1u);
     // La dalle mouillée prend la nuit : plus claire que les murs, pour que les bottes s'y lisent.
     if role == 2u { c = c * 1.9 + vec3f(.004, .010, .024) * me.r + miroite * 1.4; }
+    if role == 5u {
+        // Le public vit : un ton plus clair que les murs, les lanternes posent un liseré chaud sur les têtes et les épaules.
+        c = c * 1.5 + diffus * vec3f(.05, .09, .18);
+        c += vec3f(1., .42, .11) * .42 * smoothstep(.25, .85, n.y) * pow(1. - max(dot(n, v), 0.), 3.) * smoothstep(.15, .6, me.r);
+    }
     c += em;
     if recoit(e.w, role) {
         // Une lumière ne s'arrête pas au public : elle passe sur lui, un peu moins forte, et la bête reste entière au-dessus de la porte.
@@ -294,6 +299,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         // Celle qui attaque passe devant, entière : son bord brûlant la détache de l'autre.
         if z[dev] >= 0. { c += lueur_bete(p, p, z[arr], normalize(vec2f(gx[arr], gy[arr]) + 1e-4), arr) * haut * .75; }
         c += lueur_bete(p, p + 7., z[dev], normalize(vec2f(gx[dev], gy[dev]) + 1e-4), dev) * haut * .75;
+        // Sa lueur monte sur les jambes de ceux qui sont assis au-dessus d'elle.
+        if role == 5u { for (var i = 0; i < 2; i++) { c += V.voix[i].rgb * (diffus * 1.4 + .012) * exp(-max(z[i], 0.) / .75) * (.35 + .65 * max(-n.y * .6 + n.z * .5, 0.)) * smoothstep(5.4, 3.9, e.w.y); } }
         c += yeux(vec3f(p, e.w.z), z) * f32(role == 1u);
     }
     // Pieds posés : une ombre serrée là où ils touchent.

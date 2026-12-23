@@ -57,6 +57,8 @@ export const couche: Pose = bras({
   legR: { ball: [-.26, .19, .66], yaw: -24, heel: -40, knee: [-.45, .8, .2] },
 })
 const inerte = vary(couche, { chest: { twist: 4, bend: -3, lean: 0 } })
+/** Les poses, pour les corps qui ont besoin des leurs (voir la Colosse). */
+export const posesProjection = { decolle, sommet, retombe, sol, rebond, couche, inerte }
 /** `ecart` écarte les jambes (corps larges), `sol` relève le bassin et les mains une fois couchée (corps épais). */
 export const projection = (garde: Pose, { ecart = 0, sol: h = 0 } = {}): Move => {
   const jambe = (l: Pose['legL'], sg: number) => ({ ...l, ball: [l.ball[0] + sg * ecart, l.ball[1], l.ball[2]] as [number, number, number], ...(l.knee ? { knee: [l.knee[0] + sg * ecart * 5, l.knee[1], l.knee[2]] as [number, number, number] } : {}) })

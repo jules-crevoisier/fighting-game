@@ -6,6 +6,7 @@ import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { dashDe } from './elan.ts'
+import { posesProjection as P, projection } from './projection.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.03, .9, -.02], yaw: -40, pitch: 3, roll: 0 },
@@ -259,3 +260,16 @@ export const win: Move = {
     { f: 110, pose: winBiceps, label: 'biceps', ease: 'sine' },
   ],
 }
+
+// --- Projection : les poses communes, avec ses jambes à elle. Ses cuisses sont trop épaisses pour monter côte à
+// côte : la jambe avant passe plus haut, les deux s'écartent un peu, le genou arrière s'ouvre vers l'extérieur au
+// sommet et le pied arrière reste dans l'axe du genou. Couchée, son bassin repose 5 cm plus haut (dos plus épais).
+const tombe = (q: Pose, { haut = .15, avance = 0, genou = 0, sol = 0, loin = 0 } = {}): Pose => vary(q, {
+  pelvis: { ...q.pelvis, pos: [q.pelvis.pos[0], q.pelvis.pos[1] + sol, q.pelvis.pos[2]] },
+  legL: { ...q.legL, ball: [q.legL.ball[0] + .05, q.legL.ball[1] + haut, q.legL.ball[2] + avance + loin] },
+  legR: { ...q.legR, ball: [q.legR.ball[0] - .05, q.legR.ball[1], q.legR.ball[2] + loin], yaw: q.legR.yaw + 20, knee: [q.legR.knee![0] + genou, q.legR.knee![1], q.legR.knee![2]] },
+})
+const chute = [garde, tombe(P.decolle, { haut: .08, avance: .08, genou: -.08 }), tombe(P.sommet, { genou: -.6, loin: .1 }), tombe(P.retombe, { loin: .06 }),
+  tombe(P.sol, { sol: .05, loin: .06 }), tombe(P.rebond, { sol: .05, loin: .06 }), tombe(P.couche, { sol: .05, loin: .05, haut: .06 }), tombe(P.inerte, { sol: .05, loin: .05, haut: .06 })]
+const chuteBase = projection(garde)
+export const launch: Move = { ...chuteBase, keys: chuteBase.keys.map((k, i) => ({ ...k, pose: chute[i] })) }

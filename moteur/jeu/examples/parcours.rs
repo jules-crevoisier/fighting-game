@@ -299,7 +299,7 @@ fn main() {
         }
         let voulu = std::env::var("ECRAN").ok();
         for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Menu, "menu-2", 1.5), (Lieu::Menu, "menu-3", 1.5), (Lieu::Menu, "menu-4", 1.5), (Lieu::Menu, "menu-5", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
-            if voulu.as_ref().is_some_and(|v| v != nom) {
+            if voulu.as_ref().is_some_and(|v| !v.split(',').any(|v| v == nom)) {
                 continue;
             }
             let g = (nom == "bilan-2") as usize;
@@ -319,7 +319,7 @@ fn main() {
             let mut ui = r.ui.liste();
             ui.vider([w, h]);
             regler_ui(&mut ui, &s.reglages);
-            s.dessiner(&mut ui);
+            if std::env::var("NU").is_ok() { ui.forme(&moteur::ui::rect(0., 0., w as f32, h as f32), &moteur::ui::Matiere::lieu([0., 0., w as f32, h as f32], false, 0., 1., glam::Vec4::ZERO)) } else { s.dessiner(&mut ui) }
             let mut loge = Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(g));
             // Une fois pour entrer, une fois à sa place.
             loge.dessiner(&mut r, &d, l, s.choix_menu(), t, h);

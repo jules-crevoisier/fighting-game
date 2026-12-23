@@ -258,11 +258,14 @@ impl Bete {
             // Le dogue relève la truffe : le museau se lit de profil au lieu de tomber droit.
             // Il ne la dresse jamais à la verticale : de profil, on ne verrait plus qu'une mâchoire qui passe pour une patte.
             let d = bout(h).normalize_or(Vec2::X);
-            let d = if chien { Vec2::from_angle((d.y.atan2(d.x) + 0.16).clamp(-1.2, 0.62)) } else { d };
+            // La tête est dessinée pour 38 degrés d'ouverture : au-delà, c'est elle qui bascule vers la proie, pas la mâchoire qui se décroche.
+            let demande = -d.angle_to(bout(b).normalize_or(Vec2::X));
+            let trop = (demande - 0.66).clamp(0., 1.);
+            let d = if chien { Vec2::from_angle((d.y.atan2(d.x) + 0.16 - trop * 0.6).clamp(-1.2, 0.62)) } else { d };
             let long = bout(h).length() * if chien { 1.25 } else { 1.22 };
             let o = h[0].0 + d * r * 0.55 - d.perp() * r * 0.15;
             // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.
-            let ouvre = (-d.angle_to(bout(b).normalize_or(Vec2::X))).clamp(0.30, 1.05);
+            let ouvre = if chien { demande.clamp(0.30, 0.66) } else { demande.max(0.30) };
             let e = Vec2::from_angle(-ouvre).rotate(d);
             for (m, x) in [(&t.haut, d), (&t.bas, e)] {
                 for c in m.0.chunks_exact(3) {

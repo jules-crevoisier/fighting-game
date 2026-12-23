@@ -18,29 +18,20 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
     if k >= 1. {
         return;
     }
-    if ko {
-        // Deux rangées de crocs entrent dans l'image, sans la fermer.
-        machoire(ui, 0.40 * vient(t, 0., 0.12) * (1. - part(t, duree - 0.25, 0.25)), [c.unwrap_or(teinte(VERMILLON)); 2])
-    }
     ui.sous(p, |ui| {
         let frappe = vient(t, 0., 0.11);
         let taille = if ko { 330. } else if combat { 240. } else { 230. };
         let mut st = Style { cale: 0.5, epais: 0.03, ..titre(taille, OS) };
         st.taille *= (1500. / ui.largeur(texte, &st)).min(1.);
-        let y = 400. - st.taille * 0.36;
         let secousse = (1. - t / 0.25).max(0.) * 12. * if ko { 2. } else { 1. };
         let pose = Affine2::from_translation(vec2(960. + (t * 90.).sin() * secousse, 250. + (t * 77.).cos() * secousse)) * Affine2::from_scale_angle_translation(Vec2::splat(1.9 - 0.9 * frappe), -0.055, Vec2::ZERO);
-        // À la sortie, la fente s'ouvre et les deux moitiés s'en vont.
-        let e = st.taille * 0.03 + 34. * (1. - vient(t, 0.08, 0.3)) + 1500. * k;
         ui.sous(pose, |ui| {
-            let l = ui.largeur(texte, &st) / 2. + 260.;
+            // Une bande de nuit derrière le mot ; au K.O., elle prend la couleur du vainqueur.
             let passe = vient(t, 0.02, 0.2);
-            // Encre pour les mots de l'arbitre : une couleur de combattant dirait que c'est son tour.
-            let bande = teinte(if ko { VERMILLON } else { ENCRE });
-            ui.pinceau(vec2(-l, 22.), vec2(-l + 2. * l * passe, -12.), st.taille * 0.98, voile(bande, 1. - k), 21.);
-            let noir = Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.045, ..st };
-            fendu(ui, texte, 9., y - 400. + 13., &noir, e, -0.12);
-            fendu(ui, texte, 0., y - 400., &st, e, -0.12)
+            let h = st.taille * 1.05;
+            let c = if ko { c.unwrap_or(teinte(VERMILLON)) } else { teinte(NOIR) };
+            lame(ui, [-1500. - h * 0.1, -h * 0.5, 3000. * passe, h], voile(c, 0.82 * (1. - k)));
+            ui.texte(texte, 0., -st.taille * 0.36, &Style { alpha: 1. - k, ..st })
         })
     })
 }
@@ -56,7 +47,8 @@ pub fn bref(ui: &mut Ui, texte: &str, x: f32, y: f32, s: f32, t: f32, c: Vec4) {
     ui.sous(pose, |ui| {
         let st = Style { cale: s * 0.5 + 0.5, epais: 0.07, alpha: a, ..titre(56., OS) };
         let l = ui.largeur(texte, &st) + 90.;
-        ui.pinceau(vec2(s * 34., 23.), vec2(s * 34. - s * l * vient(t, 0., 0.12), 15.), 58., voile(c, a), 5.);
-        ui.texte(texte, 0., 0., &st)
+        let w = l * vient(t, 0., 0.12);
+        lame(ui, [if s < 0. { -40. } else { 40. - w }, -12., w, 64.], voile(c, a));
+        ui.texte(texte, 0., 0., &Style { couleur: teinte(NOIR), epais: 0., ..st })
     })
 }

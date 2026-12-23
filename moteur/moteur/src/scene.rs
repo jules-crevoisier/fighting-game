@@ -1960,8 +1960,12 @@ impl Scene {
         im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
-        for (a, p) in self.a.iter().zip(&mut im.poses) {
+        let tetes = [0, 1].map(|i| self.a[i].pose.lieu(self.a[i].p.corps.r.tete));
+        // Ils se fixent l'un l'autre, un peu vers nous pour que l'iris se voie de profil ; seuls à l'image, ils nous regardent.
+        let seul = self.entrant().is_some() || matches!(self.duel.phase, Phase::Victoire | Phase::Fini);
+        for (i, (a, p)) in self.a.iter().zip(&mut im.poses).enumerate() {
             if a.net || k >= 1. { p.copier(&a.pose) } else { p.entre(&a.p.corps, &a.avant, &a.pose, k) }
+            p.regarder(&a.p.corps, if seul { im.camera.p - Vec3::Y * 0.4 } else { tetes[1 - i] + Vec3::new(0., 0.08, 1.1) });
             for j in a.p.corps.r.jambe {
                 for (o, h) in [(j[2], 0.13), (j[3], 0.05)] {
                     let mut v = p.lieu(o);

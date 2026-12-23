@@ -13,7 +13,7 @@ use crate::scene::Image;
 use crate::textures::{self, Forme, Texture};
 use crate::ui::{self, Ui};
 use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
-use glam::{Affine3A, Mat4, Vec3, Vec4};
+use glam::{Affine3A, Mat3, Mat4, Quat, Vec3, Vec4};
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
@@ -331,6 +331,8 @@ pub struct Rendu {
     pub ui: ui::Dessin,
     comprime: bool,
     vitrine: Option<Vitrine>,
+    /// Format de l'écran.
+    sortie: TextureFormat,
 }
 
 /// Ce qu'il faut demander à la carte, selon ce qu'elle sait faire.
@@ -665,6 +667,7 @@ impl Rendu {
             ui: ui::Dessin::nouveau(d, &queue, sortie, polices)?,
             comprime: f.contains(Features::TEXTURE_COMPRESSION_BC),
             vitrine: None,
+            sortie,
             d: dessins,
             formes,
             vue,

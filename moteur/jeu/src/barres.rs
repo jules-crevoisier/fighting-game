@@ -4,7 +4,7 @@ use crate::ecrans::annonces::bref;
 use crate::ecrans::charte::*;
 use glam::{Affine2, Vec2, Vec4, vec2};
 use crate::ecrans::betes::Bete;
-use moteur::ui::{PAR_VISAGE, Matiere, Style, Ui, dechire, hasard, teinte};
+use moteur::ui::{PAR_VISAGE, Matiere, Style, Ui, hasard, rect, teinte, voile};
 use regles::{Duel, EtatOmbre, Fait, Phase, Trait};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -121,7 +121,7 @@ impl Affiche {
         let demi = [vec2(0., -30.), vec2(262., -30.), vec2(254., 34.), vec2(228., 74.), vec2(196., 92.), vec2(150., 78.), vec2(60., 82.), vec2(0., 76.)];
         let mut l: Vec<Vec2> = demi.to_vec();
         l.extend(demi[1..7].iter().rev().map(|p| vec2(-p.x, p.y)));
-        ui.forme(&dechire(&l, 3., 15., 41), &encre());
+        ui.forme(&l, &Matiere::uni(voile(teinte(NOIR), 0.92)));
 
         let [a, b] = self.crocs;
         for i in 0..6 {
@@ -234,37 +234,31 @@ impl Affiche {
             let haut = |x: f32| y0 - 3. * (x - x0) / large;
             let bas = |x: f32| y0 + 43. - 13. * (x - x0) / large;
             let cadre = [vec2(x0 - 34., haut(x0) - 9.), vec2(x1 + 24., haut(x1) - 9.), vec2(x1 + 16., bas(x1) + 10.), vec2(x0 - 34., bas(x0) + 11.)];
-            ui.forme(&dechire(&cadre, 2.6, 19., 90 + i as u32), &encre());
+            ui.forme(&cadre, &Matiere::uni(voile(teinte(NOIR), 0.85)));
             // Un morceau de barre de `de` à `a` : le bout est mordu.
             let bout = |v: f32| x0 + large * v.clamp(0., 1.);
             let morceau = |de: f32, a: f32, creux: bool| {
+                // Le bout est penché, comme les lettres.
                 let mordu = |v: f32| {
                     let x = bout(v);
-                    (0..=18).map(move |k: usize| {
-                        // Trois empreintes de dents : des creux ronds, séparés par des arêtes vives.
-                        let t = k as f32 / 18.;
-                        let creux = |n: usize, u: f32| [15., 24., 17.][n] * (1. - (u * 2. - 1.).powi(2)).max(0.).sqrt();
-                        let d = if v <= 0.001 { 0. } else { 6. - creux((k / 6).min(2), (k % 6) as f32 / 6.) * (k < 18) as i32 as f32 };
-                        vec2((x + d).max(x0), haut(x) + (bas(x) - haut(x)) * t)
-                    })
+                    [vec2((x + if v > 0.001 { 9. } else { 0. }).max(x0), haut(x)), vec2(x.max(x0), bas(x))].into_iter()
                 };
                 let mut l: Vec<Vec2> = if creux { mordu(de).collect::<Vec<_>>().into_iter().rev().collect() } else { vec![vec2(x0, bas(x0)), vec2(x0, haut(x0))] };
                 l.extend(mordu(a));
                 l
             };
-            let creux = Matiere::papier(teinte(0x26221f), 0.05);
+            let creux = Matiere::uni(teinte(0x1a2546));
             ui.forme(&morceau(0., 1., false), &creux);
             if c.grise > c.vie + 0.002 {
-                ui.forme(&morceau(c.vie, c.grise, true), &papier(teinte(0x5d5a53)));
-                ui.forme(&morceau(c.vie, c.grise, true), &Matiere::hachures(teinte(OS), 11., 0.34))
+                ui.forme(&morceau(c.vie, c.grise, true), &Matiere::uni(teinte(0x5a6a94)));
             }
             let depuis = c.vie.max(c.grise);
             if c.perte > depuis + 0.002 {
-                ui.forme(&morceau(depuis, c.perte, true), &papier(teinte(if bas_ { OS } else { VERMILLON })))
+                ui.forme(&morceau(depuis, c.perte, true), &Matiere::uni(teinte(if bas_ { OS } else { VERMILLON })))
             }
             if c.vie > 0. {
                 let bat = 0.5 + 0.5 * (self.n * 0.16).sin();
-                let m = Matiere::os(if bas_ { ton(teinte(VERMILLON), 0.25 * bat) } else { teinte(0xfff4e0) }, [x0, y0 - 3., large, 46.]);
+                let m = Matiere::uni(if bas_ { ton(teinte(VERMILLON), 0.25 * bat) } else { teinte(OS) });
                 ui.forme(&morceau(0., c.vie, false), &m);
             }
             // Éclats arrachés par le dernier coup.
@@ -278,7 +272,7 @@ impl Affiche {
                     ui.forme(&[p + d, p + d.perp() * 0.6, p - d * 0.8], &os())
                 }
             }
-            self.portrait(ui, c, i)
+            self.portrait(ui, c)
         });
         // Le nom ne se retourne pas.
         let s = if g { -1. } else { 1. };
@@ -306,33 +300,30 @@ impl Affiche {
                 if c.shift > 0. {
                     // SHIFT : le temps qui reste, en un trait de pinceau sous le nom.
                     let f = VIE[1] - 6.;
-                    ui.pinceau(vec2(f, 134.), vec2(f - 330. * c.shift, 134.), 20., c.couleur, 4.)
+                    ui.forme(&rect(f - 330. * c.shift, 130., 330. * c.shift, 9.), &Matiere::uni(c.couleur))
                 }
             })
         })
     }
 
-    fn portrait(&self, ui: &mut Ui, c: &Camp, i: usize) {
-        // La case : un lambeau de papier de sa couleur, dont le bas finit en crocs.
-        let l = [vec2(806., -20.), vec2(972., -20.), vec2(972., 128.), vec2(946., 164.), vec2(924., 131.), vec2(893., 172.), vec2(866., 130.), vec2(838., 156.), vec2(818., 120.)];
-        let l: Vec<Vec2> = dechire(&l, 2.2, 21., 7 + i as u32);
-        ui.forme_large(&l, 7., &encre());
-        ui.forme(&l, &papier(c.couleur));
+    fn portrait(&self, ui: &mut Ui, c: &Camp) {
+        // La case : la nuit, une lueur de sa couleur derrière la tête, un liseré vif.
+        let l = [vec2(800., -20.), vec2(990., -20.), vec2(990., 140.), vec2(832., 140.)];
+        ui.forme_large(&l, 5., &Matiere::uni(c.couleur));
+        ui.forme(&l, &Matiere::uni(teinte(NOIR)));
+        ui.forme(&l, &Matiere::halo(voile(c.couleur, 0.7), [760., -70., 260., 260.]));
         let coup = (1. - c.touche / 10.).max(0.);
-        // Une ombre plus grande que lui, puis le visage, trop grand pour la case. Un coup le tasse et le repousse.
+        // Un coup tasse le visage et le repousse.
         let image = c.portrait + c.visage * PAR_VISAGE;
-        let grand = [742., -70., 300., 300.];
-        ui.forme(&l, &Matiere::image(image, grand).silhouette(ombre(c.couleur, 1.)));
         let souffle = 1.5 * (self.n * 0.05).sin();
         let cadre = [788. + 10. * coup, -2. + souffle + 9. * coup, 196. - 6. * coup, 196. - 14. * coup];
         let m = Matiere::image(image, cadre);
         ui.forme(&l, &if coup > 0.9 { m.silhouette(teinte(OS)) } else { m });
-        // Les manches gagnées : des griffures dans le coin du portrait.
+        // Les manches gagnées, à côté du portrait.
         for k in 0..self.manches.min(c.manches) {
-            let x = 906. + 27. * k as f32;
-            let g = [vec2(x + 26., 74.), vec2(x + 34., 78.), vec2(x + 12., 122.), vec2(x - 8., 150.), vec2(x + 2., 116.)];
-            ui.forme_large(&g, 5., &encre());
-            ui.forme(&g, &os())
+            let x = 776. - 34. * k as f32;
+            ui.forme_large(&[vec2(x + 6., 84.), vec2(x + 28., 84.), vec2(x + 22., 112.), vec2(x, 112.)], 4., &Matiere::uni(teinte(NOIR)));
+            ui.forme(&[vec2(x + 6., 84.), vec2(x + 28., 84.), vec2(x + 22., 112.), vec2(x, 112.)], &Matiere::uni(teinte(LANTERNE)));
         }
     }
 
@@ -353,12 +344,10 @@ impl Affiche {
             let n = c.combo.to_string();
             let st = Style { cale: if g { 0. } else { 1. }, epais: 0.05, ..titre(gros, OS) };
             let l = ui.largeur(&n, &st);
-            let long = l + 250.;
-            let v = vient(c.serie_change, 0., 8.).max(if c.combo > 2 { 1. } else { 0. });
-            ui.pinceau(vec2(s * 46., gros * 0.38), vec2(-s * long * v, gros * 0.30), gros * 0.74, c.couleur, 11. + i as f32);
+            ui.sous(Affine2::from_translation(vec2(-s * (l + 60.), gros * 0.36)) * Affine2::from_scale(vec2(1.7, 1.)), |ui| lueur(ui, Vec2::ZERO, gros * 0.95, voile(teinte(NOIR), 0.75)));
             ui.texte(&n, 0., 0., &st);
             let pied = Style { cale: st.cale, epais: 0.08, ..titre(52., OS) };
-            ui.texte("COUPS", -s * (l + 16.), gros * 0.71 - 40., &pied);
+            ui.texte("COUPS", -s * (l + 22.), gros * 0.71 - 40., &Style { couleur: c.couleur, ..pied });
             let st = Style { cale: st.cale, epais: 0.08, ecart: 0.03, ..titre(36., OS) };
             ui.texte(&format!("{} DÉGÂTS", c.degats), 0., gros * 0.71 + 30., &st)
         })

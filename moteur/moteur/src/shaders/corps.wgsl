@@ -166,7 +166,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     // Tout plafonne sans changer de teinte : un jaune en pleine lampe reste jaune, le dessin du visage reste lisible.
     { let k = max(c.r, max(c.g, c.b)); let h = mix(.30, .38, peau); if k > h { c *= (h + (1. - exp((h - k) / .32)) * .32) / k; } }
     c *= 1. - .16 * max(tete, 0.);
-    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .75)) * max(f0, vec3f(.045)) * e0 * min(brillant(n, v, l, fil, m), select(1e3, 1.5, genre == 6u)) * m.force * po * creux;
+    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .75)) * max(f0, vec3f(.045)) * e0 * min(brillant(n, v, l, fil, m), select(select(1e3, 1.5, genre == 6u), .10, genre == 1u)) * m.force * po * creux;
     // Lampes d'appoint : contre-jour froid, lampions.
     for (var i = 0u; i < 4u; i++) {
         if V.lampes[i * 2u + 1u].w <= 0. { continue; }

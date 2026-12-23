@@ -36,23 +36,26 @@ def balaye(f0,a0,a1,df,larg,haut,bout,ep,n=11,pf=1.5,creux=.55,onde=0.,**kw):
     off=np.interp(ts,[0,.10,.30,.62,.85,1],[-.35,haut*.55,haut,haut*.55+creux*.45,creux,bout]); off=np.convolve(np.pad(off,1,'edge'),[.2,.6,.2],'valid'); off[0]=-.35; fr=np.radians(f[0]); ar=np.radians(a[0]); lame([c+u*(x+o) for u,x,o in zip(U,r,off)],larg,ep,(np.cos(fr),np.cos(ar)*np.sin(fr),-np.sin(ar)*np.sin(fr)),**kw)
 reflet_dec=0.
 # 1. pointes de nuque et mèche du front : inchangées, elles portent les os souples
-for x0,z0,L,la,re in ((.6,4.6,9.5,2.5,.6),(-1.9,2.0,11.5,2.7,1.6),(1.7,-.4,10.5,2.5,.9),(-.5,-3.4,8.0,2.1,1.5)):
-    ys=lambda z:S[(abs(S[:,0]-x0)<1.2)&(abs(S[:,2]-z)<.9)][:,1].max(); z1=z0+4.2; lame([[x0*.8,ys(z1)-.3,z1],[x0,ys(z0+1.5)+1.3,z0+1.6],[x0*1.2,ys(z0)+L*.16,z0-3.0],[x0*1.4,ys(z0)+L*.50,z0-4.6],[x0*1.6,ys(z0)+L*.86,z0-4.6+re]],la*.80,.85,(1,.1,.1),vis=.2*np.sign(x0),rac=.10,bez=True,ns=18,fin=.4,ex=1.5,clair=2.8)
+for x0,z0,L,la,re in ((1.5,2.6,7.4,4.3,.9),(-1.5,-.6,6.6,3.8,1.3)):
+    ys=lambda z:S[(abs(S[:,0]-x0)<1.2)&(abs(S[:,2]-z)<.9)][:,1].max(); z1=z0+4.2; lame([[x0*.8,ys(z1)-.3,z1],[x0,ys(z0+1.5)+1.3,z0+1.6],[x0*1.2,ys(z0)+L*.16,z0-3.0],[x0*1.4,ys(z0)+L*.50,z0-4.6],[x0*1.6,ys(z0)+L*.86,z0-4.6+re]],la*.80,1.15,(1,.1,.1),vis=.2*np.sign(x0),rac=.10,bez=True,ns=18,fin=.45,ex=1.25,clair=2.8)
 nuq=len(info)
 yf=S[(abs(S[:,0]-1.2)<.8)&(abs(S[:,2]-9.2)<.7)][:,1].min(); lame([[.4,yf+1.7,11.4],[.9,yf-1.5,11.9],[2.1,yf-1.7,9.6],[2.5,yf-.55,7.2]],.60,.22,(1,0,.2),m=8,vis=.3,rac=.0,bez=True,ns=14,fin=.15,clair=1.6)
 # 2. dessous : arrière du crâne, du sommet à la nuque
 for i,f0 in enumerate(np.linspace(-52,58,11)):
-    balaye(f0,92+rg.uniform(-8,8),188+rg.uniform(-14,16),rg.uniform(-6,10),rg.uniform(1.35,2.1),.55+.25*(i%2),rg.uniform(1.,3.4),.45,m=8,ns=14,rac=.05,clair=2.8,fin=.45,creux=.35,pf=1.2)
+    balaye(f0,92+rg.uniform(-8,8),188+rg.uniform(-14,16),rg.uniform(-6,10),rg.uniform(1.35,2.1),.55+.25*(i%2),rg.uniform(1.,3.4),.45,m=6,ns=11,rac=.05,clair=2.8,fin=.45,creux=.35,pf=1.2)
 for i,f0 in enumerate(np.linspace(-30,44,8)):   # second rang, plus bas
-    balaye(f0,126+rg.uniform(-7,7),200+rg.uniform(-10,12),rg.uniform(-4,8),rg.uniform(1.2,1.8),.7,rg.uniform(.8,2.6),.45,m=8,ns=14,rac=.05,clair=2.8,fin=.4,creux=.4,pf=1.2)
+    balaye(f0,126+rg.uniform(-7,7),200+rg.uniform(-10,12),rg.uniform(-4,8),rg.uniform(1.2,1.8),.7,rg.uniform(.8,2.6),.45,m=6,ns=11,rac=.05,clair=2.8,fin=.4,creux=.4,pf=1.2)
 for i in range(7):   # côté gauche, au-dessus de l'oreille
     f0=rg.uniform(38,56); a0=rg.uniform(52,96); balaye(f0,a0,a0+rg.uniform(60,86),rg.uniform(4,14),rg.uniform(1.0,1.6),rg.uniform(.7,1.4),rg.uniform(1.4,3.6),.45,m=8,ns=14,clair=3.,fin=.22)
 # 3. grandes masses : du front vers l'arrière gauche
 for i,(f0,a0,a1,df,la,ha,bo) in enumerate(((-31,45,152,20,1.9,1.3,3.0),(-18,40,164,34,2.7,2.7,5.2),(-3,35,156,44,3.1,3.3,6.6),(13,38,142,46,2.7,2.4,4.6),(29,42,128,37,2.1,1.5,5.0))): 
-    reflet_dec=(-2,2,-1,3,0)[i]; balaye(f0,a0,a1,df,la,ha,bo,.80,m=14,ns=26,vis=.25,fin=.30,ex=2.2,reflet=9.5,onde=(2,-2,3,-2,1)[i],clair=2.9)
+    reflet_dec=(-2,2,-1,3,0)[i]; n=(2,3,3,3,2)[i]; on=(2,-2,3,-2,1)[i]
+    balaye(f0,a0+3,a1-14,df,la*.80,ha*.62,bo*.4,.5,m=8,ns=18,rac=0.,clair=.55,fin=.3)   # fond sombre, visible dans les creux
+    for j in range(n):   # la masse est fendue : brins inégaux qui se resserrent à la racine et s'écartent au bout
+        u=(j-(n-1)/2)/((n-1)/2); ec=(3.4 if n==3 else 2.7)*la; balaye(f0+u*ec*.9,a0+rg.uniform(-2.5,3.),a1+rg.uniform(-20,14),df+u*rg.uniform(1,6),la*(.40 if n==3 else .52)*rg.uniform(.8,1.12),ha*(1.-.10*abs(u))+rg.uniform(-.30,.30),bo*rg.uniform(.65,1.15),.62,m=8,ns=19,vis=.25+.12*u,fin=.30,ex=2.2,reflet=9.5,onde=on+rg.uniform(-1.4,1.4),clair=2.9)
 # 4. moyennes : entre et par-dessus, longueurs inégales
 for i in range(15):
-    f0=-34+72*((i*.618)%1); a0=rg.uniform(41,84); reflet_dec=rg.uniform(-3,3); la=rg.uniform(.65,1.25); balaye(f0,a0,a0+rg.uniform(52,102),(34+rg.uniform(-12,14))*(1 if f0<40 else .5),la,rg.uniform(1.3,3.2) if a0<60 else rg.uniform(1.6,2.8),rg.uniform(1.6,5.0),.30+.22*la,m=8,ns=16,vis=rg.uniform(-.4,.4),reflet=7. if la>.9 else 0.,onde=rg.uniform(-3,3),clair=3.2,fin=.22,ex=2.)
+    f0=-34+72*((i*.618)%1); a0=rg.uniform(41,84); reflet_dec=rg.uniform(-3,3); la=rg.uniform(.65,1.25); balaye(f0,a0,a0+rg.uniform(52,102),(34+rg.uniform(-12,14))*(1 if f0<40 else .5),la,rg.uniform(1.3,3.2) if a0<60 else rg.uniform(1.6,2.8),rg.uniform(1.6,5.0),.30+.22*la,m=8,ns=14,vis=rg.uniform(-.4,.4),reflet=7. if la>.9 else 0.,onde=rg.uniform(-3,3),clair=3.2,fin=.22,ex=2.)
 # 5. fines : pointes qui sortent de la masse, naissance irrégulière
 for i in range(12):
     f0=rg.uniform(-38,40); a0=rg.uniform(37,50) if i<9 else rg.uniform(70,130); balaye(f0,a0,a0+rg.uniform(26,60),rg.uniform(14,40),rg.uniform(.34,.62),rg.uniform(.4,1.6) if i<9 else rg.uniform(1.8,3.2),rg.uniform(1.4,3.4),.20,m=6,ns=10,vis=rg.uniform(-.6,.6),onde=rg.uniform(-4,4),clair=2.8)

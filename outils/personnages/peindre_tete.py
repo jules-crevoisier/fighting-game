@@ -47,7 +47,7 @@ def implante(x,y,z,A,rug,mix):   # Bastien : dessus fourni, côtés rasés de pr
     top=ed(-d,.10); trait=ed(np.abs(d+.10)-.07,.05)
     cote=sm(z,1.2,4.2)*(sm(y,-6.6,-5.9)+ (np.abs(x)>6.2)*sm(y,-7.5,-6.6)).clip(0,1)*(z<11); g=rng.random(x.shape); mix(cote*(.42+.25*(g>.6))*(1-trait),(44,36,36)); mix(top*.93,(36,30,31)); rug[:]=np.maximum(rug,.85*np.maximum(top,cote*.8))
 def tondu(x,y,z):   # Ilse : côtés et nuque ras, même formule sur les deux atlas pour ne laisser aucune couture ; le dessus est plein
-    bas=np.interp(y,[-6,-3,0,3,7],[4.2,2.6,2.2,.4,-2.6]); g=rng.random(x.shape); ras=sm(z,bas-.6,bas+2.4)*sm(y,-5.9,-4.2)*(np.abs(x)*0+1)*(.58+.16*(g>.55)); plein=sm(z+.10*np.clip(y,0,9),9.2,11.)*sm(y,-7.5,-5.5); return np.clip(np.maximum(ras,plein*.92),0,1)
+    bas=np.interp(y,[-6,-3,0,3,7],[4.2,2.6,2.2,.4,-2.6]); g=rng.random(x.shape); yb=y+.55*np.sin(z*1.9+.6)+.32*np.sin(z*4.3+2)+.22*np.sin(z*9.1)+.25*np.sin(z*23+y*3); ras=sm(z+.3*np.sin(y*3.1)+.2*np.sin(y*7.3),bas-1.,bas+2.8)*sm(yb,-6.6,-3.2)*(1-.35*(g>.7)*(1-sm(yb,-5.,-2.6)))*(.58+.16*(g>.55)); plein=sm(z+.10*np.clip(y,0,9)+.25*np.sin(y*4.1),9.2,11.)*sm(yb,-7.8,-5.2); return np.clip(np.maximum(ras,plein*.92),0,1)
 def peindre(p,face):
     x,y,z=p[...,0],p[...,1],p[...,2]; Q=np.stack([x,z],-1); av=sm(-y,3,5.5)
     A=np.ones(p.shape,np.float32)*np.array(C['peau'],np.float32); rug=np.full(x.shape,.56 if nom=='ilse' else .66,np.float32)

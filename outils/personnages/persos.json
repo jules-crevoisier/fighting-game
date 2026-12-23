@@ -33,7 +33,7 @@
    ]
   },
   "base": {
-   "eyeBlink_*": 0.21,
+   "eyeBlink_*": 0.08,
    "mouthSmile_L": 0.6,
    "mouthSmile_R": 0.25,
    "mouthUpperUp_L": 0.25,

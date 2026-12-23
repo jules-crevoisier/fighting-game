@@ -25,6 +25,7 @@ Réglages de chaque personnage : `persos.json`, et les dictionnaires en tête de
 
 ## Pièges
 - `portraits.py` : portraits détourés des cinq expressions, depuis les fichiers livrés.
+- `plis.py` : plis dessinés du short, de la ceinture et du débardeur de Bastien.
 - `lod.py` : versions allégées (à partir du modèle avec squelette).
 - Cou : la tête et le corps sont coupés net puis reliés bord à bord (`assembler.py`). Les sommets du bord ont la même position et la même normale dans `Tete` et `Corps` : même poids des deux côtés, et ne pas recalculer les normales.
 - `matieres.py` fond les taches isolées de zone (`ilots`) dans la zone qui les entoure.

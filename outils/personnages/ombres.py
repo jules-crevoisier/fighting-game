@@ -47,7 +47,9 @@ def ecrit(n,I): cv2.imwrite(f'{dos}/{n}-ombre.png',(np.clip(I,0,1)*255+.5).astyp
 R=lambda p:(np.asarray(p['V'],float),np.asarray(p['F']))
 if __name__=='__main__':
     X=None; e=dict(np.load('/tmp/w/'+json.load(open('/tmp/w/persos.json'))[nom]['enr'])); T_=A['tete']; tv=e['V'][:11248]@T_['R'].T*T_['s']+T_['t']+T_['cou'][:11248]; tf=VI.F[:11144][:,:3]; q=VI.F[:11144]; q=q[q[:,3]>=0][:,[0,2,3]]; tete=(tv,np.r_[tf,q])
-    c=PI['corps']; V=R(c)[0]; H=V[:,2].max(); u=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); zc=1.74*.80 if nom=='ilse' else 1.92*.775; haut=u(V[:,2],zc-.05,zc+.02)*(1-u(abs(V[:,0]),.19,.27)); o=creux(*R(c),[tete],.22)*(1-haut); ecrit('corps',masque(c,o,2048,.15,.006))   # clavicules laissées au jour
+    c=PI['corps']; V=R(c)[0]; H=V[:,2].max(); u=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); zc=1.74*.80 if nom=='ilse' else 1.92*.775; haut=u(V[:,2],zc-.05,zc+.02)*(1-u(abs(V[:,0]),.19,.27)); o=creux(*R(c),[tete],.22)*(1-haut); Mc=masque(c,o,2048,.15,.006)
+    if nom=='bastien': Mc=np.minimum(Mc,NEUTRE+(NOIR-NEUTRE)*np.load('/tmp/f/_bastien-corps-plis.npy'))
+    ecrit('corps',Mc)   # clavicules laissées au jour
     k=[n for n in PI if n in('cire','peignoir')][0]; v=PI[k]; ecrit('caoutchouc_cire' if k=='cire' else 'satin_peignoir',masque(v,creux(*R(v),[R(c)],.16),2048,.22,.014))
     g=PI['gant_g']; G=masque(g,creux(*R(g),[],.06),1024,.16,.0004); ecrit('cuir_gants',np.hstack([G,G]) if nom=='bastien' else G)
     vv,uu=np.mgrid[0:256,0:256]; vv=1-(vv+.5)/256; uu=(uu+.5)/256; H=np.where(vv>.5,1.,np.where(uu<(.16 if nom=='ilse' else .30),.25,.5)); ecrit('cheveux',H)

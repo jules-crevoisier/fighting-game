@@ -106,7 +106,7 @@ def ombre(p,face):   # ombres placées à la main : quelques grandes formes, bor
             t=np.linspace(0,1,9); U_=np.stack([np.interp(t,np.linspace(0,1,len(up)),up[:,i]) for i in(0,1)],-1); B_=np.stack([np.interp(t,np.linspace(0,1,len(b)),b[:,i]) for i in(0,1)],-1); h=.80-.42*t**1.4 if nom=='bastien' else .74-.44*t**1.3
             forme(np.r_[U_-[0,.12],(U_+(B_-U_)*h[:,None])[::-1]],Q,cote)                                    # sous l'arcade
             l=1. if c else .55; q0=np.array([[1.0,3.1],[1.25,2.0],[1.75,.75],[2.0,-.15]]); q1=np.array([[1.55,-.35],[1.15,.55],[.85,1.8],[.8,2.9]]); forme(np.r_[q0[:,:]*[1,1],q1+np.array([(1-l)*.35,0])],Q,cote)   # côté du nez
-            forme(np.array([[7.9,1.9],[6.4,.35],[4.7,-1.35],[3.5,-2.75],[4.4,-3.0],[5.9,-2.5],[7.3,-1.4],[8.1,.2]]),Q,(y<1.)&(x*sg>0))                     # sous la pommette
+            # sous la pommette : rien ; vu en jeu, une forme dure à cet endroit se lit comme une balafre
             for cx,cz,rx,rz in((4.3,1.0,1.7,.75),): cl=np.maximum(cl,ed(np.hypot((x*sg-cx)/rx,(z-cz+.25*(x*sg-cx))/rz)-1,.12)*cote)
         Q=np.stack([x,z],-1); forme(np.array([[-1.35,nz[2]-.05],[0,nz[2]-.18],[1.35,nz[2]-.05],[.75,nz[2]-.75],[0,nz[2]-.95],[-.55,nz[2]-.7]]),Q,av); forme(np.array([[-1.5,lb[2]-.12],[0,lb[2]-.22],[1.5,lb[2]-.12],[.8,lb[2]-.75],[-.7,lb[2]-.75]]),Q,av)
         cl=np.maximum(cl,ed(np.abs(x)-(.30-.02*z),.10)*(z>.9)*(z<4.6)*av); O=O+.16*cl

@@ -67,6 +67,8 @@ fn ombre_lampe(w: vec3f, n: vec3f) -> f32 {
     for (var i = 0; i < 8; i++) { let a = f32(i) * 2.4 + g; s += ombre_a(c, vec2f(cos(a), sin(a)) * sqrt((f32(i) + .5) / 8.) * r); }
     return s / 8.;
 }
+// Qui reçoit la bête : tout le fond, puis les murs de côté jusqu'à l'aplomb des combattants, pour qu'elle reste entière au bord du terrain.
+fn recoit(w: vec3f, role: u32) -> bool { return w.z < -4.2 || (role == 0u && abs(w.x) > 4.2 && w.z < 1.); }
 // Là où le rayon de la lampe qui passe par w touche le mur : l'encre se pose aussi sur ce qui est devant lui.
 fn au_mur(w: vec3f) -> vec3f { return vec3f(V.lampe.xy + (w.xy - V.lampe.xy) * (V.lampe.z - V.mur_t.x) / max(V.lampe.z - w.z, .5), w.z); }
 fn lire_encre(w: vec3f) -> vec4f { let u = (w.xy - V.mur.xy) / V.mur.zw; if any(u < vec2f(0.)) || any(u > vec2f(1.)) { return vec4f(4.); } return textureSampleLevel(encre, lineaire, vec2f(u.x, 1. - u.y), 0.); }
@@ -170,9 +172,9 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let l = normalize(V.lampe.xyz - e.w); var jour = projecteur(e.w);
     // Le regard va au centre de la porte : la lampe y brûle, les côtés s'éteignent.
     if role == 1u { jour *= 1. + .55 * exp(-e.w.x * e.w.x / 9. - pow(e.w.y - 1.7, 2.) / 3.5); }
-    else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
+    else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)) * select(1., .25 + .75 * max(smoothstep(-1.5, 2., e.w.z), smoothstep(2.6, 3., e.w.y)), role == 0u); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
     var encre_mur = 1.;
-    if e.w.z < -4.2 {
+    if recoit(e.w, role) {
         // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.
         let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
         jour *= mix(1., smoothstep(-.012, .012, k) * (1. - .45 * exp(-max(k, 0.) / .16)), la);
@@ -186,19 +188,19 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .42; } }
     }
     if V.phare_c.w > 0. {
-        var ombre = 1.; if e.w.z < -4.2 { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
+        var ombre = 1.; if recoit(e.w, role) { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
         let dp = V.phare.xyz - e.w; let lp = normalize(dp); let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz));
         c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * ombre * V.phare_c.rgb * V.phare_c.w * .30 / dot(dp, dp);
     }
     // Lueur des coups.
     let dc = V.lieu.xyz - e.w; let rc = length(dc);
-    c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * select(2.2 / (1. + rc * rc * .55), encre_mur * 5. / (1. + rc * rc * .16), e.w.z < -4.2 && role != 5u);
+    c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * select(2.2 / (1. + rc * rc * .55), encre_mur * 5. / (1. + rc * rc * .16), recoit(e.w, role) && role != 5u);
     // Reflets du lieu, éteints là où la lumière cuite dit qu'il fait sombre.
     let fr = f0 + (max(vec3f(1. - rug), f0) - f0) * pow(1. - max(dot(n, v), 0.), 5.);
     if role == 2u { c += reflet_du_sol(e, n * vec3f(.35, 1., .35), mix(.06, .004, eau)) * mix(fr * (1. - rug), vec3f(.05 + .9 * pow(1. - max(dot(n, v), 0.), 4.)), eau) * V.eau.z; }
     else { c += panorama(reflect(-v, n), rug) * clamp(dot(cuit, vec3f(.4)) * 2. + .15, 0., 1.) * fr * me.r; }
     c += em;
-    if e.w.z < -4.2 && role != 5u {
+    if recoit(e.w, role) && role != 5u {
         let q = vec3f(au_mur(e.w).xy, e.w.z); let d = lire_encre(q).xy; let k = u32(V.eau_c.w);
         c += yeux(q, d) * f32(role == 1u);
         // Deux bêtes qui se touchent : celle qui attaque est cernée de sa couleur.

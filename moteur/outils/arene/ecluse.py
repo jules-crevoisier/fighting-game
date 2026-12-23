@@ -75,7 +75,7 @@ def tetes():
         # crémaillère et chaîne de levage
         f.boite(s * (PORTE_X - 0.25) - 0.06, s * (PORTE_X - 0.25) + 0.06, 3.4, 7.8, PORTE_Z + 0.03, PORTE_Z + 0.12, 0.01)
     f.boite(-PORTE_X - 1.3, PORTE_X + 1.3, 7.6, 8.1, -7.6, -6.6, 0.03)
-    verdir(t.donner("tetes", "granit")); f.donner("treuils", "fer")
+    verdir(t.donner("tetes", "chaux")); f.donner("treuils", "fer")
 
 def bajoyers():
     """Murs de côté, qui s'ouvrent vers la caméra, couronnés de grandes dalles."""
@@ -90,7 +90,7 @@ def bajoyers():
             an = math.atan2(-(C[1] - A[1]), C[0] - A[0])
             x += s * 0.42; w = L / n - 0.015
             t.boite(x - w / 2, x + w / 2, QUAI - 0.235, QUAI + 0.02, z - 0.5, z + 0.5, 0.035, 0.008, Matrix.Rotation(an, 3, "Z"), teinte=alea.uniform(0.95, 1.15), segments=2)
-    verdir(t.donner("bajoyers", "granit"))
+    verdir(t.donner("bajoyers", "chaux"))
     q = Tas()  # dessus des quais
     for s in (-1, 1):
         q.loft([[(s * 5.7, QUAI, -6.3), (s * 7.9, QUAI, 5.5)], [(s * 26, QUAI, -6.3), (s * 26, QUAI, 5.5)]], ferme=False)
@@ -151,7 +151,7 @@ def barque(nom, long=4.6, larg=1.75, creux=0.85):
             a = abs(k) / 7; f = math.sin(a * math.pi / 2) ** 0.8; y = 0.12 + av * (0.35 + 0.65 * a) + creux * (1 - math.cos(a * math.pi / 2)) ** 0.9
             pts.append((x, y, math.copysign(max(w * f - 0.04, 0), k)))
         bo.tube(pts, 0.022, 5, teinte=0.8)
-    o = t.donner(nom, "bois_peint", lisse=35); q = bo.donner(nom + "_bords", "bois_use", lisse=35); q.parent = o
+    o = t.donner(nom, "coque", lisse=35); q = bo.donner(nom + "_bords", "bois_use", lisse=35); q.parent = o
     return o
 
 def placer(o, x, y, z, cap=0, roulis=0, tangage=0, e=1):
@@ -323,7 +323,7 @@ def tentures():
     def mur(s, k, sort=0.0):
         A, C = Vector((s * (PORTE_X + 1.1), 0, -6.3)), Vector((s * 7.4, 0, 5.5)); d = (C - A).normalized(); return A + d * k + Vector((-s * d.z, 0, abs(d.x))) * (0.54 + sort), d, Vector((-s * d.z, 0, abs(d.x)))
     n = 0
-    for s, L in ((1, ((3.9, 1.05, 2.0, OCRE, OSSE), (5.6, 0.8, 1.55, SARCELLE, OCRE), (8.2, 1.15, 2.05, OSSE, SARCELLE))), (-1, ((5.2, 0.95, 1.9, SARCELLE, OSSE), (7.3, 1.1, 2.05, OCRE, NUIT)))):
+    for s, L in ((1, ((6.0, 1.05, 2.0, OCRE, OSSE), (7.6, 0.8, 1.55, SARCELLE, OCRE), (9.4, 1.15, 2.05, OSSE, SARCELLE))), (-1, ((7.0, 0.95, 1.9, SARCELLE, OSSE), (8.7, 1.1, 2.05, OCRE, NUIT)))):
         for k, l, h, fond, motif in L:
             t = Tas(); bande = {}; N, V = 36, 18; ph = T_.uniform(0, 6); an = []
             o, d, no = mur(s, k); B0 = Vector((o.x, QUAI - 0.02, o.z))
@@ -344,10 +344,10 @@ def tentures():
             for q in range(12):  # rayons
                 a = q * math.tau / 12; t.loft([[rond(a - 0.13, 0.29 * l), rond(a - 0.01, 0.37 * l)], [rond(a + 0.13, 0.29 * l), rond(a + 0.01, 0.37 * l)]], ferme=False, teinte=motif)
             bmesh.ops.remove_doubles(t.b, verts=t.b.verts, dist=0.0005); pivoter(t.donner(f"vent_tenture_{n}", "toile", "vent", 80), tuple(B0)); n += 1
-    for s, k, y in ((1, 2.75, 1.45), (1, 6.95, 1.6), (-1, 6.2, 1.5)):
+    for s, k, y in ((1, 8.45, 1.5), (-1, 7.85, 1.5)):
         o, d, no = mur(s, k, 0.05); modele("lifebuoy", o.x, y, o.z, -s * (90 - math.degrees(math.atan2(abs(d.x), abs(d.z)))), 0.95)
     c = Tas()
-    for s, k0, k1 in ((1, 2.4, 3.2), (1, 4.6, 5.1), (1, 6.1, 7.5), (-1, 5.8, 6.7)):
+    for s, k0, k1 in ((1, 6.65, 7.1), (1, 8.1, 8.8), (-1, 7.55, 8.15)):
         a, _, _ = mur(s, k0, 0.03); b, _, _ = mur(s, k1, 0.03); c.tube(chainette((a.x, 2.3, a.z), (b.x, 2.3, b.z), 0.55, 16), 0.018, 6)
     c.donner("amarres_murs", "corde", lisse=50)
 
@@ -418,7 +418,7 @@ def foule():
         placer(objet(f"foule_{n}_{i}", me, None, "foule"), x, y, z, cap, e=e)
     bpy.context.scene["foule"] = [float(v) for l in L for v in l]; print("foule", len(L))
 
-ECHELLE = {"granit": 2.2, "paves": 1.6, "bois_noir": 1.8, "bois_use": 1.8, "bois_peint": 2.4, "fer": 1.2, "enduit": 3.0, "tuile": 2.0, "toile": 0.7, "tole_chaulee": 1, "dalle": 1, "ciel": 1}
+ECHELLE = {"granit": 2.2, "chaux": 2.2, "paves": 1.6, "bois_noir": 1.8, "bois_use": 1.8, "bois_peint": 2.4, "coque": 2.4, "fer": 1.2, "enduit": 3.0, "tuile": 2.0, "toile": 0.7, "tole_chaulee": 1, "dalle": 1, "ciel": 1}
 LUEURS = {"lampion": ((1.0, 0.33, 0.05), 1.3), "fenetre": ((1.0, 0.45, 0.14), 0.9), "fanal": ((0.95, 0.93, 0.8), 14.0)}
 UNIS = {"lampion_eteint": (0.10, 0.075, 0.05), "corde": (0.05, 0.05, 0.045), "phare": (0.32, 0.36, 0.33), "lampion": (0.75, 0.42, 0.16), "fenetre": (0.02, 0.04, 0.045), "fanal": (0.8, 0.8, 0.7), "bassin": (0.012, 0.03, 0.03)}
 def habiller(cartes):

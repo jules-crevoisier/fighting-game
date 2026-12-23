@@ -1,6 +1,6 @@
 """Calcule la lumière cuite de l'Écluse et écrit le dossier du décor.
 usage : python3 cuire.py scene.blend <dossier de sortie> [qualite=1] [rounds=1,2,3] [sonde=0]"""
-import bpy, sys, os, time, math, json, struct, numpy as np
+import bpy, mathutils, sys, os, time, math, json, struct, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lumieres
 from formes import B
@@ -64,6 +64,32 @@ def ecrire_exr(f, a):
     import OpenEXR; OpenEXR.File({"compression": OpenEXR.ZIP_COMPRESSION, "type": OpenEXR.scanlineimage}, {"RGB": np.ascontiguousarray(a, dtype=np.float16)}).write(f)
 def nettoyer(a):
     import cv2; return np.maximum(cv2.bilateralFilter(cv2.medianBlur(a.astype("f4"), 3), 9, 0.35 * float(np.median(a)) + 0.005, 4), 0)
+def rompre():
+    """Coupe la porte en six colonnes, après la cuisson, pour qu'une moitié puisse tomber au dernier K.O. Chaque colonne a son noeud et sa chute."""
+    import bmesh; X, H, Z, L = 4.2, 3.65, -7.0, 1.4; T0 = 26 / 60; g = lambda t, a, b: max(0.0, min(1.0, (t - a) / (b - a)))
+    for nom in ("mur_porte", "mur_porte_joints"):
+        o = bpy.data.objects[nom]
+        for c in range(6):
+            me = o.data.copy(); b = bmesh.new(); b.from_mesh(me); x0 = -X + c * L
+            for x, s in ((x0, -1), (x0 + L, 1)):
+                if abs(x) < X - 0.01: bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=(x, 0, 0), plane_no=(s, 0, 0), clear_outer=True, dist=1e-5)
+            b.to_mesh(me); b.free(); q = o.copy(); q.data = me; q.name = f"{nom}_{c}"; bpy.context.scene.collection.objects.link(q)
+            noeud = f"reac_porte_{c}"; e = bpy.data.objects.get(noeud)
+            if not e:
+                e = bpy.data.objects.new(noeud, None); bpy.context.scene.collection.objects.link(e); e.rotation_mode = "QUATERNION"; s = 1 if c > 2 else -1; r = c - 4 if s > 0 else 1 - c
+                for k in range(61 if r >= 0 else 0):  # la porte craque, un gond saute, le coin tombe et rebondit, chaque tôle un peu plus loin que sa voisine
+                    t = k / 30; u = t - T0 - 0.05 * r; chute = 0.0
+                    if u > 0: d = 0.34; chute = (u / d) ** 2 if u < d else 1 - 0.13 * abs(math.sin((u - d) * 9)) * math.exp(-(u - d) * 5)
+                    tremble = 0.5 * math.sin(t * 70) * g(t, 0, T0) * (t < T0); a = math.radians(18 * chute + 0.5 * tremble); p = math.radians((0, 9)[r] * chute); av = math.radians((-3, -10)[r] * chute)
+                    M = mathutils.Matrix.Translation((s * L, 0, 0)) @ mathutils.Matrix.Rotation(s * a, 4, "Y") @ mathutils.Matrix.Translation((s * r * L, 0, 0)) @ mathutils.Matrix.Rotation(s * p, 4, "Y") @ mathutils.Matrix.Translation((-s * (r + 1) * L, 0, 0)) @ mathutils.Matrix.Rotation(av, 4, "X")
+                    M = mathutils.Matrix.Translation((0, -Z, 0)) @ M; e.matrix_basis = M; e.keyframe_insert("location", frame=k); e.keyframe_insert("rotation_quaternion", frame=k)
+                e.matrix_basis = mathutils.Matrix.Translation((0, -Z, 0))
+                if r >= 0: e.animation_data.action.name = noeud
+            q.parent = e; q.matrix_parent_inverse = mathutils.Matrix.Translation((0, Z, 0))
+        bpy.data.objects.remove(o)
+    me = bpy.data.meshes.new("nuit"); me.from_pydata([B(-X, 0, Z - 0.13), B(X, 0, Z - 0.13), B(X, H, Z - 0.13), B(-X, H, Z - 0.13)], [], [(0, 1, 2, 3)]); me.uv_layers.new(name="UVMap")
+    me.materials.append(bpy.data.materials.new("nuit")); bpy.context.scene.collection.objects.link(bpy.data.objects.new("ciel_breche", me))
+
 def teintes(f):
     """Blender écrit une couleur blanche en COLOR_0 et nos teintes en COLOR_1, or un moteur ne lit que la première : on remet la nôtre devant."""
     b = open(f, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); k = 0
@@ -107,5 +133,5 @@ if __name__ == "__main__":
             ecrire = (X - X[0]).astype("f4"); ecrire_exr(f"{d}/foule-{n}.exr", ecrire); dire("foule", n, ecrire.shape, "coupes", z["coupes"])
         x.data = F[n]; x["decalage"] = int(L[i * 7 + 6])
     if "sources" in o: import shutil; shutil.copy(o["sources"] + "/cartes/eau.png", d)
-    bpy.ops.export_scene.gltf(filepath=f"{d}/arene.glb", export_format="GLB", export_extras=True, export_attributes=True, export_apply=False, export_lights=False, export_cameras=False, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False, export_yup=True, export_image_format="AUTO", export_vertex_color="ACTIVE", export_tangents=False)
+    rompre(); bpy.ops.export_scene.gltf(filepath=f"{d}/arene.glb", export_format="GLB", export_extras=True, export_attributes=True, export_apply=False, export_lights=False, export_cameras=False, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False, export_yup=True, export_image_format="AUTO", export_vertex_color="ACTIVE", export_tangents=False)
     teintes(f"{d}/arene.glb"); dire("arene.glb", os.path.getsize(f"{d}/arene.glb") // 1000000, "Mo")

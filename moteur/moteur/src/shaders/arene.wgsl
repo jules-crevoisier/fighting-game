@@ -36,6 +36,8 @@ fn danser(s: i32, retard: f32) -> vec3f {
     if M.danse.x > 0. { q += danser(i32(round(uv1.x * 65535.)), places[i].plus.x); }
     var w = vec4f(q, 1.) * m; let t = V.mur_t.y;
     if u32(M.plus.x) == 3u { w = vec3f(mix(V.sol_r.x, V.sol_r.z, p.x), V.eau.x, mix(V.sol_r.y, V.sol_r.w, p.z)); }
+    // Le public recule d'un pas quand la porte lâche, chacun à son rythme.
+    if M.danse.x > 0. && V.rompt.y > 0. { let k = V.rompt.y - places[i].plus.x * .004; w.z -= .34 * smoothstep(0., .22, k) * smoothstep(2.6, 1.4, k); }
     // Le vent : deux ondes lentes qui traversent la place.
     w += plus.x * vec3f(sin(t * 1.3 + w.x * .9 + w.y * .7) * .6 + sin(t * 2.9 + w.x * 2.3) * .25, 0., cos(t * 1.1 + w.x * .7) * .5) * .09;
     return Coin(V.vp * vec4f(w, 1.), w, vec4f(direction(n), 0.) * m, uv, uv1, partage(lum), plus.yzw);
@@ -77,6 +79,17 @@ fn au_mur(w: vec3f) -> vec3f {
     return vec3f(p, w.z);
 }
 fn lire_encre(w: vec3f) -> vec4f { let u = (w.xy - V.mur.xy) / V.mur.zw; if any(u < vec2f(0.)) || any(u > vec2f(1.)) { return vec4f(4.); } return textureSampleLevel(encre, lineaire, vec2f(u.x, 1. - u.y), 0.); }
+// Où était ce point du panneau avant que la porte lâche.
+fn avant_rupture(e: Coin) -> vec2f { return vec2f((e.uv.x * 2. - 1.) * V.panneau.x, (1. - e.uv.y) * V.panneau.y); }
+// L'encre reçue ici. Quand la porte lâche, l'ombre du perdant reste collée à la tôle et se déchire avec elle ; celle du gagnant ne bouge pas.
+fn encre_ici(e: Coin, role: u32) -> vec4f {
+    var d = lire_encre(au_mur(e.w));
+    if role == 1u && V.rompt.y > 0. {
+        let t = lire_encre(au_mur(vec3f(avant_rupture(e), V.mur_t.x)));
+        if V.rompt.z < .5 { d.x = t.x; } else { d.y = t.y; }
+    }
+    return d;
+}
 fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
     var c = vec3f(0.);
     for (var i = 0; i < 2; i++) {
@@ -120,7 +133,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         if role == 6u { discard; }
         let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); var c = encre;
         if role == 1u {
-            let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;
+            let d = encre_ici(e, role); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;
             c = mix(encre, os, smoothstep(-a, a, k) * smoothstep(.10, .14, e.w.y));
             let o = yeux(vec3f(au_mur(e.w).xy, e.w.z), d.xy); c = mix(c, V.shift.rgb, step(.5, max(o.r, max(o.g, o.b))));
         } else if role == 2u || role == 3u {
@@ -143,19 +156,30 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         let a = fr + (1. - fr) * bu;
         return vec4f(brume((r * fr + corps * (1. - fr) * bu) / a, e.w), a * smoothstep(0., .006, fond));
     }
+    if role == 1u && V.rompt.y > 0. {
+        // La tôle s'arrache le long d'une couture, en dents.
+        var r = avant_rupture(e); r.x -= V.rompt.x * V.panneau.x / 3.; let dent = abs(fract(r.y * 1.7 + br(vec2f(r.y * 2.1, 3.)) * 1.4) - .5);
+        if r.x * V.rompt.x > -.05 && r.x * V.rompt.x < .06 + .34 * dent { discard; }
+    }
     let image = textureSample(couleurs, fine, e.uv); let t = vec4f(image.rgb * M.couleur.rgb * e.teinte, image.a * M.couleur.a);
     if t.a < M.forces.w { discard; }
     let me = textureSample(mesures, fine, e.uv).rgb; let em = textureSample(emissions, fine, e.uv).rgb * M.emission.rgb;
     if role == 4u { return vec4f(brume(em, e.w), 1.); }
     if role == 6u {
         // Eau sous pression : des mèches qui filent, déchirées sur les bords et de plus en plus blanches en tombant.
-        let f = select(V.brume_h.y, V.brume_h.z, e.teinte.x > .5); if f <= .01 { discard; }
-        let u = e.uv; let t = V.mur_t.y; let large = select(9., 90., e.teinte.x > .5);
+        var f = select(V.brume_h.y, V.brume_h.z, e.teinte.x > .5);
+        // La brèche : une masse d'eau, d'un seul côté, qui arrive d'un coup puis coule sans faiblir.
+        let breche = e.teinte.y > .5;
+        if breche { f = 0.; if V.rompt.y > 0. && (e.teinte.z > .5) == (V.rompt.x > 0.) { f = 1.12 * (1. - e.teinte.x) * smoothstep(0., .30, V.rompt.y - (1. - e.uv.y) * .25); } }
+        if f <= .01 { discard; }
+        let u = e.uv; let t = V.mur_t.y; let large = select(select(9., 90., e.teinte.x > .5), 14., breche);
         let me1 = br(vec2f(u.x * large, u.y * 2.2 - t * 3.4)); let me2 = br(vec2f(u.x * large * 2.7 + 9., u.y * 5. - t * 5.1));
         let bord = smoothstep(0., .16, u.x) * smoothstep(1., .84, u.x); let m = me1 * .6 + me2 * .4;
-        let a = smoothstep(1. - .72 * min(f, 1.2), 1.15 - .45 * min(f, 1.2), m + .16 * bord) * mix(bord, 1., f32(e.teinte.x > .5)) * smoothstep(1., .72, u.y) * mix(.55, .9, me2);
+        let a = smoothstep(1. - .72 * min(f, 1.2), 1.15 - .45 * min(f, 1.2), m + .16 * bord) * mix(bord, 1., f32(e.teinte.x > .5)) * select(smoothstep(1., .72, u.y), 1.15 * smoothstep(1., .94, u.y), breche) * mix(.55, .9, me2);
         if a <= .01 { discard; }
         let jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .02;
+        // Dans la brèche, l'écume accroche la lampe par mèches : du blanc, puis du noir entre deux.
+        if breche { return vec4f(brume(mix(vec3f(.05, .10, .10), vec3f(1.05, 1., .90), smoothstep(.35, .75, m)) * jour * 1.25, e.w), a); }
         return vec4f(brume(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour, e.w), a);
     }
     var g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
@@ -182,7 +206,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     var encre_mur = 1.;
     if recoit(e.w, role) {
         // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.
-        let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
+        let d = encre_ici(e, role); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
         jour *= mix(1., smoothstep(-.012, .012, k) * (1. - .45 * exp(-max(k, 0.) / .16)), la);
         c *= mix(1., mix(.04, 1., smoothstep(-.02, .10, k)), la);
         encre_mur = smoothstep(-.012, .05, k);
@@ -194,7 +218,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .42; } }
     }
     if V.phare_c.w > 0. {
-        var ombre = 1.; if recoit(e.w, role) { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
+        var ombre = 1.; if recoit(e.w, role) { let d = encre_ici(e, role); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
         let dp = V.phare.xyz - e.w; let lp = normalize(dp); let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .12), dot(-lp, V.phare_d.xyz));
         c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * ombre * V.phare_c.rgb * V.phare_c.w * .48 / dot(dp, dp);
     }
@@ -207,7 +231,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     else { c += panorama(reflect(-v, n), rug) * clamp(dot(cuit, vec3f(.4)) * 2. + .15, 0., 1.) * fr * me.r; }
     c += em;
     if recoit(e.w, role) && role != 5u {
-        let q = vec3f(au_mur(e.w).xy, e.w.z); let d = lire_encre(q).xy; let k = u32(V.eau_c.w);
+        let q = vec3f(au_mur(e.w).xy, e.w.z); let d = encre_ici(e, role).xy; let k = u32(V.eau_c.w);
         c += yeux(q, d) * f32(role == 1u);
         // Deux bêtes qui se touchent : celle qui attaque est cernée de sa couleur.
         c += V.voix[k].rgb * .9 * smoothstep(.030, .012, abs(d[k] + .012)) * smoothstep(.02, -.06, d[1u - k]);

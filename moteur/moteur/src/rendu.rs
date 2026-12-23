@@ -69,6 +69,8 @@ struct Vue {
     lampe_d: Vec4,
     lampes: [Vec4; 8],
     foule: Vec4,
+    rompt: Vec4,
+    panneau: Vec4,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -1354,8 +1356,14 @@ impl Rendu {
             v.lampe_c = x.lampe.couleur.0.extend(x.lampe.rayon);
             let (demi, fondu) = ((x.lampe.angle.to_radians() / 2.).cos(), x.lampe.fondu.clamp(0.02, 1.));
             v.lampe_d = (Vec3::from(x.lampe.vise) - Vec3::from(x.lampe.position)).normalize_or(Vec3::NEG_Z).extend(demi);
-            let [chute, lourd, ko] = im.secousses.map(|n| n / 60.);
-            v.foule = Vec4::new(ko, fondu, lourd.max(chute), 0.);
+            let [chute, lourd, ko, gauche, droite] = im.secousses.map(|n| n / 60.);
+            // La porte qui lâche : de quel côté, depuis combien de secondes, et à qui appartient l'ombre déchirée.
+            let cede = gauche.max(droite) + crate::scene::RUPTURE / 60.;
+            let age = if cede >= 0. && s >= cede { s - cede } else { 0. };
+            v.rompt = Vec4::new(if droite > gauche { 1. } else { -1. }, age, im.perdant as f32, 0.);
+            v.panneau = Vec4::new(x.mur.panneau[0], x.mur.panneau[1], 0., 0.);
+            // Le public recule d'abord, puis se lève.
+            v.foule = if cede >= 0. { Vec4::new(ko + 1.7, fondu, cede, 0.) } else { Vec4::new(ko, fondu, lourd.max(chute), 0.) };
             for (i, a) in x.lampes.iter().take(4).enumerate() {
                 v.lampes[i * 2] = Vec3::from(a.position).extend(a.portee.max(0.1));
                 v.lampes[i * 2 + 1] = (a.couleur.0 * a.force).extend(1.)
@@ -1370,7 +1378,7 @@ impl Rendu {
             let [filets, nappe] = x.eau.jets;
             let filets = (filets + 0.55 * presse(lourd, 0.8) + presse(ko, 2.5)).min(1.4);
             // Au dernier K.O., la porte cède et l'eau monte aux mollets.
-            let montee = if nappe > 0.5 && ko >= 0. && s >= ko { 0.07 * (1. - (-(s - ko) / 1.6).exp()) } else { 0. };
+            let montee = 0.09 * (1. - (-age / 1.2).exp());
             v.brume_h = Vec4::new(x.brume.hauteur.max(0.1), filets, (nappe + 0.35 * nappe.min(1.) * presse(lourd, 0.8) + presse(ko, 2.5) * nappe).min(1.6), 0.);
             v.eau.x += montee;
             v.image = Vec4::new(x.image.exposition, x.image.contraste, x.image.saturation, 0.);
@@ -1384,6 +1392,9 @@ impl Rendu {
             v.shift = r.shift;
             for i in 0..2 {
                 v.oeils[i] = im.betes[i].oeil;
+                if age > 0. && i == im.perdant {
+                    v.oeils[i].w *= (1. - age * 4.).max(0.)
+                }
                 v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].sens)
             }
             self.ombres.ecrire(q, origine, lampe.extend(x.mur.z), s, &im.betes);

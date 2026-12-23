@@ -1,0 +1,119 @@
+//! Prend des photos des écrans, sans fenêtre : `cargo run --profile rapide -p fangshift --example ecrans -- sortie [largeur hauteur] [scène] [fond.jpg]`
+#![allow(dead_code)]
+#[path = "../src/barres.rs"]
+mod barres;
+#[path = "../src/ecrans/mod.rs"]
+mod ecrans;
+
+use barres::*;
+use ecrans::charte;
+use moteur::ui::{Dessin, IMAGE, Matiere, Ui, rect, teinte};
+use wgpu::*;
+
+fn affiche() -> Affiche {
+    let camp = |nom: &str, c, portrait| Camp {
+        nom: nom.into(),
+        couleur: teinte(c),
+        portrait,
+        vie: 1.,
+        grise: 1.,
+        perte: 1.,
+        crans: [0, 4],
+        serie_vue: 999.,
+        serie_change: 999.,
+        touche: 999.,
+        ..Default::default()
+    };
+    Affiche { c: [camp("ILSE", 0x2fd9a8, 0), camp("BASTIEN", 0xffc043, 1)], crocs: [3., 3.], voyages: vec![], temps: Some(99), manches: 2, n: 100., entree: 1. }
+}
+
+fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
+    let mut l: Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> = vec![];
+    l.push(("combat-debut", Box::new(|ui| affiche().dessiner(ui))));
+    l.push(("combat-milieu", Box::new(|ui| {
+        let mut a = affiche();
+        a.crocs = [1.4, 3.];
+        a.voyages = vec![Voyage { vers: 1, t: 0.55, rang: 0 }];
+        a.temps = Some(47);
+        a.c[0] = Camp { vie: 0.62, grise: 0.74, perte: 0.74, manches: 1, crans: [2, 4], oeil: Oeil::Ouvert, combo: 7, degats: 312, serie_vue: 0., serie_change: 20., ..a.c[0].clone() };
+        a.c[1] = Camp { vie: 0.38, grise: 0.38, perte: 0.61, crans: [1, 3], oeil: Oeil::Blesse(0.7), touche: 8., ..a.c[1].clone() };
+        a.dessiner(ui)
+    })));
+    l.push(("combat-fin", Box::new(|ui| {
+        let mut a = affiche();
+        a.crocs = [0., 6.];
+        a.temps = Some(8);
+        a.c[0] = Camp { vie: 0.14, grise: 0.3, perte: 0.3, manches: 1, crans: [4, 4], ..a.c[0].clone() };
+        a.c[1] = Camp { vie: 0.55, grise: 0.55, perte: 0.55, manches: 1, crans: [3, 3], oeil: Oeil::Ouvert, shift: 0.6, combo: 14, degats: 527, serie_vue: 0., serie_change: 3., ..a.c[1].clone() };
+        a.dessiner(ui)
+    })));
+    for (n, f) in [("machoire-1", 0.45), ("machoire-2", 0.8), ("machoire-3", 1.)] {
+        l.push((n, Box::new(move |ui| charte::machoire(ui, f, teinte(0x2fd9a8)))));
+    }
+    l
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let (w, h) = (a.get(2).map_or(1920, |v| v.parse().unwrap()), a.get(3).map_or(1080, |v| v.parse().unwrap()));
+    let inst = Instance::new(InstanceDescriptor { backends: Backends::VULKAN, ..InstanceDescriptor::new_without_display_handle() });
+    let ad = pollster::block_on(inst.request_adapter(&Default::default())).unwrap();
+    let (d, q) = pollster::block_on(ad.request_device(&moteur::rendu::demande(&ad))).unwrap();
+    let f = TextureFormat::Rgba8Unorm;
+    let dossier = moteur::donnees::Donnees::trouver().expect("dossier donnees");
+    let t = std::time::Instant::now();
+    let mut dessin = Dessin::nouveau(&d, &q, f, &dossier.join("polices")).unwrap();
+    println!("lettres prêtes en {:?}", t.elapsed());
+    let texture = |w, h, u| {
+        d.create_texture(&TextureDescriptor { label: None, size: Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: TextureDimension::D2, format: f, usage: u, view_formats: &[] })
+    };
+    for (i, n) in ["bagarreuse", "boxeur", "colosse", "ninja", "artificiere", "lutteur"].iter().enumerate() {
+        if let Ok(im) = image::open(dossier.join("portraits").join(format!("{n}.webp"))) {
+            let (x, y, c) = [(150, 25, 200), (190, 70, 190), (120, 0, 200), (165, 20, 200), (130, 30, 200), (150, 10, 210)][i];
+            dessin.portrait(&q, i, &im.crop_imm(x, y, c, c).resize_exact(IMAGE, IMAGE, image::imageops::FilterType::CatmullRom).to_rgba8())
+        }
+    }
+    let fond = a.get(5).map(|p| {
+        let im = image::open(p).unwrap().to_rgba8();
+        let t = texture(im.width(), im.height(), TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST);
+        q.write_texture(t.as_image_copy(), &im, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(im.width() * 4), rows_per_image: None }, t.size());
+        dessin.poser_vue(&d, t.create_view(&Default::default()));
+    });
+    let cible = texture(w, h, TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC);
+    let vue = cible.create_view(&Default::default());
+    let voulue = a.get(4).filter(|s| *s != "-");
+    for (nom, scene) in scenes() {
+        if voulue.is_some_and(|v| !nom.starts_with(v.as_str())) {
+            continue;
+        }
+        let mut ui = dessin.liste();
+        ui.vider([w, h]);
+        if fond.is_some() {
+            let r = [0., 0., w as f32, h as f32];
+            ui.forme(&rect(r[0], r[1], r[2], r[3]), &Matiere::vue(r))
+        }
+        let t = std::time::Instant::now();
+        scene(&mut ui);
+        println!("{nom} : {:?}", t.elapsed());
+        dessin.preparer(&d, &q, &ui, [w, h]);
+        let mut e = d.create_command_encoder(&Default::default());
+        {
+            let mut p = e.begin_render_pass(&RenderPassDescriptor {
+                color_attachments: &[Some(RenderPassColorAttachment { view: &vue, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(Color { r: 0.07, g: 0.19, b: 0.18, a: 1. }), store: StoreOp::Store } })],
+                ..Default::default()
+            });
+            dessin.dessiner(&mut p)
+        }
+        let ligne = (w * 4).next_multiple_of(256);
+        let b = d.create_buffer(&BufferDescriptor { label: None, size: (ligne * h) as u64, usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ, mapped_at_creation: false });
+        e.copy_texture_to_buffer(cible.as_image_copy(), TexelCopyBufferInfo { buffer: &b, layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
+        q.submit([e.finish()]);
+        b.slice(..).map_async(MapMode::Read, |r| r.unwrap());
+        d.poll(PollType::wait_indefinitely()).unwrap();
+        let m = b.slice(..).get_mapped_range().unwrap();
+        let o: Vec<u8> = (0..h).flat_map(|y| m[(y * ligne) as usize..(y * ligne + w * 4) as usize].iter().copied()).collect();
+        let mut im = image::RgbaImage::from_raw(w, h, o).unwrap();
+        im.pixels_mut().for_each(|p| p[3] = 255);
+        im.save(format!("{}/{nom}.png", a[1])).unwrap()
+    }
+}

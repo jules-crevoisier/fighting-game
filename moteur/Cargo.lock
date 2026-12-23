@@ -582,6 +582,7 @@ dependencies = [
  "egui-winit",
  "gilrs",
  "glam",
+ "image",
  "log",
  "moteur",
  "pollster",

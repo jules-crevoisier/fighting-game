@@ -1,133 +1,339 @@
-//! Barres de vie, jauges, séries et annonces.
+//! L'affichage du combat : la gueule au milieu (temps, yeux des bêtes, six crocs partagés), la vie qui se fait mordre, les séries.
 
-use glam::Vec4;
-use moteur::scene::Scene;
-use moteur::ui::{Police, Style, Ui, teinte};
-use regles::{Duel, Phase};
+use crate::ecrans::charte::*;
+use glam::{Affine2, Vec2, Vec4, vec2};
+use moteur::ui::{Matiere, Style, Ui, dechire, hasard, teinte, voile};
 
-const ENCRE: u32 = 0x150c26;
-const CREME: u32 = 0xfff1d6;
-
-#[derive(Clone, Copy)]
-pub struct Barres {
-    /// Part de vie qui vient d'être perdue, encore visible en rouge.
-    perte: [f32; 2],
-    serie: [i32; 2],
-    degats: [i32; 2],
-    /// Image où la série a changé, et dernière où elle était en cours.
-    change: [i32; 2],
-    vue: [i32; 2],
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Oeil {
+    /// La bête est dans l'ombre de son combattant.
+    #[default]
+    Ferme,
+    /// Elle est dehors.
+    Ouvert,
+    /// Blessée, avec la part de temps qui reste.
+    Blesse(f32),
 }
-impl Barres {
-    pub fn nouvelles() -> Self {
-        Barres { perte: [1.; 2], serie: [0; 2], degats: [0; 2], change: [-99; 2], vue: [-999; 2] }
-    }
-    /// À chaque image du combat.
-    pub fn tic(&mut self, d: &Duel, n: i32) {
-        for i in 0..2 {
-            let v = (d.c[i].vie / d.physique.vie) as f32;
-            if d.c[1 - i].combo == 0 {
-                self.perte[i] -= 0.012
-            }
-            self.perte[i] = self.perte[i].max(v);
-            let c = &d.c[i];
-            if c.combo > 1 {
-                if c.combo != self.serie[i] {
-                    self.change[i] = n;
-                    self.serie[i] = c.combo
-                }
-                self.degats[i] = c.degats_combo as i32;
-                self.vue[i] = n
-            }
-        }
-    }
-    /// `n` : horloge du combat, en images, qui avance entre deux images aussi.
-    pub fn dessiner(&self, s: &Scene, ui: &mut Ui, n: f32) {
-        let d = &s.duel;
-        if d.plan <= 0 && d.phase != Phase::Fini {
-            for i in 0..2 {
-                self.camp(d, i, s, ui, n)
-            }
-            if !d.entrainement {
-                let (l, u) = (ui.ecran[0], ui.u());
-                let st = Style { cale: 0.5, ..Style::nouveau(Police::Titre, 5.4 * u, 0xfff6e6) };
-                ui.texte(&(d.temps as f32 / 60.).ceil().to_string(), l / 2., 1.9 * u, &st)
-            }
-        }
-        if let Some(a) = &s.annonce {
-            let (t, u) = (((n - a.n as f32) / 13.).clamp(0., 1.), ui.u());
-            let t = 1. - (1. - t).powi(3);
-            let st = Style { cale: 0.5, ..Style::nouveau(Police::Titre, 11. * u * (1.7 - 0.7 * t), 0xfff6e6) };
-            ui.texte(&a.texte, ui.ecran[0] / 2., ui.ecran[1] * 0.23 - st.taille * 0.36 + 4. * u, &st)
-        }
-    }
-    fn camp(&self, d: &Duel, i: usize, s: &Scene, ui: &mut Ui, n: f32) {
-        let ([l, h], u) = (ui.ecran, ui.u());
-        let c = &d.c[i];
-        let g = i == 0;
-        // Place un rectangle compté depuis le bord du camp.
-        let cote = |x: f32, w: f32| if g { x } else { l - x - w };
-        let pente = if g { 0.445 } else { -0.445 };
-        let (blanc, encre) = (teinte(CREME), teinte(ENCRE));
-        let plat = |ui: &mut Ui, x: f32, y: f32, w: f32, h: f32, a: Vec4, b: Vec4| ui.aplat([cote(x, w), y, w, h], pente, a, b, 0.42);
+/// Ce que l'écran doit dire d'un combattant.
+#[derive(Clone, Default)]
+pub struct Camp {
+    pub nom: String,
+    pub couleur: Vec4,
+    pub portrait: usize,
+    /// Parts de la vie entière : ce qui reste, ce qui peut revenir, ce qui vient de partir.
+    pub vie: f32,
+    pub grise: f32,
+    pub perte: f32,
+    pub manches: i32,
+    /// Crans propres au combattant : pleins, en tout.
+    pub crans: [i32; 2],
+    pub oeil: Oeil,
+    /// Part restante du SHIFT.
+    pub shift: f32,
+    pub combo: i32,
+    pub degats: i32,
+    /// Images depuis le dernier coup compté, depuis la dernière touche de la série, et depuis le dernier coup reçu.
+    pub serie_vue: f32,
+    pub serie_change: f32,
+    pub touche: f32,
+}
+#[derive(Clone, Copy)]
+pub struct Voyage {
+    pub vers: usize,
+    /// Part du chemin faite.
+    pub t: f32,
+    pub rang: usize,
+}
+#[derive(Clone, Default)]
+pub struct Affiche {
+    pub c: [Camp; 2],
+    /// Crocs de chacun, de 0 à 6, fractions comprises.
+    pub crocs: [f32; 2],
+    pub voyages: Vec<Voyage>,
+    pub temps: Option<i32>,
+    pub manches: i32,
+    /// Horloge du combat, en images.
+    pub n: f32,
+    /// Entrée en scène, de 0 (caché) à 1.
+    pub entree: f32,
+}
 
-        let (x, y, w, e) = (l * 0.024, 2.2 * u, l * 0.41, 2.5 * u);
-        for (m, c) in [(0.42 * u, blanc), (0.28 * u, encre)] {
-            plat(ui, x - m, y - m, w + 2. * m, e + 2. * m, c, c)
+/// Longueur de chaque croc, de gauche à droite : les canines dominent, comme dans une vraie gueule.
+const LONG: [f32; 6] = [72., 98., 66., 66., 98., 72.];
+const PAS: f32 = 63.;
+const VIE: [f32; 2] = [236., 800.];
+
+fn place(i: usize) -> Vec2 {
+    vec2((i as f32 - 2.5) * PAS, 62.)
+}
+
+impl Affiche {
+    pub fn dessiner(&self, ui: &mut Ui) {
+        let e = claque(self.entree, 0., 1.);
+        let pose = haut(ui) * Affine2::from_translation(vec2(0., -210. * (1. - e)));
+        // Écran plus étroit que la maquette : tout suit k. Plus large : les barres restent près du centre, sous les yeux.
+        ui.sous(pose, |ui| {
+            for i in 0..2 {
+                self.vie(ui, i)
+            }
+            self.gueule(ui)
+        });
+        let pose = haut(ui);
+        ui.sous(pose, |ui| {
+            for i in 0..2 {
+                self.serie(ui, i)
+            }
+        })
+    }
+
+    fn gueule(&self, ui: &mut Ui) {
+        // La tête : une tache d'encre, front bas, joues qui descendent sur les barres.
+        let demi = [vec2(0., -30.), vec2(262., -30.), vec2(254., 34.), vec2(228., 74.), vec2(196., 92.), vec2(150., 78.), vec2(60., 82.), vec2(0., 76.)];
+        let mut l: Vec<Vec2> = demi.to_vec();
+        l.extend(demi[1..7].iter().rev().map(|p| vec2(-p.x, p.y)));
+        ui.forme(&dechire(&l, 3., 15., 41), &encre());
+
+        let [a, b] = self.crocs;
+        for i in 0..6 {
+            let p = place(i);
+            let pointe = p + vec2((2.5 - i as f32) * 3.2, LONG[i]);
+            let courbe = (i as f32 - 2.5) * 0.035;
+            // Le plein se compte depuis le bord de chacun.
+            let (pa, pb) = ((a - i as f32).clamp(0., 1.), (b - (5 - i) as f32).clamp(0., 1.));
+            let (plein, c) = if pa >= pb { (pa, self.c[0].couleur) } else { (pb, self.c[1].couleur) };
+            let toutes = a >= 5.99 || b >= 5.99;
+            let bat = if toutes { 0.5 + 0.5 * (self.n * 0.25 - i as f32 * 0.7).sin() } else { 0. };
+            let l = moteur::ui::croc(p, pointe, PAS * 0.93, courbe);
+            ui.forme_large(&l, 6., &encre());
+            if plein >= 0.999 {
+                dent(ui, p, pointe, PAS * 0.93, courbe, ton(c, bat * 0.6), 0.)
+            } else {
+                ui.forme_large(&l, 1.6, &papier(teinte(0x6f716c)));
+                ui.forme(&l, &encre());
+                if plein > 0.02 {
+                    // Un croc qui pousse : il se remplit depuis la gencive.
+                    let y = p.y - 4. + (LONG[i] + 4.) * plein;
+                    let avant = ui.coupe;
+                    let o = ui.pose.transform_point2(vec2(0., y));
+                    ui.coupe = Some([o, vec2(0.05, -1.).normalize()]);
+                    ui.forme(&l, &papier(ton(c, -0.45)));
+                    ui.coupe = avant
+                }
+            }
         }
-        // La vie se vide vers le bord de l'écran, comme une jauge qui recule.
-        let v = (c.vie / d.physique.vie) as f32;
-        let bas = |k: f32| (x + w * (1. - k), w * k);
-        let rouge = teinte(0xe8374a);
-        let (xp, wp) = bas(self.perte[i]);
-        plat(ui, xp, y, wp, e, rouge, rouge);
-        let (haut, plein) = if v < 0.25 { (0xff9a5a, 0xff5a3c) } else { (0xffe37a, 0xffb52e) };
-        let (xv, wv) = bas(v);
-        plat(ui, xv, y, wv, e, teinte(haut), teinte(plein));
-        let st = Style { cale: if g { 0. } else { 1. }, ..Style::nouveau(Police::Titre, 2.5 * u, 0xfff6e6) };
-        let p = s.personnage(i);
-        let nom = if s.double(i) { &p.fiche.double } else { &p.fiche.nom };
-        let bord = |x: f32| if g { x } else { l - x };
-        ui.texte(nom, bord(x + 0.6 * u), y + e + 1.1 * u, &st);
-        for k in 0..d.physique.manches {
-            let (lx, ly) = (bord(x + w - (1.3 + 2.1 * k as f32) * u), y + e + 1.9 * u);
-            ui.losange(lx, ly, 1.25 * u, blanc);
-            ui.losange(lx, ly, 0.92 * u, if k < c.manches { teinte(0xffb52e) } else { encre })
+        for v in &self.voyages {
+            self.voyage(ui, v)
         }
-        // Jauge du grand spécial.
-        let j = (c.jauge / d.physique.jauge) as f32;
-        let (x, w, e) = (l * 0.03, l * 0.27, 1.5 * u);
-        let y = h - 2.4 * u - e;
-        for (m, c) in [(0.34 * u, blanc), (0.22 * u, encre)] {
-            plat(ui, x - m, y - m, w + 2. * m, e + 2. * m, c, c)
+        // À nu : plus un croc, la gencive saigne.
+        for (i, q) in [a, b].into_iter().enumerate() {
+            if q < 0.02 && (self.n / 18.) as i32 % 2 == 0 {
+                let s = if i == 0 { -1. } else { 1. };
+                let st = Style { cale: 0.5, ..titre(26., VERMILLON) };
+                ui.texte("À NU", s * 222., 96., &Style { epais: 0.09, ..st })
+            }
         }
-        let (a, b) = if j >= 1. {
-            if (n / 15.) as i32 % 2 == 0 { (0xffffff, 0xffd23c) } else { (0xffffff, 0xffe88a) }
-        } else {
-            (0xa78bff, 0x6a49f2)
-        };
-        plat(ui, x, y, w * j, e, teinte(a), teinte(b));
-        if j >= 1. {
-            let st = Style { cale: if g { 0. } else { 1. }, ..Style::nouveau(Police::Titre, 1.9 * u, 0xfff6e6) };
-            ui.texte(if g { "SPÉCIAL PRÊT" } else { "PRÊT" }, bord(x + 0.7 * u), y - 2.4 * u, &st)
+        if let Some(t) = self.temps {
+            let peu = t <= 10;
+            let coup = if peu { 1. + 0.16 * (1. - (self.n % 60.) / 60.).powi(6) } else { 1. };
+            let s = 58. * coup;
+            ui.texte(&format!("{t:02}"), 0., 12. - (s - 58.) * 0.4, &Style { cale: 0.5, ..titre(s, if peu { VERMILLON } else { OS }) })
         }
-        // Série en cours, puis elle s'efface.
-        let age = n - self.vue[i] as f32;
-        if age < 88. {
-            let alpha = 1. - ((age - 70.) / 18.).clamp(0., 1.);
-            let coup = 1.5 - 0.5 * ((n - self.change[i] as f32) / 10.).clamp(0., 1.);
-            let angle = if g { -0.087 } else { 0.087 };
-            let (x, y) = (bord(l * 0.04), h * 0.28);
-            let st = Style { cale: if g { 0. } else { 1. }, alpha, angle, ..Style::nouveau(Police::Titre, 7. * u, 0xfff6e6) };
-            let nombre = self.serie[i].to_string();
-            let gros = Style { taille: st.taille * coup, ..st };
-            let large = ui.largeur(&nombre, &st);
-            let mots = " COUPS";
-            let (xn, xm) = if g { (x, x + large) } else { (x - ui.largeur(mots, &st), x) };
-            ui.texte(&nombre, xn, y - (gros.taille - st.taille) * 0.4, &gros);
-            ui.texte(mots, xm, y + (xm - xn).abs() * angle * if g { 1. } else { 0. }, &st);
-            let petit = Style { taille: 2.2 * u, couleur: teinte(0xffd23c), ..st };
-            ui.texte(&format!("{} DÉGÂTS", self.degats[i]), x, y + 7.4 * u, &petit)
+        for i in 0..2 {
+            let s = if i == 0 { miroir() } else { Affine2::IDENTITY };
+            ui.sous(s, |ui| oeil(ui, vec2(118., 32.), self.c[i].couleur, self.c[i].oeil, self.n + i as f32 * 90.))
         }
     }
+
+    fn voyage(&self, ui: &mut Ui, v: &Voyage) {
+        let sens = if v.vers == 1 { 1. } else { -1. };
+        let (de, vers) = (vec2(-sens * (60. + 46. * v.rang as f32), 118.), vec2(sens * (52. + 50. * v.rang as f32), 100.));
+        let place = |t: f32| {
+            let t = t.clamp(0., 1.);
+            de.lerp(vers, t * t * (3. - 2. * t)) + vec2(0., 118. * (t * std::f32::consts::PI).sin())
+        };
+        let c = self.c[1 - v.vers].couleur.lerp(self.c[v.vers].couleur, (v.t * 1.6 - 0.3).clamp(0., 1.));
+        let p = place(v.t);
+        for k in (1..7).rev() {
+            let q = place(v.t - k as f32 * 0.035);
+            let suite = place(v.t - (k - 1) as f32 * 0.035);
+            if q.distance(suite) > 0.5 {
+                ui.pinceau(q, suite + (suite - q) * 0.4, 30. - 3.6 * k as f32, voile(c, 0.85 - 0.1 * k as f32), 3.)
+            }
+        }
+        let a = v.t * std::f32::consts::TAU * sens;
+        let d = Vec2::from_angle(a + std::f32::consts::FRAC_PI_2) * 40.;
+        dent(ui, p - d * 0.8, p + d, 42., 0.06, c, 6.)
+    }
+
+    fn vie(&self, ui: &mut Ui, i: usize) {
+        let c = &self.c[i];
+        let g = i == 0;
+        let secousse = (1. - c.touche / 14.).max(0.) * 7.;
+        let tremble = vec2((self.n * 2.9).sin(), (self.n * 3.7).cos()) * secousse;
+        let pose = Affine2::from_translation(tremble) * if g { miroir() } else { Affine2::IDENTITY };
+        let bas_ = c.vie < 0.25;
+        ui.sous(pose, |ui| {
+            let [x0, x1] = VIE;
+            let (y0, large) = (30., x1 - x0);
+            // Plus épaisse près du centre, là où la vie finit.
+            let haut = |x: f32| y0 - 3. * (x - x0) / large;
+            let bas = |x: f32| y0 + 43. - 13. * (x - x0) / large;
+            let cadre = [vec2(x0 - 34., haut(x0) - 9.), vec2(x1 + 24., haut(x1) - 9.), vec2(x1 + 16., bas(x1) + 10.), vec2(x0 - 34., bas(x0) + 11.)];
+            ui.forme(&dechire(&cadre, 2.6, 19., 90 + i as u32), &encre());
+            // Un morceau de barre de `de` à `a` : le bout est mordu.
+            let bout = |v: f32| x0 + large * v.clamp(0., 1.);
+            let morceau = |de: f32, a: f32, creux: bool| {
+                let mordu = |v: f32| {
+                    let x = bout(v);
+                    (0..=6).map(move |k| {
+                        let t = k as f32 / 6.;
+                        let d = if v <= 0.001 { 0. } else { [2., -13., 5., -17., 3., -11., 1.][k] };
+                        vec2((x + d).max(x0), haut(x) + (bas(x) - haut(x)) * t)
+                    })
+                };
+                let mut l: Vec<Vec2> = if creux { mordu(de).collect::<Vec<_>>().into_iter().rev().collect() } else { vec![vec2(x0, bas(x0)), vec2(x0, haut(x0))] };
+                l.extend(mordu(a));
+                l
+            };
+            let creux = Matiere::papier(teinte(0x26221f), 0.05);
+            ui.forme(&morceau(0., 1., false), &creux);
+            if c.grise > c.vie + 0.002 {
+                ui.forme(&morceau(c.vie, c.grise, true), &papier(teinte(0x5d5a53)));
+                ui.forme(&morceau(c.vie, c.grise, true), &Matiere::hachures(teinte(OS), 11., 0.34))
+            }
+            let depuis = c.vie.max(c.grise);
+            if c.perte > depuis + 0.002 {
+                ui.forme(&morceau(depuis, c.perte, true), &papier(teinte(if bas_ { OS } else { VERMILLON })))
+            }
+            if c.vie > 0. {
+                let bat = 0.5 + 0.5 * (self.n * 0.16).sin();
+                let m = if bas_ { papier(ton(teinte(VERMILLON), 0.25 * bat)) } else { os() };
+                ui.forme(&morceau(0., c.vie, false), &m);
+                // Une ombre d'encre en bas : la barre a l'épaisseur d'un os.
+                let f = bout(c.vie) - 16.;
+                if f > x0 {
+                    let l = [vec2(x0, bas(x0) - 9.), vec2(f, bas(f) - 5.), vec2(f, bas(f)), vec2(x0, bas(x0))];
+                    ui.forme(&l, &Matiere::uni(voile(teinte(ENCRE), 0.24)))
+                }
+            }
+            // Éclats arrachés par le dernier coup.
+            if c.touche < 26. {
+                let t = c.touche / 26.;
+                for k in 0..7u32 {
+                    let (r, q) = (hasard(k * 31 + i as u32), hasard(k * 57 + 9));
+                    let p = vec2(bout(c.vie) + (r - 0.2) * 150. * t, bas(x0) - 20. + (q - 0.6) * 60. * t + 190. * t * t);
+                    let s = (9. + 9. * r) * (1. - t);
+                    let d = Vec2::from_angle(r * 9. + t * 8.) * s;
+                    ui.forme(&[p + d, p + d.perp() * 0.6, p - d * 0.8], &os())
+                }
+            }
+            for k in 0..self.manches {
+                // Une manche gagnée : un petit croc planté sous la barre.
+                let p = vec2(x0 + 26. + 34. * k as f32, bas(x0) + 9.);
+                if k < c.manches {
+                    dent(ui, p, p + vec2(-2., 33.), 24., 0.04, teinte(OS), 5.)
+                } else {
+                    let l = moteur::ui::croc(p, p + vec2(-2., 26.), 20., 0.04);
+                    ui.forme_large(&l, 4., &encre());
+                    ui.forme(&l, &papier(teinte(0x4a4b48)))
+                }
+            }
+            self.portrait(ui, c, i)
+        });
+        // Le nom ne se retourne pas.
+        let s = if g { -1. } else { 1. };
+        let st = Style { cale: if g { 0. } else { 1. }, epais: 0.065, ecart: 0.035, ..titre(45., OS) };
+        let x = s * (VIE[1] - 14.);
+        ui.sous(Affine2::from_translation(tremble), |ui| {
+            ui.texte(&c.nom, x, 78., &st);
+            let l = ui.largeur(&c.nom, &st);
+            let pose = if g { miroir() } else { Affine2::IDENTITY };
+            ui.sous(pose, |ui| {
+                // Les crans du combattant : des coups de griffe.
+                for k in 0..c.crans[1] {
+                    let x = VIE[1] - 14. - l - 34. - 21. * k as f32;
+                    let q = [vec2(x + 8., 78.), vec2(x + 15., 80.), vec2(x + 1., 109.), vec2(x - 5., 114.)];
+                    ui.forme_large(&q, 4., &encre());
+                    ui.forme(&q, &papier(if k < c.crans[0] { c.couleur } else { teinte(0x4a4b48) }))
+                }
+                if c.shift > 0. {
+                    // SHIFT : le temps qui reste, en un trait de pinceau sous le nom.
+                    let f = VIE[1] - 6.;
+                    ui.pinceau(vec2(f, 134.), vec2(f - 330. * c.shift, 134.), 20., c.couleur, 4.)
+                }
+            })
+        })
+    }
+
+    fn portrait(&self, ui: &mut Ui, c: &Camp, i: usize) {
+        // La case : un lambeau de papier de sa couleur, dont le bas finit en crocs.
+        let l = [vec2(806., -20.), vec2(972., -20.), vec2(972., 128.), vec2(946., 164.), vec2(924., 131.), vec2(893., 172.), vec2(866., 130.), vec2(838., 156.), vec2(818., 120.)];
+        let l: Vec<Vec2> = dechire(&l, 2.2, 21., 7 + i as u32);
+        ui.forme_large(&l, 7., &encre());
+        ui.forme(&l, &papier(c.couleur));
+        let coup = (1. - c.touche / 10.).max(0.);
+        let cadre = [796. - 6. * coup, -14. - 4. * coup, 184., 184.];
+        let m = Matiere::image(c.portrait, cadre);
+        ui.forme(&l, &if coup > 0.4 { m.silhouette(teinte(OS)) } else { m })
+    }
+
+    fn serie(&self, ui: &mut Ui, i: usize) {
+        let c = &self.c[i];
+        if c.combo < 2 || c.serie_vue > 80. {
+            return;
+        }
+        let g = i == 0;
+        let s = if g { -1. } else { 1. };
+        let sort = part(c.serie_vue, 58., 22.);
+        let coup = (1. - c.serie_change / 9.).max(0.).powi(2);
+        // Le chiffre grossit avec la série.
+        let gros = 150. + 6. * (c.combo.min(12) as f32);
+        let x = s * (890. + 260. * sort);
+        let y = 262.;
+        ui.sous(Affine2::from_translation(vec2(x, y)) * Affine2::from_scale_angle_translation(Vec2::splat(1. + 0.5 * coup), -0.06 * s, Vec2::ZERO), |ui| {
+            let n = c.combo.to_string();
+            let st = Style { cale: if g { 0. } else { 1. }, epais: 0.05, ..titre(gros, OS) };
+            let l = ui.largeur(&n, &st);
+            let long = l + 250.;
+            let v = vient(c.serie_change, 0., 8.).max(if c.combo > 2 { 1. } else { 0. });
+            ui.pinceau(vec2(s * 46., gros * 0.38), vec2(-s * long * v, gros * 0.30), gros * 0.74, c.couleur, 11. + i as f32);
+            ui.texte(&n, 0., 0., &st);
+            let pied = Style { cale: st.cale, epais: 0.08, ..titre(52., OS) };
+            ui.texte("COUPS", -s * (l + 16.), gros * 0.71 - 40., &pied);
+            let st = Style { cale: st.cale, epais: 0.07, ..mot(34., OS) };
+            ui.texte(&format!("{} dégâts", c.degats), 0., gros * 0.71 + 30., &st)
+        })
+    }
+}
+
+/// L'œil d'une bête : une fente quand elle dort, grand ouvert quand elle est dehors, barré quand elle est blessée.
+pub fn oeil(ui: &mut Ui, p: Vec2, c: Vec4, o: Oeil, n: f32) {
+    let ouvert = match o {
+        Oeil::Ferme => 0.17,
+        // Elle cligne parfois.
+        Oeil::Ouvert => 1. - 0.9 * (1. - ((n % 170.) - 6.).abs() / 6.).max(0.),
+        Oeil::Blesse(_) => 0.34,
+    };
+    let (w, h) = (39., 21. * ouvert);
+    let paupiere = |s: f32| (1..10).map(move |i| i as f32 / 10.).map(move |t| vec2(-w + 2. * w * t, s * h * (t * std::f32::consts::PI).sin().powf(0.8)));
+    let mut l = vec![vec2(-w, 5.)];
+    l.extend(paupiere(-1.));
+    l.push(vec2(w + 6., -7.));
+    l.extend(paupiere(1.).collect::<Vec<_>>().into_iter().rev());
+    ui.sous(Affine2::from_angle_translation(-0.2, p), |ui| {
+        let blesse = matches!(o, Oeil::Blesse(_));
+        ui.forme(&l, &papier(if blesse { teinte(0x6f716c) } else { c }));
+        if o == Oeil::Ouvert {
+            let r = h * 0.98;
+            ui.forme(&[vec2(-1., -r), vec2(6.5, 0.), vec2(-1., r), vec2(-8.5, 0.)], &encre());
+            ui.forme(&[vec2(-13., -h * 0.5), vec2(-9., -h * 0.62), vec2(-10., -h * 0.2)], &os())
+        }
+        if let Oeil::Blesse(reste) = o {
+            // Trois griffures, qui se referment avec le temps.
+            for k in 0..3 {
+                let x = -20. + 20. * k as f32;
+                ui.forme(&[vec2(x + 9., -22.), vec2(x + 13., -20.), vec2(x + 13. - 20. * reste, -20. + 44. * reste)], &papier(teinte(VERMILLON)))
+            }
+        }
+    })
 }

@@ -341,10 +341,16 @@ nombres! {
         garde_juste: f64,
         esquive: f64,
         pression: f64,
+        /// Force ajoutée à tous les coups par croc au-delà du partage égal, retirée en dessous.
+        force: f64,
         /// Crocs gagnés pour cent points de vie perdus.
         douleur: f64,
         /// Crocs perdus par seconde de marche arrière.
         fuite: f64,
+        /// Crocs perdus par saut ou bond en arrière.
+        fuite_saut: f64,
+        /// Allonge de l'ordre propre contre qui recule d'un saut ou d'un bond.
+        chasse: f64,
     }
 }
 nombres! {

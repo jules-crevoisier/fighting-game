@@ -246,6 +246,17 @@ impl Ordinateur {
                 return self.prevoir(&[(r.avec(Special), 2), (r, 2)]);
             }
         }
+        // La bête de l'autre est restée sous son poing : elle rentre, ou elle guette couchée.
+        let (b, e) = (vu.o, (vu.o.x - m.x) * m.face);
+        let k = d.ordre_en_cours(1 - self.i);
+        let la = match b.etat {
+            EtatOmbre::Ordre => b.t + self.reaction() as i32 + 4 < k.debut + k.actif + k.retour,
+            EtatOmbre::Guet => true,
+            _ => false,
+        };
+        if la && m.etat != Etat::Course && e > -0.1 && e < d.portees(self.i)[NomCoup::Cross as usize] + 0.3 && self.chance(0.05 + 0.4 * niv) {
+            return self.prevoir(&[(r.avec(Leger), 2)]);
+        }
         // L'autre a manqué son coup ou s'est fait bloquer : il punit s'il l'a vu à temps.
         if matches!(m.etat, Etat::Libre | Etat::Accroupi | Etat::Course) && self.punir(d, &vu, dist) && self.chance(0.06 + 0.5 * niv * niv) {
             let x = if dist < d.portees(self.i)[NomCoup::Jab as usize] + 0.3 {
@@ -315,6 +326,11 @@ impl Ordinateur {
         if m.y > 0. {
             return self.chance(0.5 * niv).then(|| r.avec(ar));
         }
+        // Son ombre est déjà de l'autre côté : lui céder la place vaut toutes les gardes.
+        let o = d.ombres[self.i];
+        if o.dehors() && (o.x - m.x).abs() > 1. && d.a_crocs(self.i, 1.) && self.chance(0.35 * niv) {
+            return Some(self.prevoir(&[(r.avec(Bas).avec(Special), 2), (r, 6), (r.avec(Leger), 2)]));
+        }
         let h = self.hasard();
         // La bête de l'autre est à portée de poing : la blesser rapporte un croc.
         if bete && (v.o.x - m.x).abs() < 1.0 && (v.o.x - m.x) * m.face > 0. && h < 0.12 + 0.25 * niv {
@@ -366,11 +382,11 @@ impl Ordinateur {
             (1, if riposteur { 0.5 } else { 1.1 }),                                                        // foncer
             (2, 0.35 + 0.3 * self.tete.presse),                                                            // sauter
             (3, 0.25),                                                                                     // grand saut
-            (4, if prete && dist < portee * b.morsure.portee + 0.3 { 1.0 } else { 0. }),                   // mordre
-            (5, if prete && dist < portee * b.propre.portee + 0.4 { 1.0 } else { 0. }),                    // ordre propre
+            (4, if prete && dist < portee * b.morsure.portee + 0.3 { 0.5 + 0.3 * d.crocs[i] } else { 0. }),                   // mordre
+            (5, if prete && dist < portee * b.propre.portee + 0.4 { 0.5 + 0.3 * d.crocs[i] } else { 0. }),                    // ordre propre
             (6, if prete { if riposteur { 0.55 } else { 0.3 } } else { 0. }),                              // embuscade
             (7, if dist < 2.3 { 0.7 } else { 0. }),                                                        // coup de pied qui avance
-            (8, if d.ombres[i].dehors() && d.a_crocs(i, 1.5) { 0.35 * niv } else { 0. }),                  // permuter
+            (8, if d.ombres[i].dehors() && d.a_crocs(i, 1.5) { 2.2 * niv } else { 0. }),                   // permuter
             (9, if m.shift > 0 { 0. } else { 0.25 }),                                                      // reculer
             (10, if d.ombres[i].dehors() { 1.4 * niv } else { 0. }),                                       // suivre sa bête
             (11, if dist < 2.4 && d.a_crocs(i, 1.) && d.ombres[i].chez_elle() { 0.12 + 0.15 * self.tete.presse } else { 0. }), // assaut
@@ -414,7 +430,7 @@ impl Ordinateur {
             (5, 0.35 * lu(t.prise + t.presse)),                              // uppercut
             (6, 0.35 * lu(t.presse)),                                        // esquive
             (7, 0.4 * lu(t.presse)),                                         // garder
-            (8, if prete { 0.6 } else { 0. }),                               // mordre et avancer
+            (8, if prete { 0.3 + 0.2 * d.crocs[i] } else { 0. }),                               // mordre et avancer
             (9, 0.25 * lu(t.prise)),                                         // reculer
             (10, if d.a_crocs(i, 1.) && prete { 0.18 * lu(t.presse) } else { 0. }), // assaut
             (11, if m.shift == 0 && d.a_crocs(i, 3.) && prete { if vie { 0.5 } else { 0.08 } } else { 0. }), // SHIFT

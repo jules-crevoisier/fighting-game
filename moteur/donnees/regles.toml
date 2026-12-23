@@ -43,7 +43,7 @@ degressif = 0.09       # dégâts perdus à chaque coup d'une série
 degats_mini = 0.2
 serie_max = 18         # au-delà de ce nombre de coups, le corps échappe à tout jusqu'au sol
 plafond_serie = 430    # dégâts qu'une série ne peut pas dépasser, hors SHIFT puis pendant
-plafond_shift = 620
+plafond_shift = 570
 usure = 1.6            # images d'étourdissement perdues par coup d'une série, après le troisième
 etourdi_mini = 10
 contre = 1.2           # coup reçu pendant son propre élan : dégâts, puis images d'étourdissement en plus
@@ -78,7 +78,7 @@ roulade = 1.1          # mètres roulés en se relevant avec une direction tenue
 [crocs]
 total = 6
 depart = 3
-voyage = 40            # images
+voyage = 120           # images
 assaut = 1             # ce que coûte chaque action
 riposte = 1
 volte = 1
@@ -86,13 +86,16 @@ permutation = 1
 rupture = 2
 shift = 3
 blessure = 1           # ce qu'on arrache à l'autre : bête blessée, coup en contre, prise, garde juste, esquive, coup bloqué
-contre = 0.4
-prise = 0.5
-garde_juste = 0.4
-esquive = 0.3
+contre = 0.15
+prise = 0.4
+garde_juste = 0.3
+esquive = 0.2
 pression = 0.03
-douleur = 0.4         # crocs gagnés pour cent points de vie perdus
+force = 0.10           # force de tous les coups, en plus ou en moins par croc d'écart avec trois
+douleur = 0.26         # crocs gagnés pour cent points de vie perdus
 fuite = 0.35           # crocs perdus par seconde de marche arrière
+fuite_saut = 0.25      # crocs perdus à chaque saut ou bond en arrière
+chasse = 1.4           # l'ordre propre porte plus loin contre qui recule d'un saut ou d'un bond
 
 # Léger + ombre : la bête prend le corps et répète chaque coup. Les crocs payés n'arrivent chez l'autre qu'à la fin.
 [shift]
@@ -100,7 +103,7 @@ arret = 30
 duree = 330
 duree_pleine = 450     # si les six crocs étaient à lui
 retard = 9
-part = 0.65
+part = 1.1
 etourdi = 8
 gel = 3
 allure = 1.12
@@ -129,14 +132,14 @@ portee = 1.5
 portee = 1.5
 portee_croc = 0.42
 resistance = 1
-repos = 70
+repos = 64
 blessee = 210
 guet = 260
 par_serie = 2
 genie = "cadence"
 crans = 4
-morsure = { debut = 24, actif = 4, retour = 24, degats = 60, gel = 7, etourdi = 32, bloque = 20, recul = 0.25, portee = 1.0, largeur = 0.5, plafond = 1.9, lance = [0, 0], court = false, tire = 0 }
-propre = { debut = 26, actif = 5, retour = 26, degats = 50, gel = 8, etourdi = 34, bloque = 18, recul = 0, portee = 1.15, largeur = 0.5, plafond = 1.3, lance = [0, 0], court = false, tire = 0.95 }
+morsure = { debut = 24, actif = 4, retour = 24, degats = 78, gel = 7, etourdi = 32, bloque = 20, recul = 0.25, portee = 1.0, largeur = 0.5, plafond = 1.9, lance = [0, 0], court = false, tire = 0 }
+propre = { debut = 26, actif = 5, retour = 26, degats = 60, gel = 8, etourdi = 34, bloque = 18, recul = 0, portee = 1.15, largeur = 0.5, plafond = 1.3, lance = [0, 0], court = false, tire = 0.95 }
 embuscade = { debut = 10, actif = 5, retour = 24, degats = 70, gel = 8, etourdi = 0, bloque = 18, recul = 0.3, portee = 0.6, largeur = 0.6, plafond = 2.4, lance = [0.0, 0.19], court = false, tire = 0 }
 
 [betes.dogue]

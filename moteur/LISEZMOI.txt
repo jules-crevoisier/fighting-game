@@ -5,13 +5,19 @@ Windows peut afficher un avertissement, car le jeu n'est pas signé : « Informa
 
 CLAVIER
 Flèches ou ZQSD : bouger, sauter, se baisser. Reculer : garde.
-J : léger    K : lourd    L : spécial    Espace ou Maj : dash
-Deux fois en avant, ou dash puis avant : courir.
-Bas + K : uppercut, puis haut pour suivre en l'air.
-Artificière : L pose une charge, L la fait sauter, bas + L pour le grand spécial.
+J : léger    K : lourd    L : ta bête    Espace ou Maj : dash
+Deux fois en avant, ou dash puis avant : courir. Bas + dash : esquive.
+Bas + J : coup bas. Avant + K : coup plongeant. Bas + K : uppercut, puis haut pour suivre en l'air. J + K : prise.
+
+TA BÊTE
+Six crocs pour les deux bêtes. Plus la tienne en a, plus elle est grande et forte. Chaque croc dépensé passe à l'autre.
+L : elle mord.  Avant + L : son attaque à elle.  Bas + L : elle se couche, L la fait surgir. (gratuit)
+K + L : assaut qui encaisse un coup, ou riposte en garde (1 croc). Frappé : elle te libère (2 crocs).
+Dash quand ton coup touche : repartir aussitôt (1 croc).
+J + L : le SHIFT, elle prend ton corps (3 crocs). J + L encore : mise à mort.
 
 MANETTE
-Stick ou croix : bouger. A : sauter. X : léger. Y ou B : lourd. RB ou RT : spécial. LB ou LT : dash. Start : pause.
+Stick ou croix : bouger. A : sauter. X : léger. Y ou B : lourd. RB ou RT : ta bête. LB ou LT : dash. Start : pause.
 
 Échap : pause, choix des combattants et du niveau    F3 : mesures de vitesse    F11 : plein écran ou fenêtre
 

@@ -12,8 +12,8 @@ const brut: Pose = {
   pelvis: { pos: [-.02, .855, 0], yaw: -52, pitch: 6, roll: 0 },
   chest: { twist: -8, bend: 14, lean: 0 },
   head: { yaw: -2, pitch: 12, roll: 0 },
-  armL: { space: 'world', hand: [.2, 1.24, .4], elbow: [.6, -.9, -.1], palm: [-.9, -.1, -.3], clav: [5, 4], fingers: HAND.fist },
-  armR: { space: 'world', hand: [-.2, 1.2, .16], elbow: [-.6, -.9, -.2], palm: [.9, -.1, .3], clav: [5, 2], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.21, 1.18, .42], elbow: [.6, -.9, -.1], palm: [-.9, -.1, -.3], clav: [5, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.2, 1.14, .12], elbow: [-.6, -.9, -.2], palm: [.9, -.1, .3], clav: [5, 2], fingers: HAND.fist },
   legL: { ball: [.2, 0, .38], yaw: -10, heel: 0 },
   legR: { ball: [-.27, 0, -.38], yaw: -56, heel: 6 },
 }

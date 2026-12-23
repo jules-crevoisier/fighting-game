@@ -195,7 +195,13 @@
     0.42
    ],
    "z": 1.56,
-   "bras": 0.35
+   "bras": 0.35,
+   "y": 0.06
+  },
+  "dos_plaque": {
+   "y": 0.04,
+   "part": 1,
+   "colonne": true
   }
  },
  "chaines": {

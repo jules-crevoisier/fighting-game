@@ -421,10 +421,19 @@ if PARTIES:
     if tis.any() and PARTIES.get('col'):      # col : l'arrière suit un peu le cou pour accompagner la tête qui se penche
         c_ = PARTIES['col']; f_ = (ramp(Pw[:, 2], c_['z'], c_['z'] + .05) * ramp(Pw[:, 1], 0, .04) * c_.get('cou', .25) * tis)[:, None]
         Wt = Wt * (1 - f_); Wt[:, nk] += f_[:, 0]
+    if tis.any() and PARTIES.get('dos_plaque'):      # dos d'un vêtement ample : il reste plaqué sur la cage thoracique quand les épaules montent, sinon il gonfle comme un sac
+        d_ = PARTIES['dos_plaque']; f_ = ramp(Pw[:, 1], d_.get('y', .04), d_.get('y', .04) + .06) * d_.get('part', .75) * tis
+        for S in ('Left', 'Right'):
+            c_ = col(S + 'Shoulder'); pris = Wt[:, c_] * f_; Wt[:, c_] -= pris; Wt[:, col('Spine2')] += pris
+        if d_.get('colonne'):      # et il suit la colonne étage par étage, comme la chair dessous : tout sur le haut du buste, il s'écartait du dos dès qu'il se cambre
+            tr = ['Hips', 'Spine', 'Spine1', 'Spine2']; zc = np.array([J[k][2] for k in tr]); ct = [col(k) for k in tr]
+            tot = Wt[:, ct].sum(1); u = np.interp(Pw[:, 2], zc, np.arange(4)); m_ = (f_ > 0) & (tot > 0)
+            for k_ in range(4):
+                cible = np.clip(1 - np.abs(u - k_), 0, 1) * tot; Wt[m_, ct[k_]] = (1 - f_[m_]) * Wt[m_, ct[k_]] + f_[m_] * cible[m_]
     if tis.any() and PARTIES.get('emmanchure'):      # emmanchure : le bord haut d'un vêtement sans manches, posé sur le deltoïde, suit un peu le bras du col vers la frange ; rien en dessous ni sur les côtes
         e_ = PARTIES['emmanchure']
         for S, sg in (('Left', 1), ('Right', -1)):
-            f_ = (ramp(sg * Pw[:, 0], e_['x'][0], e_['x'][1]) * ramp(Pw[:, 2], e_['z'], e_['z'] + .04) * e_.get('bras', .35) * tis)[:, None]
+            f_ = (ramp(sg * Pw[:, 0], e_['x'][0], e_['x'][1]) * ramp(Pw[:, 2], e_['z'], e_['z'] + .04) * (1 - ramp(Pw[:, 1], e_.get('y', 9), e_.get('y', 9) + .05)) * e_.get('bras', .35) * tis)[:, None]      # `y` : rien derrière cette profondeur, le dos reste au buste
             Wt = Wt * (1 - f_); Wt[:, col(S + 'Arm')] += f_[:, 0]
     # Tête, cheveux : entièrement sur la tête ; sous le menton seulement, fondu vers le poids du cou voisin.
     z0, z1 = PARTIES.get('cou', [0, 0])

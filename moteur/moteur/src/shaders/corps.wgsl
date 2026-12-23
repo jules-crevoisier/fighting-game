@@ -75,7 +75,7 @@ fn etoffe(g: u32) -> Etoffe {
         case 2u: { return Etoffe(.16, .50, .34, .9, 1., .20, .08); }
         case 3u: { return Etoffe(.06, .46, .42, .75, 0., .08, .10); }
         case 4u: { return Etoffe(.12, .55, .30, .8, 1., .18, .12); }
-        case 6u: { return Etoffe(.06, .44, .20, 1.1, 0., .05, .20); }
+        case 6u: { return Etoffe(.06, .44, .22, .8, 0., .05, .12); }
         case 7u: { return Etoffe(.04, .30, .22, 1.6, 0., 0., 1.0); }
         default: { return Etoffe(.06, .50, .85, .10, 0., .45, 0.); }
     }

@@ -101,6 +101,8 @@ pub struct Bete {
     chaines: Vec<Chaine>,
     tete: Option<Tete>,
     ecart: Vec2,
+    /// Hauteur de tête ajoutée au guet : un dogue trapu la porte plus haut pour passer l'épaule de son combattant.
+    pub port: f32,
     pub gestes: HashMap<String, GesteBete>,
     /// Place moyenne de l'oeil au guet : la taille sur le mur se règle dessus.
     pub oeil: Vec2,
@@ -114,7 +116,7 @@ impl Bete {
     /// `tete` : le dessin de sa tête, s'il existe ; sinon elle se déduit des chaînes.
     pub fn charger(dossier: &Path, tete: &Path) -> Result<Self, String> {
         let tete = tete.exists().then(|| Tete::lire(tete)).transpose()?;
-        let mut b = Bete { tete, ecart: Vec2::ZERO, chaines: vec![], gestes: HashMap::new(), oeil: Vec2::ONE, n: 0 };
+        let mut b = Bete { tete, ecart: Vec2::ZERO, port: 0., chaines: vec![], gestes: HashMap::new(), oeil: Vec2::ONE, n: 0 };
         for f in std::fs::read_dir(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?.flatten().map(|f| f.path()) {
             if f.extension().is_none_or(|e| e != "json") {
                 continue;
@@ -150,6 +152,7 @@ impl Bete {
         let [oeil, _] = b.habiller(&pose, &pose, 0., |q| q, 1., &mut vec![]);
         b.ecart = oeil - vec2(pose[b.n - 1][0], pose[b.n - 1][1]);
         b.oeil += b.ecart;
+        b.port = if b.chaines.iter().any(|c| c.name == "tronc") { 0.3 } else { 0. };
         Ok(b)
     }
     pub fn repos(&self) -> Vec<Point> {
@@ -224,7 +227,7 @@ impl Bete {
             // La tête prend la largeur du cou, et sa charnière passe devant lui pour laisser voir le coin de la gueule.
             let bout = |m: &[(Vec2, f32)]| m[m.len() - 1].0 - m[0].0;
             let (d, r) = (bout(h).normalize_or(Vec2::X), h[0].1);
-            let long = bout(h).length() * if chien { 1.42 } else { 1.22 };
+            let long = bout(h).length() * if chien { 1.25 } else { 1.22 };
             let o = h[0].0 + d * r * 0.55 - d.perp() * r * 0.15;
             // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.
             let ouvre = (-d.angle_to(bout(b).normalize_or(Vec2::X))).max(0.30);

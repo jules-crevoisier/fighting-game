@@ -369,7 +369,7 @@ pub struct Image {
 pub struct Scene {
     pub duel: Duel,
     /// Images de la dernière chute, du dernier gros coup et du dernier K.O.
-    secousses: [f32; 3],
+    chocs: [f32; 3],
     pub aspect: f32,
     pub bruits: Vec<Bruit>,
     pub annonce: Option<Annonce>,
@@ -503,7 +503,7 @@ impl Ombre {
         v.oeil = Vec4::ZERO;
         v.tri.clear();
         if let Some(b) = &p.bete {
-            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs)).min(haut);
+            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs) + b.port * lisse(0., 3., crocs)).min(haut);
             let e = tete / b.oeil.y;
             let large = e * (1. + 0.4 * lisse(3., 6., crocs));
             let proie = self.proie + (self.proie - cam) * 0.9;
@@ -543,7 +543,7 @@ impl Scene {
             regles: Self::mise_en_scene(d),
             a,
             n: 0,
-            secousses: [-1e6; 3],
+            chocs: [-1e6; 3],
             fx: Vec::with_capacity(64),
             choc: None,
             trauma: 0.,
@@ -1146,7 +1146,7 @@ impl Scene {
                         }
                         Fait::Chute(_) => {
                             nom = "chute";
-                            self.secousses[0] = self.n as f32;
+                            self.chocs[0] = self.n as f32;
                             self.effet(Genre::bouffee(v(x, 0., 0.2), 9, 0.34, g, 34., 1.5), 0, 70);
                             self.effet(Genre::Biseau { p: v(x - 0.5 * face, 0., 0.25), sens: 1., long: 1.7, graine: gf, vie: 22. }, 0, 70);
                             self.trauma = self.trauma.max(0.03)
@@ -1295,10 +1295,10 @@ impl Scene {
         }
         self.choc = Some(Choc { n, p, fort: if bloque { fort * 0.3 } else { fort }, par, bloque, attente });
         if fort >= 0.6 && !bloque {
-            self.secousses[1] = n as f32
+            self.chocs[1] = n as f32
         }
         if ko {
-            self.secousses[2] = n as f32;
+            self.chocs[2] = n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1342,11 +1342,11 @@ impl Scene {
             let fort = if boum { 0.95 } else { 0.3 } * if bloque { 0.4 } else { 1. };
             self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 });
             if boum && !bloque {
-                self.secousses[1] = self.n as f32
+                self.chocs[1] = self.n as f32
             }
         }
         if ko {
-            self.secousses[2] = self.n as f32;
+            self.chocs[2] = self.n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1690,7 +1690,7 @@ impl Scene {
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
-        im.secousses = self.secousses;
+        im.secousses = self.chocs;
         im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
@@ -1709,7 +1709,7 @@ impl Scene {
         let mut x = [0, 1].map(|i| self.ombres[i].guet(k, faces[i], im.r.cam[0]));
         // Au guet, les deux gueules gardent un vide entre elles.
         if faces[0] != faces[1] {
-            let trop = 1.5 - (x[1] - x[0]) * faces[0];
+            let trop = 2.3 - (x[1] - x[0]) * faces[0];
             if trop > 0. {
                 x = [x[0] - faces[0] * trop / 2., x[1] - faces[1] * trop / 2.]
             }

@@ -82,6 +82,17 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     l.push(("duel", Box::new(|ui| { let f = fiches(); ecrans::duel::dessiner(ui, [&f[0], &f[1]], 1.2) })));
     l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, &ecrans::pause::MOTS, 1, 9., 9., teinte(0x2fd9a8), true) })));
     l.push(("pause-ecole", Box::new(|ui| ecrans::pause::dessiner(ui, &ecrans::pause::ECOLE, 2, 9., 9., teinte(0x2fd9a8), false))));
+    // Les douze leçons d'un coup : chaque phrase doit tenir.
+    for (n, de, manette) in [("ecole-1", 0, false), ("ecole-2", 6, true)] {
+        l.push((n, Box::new(move |ui| {
+            for i in 0..6 {
+                let mut c = ecrans::ecole::Cours::nouveau(de + i);
+                (0..60).for_each(|_| c.vieillir());
+                let k = ui.k();
+                ui.sous(glam::Affine2::from_translation(glam::vec2(0., (165. * i as f32 - 150.) * k)), |ui| c.bande(ui, 1, &fiches()[0], manette))
+            }
+        })));
+    }
     for (n, m, t) in [("annonce-round", "ROUND 1", 0.5), ("annonce-combat", "COMBAT !", 0.3), ("annonce-ko", "K.O.", 1.1)] {
         l.push((n, Box::new(move |ui| { affiche().dessiner(ui); ecrans::annonces::dessiner(ui, m, t, 9., None) })));
     }
@@ -142,6 +153,11 @@ fn main() {
         }
         let mut ui = dessin.liste();
         ui.vider([w, h]);
+        // LANGUE=en, TEXTE=1.3 : l'anglais et le petit texte agrandi, où un mot trop long se voit.
+        if std::env::var("LANGUE").is_ok_and(|v| v == "en") {
+            ui.langue = Some(ecrans::langue::anglais)
+        }
+        ui.gros = std::env::var("TEXTE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.);
         // Un fond de combat, ou des corps détourés dont l'écran se sert lui-même.
         let detoure = format!("/tmp/vues/{}.png", nom.split('-').next().unwrap());
         let fond = !std::path::Path::new(&detoure).exists();

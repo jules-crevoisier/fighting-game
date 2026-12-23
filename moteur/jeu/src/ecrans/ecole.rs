@@ -42,6 +42,11 @@ impl Cours {
             self.apprise = None
         }
     }
+    /// Une image de plus, sans combat.
+    pub fn vieillir(&mut self) {
+        self.t += 1;
+        self.bien += 1
+    }
     pub fn commandes(&self, d: &Duel, joueur: Commande) -> [Commande; 2] {
         match &self.ecole {
             Some(_) if self.apprise.is_some() => [joueur, Commande::default()],
@@ -51,8 +56,7 @@ impl Cours {
     }
     /// À chaque image, juste après le combat. Rend le son à jouer.
     pub fn avancer(&mut self, d: &Duel) -> Option<&'static str> {
-        self.t += 1;
-        self.bien += 1;
+        self.vieillir();
         if self.apprise.is_some() {
             if self.bien > APPRISE {
                 self.apprise = None;
@@ -86,54 +90,55 @@ impl Cours {
     }
 
     pub fn dessiner(&self, ui: &mut Ui, d: &Duel, f: &Fiche, manette: bool) {
-        let Some(l) = self.apprise.or(self.ecole.as_ref().map(|e| e.rang)).map(|r| &LECONS[r]) else { return };
-        if d.phase != Phase::Combat || d.plan > 0 {
-            return;
+        if d.phase == Phase::Combat && d.plan <= 0 {
+            self.bande(ui, if d.c[1].x >= d.c[0].x { 1 } else { -1 }, f, manette)
         }
+    }
+    /// `sens` : 1 quand l'adversaire est à droite.
+    pub fn bande(&self, ui: &mut Ui, sens: i32, f: &Fiche, manette: bool) {
+        let Some(l) = self.apprise.or(self.ecole.as_ref().map(|e| e.rang)).map(|r| &LECONS[r]) else { return };
         let (t, bien) = (self.t as f32 / 60., self.bien as f32 / 60.);
         let su = self.apprise.is_some();
         // La bande entre par la gauche, et repart à droite une fois la leçon apprise.
         let entre = vient(t, 0., 0.22);
         let sort = if su { part(bien, APPRISE as f32 / 60. - 0.2, 0.2) } else { 0. };
         let fait = if su { l.fois } else { self.ecole.as_ref().map_or(0, |e| e.fois) };
-        let sens = if d.c[1].x >= d.c[0].x { 1 } else { -1 };
         let p = haut(ui);
-        ui.sous(p * Affine2::from_translation(vec2(-1500. * (1. - entre) + 1900. * sort, 178.)), |ui| {
+        ui.sous(p * Affine2::from_translation(vec2(-1500. * (1. - entre) + 1900. * sort, 172.)), |ui| {
             const L: f32 = 560.;
-            let bord = [vec2(-L, 6.), vec2(L, -4.), vec2(L - 14., 116.), vec2(-L + 10., 124.)];
-            ui.forme(&dechire(&bord.map(|v| v + vec2(4., 8.)), 5., 17., 41), &papier(f.couleur));
+            let bord = [vec2(-L, 6.), vec2(L, -4.), vec2(L - 12., 86.), vec2(-L + 9., 92.)];
+            ui.forme(&dechire(&bord.map(|v| v + vec2(4., 6.)), 5., 17., 41), &papier(f.couleur));
             ui.forme(&dechire(&bord, 4., 17., 34), &encre());
             let nom = l.nom.replace('\'', "’");
             let consigne = l.consigne.replace('\'', "’");
-            let st = titre(54., OS);
-            fendu(ui, &nom, -L + 40., 12., &Style { couleur: f.couleur, ..st }, 1.5, -0.12);
+            let st = titre(44., OS);
+            fendu(ui, &nom, -L + 40., 9., &Style { couleur: f.couleur, ..st }, 1.5, -0.12);
             // Le rang de la leçon, discret, après son nom.
             let x = -L + 58. + ui.largeur(&nom, &st);
-            ui.texte(&format!("{} / {}", self.apprise.unwrap_or(self.rang()) + 1, LECONS.len()), x, 28., &Style { alpha: 0.6, ..mot(28., OS) });
+            ui.texte(&format!("{} / {}", self.apprise.unwrap_or(self.rang()) + 1, LECONS.len()), x, 19., &Style { alpha: 0.6, ..mot(26., OS) });
             let large = 2. * L - 80.;
-            let petit = mot(34., OS);
-            let k = (large / ui.largeur(&consigne, &petit)).min(1.);
-            ui.texte(&consigne, -L + 40., 74., &Style { taille: petit.taille * k, ..petit });
+            let petit = tenir(ui, &consigne, mot(32., OS), large);
+            ui.texte(&consigne, -L + 40., 53., &petit);
             // Les crocs à planter, puis les touches à leur gauche.
             for i in 0..l.fois {
-                let a = vec2(L - 62. - 56. * i as f32, 8.);
-                let b = a + vec2(-4., 54.);
+                let a = vec2(L - 58. - 48. * i as f32, 4.);
+                let b = a + vec2(-3., 40.);
                 let i = l.fois - 1 - i;
-                ui.forme(&croc(a - vec2(0., 5.), b + vec2(0., 9.), 46., 0.12), &Matiere::uni(voile(teinte(OS), 0.35)));
-                ui.forme(&croc(a, b, 36., 0.12), &encre());
+                ui.forme(&croc(a - vec2(0., 5.), b + vec2(0., 8.), 40., 0.12), &Matiere::uni(voile(teinte(OS), 0.35)));
+                ui.forme(&croc(a, b, 31., 0.12), &encre());
                 if i < fait {
                     let v = if i + 1 == fait { vient(bien, 0., 0.16) } else { 1. };
                     let gros = 1. + 1.4 * (1. - v);
-                    ui.forme(&croc(a - vec2(0., 60. * (1. - v)), b, 36. * gros, 0.12), &papier(f.couleur))
+                    ui.forme(&croc(a - vec2(0., 60. * (1. - v)), b, 31. * gros, 0.12), &papier(f.couleur))
                 }
             }
-            let x = L - 110. - 56. * l.fois as f32;
-            ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(1.35), 0., vec2(x, 20.)), |ui| combinaison(ui, 0., 0., &noms(l.touches, l.vers * sens, manette)));
+            let x = L - 100. - 48. * l.fois as f32;
+            ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(1.1), 0., vec2(x, 14.)), |ui| combinaison(ui, 0., 0., &noms(l.touches, l.vers * sens, manette)));
             // Sous la bande : ce que fait la touche de démonstration, ou que c'est le jeu qui joue.
             let quoi = if self.regarde { "Je joue" } else { "Regarder" };
-            let bas = [vec2(-L + 24., 122.), vec2(-L + 262., 120.), vec2(-L + 246., 172.), vec2(-L + 32., 168.)];
+            let bas = [vec2(-L + 24., 88.), vec2(-L + 250., 86.), vec2(-L + 236., 130.), vec2(-L + 32., 127.)];
             ui.forme(&dechire(&bas, 3., 15., 52), &encre());
-            ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.9), 0., vec2(-L + 42., 135.)), |ui| {
+            ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.8), 0., vec2(-L + 42., 99.)), |ui| {
                 touches(ui, 0., 0., 0., &[("Tab", "Select", quoi)], manette, OS, ENCRE);
             })
         })

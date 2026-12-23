@@ -17,6 +17,11 @@ pub fn os() -> Matiere {
 pub fn papier(c: Vec4) -> Matiere {
     Matiere::papier(c, 0.10)
 }
+/// Le même style, réduit s'il le faut pour que la ligne tienne dans `large`.
+pub fn tenir(ui: &Ui, t: &str, s: Style, large: f32) -> Style {
+    let l = ui.largeur(t, &s);
+    Style { taille: s.taille * (large / l.max(1.)).min(1.), ..s }
+}
 /// La même couleur, plus claire ou plus sombre.
 pub fn ton(c: Vec4, k: f32) -> Vec4 {
     let vers = if k > 0. { teinte(OS) } else { teinte(ENCRE) };

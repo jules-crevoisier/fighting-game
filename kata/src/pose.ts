@@ -265,7 +265,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
         return out
       }
       const Ix = replie('Index', 0), Md = replie('Middle', 1)
-      const mid = Ix[1].clone().add(Ix[2]).multiplyScalar(.3).add(Md[1].clone().add(Md[2]).multiplyScalar(.2))
+      const mid = Ix[1].clone().add(Ix[2]).multiplyScalar(.15).add(Md[1].clone().add(Md[2]).multiplyScalar(.35))      // le pouce barre l'index et vient reposer sur le majeur
       const centre = p0(side + 'Hand').clone().lerp(p0(side + 'HandMiddle1'), .6).addScaledVector(palm0, .01)
       const ph = Ix[2].clone().sub(Ix[1]).normalize()
       const dehors = mid.clone().sub(centre); dehors.addScaledVector(ph, -dehors.dot(ph)).normalize()

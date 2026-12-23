@@ -479,6 +479,8 @@ impl Tissus {
             d
         };
         let mut regard = pose.racine.sens(pose.g[c.r.hanches].0 * c.devant);
+        // Couché, le corps n'a plus de devant ni de derrière : le pan tombe simplement au sol.
+        let debout = regard.y.abs() < 0.7 && pose.racine.sens(pose.g[c.r.hanches].0 * Vec3::Y).y > 0.4;
         regard.y = 0.;
         let regard = regard.normalize_or(Vec3::X);
         for (i, s) in c.ressorts.iter().enumerate() {
@@ -531,7 +533,7 @@ impl Tissus {
                     *p = (*p - o).normalize() * long + o;
                     let mut touche = false;
                     // Un pan de dos traîne derrière : il ne passe pas entre les jambes.
-                    if let Some(marge) = s.arriere {
+                    if let Some(marge) = s.arriere.filter(|_| debout) {
                         let trop = (*p - o).dot(regard) - marge;
                         if trop > 0. {
                             *p -= regard * trop;
@@ -546,12 +548,16 @@ impl Tissus {
                             touche = true
                         }
                     }
+                    // Le milieu du pan compte autant que son bout : une cuisse levée le soulève au lieu de le traverser.
                     for ((a, b), ecart) in c.jambes().into_iter().zip(ecarts) {
-                        let q = plus_proche(*p, pose.lieu(a), pose.lieu(b));
-                        let d = *p - q;
-                        if d.length() < ecart {
-                            *p = q + d.normalize_or(Vec3::Y) * ecart;
-                            touche = true
+                        for part in [0.5, 1.] {
+                            let m = o.lerp(*p, part);
+                            let d = m - plus_proche(m, pose.lieu(a), pose.lieu(b));
+                            let trop = ecart - d.length();
+                            if trop > 0. {
+                                *p += d.normalize_or(Vec3::Y) * (trop / part);
+                                touche = true
+                            }
                         }
                     }
                     if p.y < 0.03 {
@@ -703,8 +709,13 @@ pub fn charger(dossier: &Path) -> Result<Modele, String> {
         Corps { s, r, gestes: HashMap::new(), taille, morphs, ressorts: vec![], devant: Vec3::Z, pantalon: vec![], plante: vec![], tronc: vec![] };
     repos.suivre(&corps, 0);
     machoire(&pos, &os, &mut poids, repos.lieu(r.tete), e, r.tete as u8, r.cou as u8);
+    // Part de chaque sommet portée par un pan : le shader le dessine devant ce qu'il recouvre.
+    let est_pan: Vec<bool> = corps.s.noms.iter().map(|n| ["Pan_", "Dos"].iter().any(|d| n.starts_with(d))).collect();
     let larges = grandes_normales(&pos, &normales, &listes, &matieres, e);
-    let rond = visage(&pos, &os, &poids, repos.lieu(r.tete), e, r.tete as u8, &larges);
+    let mut rond = visage(&pos, &os, &poids, repos.lieu(r.tete), e, r.tete as u8, &larges);
+    for (i, r) in rond.iter_mut().enumerate() {
+        r.1 -= (0..4).filter(|&k| est_pan[os[i][k] as usize]).map(|k| poids[i][k]).sum::<f32>()
+    }
 
     let temoin = |i: usize| Temoin { p: pos[i].into(), j: os[i], w: poids[i] };
     let somme = |i: usize, f: &dyn Fn(usize) -> bool| (0..4).filter(|&k| f(os[i][k] as usize)).map(|k| poids[i][k]).sum::<f32>();
@@ -943,7 +954,7 @@ fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
                     .filter(|(_, q)| (q.y - bout.y).abs() < 0.08)
                     .map(|(i, q)| (i, q.distance(bout)))
                     .min_by(|a, b| a.1.total_cmp(&b.1));
-                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 120. / (1. + n * 0.45), frein: 6.5, max: 1.5, pan: None, jambes: Some(jambes), arriere, voisin });
+                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 120. / (1. + n * 0.45), frein: 6.5, max: 2.3, pan: None, jambes: Some(jambes), arriere, voisin });
                 tissu(c, repos, f, n + 1., l, enfants)
             }
         }

@@ -35,6 +35,11 @@ struct Trajet {
     t.pos = V.vp * vec4f(e.p, 1.);
     t.n = vue_n(n);
     t.p = -(V.vue * vec4f(e.p, 1.)).xyz;
+    // Un pan recouvre toujours ce qu'il cache : il est rangé quelques centimètres plus près de l'oeil, sans bouger à l'image.
+    if e.visage < 0. {
+        let q = V.proj * vec4f(-t.p * (1. - .09 * min(-e.visage, 1.) / length(t.p)), 1.);
+        t.pos.z = q.z / q.w * t.pos.w;
+    }
     t.w = e.p;
     t.uv = e.uv;
     t.rond = vec4f(vue_n(direction(e.rond)), e.visage);
@@ -92,7 +97,7 @@ fn etoffe(g: u32) -> Etoffe {
     }
 }
 // Deux masses, ombre et jour, et un seul bord franc entre elles ; le jour monte à peine vers la lampe.
-fn valeurs(nl: f32, m: Etoffe) -> f32 { let b = m.bord * .55; return (.84 + .16 * smoothstep(.3, .95, nl)) * smoothstep(-b, b, nl - .30); }
+fn valeurs(nl: f32, m: Etoffe) -> f32 { let b = m.bord * .55; return (.84 + .16 * smoothstep(.3, .95, nl)) * smoothstep(-b, b, nl - .40); }
 fn brillant(n: vec3f, v: vec3f, l: vec3f, fil: vec3f, m: Etoffe) -> f32 {
     let h = normalize(l + v); let nl = smoothstep(-.02, .22, dot(n, l));
     if m.file > .5 { let th = dot(fil, h); let s = sqrt(max(1. - th * th, 0.)); return pow(s, 2.2 / (m.rug * m.rug * m.rug * m.rug + .004)) * nl * .55; }
@@ -149,7 +154,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     let e0 = mix(e1, vec3f(.95, .86, .72) * max(e1.r, .0), .55);
     let po = mix(portee_large(e.o), 1., vi * .35);
     // Les masses se lisent sous une lampe un peu plus haute et plus de côté que la vraie : le dessous et le dos des volumes passent à l'ombre.
-    let haut = normalize(l + (V.vue * vec4f(0., .75, 0., 0.)).xyz + vec3f(C.autre.y * -.55, 0., 0.));
+    let haut = normalize(l + (V.vue * vec4f(0., .75, 0., 0.)).xyz + vec3f(C.autre.y * -.85, 0., 0.));
     let nl = mix(dot(masse, haut), dot(g, haut), mix(.10, .40, vi)); let jour = valeurs(nl, m) * smoothstep(.36, .52, po) * mix(.88, 1., creux);
     // Sous la peau, le sang rougit la limite de l'ombre.
     let sang = peau * smoothstep(.30, .0, abs(nl - .34)) * po;

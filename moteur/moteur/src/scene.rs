@@ -72,9 +72,10 @@ pub struct Personnage {
 }
 /// Images d'attente coupées au début d'une entrée.
 const ATTENTE: i32 = 26;
-const OBLIGES: [&str; 26] = [
+const OBLIGES: [&str; 30] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "low_guard", "block", "block_low", "hit_low", "dash", "backdash",
     "jump", "air_dash", "air_hit", "double_jump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive", "intro",
+    "rupture", "volte", "shift", "ordre",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
 fn geste_charge(g: GesteCharge) -> &'static str {
@@ -1058,10 +1059,21 @@ impl Scene {
         if let Some((qui, u)) = self.entrant() {
             return b("intro", if qui == i { (u + ATTENTE) as f32 } else if qui > i { p.fin_entree } else { ATTENTE as f32 }, 0);
         }
+        // SHIFT : tout s'arrête, et on lui arrache son ombre.
+        if let Some((qui, debut)) = self.bascule
+            && qui == i
+            && y <= 0.
+            && (0..31).contains(&(n - debut))
+            && !matches!(c.etat, Etat::Touche | Etat::Tenu | Etat::Ko)
+        {
+            return b("shift", (n - debut) as f32, 2);
+        }
         match c.etat {
             // Un cycle de marche fait 16 images et 48 cm : la foulée suit la distance, les pieds ne glissent pas.
             Etat::Libre if c.garde => b("guard", decalage(13), 4),
             Etat::Libre if c.marche != 0. => b(if c.marche > 0. { "walk" } else { "back" }, (c.pas / 0.48 * 16.).rem_euclid(16.) as f32, 5),
+            // Il montre la proie à sa bête.
+            Etat::Libre if self.duel.ombres[i].etat == EtatOmbre::Ordre && self.duel.ombres[i].t < 13 => b("ordre", self.duel.ombres[i].t as f32, 2),
             Etat::Libre if n - self.poses[i] < 6 => b("jump", 30. + (n - self.poses[i]) as f32, 2),
             Etat::Libre if n - self.basse[i] < 8 => b("crouch_out", (n - self.basse[i]) as f32, 2),
             Etat::Libre => b("garde", ((n - self.calme[i]) as f32).rem_euclid(p.fin_garde), 6),
@@ -1177,8 +1189,8 @@ impl Scene {
             Etat::Prise => b("guard", decalage(13), 2),
             Etat::Tient => b("cross", (t * 0.6).min(18.), 3),
             Etat::Tenu | Etat::Echappe => b("hit_haut", 5., 2),
-            Etat::Rupture => b("block", 6., 2),
-            Etat::Permute => Demande { sol: y <= 0., ..b("dash", 8., 0) },
+            Etat::Rupture => b("rupture", (t - 1.).clamp(0., 24.), 2),
+            Etat::Permute => Demande { sol: y <= 0., ..b("volte", t.min(12.), 0) },
             Etat::Victoire => b("win", if c.t < 110 { t } else { (40 + (c.t - 40) % 70) as f32 }, 12),
         }
     }

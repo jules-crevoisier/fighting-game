@@ -1,7 +1,7 @@
 //! Rejoue des combats écrits à l'avance et enregistre des images, sans fenêtre.
 //! `cargo run --release --example photo -- scenarios.json sortie [largeur hauteur] [nom]`
 //! DECOR=<dossier de decors> choisit le lieu.
-use moteur::{corps, donnees::Donnees, rendu, scene::{Personnage, Scene}, textures::Forme, ui::{Police, Style}};
+use moteur::{corps, donnees::Donnees, rendu, scene::{Personnage, Scene}, ui::{Police, Style}};
 use regles::{BOUTONS, Commande};
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -36,14 +36,12 @@ fn main() {
             let dossier = d.combattant(id);
             let m = corps::charger(&dossier).unwrap();
             let t1 = t.elapsed();
-            let lire = |o: &[u8], f| rendu::Prete::lire(o, f, r.comprime(), Path::new("/tmp/cache")).unwrap();
-            let tenue = r.tenue(&lire(&std::fs::read(dossier.join("tenue-a.webp")).unwrap(), Forme::Couleur), &lire(&m.relief, Forme::Relief));
+            let [tenue, _] = r.vetir(&rendu::Vestiaire::lire(&dossier, &m.matieres, r.comprime(), Path::new("/tmp/cache")).unwrap());
             println!("{id} : corps {t1:?}, tout {:?}", t.elapsed());
             places.push((r.peau(&m.maillage), tenue));
             Arc::new(Personnage::nouveau(id, &d, Arc::new(m.corps)).unwrap())
         });
         r.placer(places.try_into().ok().unwrap());
-        r.betes([0, 1].map(|i: usize| p[i].bete.as_ref().map(|b| r.peau_bete(b))));
         let mut scene = Scene::nouvelle(&d, p, true);
         // « crocs » : taille des deux bêtes ; « manche » : lumière et eau de cette manche.
         let crocs = s["crocs"].as_array().cloned();

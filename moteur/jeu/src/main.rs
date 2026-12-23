@@ -14,9 +14,9 @@ use barres::Barres;
 use entrees::{Entrees, Menu};
 use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
-use moteur::rendu::{self, Peau, Prete, Rendu, Tenue};
+use moteur::rendu::{self, Peau, Rendu, Tenue, Vestiaire};
 use moteur::scene::{Bruit, Image, Personnage, Scene};
-use moteur::son::Son;
+use moteur::son::{Moment, Son, Volumes};
 use moteur::textures::Forme;
 use moteur::ui::{Police, Style, Ui, teinte};
 use moteur::{corps, ui};
@@ -118,7 +118,7 @@ fn main() {
         let dossier = dossier.ok_or("Le dossier « donnees » doit rester à côté du jeu. Extrais tout le contenu du fichier zip avant de le lancer.")?;
         let options = Donnees::options(&dossier)?;
         let d = Donnees::charger(&dossier, &options.decor)?;
-        let son = Son::nouveau(&dossier.join("sons"), options.volume);
+        let son = Son::nouveau(&dossier, &options.decor, volumes(&options));
         let id = |i: usize| d.fiches.iter().position(|(n, _)| *n == options.combattants[i]).unwrap_or(i.min(d.fiches.len() - 1));
         let niveau = if options.niveau < 0.33 {
             0
@@ -229,15 +229,7 @@ impl Jeu {
             for (id, dossier) in l {
                 let lu = (|| {
                     let modele = corps::charger(&dossier)?;
-                    let o = |n: &str| std::fs::read(dossier.join(n)).map_err(|e| format!("{id}/{n} : {e}"));
-                    let (a, b) = (o("tenue-a.webp")?, o("tenue-b.webp")?);
-                    let lire = |o: &[u8], f| Prete::lire(o, f, comprime, &cache);
-                    let images = std::thread::scope(|s| {
-                        let (x, y) = (s.spawn(|| lire(&a, Forme::Couleur)), s.spawn(|| lire(&b, Forme::Couleur)));
-                        let r = lire(&modele.relief, Forme::Relief);
-                        let j = |f: std::thread::ScopedJoinHandle<Result<Prete, String>>| f.join().map_err(|_| "image illisible".to_string())?;
-                        Ok::<_, String>([j(x)?, j(y)?, r?])
-                    })?;
+                    let images = Vestiaire::lire(&dossier, &modele.matieres, comprime, &cache).map_err(|e| format!("{id} : {e}"))?;
                     Ok(Lu { id: id.clone(), modele, images })
                 })();
                 if tx.send(lu).is_err() {
@@ -254,8 +246,7 @@ impl Jeu {
         let pret = l.and_then(|l| {
             let peau = r.peau(&l.modele.maillage);
             let p = Arc::new(Personnage::nouveau(&l.id, &self.d, Arc::new(l.modele.corps))?);
-            let [a, b, relief] = &l.images;
-            Ok(Pret { p, peau, tenues: [r.tenue(a, relief), r.tenue(b, relief)] })
+            Ok(Pret { p, peau, tenues: r.vetir(&l.images) })
         });
         match pret {
             Ok(p) => self.prets.push(p),
@@ -289,8 +280,6 @@ impl Jeu {
             let place = |i: usize, t: usize| (self.prets[i].peau.clone(), self.prets[i].tenues[t].clone());
             self.carte.as_mut().unwrap().r.placer([place(qui[0], 0), place(qui[1], (qui[0] == qui[1]) as usize)]);
             let r = &mut self.carte.as_mut().unwrap().r;
-            let betes = qui.map(|i| self.prets[i].p.bete.as_ref().map(|b| r.peau_bete(b)));
-            r.betes(betes);
             self.poses = Some(qui)
         }
     }
@@ -362,6 +351,12 @@ impl Jeu {
         if ouvert {
             return self.image_atelier(prise, self.tau - avant, debut)
         }
+        self.son.moment(match self.ecran {
+            _ if self.partie.is_none() => Moment::Menu,
+            Ecran::Combat => Moment::Combat,
+            Ecran::Pause(_) => Moment::Pause,
+            Ecran::Fin(_) => Moment::Resultat,
+        });
         let Some(c) = &mut self.carte else { return };
         let ecran = [c.config.width, c.config.height];
         let ui = self.ui.get_or_insert_with(|| c.r.ui.liste());
@@ -389,6 +384,7 @@ impl Jeu {
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
+                self.son.suivre(&p.scene.duel)
             }
             if self.ecran == Ecran::Combat && p.scene.duel.phase == Phase::Fini {
                 self.ecran = Ecran::Fin(0);
@@ -428,7 +424,8 @@ impl Jeu {
         }
         let r = (|| {
             let o = Donnees::options(&self.dossier)?;
-            self.son.volume(o.volume);
+            self.son.volumes(volumes(&o));
+            self.son.relire(&o.decor);
             let d = Donnees::charger(&self.dossier, &o.decor)?;
             if d.fiches.len() != self.prets.len() {
                 return Err("un combattant a été ajouté ou retiré : relance le jeu pour le voir".to_string());
@@ -503,6 +500,7 @@ impl Jeu {
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
+                self.son.suivre(&p.scene.duel)
             }
         }
         let (scene, image, tau) = match &mut self.essai {
@@ -818,6 +816,9 @@ impl ApplicationHandler for Jeu {
     }
 }
 
+fn volumes(o: &Options) -> Volumes {
+    Volumes { general: o.volume, musique: o.musique, effets: o.effets, ambiance: o.ambiance }
+}
 /// Garde les avertissements dans `journal.txt`, à côté du jeu.
 fn journal(dossier: Option<&Path>) {
     struct J(std::sync::Mutex<Option<std::fs::File>>, Instant);

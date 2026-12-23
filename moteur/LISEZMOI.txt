@@ -20,6 +20,7 @@ F1 ouvre l'atelier : les coups, les combattants, les règles, l'image et le déc
   Les bords colorés de la ligne de temps se tirent à la souris. Laisse la souris sur un nom pour lire son explication.
   Tout est enregistré à chaque changement. Ctrl+Z défait, Ctrl+Y refait.
 Les mêmes réglages s'ouvrent aussi avec le Bloc-notes, dans le dossier « donnees » : enregistre, et le jeu les prend tout de suite.
+Volumes : donnees/options.toml (ensemble, musique, effets, ambiance). Mixage complet : donnees/son.toml.
 Garde une copie du dossier « donnees » avant de gros changements.
 
 En quittant, le jeu écrit mesures.txt : la vitesse réelle de la partie. En cas de souci, journal.txt dit ce qui s'est passé.

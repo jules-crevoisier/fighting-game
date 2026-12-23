@@ -9,14 +9,14 @@ matiere = "gant"
 poids = "normal"
 
 [couleurs]
-gerbe = ["#fffbe8", "#ffc64a", "#ff3a2e", "#4a0720"]
-lame = ["#ff7a1e", "#ffd23c"]
-arc = ["#fff3dc", "#ff5a48", "#2a0a30"]
-lueur = "#ff8a3c"
-corps = ["#3a0524", "#d3173c", "#ff7a35", "#ffe7a0"]
-impact = "#ff2338"
-aura = ["#ff8420", "#ff2436"]
-voile = ["#032a1a", "#149a5c"]
+gerbe = ["#f2e8d5", "#ffe09a", "#ffc043", "#0b1016"]
+lame = ["#ffc043", "#fff3d2"]
+arc = ["#f2e8d5", "#ffd98a", "#8a5410"]
+lueur = "#ffc043"
+corps = ["#0b1016", "#8a5410", "#ffc043", "#fff3d2"]
+impact = "#ffc043"
+aura = ["#fff3d2", "#ffc043"]
+voile = ["#0b1016", "#3a2408"]
 
 [victoire]
 hauteur = 1.0

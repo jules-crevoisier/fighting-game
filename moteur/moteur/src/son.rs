@@ -679,7 +679,8 @@ impl Son {
                 }
                 Fait::Saut(i) | Fait::SuperSaut(i) => self.dire(i, "effort", false, 0.25, 0.3, 0., cote[i]),
                 Fait::Fin(par) => {
-                    self.dire(par, "victoire", true, 1., 9., 1.1, cote[par]);
+                    // Il a gagné, il reprend son air : ni l'un ni l'autre ne fanfaronne.
+                    self.dire(par, "souffle", true, 1., 1.6, 1.1, cote[par]);
                     self.gueule[par] = 0.;
                     self.grogner(par, "victoire", 0.8, 9., 1.6, cote[par])
                 }

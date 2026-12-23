@@ -1,4 +1,4 @@
-//! La sonothèque : tous les sons du jeu, écrits en code. Aucun enregistrement.
+//! La sonothèque : les sons du jeu écrits en code. Seules les voix humaines viennent d'ailleurs : `outils/prises.mjs`.
 //! `sonotheque <dossier> [--wav] [début de nom]…` : écrit `nom-1.ogg`, `nom-2.ogg`…, par ffmpeg. `--wav` : sans compression, pour mesurer.
 
 mod betes;
@@ -7,7 +7,6 @@ mod interface;
 mod lieu;
 mod musique;
 mod outils;
-mod voix;
 
 use outils::*;
 use std::path::{Path, PathBuf};
@@ -50,11 +49,6 @@ fn catalogue() -> Vec<Fiche> {
             un(&format!("bete-{a}-{f}"), 3, Box::new(move |h| betes::bete(b, g, h)))
         }
     }
-    for (q, a) in voix::QUI.iter().enumerate() {
-        for (g, (f, k)) in voix::GESTES.iter().enumerate() {
-            un(&format!("voix-{a}-{f}"), *k, Box::new(move |h| voix::voix(q, g, h)))
-        }
-    }
     un("ombre-encre", 3, Box::new(betes::encre));
     un("ombre-touche", 4, Box::new(betes::ombre_touche));
     un("shift-coupe", 1, Box::new(betes::shift_coupe));
@@ -86,9 +80,6 @@ fn catalogue() -> Vec<Fiche> {
     un("phare", 2, Box::new(lieu::phare));
     un("fete", 2, Box::new(lieu::fete));
     un("echo", 1, Box::new(lieu::echo));
-    for (g, k) in [("oh", 4), ("ouh", 3), ("rale", 3), ("acclame", 3), ("ko", 2)] {
-        un(&format!("foule-{g}"), k, Box::new(move |h| lieu::foule(g, h)))
-    }
     for n in interface::NOMS {
         let k = if ["bouge", "reglette", "compteur", "valide"].contains(&n) { 4 } else { 1 };
         un(n, k, Box::new(move |h| interface::son(n, h)))

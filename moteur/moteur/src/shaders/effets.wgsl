@@ -61,6 +61,11 @@ struct Etincelle { @builtin(position) pos: vec4f, @location(0) @interpolate(flat
     let q = br(vec2f(x * 7. + g, g)) * .55 + br(vec2f(x * 17., g * 2.)) * .45;
     let h = (.06 + .94 * (1. - x) * x * 2.2) * (.45 + .6 * q) * smoothstep(0., .12, x) * (1. - smoothstep(e - .10, e, x));
     let v = h * (1. - t * .75) - y - t * t * (.2 + .6 * br(u * 4. + g)); let w = fwidth(v) + 1e-4;
+    if V.mur_t.w > .5 {
+        // L'eau chassée par la semelle : des filets couchés, plus serrés près du pied.
+        let grain = fb(vec2f(x * 26. - t * 5. + g, y * 7. + g)); let a = smoothstep(.50, .58, grain - t * .15 + v * .35) * smoothstep(0., .12, v);
+        return vec4f(vec3f(.42, .47, .41), a * .45 * (1. - smoothstep(.5, 1., t)));
+    }
     return vec4f(mix(carres[p.i].e[1].rgb, carres[p.i].e[0].rgb, smoothstep(.12, .16, v + (y - .3) * .25)), smoothstep(-w, w, v) * .85 * (1. - smoothstep(.6, 1., t)));
 }
 // Un anneau d'encre vu de biais. v : profondeur dans la forme ; quatre encres franches, le coeur déborde de lumière.
@@ -83,6 +88,12 @@ struct Etincelle { @builtin(position) pos: vec4f, @location(0) @interpolate(flat
     let w = fwidth(k) + 1e-4; let l = dot(normalize(vec3f(u + vec2f(q - .5) * .9, .6)), normalize(vec3f(-.5, .75, .4)));
     var o = mix(e[2].rgb, e[1].rgb, smoothstep(.12, .16, l));
     o = mix(o, e[0].rgb, smoothstep(.62, .66, l));
+    if V.mur_t.w > .5 {
+        // Sur la dalle mouillée, c'est de l'eau qui part, pas de la poussière : une gerbe dense au coeur, qui s'égrène en gouttes.
+        let d = 1. - length(u * vec2f(1., .92)); let grain = fb(vec2f(u.x * 10. + g, u.y * 4.5 - t * 3. - g));
+        let a = smoothstep(0., .05, grain - .66 + d * .34 - t * .16) * smoothstep(0., .22, d);
+        return vec4f(mix(vec3f(.10, .17, .15), vec3f(.62, .66, .58), smoothstep(.42, .62, grain)), a * .42);
+    }
     return vec4f(o, smoothstep(-w, w, k) * .93);
 }
 // Boule de feu : deux encres vives qui roulent, puis une fumée sombre que le trou central ronge.

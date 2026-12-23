@@ -133,7 +133,7 @@ impl Personnage {
         let duree = |n: &str| geste(n).map(Geste::duree);
         let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
         let dossier = d.combattant(id).join("bete");
-        let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier)?)) } else { None };
+        let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier, &d.dossier.join(format!("betes/{}.json", fiche.affiche.bete)))?)) } else { None };
         Ok(Personnage { id: id.into(), bete, fiche, table, ordres, coups, fin_course, fin_garde, fin_ko, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
@@ -302,7 +302,6 @@ pub struct Reglage {
     pub lignes: f32,
     pub flou: f32,
     pub blanc: f32,
-    pub impact: f32,
     /// Couleur du combattant qui bascule ; w : part de l'image en trois couleurs.
     pub shift: Vec4,
     pub graine: f32,
@@ -362,12 +361,14 @@ pub struct Image {
     pub phare: Vec4,
     /// Horloge des dessins animés, en images.
     pub temps: f32,
-    /// Image où le public s'est levé pour la dernière fois.
-    pub foule: f32,
+    /// Images de la dernière chute, du dernier gros coup et du dernier K.O. : le lieu y réagit.
+    pub secousses: [f32; 3],
 }
 
 pub struct Scene {
     pub duel: Duel,
+    /// Images de la dernière chute, du dernier gros coup et du dernier K.O.
+    chocs: [f32; 3],
     pub aspect: f32,
     pub bruits: Vec<Bruit>,
     pub annonce: Option<Annonce>,
@@ -408,8 +409,6 @@ pub struct Scene {
     pub bascule: Option<(usize, i32)>,
     /// Qui vient de quitter son SHIFT, et depuis quelle image.
     reflux: Option<(usize, i32)>,
-    /// Image où le public s'est levé.
-    foule: i32,
     /// Vaut zéro dans un lieu sans phare.
     phare: f32,
 }
@@ -503,7 +502,7 @@ impl Ombre {
         v.oeil = Vec4::ZERO;
         v.tri.clear();
         if let Some(b) = &p.bete {
-            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs)).min(haut);
+            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs) + b.port * lisse(0., 3., crocs)).min(haut);
             let e = tete / b.oeil.y;
             let large = e * (1. + 0.4 * lisse(3., 6., crocs));
             let proie = self.proie + (self.proie - cam) * 0.9;
@@ -543,6 +542,7 @@ impl Scene {
             regles: Self::mise_en_scene(d),
             a,
             n: 0,
+            chocs: [-1e6; 3],
             fx: Vec::with_capacity(64),
             choc: None,
             trauma: 0.,
@@ -566,7 +566,6 @@ impl Scene {
             tetes: d.decor.lieux.first().map_or(99., |l| l.mur.tetes),
             bascule: None,
             reflux: None,
-            foule: -1000,
             phare: Self::phare(d),
             visages: Default::default(),
             crocs: None,
@@ -654,9 +653,9 @@ impl Scene {
                     "cri" => cri,
                     "douleur" => douleur,
                     "victoire" => victoire,
-                    "cligne" | "cligne_gauche" | "cligne_droite" => cligne,
-                    "regard_haut" => vise.max(0.),
-                    "regard_bas" => (-vise).max(0.),
+                    "cligne" => cligne,
+                    "haut" | "regard_haut" => vise.max(0.),
+                    "bas" | "regard_bas" => (-vise).max(0.),
                     "machoire" => 0.05 * respire + 0.25 * effort,
                     _ => 0.,
                 };
@@ -1146,6 +1145,7 @@ impl Scene {
                         }
                         Fait::Chute(_) => {
                             nom = "chute";
+                            self.chocs[0] = self.n as f32;
                             self.effet(Genre::bouffee(v(x, 0., 0.2), 9, 0.34, g, 34., 1.5), 0, 70);
                             self.effet(Genre::Biseau { p: v(x - 0.5 * face, 0., 0.25), sens: 1., long: 1.7, graine: gf, vie: 22. }, 0, 70);
                             self.trauma = self.trauma.max(0.03)
@@ -1202,9 +1202,6 @@ impl Scene {
         }
     }
     fn impact(&mut self, par: usize, coup: NomCoup, bloque: bool, ko: bool, g: u32) {
-        if ko || self.duel.camps[par].coups[coup].fort >= 0.7 {
-            self.foule = self.n
-        }
         let n = self.n;
         let k = self.duel.camps[par].coups[coup].clone();
         let (m, a) = (self.duel.c[par], self.duel.c[1 - par]);
@@ -1296,7 +1293,11 @@ impl Scene {
             }
         }
         self.choc = Some(Choc { n, p, fort: if bloque { fort * 0.3 } else { fort }, par, bloque, attente });
+        if fort >= 0.6 && !bloque {
+            self.chocs[1] = n as f32
+        }
         if ko {
+            self.chocs[2] = n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1338,9 +1339,13 @@ impl Scene {
         }
         if touche {
             let fort = if boum { 0.95 } else { 0.3 } * if bloque { 0.4 } else { 1. };
-            self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 })
+            self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 });
+            if boum && !bloque {
+                self.chocs[1] = self.n as f32
+            }
         }
         if ko {
+            self.chocs[2] = self.n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1559,15 +1564,6 @@ impl Scene {
             r.flou = if ae >= 0 { 0.07 * (-aef / 4.).exp() } else { 0. };
             if h.fort > 1. {
                 r.lignes = 0.6 * retombe(12.);
-                r.impact = if plan {
-                    0.
-                } else if (-2..0).contains(&fin_gel) {
-                    1.
-                } else if (0..2).contains(&fin_gel) {
-                    2.
-                } else {
-                    0.
-                }
             }
         }
         r.plein = if plan { 1. } else { 0. };
@@ -1577,6 +1573,10 @@ impl Scene {
         r.blanc = if plan && ap0 < 5. { 0.8 * (1. - ap0 / 5.) } else { 0. };
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
         r.shift = Vec4::ZERO;
+        // Image d'impact des plus gros coups : quatre images dans les mêmes trois encres que le SHIFT.
+        if choc.is_some_and(|h| h.fort > 1.) && !plan && (-2..2).contains(&fin_gel) {
+            r.shift = c.lueur.0.extend(1. + auteur as f32)
+        }
         r.corps.iter_mut().for_each(|c| c.possede = 0.);
         // À la fin, l'encre redescend du corps et retourne au mur.
         if let Some((i, fin)) = self.reflux {
@@ -1606,6 +1606,12 @@ impl Scene {
             but[2] = mix(but[2], h, e)
         }
         let mut vitesse = if haut > 0.3 { k.vitesse_air } else { k.vitesse };
+        // K.O. : la caméra recule et monte, on voit le public se lever d'un bond.
+        if self.duel.phase == Phase::Ko {
+            but[1] += 0.62;
+            but[2] += 1.05;
+            vitesse = 0.05
+        }
         match self.duel.gagnant {
             Some(g) if matches!(self.duel.phase, Phase::Victoire | Phase::Fini) => {
                 let e = lisse(4., 40., if self.duel.phase == Phase::Fini { 99. } else { self.duel.age as f32 });
@@ -1671,15 +1677,15 @@ impl Scene {
             visages: [[0.; MORPHS]; 2],
             phare: Vec4::new(0., 0., 0., 0.),
             temps: 0.,
-            foule: -1e6,
+            secousses: [-1e6; 3],
         }
     }
     /// Prépare l'image à l'instant `k` (0 exclu, 1 compris) entre l'avant-dernière image du combat et la dernière.
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
+        im.secousses = self.chocs;
         im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
-        im.foule = self.foule as f32;
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
         for (a, p) in self.a.iter().zip(&mut im.poses) {
@@ -1697,7 +1703,7 @@ impl Scene {
         let mut x = [0, 1].map(|i| self.ombres[i].guet(k, faces[i], im.r.cam[0]));
         // Au guet, les deux gueules gardent un vide entre elles.
         if faces[0] != faces[1] {
-            let trop = 1.5 - (x[1] - x[0]) * faces[0];
+            let trop = 2.3 - (x[1] - x[0]) * faces[0];
             if trop > 0. {
                 x = [x[0] - faces[0] * trop / 2., x[1] - faces[1] * trop / 2.]
             }

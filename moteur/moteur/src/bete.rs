@@ -33,8 +33,76 @@ pub struct GesteBete {
     pub elan: Option<(f32, f32)>,
     l: Vec<Point>,
 }
+/// La tête dessinée d'une bête (donnees/betes) : deux contours pleins, dents comprises, de part et d'autre de la charnière.
+#[derive(Deserialize)]
+struct DessinTete {
+    haut: Vec<Vec2Lu>,
+    bas: Vec<Vec2Lu>,
+    reperes: Reperes,
+}
+type Vec2Lu = [f32; 2];
+#[derive(Deserialize)]
+struct Reperes {
+    charniere: Vec2Lu,
+    oeil: Vec2Lu,
+    bout_haut: Vec2Lu,
+    bout_bas: Vec2Lu,
+}
+/// Une moitié de tête : ses triangles autour de la charnière, la gueule sur l'axe des x, longue de 1.
+struct Moitie(Vec<Vec2>);
+struct Tete {
+    haut: Moitie,
+    bas: Moitie,
+    oeil: Vec2,
+}
+impl Tete {
+    fn lire(f: &Path) -> Result<Self, String> {
+        let err = |e: String| format!("{} : {e}", f.display());
+        let d: DessinTete = serde_json::from_slice(&std::fs::read(f).map_err(|e| err(e.to_string()))?).map_err(|e| err(e.to_string()))?;
+        let o = Vec2::from(d.reperes.charniere);
+        // Le dessin a son y vers le bas.
+        let vers = |bout: Vec2Lu, p: Vec2Lu| {
+            let (a, v) = (Vec2::from(bout) - o, Vec2::from(p) - o);
+            let long = (Vec2::from(d.reperes.bout_haut) - o).length();
+            vec2(v.dot(a), a.perp_dot(v) * -1.) / a.length() / long
+        };
+        let moitie = |l: &[Vec2Lu], bout| Moitie(trianguler(&l.iter().map(|p| vers(bout, *p)).collect::<Vec<_>>()));
+        Ok(Tete { haut: moitie(&d.haut, d.reperes.bout_haut), bas: moitie(&d.bas, d.reperes.bout_bas), oeil: vers(d.reperes.bout_haut, d.reperes.oeil) })
+    }
+}
+/// Découpe un contour, même creux, en triangles : on retire une oreille après l'autre.
+fn trianguler(l: &[Vec2]) -> Vec<Vec2> {
+    let mut l = l.to_vec();
+    l.dedup();
+    if l.windows(2).map(|s| s[0].perp_dot(s[1])).sum::<f32>() + l[l.len() - 1].perp_dot(l[0]) < 0. {
+        l.reverse()
+    }
+    let mut tri = vec![];
+    while l.len() > 3 {
+        let n = l.len();
+        let coin = |i: usize| (l[(i + n - 1) % n], l[i], l[(i + 1) % n]);
+        let aire = |a: Vec2, b: Vec2, c: Vec2| (b - a).perp_dot(c - a);
+        let oreille = (0..n).find(|&i| {
+            let (a, b, c) = coin(i);
+            aire(a, b, c) > 0. && !l.iter().any(|&p| p != a && p != b && p != c && aire(a, b, p) >= 0. && aire(b, c, p) >= 0. && aire(c, a, p) >= 0.)
+        });
+        // Un contour qui se recoupe n'a plus d'oreille franche : on prend le premier coin et on continue.
+        let i = oreille.unwrap_or(0);
+        let (a, b, c) = coin(i);
+        if oreille.is_some() {
+            tri.extend([a, b, c])
+        }
+        l.remove(i);
+    }
+    tri.extend(l);
+    tri
+}
 pub struct Bete {
     chaines: Vec<Chaine>,
+    tete: Option<Tete>,
+    ecart: Vec2,
+    /// Hauteur de tête ajoutée au guet : un dogue trapu la porte plus haut pour passer l'épaule de son combattant.
+    pub port: f32,
     pub gestes: HashMap<String, GesteBete>,
     /// Place moyenne de l'oeil au guet : la taille sur le mur se règle dessus.
     pub oeil: Vec2,
@@ -45,8 +113,10 @@ const MAX: usize = 400;
 
 impl Bete {
     /// Un fichier par geste : `guet.json` est obligatoire, les autres se remplacent par lui.
-    pub fn charger(dossier: &Path) -> Result<Self, String> {
-        let mut b = Bete { chaines: vec![], gestes: HashMap::new(), oeil: Vec2::ONE, n: 0 };
+    /// `tete` : le dessin de sa tête, s'il existe ; sinon elle se déduit des chaînes.
+    pub fn charger(dossier: &Path, tete: &Path) -> Result<Self, String> {
+        let tete = tete.exists().then(|| Tete::lire(tete)).transpose()?;
+        let mut b = Bete { tete, ecart: Vec2::ZERO, port: 0., chaines: vec![], gestes: HashMap::new(), oeil: Vec2::ONE, n: 0 };
         for f in std::fs::read_dir(dossier).map_err(|e| format!("{} : {e}", dossier.display()))?.flatten().map(|f| f.path()) {
             if f.extension().is_none_or(|e| e != "json") {
                 continue;
@@ -77,6 +147,12 @@ impl Bete {
         if !b.gestes.contains_key("guet") {
             return Err(format!("{} : il manque guet.json", dossier.display()));
         }
+        // L'oeil dessiné n'est pas tout à fait où les chaînes le mettaient.
+        let pose = b.repos();
+        let [oeil, _] = b.habiller(&pose, &pose, 0., |q| q, 1., &mut vec![]);
+        b.ecart = oeil - vec2(pose[b.n - 1][0], pose[b.n - 1][1]);
+        b.oeil += b.ecart;
+        b.port = if b.chaines.iter().any(|c| c.name == "tronc") { 0.3 } else { 0. };
         Ok(b)
     }
     pub fn repos(&self) -> Vec<Point> {
@@ -88,7 +164,7 @@ impl Bete {
     /// Avancée de l'oeil à cette image d'un geste, dans le dessin.
     pub fn oeil_a(&self, nom: &str, image: f32) -> f32 {
         let g = self.geste(nom);
-        g.l[(image as usize).min(g.images - 1) * self.n + self.n - 1][0]
+        g.l[(image as usize).min(g.images - 1) * self.n + self.n - 1][0] + self.ecart.x
     }
     /// Pose à une image donnée ; `k` : part de la nouvelle pose, le reste garde l'ancienne.
     pub fn poser(&self, nom: &str, image: f32, k: f32, pose: &mut [Point]) {
@@ -115,8 +191,9 @@ impl Bete {
         for c in &self.chaines {
             let l = &p[debut..debut + c.n];
             par_nom.insert(&c.name, l);
-            // Le museau d'un chien n'est pas un tuyau : il est dessiné plus bas.
-            if !(chien && c.name.starts_with("machoire")) {
+            // La tête n'est pas un tuyau : elle est dessinée plus bas.
+            let crane = c.name.starts_with("machoire") || self.tete.is_some() && ["crane", "oreille"].contains(&c.name.as_str());
+            if !(crane && (chien || self.tete.is_some())) {
                 f.boyau(l)
             }
             debut += c.n
@@ -145,6 +222,23 @@ impl Bete {
                     f.face([q + haut * r * 0.8 - sens * 0.12, q + haut * r * 0.8 + sens * 0.12, q + haut * h + arriere * 0.16])
                 }
             }
+        }
+        if let (Some(t), Some(h), Some(b)) = (&self.tete, par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
+            // La tête prend la largeur du cou, et sa charnière passe devant lui pour laisser voir le coin de la gueule.
+            let bout = |m: &[(Vec2, f32)]| m[m.len() - 1].0 - m[0].0;
+            let (d, r) = (bout(h).normalize_or(Vec2::X), h[0].1);
+            let long = bout(h).length() * if chien { 1.25 } else { 1.22 };
+            let o = h[0].0 + d * r * 0.55 - d.perp() * r * 0.15;
+            // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.
+            let ouvre = (-d.angle_to(bout(b).normalize_or(Vec2::X))).max(0.30);
+            let e = Vec2::from_angle(-ouvre).rotate(d);
+            for (m, x) in [(&t.haut, d), (&t.bas, e)] {
+                for c in m.0.chunks_exact(3) {
+                    f.face([c[0], c[1], c[2]].map(|q| o + x * q.x * long + x.perp() * q.y * long))
+                }
+            }
+            let oeil = o + d * t.oeil.x * long + d.perp() * t.oeil.y * long;
+            return [vers(oeil), vers(o + (d + e) * long * 0.4)];
         }
         if let (true, Some(h), Some(b)) = (chien, par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
             f.dogue(h, b, par_nom.get("oreille").copied())

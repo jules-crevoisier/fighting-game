@@ -1,5 +1,6 @@
 //! Filme le jeu du titre au bilan, sans fenêtre, avec les vrais écrans et un vrai combat entre deux ordinateurs.
 //! `cargo run --profile rapide -p fangshift --example parcours -- film.mp4 [largeur hauteur] [dossier de corps détourés]`
+//! COURT=1 : du titre au K.O. en une quarantaine de secondes, avec un SHIFT, sans passer par les options. Le son du jeu est à côté, en .wav.
 #![allow(dead_code)]
 #[path = "../src/barres.rs"]
 mod barres;
@@ -16,6 +17,7 @@ use entrees::Menu::{self, *};
 use moteur::donnees::Donnees;
 use moteur::rendu::{self, Rendu, Vestiaire};
 use moteur::scene::{Personnage, Scene};
+use moteur::son::{Moment, Son, Volumes};
 use regles::{Ordinateur, Phase};
 use std::io::Write;
 use std::path::Path;
@@ -25,17 +27,39 @@ struct Combat {
     scene: Scene,
     ordis: [Ordinateur; 2],
     suivi: Suivi,
+    court: bool,
 }
 impl Combat {
     fn nouveau(d: &Donnees, p: &[Arc<Personnage>; 2], essai: u32) -> Self {
-        Combat { scene: Scene::nouvelle(d, p.clone(), false), ordis: [Ordinateur::nouveau(0, 0.97 - 0.01 * essai as f64), Ordinateur::nouveau(1, 0.2)], suivi: Suivi::nouveau() }
+        let court = std::env::var("COURT").is_ok();
+        let forces = if court { [0.95 - 0.004 * essai as f64, 0.62 + 0.003 * essai as f64] } else { [0.97 - 0.01 * essai as f64, 0.2] };
+        Combat { court, scene: Scene::nouvelle(d, p.clone(), false), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
     }
     fn tic(&mut self) {
         let [a, b] = [0, 1].map(|i| self.ordis[i].jouer(&self.scene.duel));
         self.scene.tic([a, b]);
         self.suivi.tic(&self.scene.duel, self.scene.n());
-        self.scene.bruits.clear()
     }
+    /// Jusqu'à l'image `n`, sans rien montrer ni faire entendre.
+    fn sauter(&mut self, n: i32) {
+        while self.scene.n() < n {
+            self.tic();
+            self.scene.bruits.clear()
+        }
+    }
+}
+/// Son sur deux voies, 48 000 Hz.
+fn ecrire_wav(nom: &str, o: &[i16]) {
+    let l = o.len() as u32 * 2;
+    let mut w = b"RIFF".to_vec();
+    w.extend((36 + l).to_le_bytes());
+    w.extend(b"WAVEfmt \x10\0\0\0\x01\0\x02\0");
+    w.extend(48000u32.to_le_bytes());
+    w.extend(192000u32.to_le_bytes());
+    w.extend(b"\x04\0\x10\0data");
+    w.extend(l.to_le_bytes());
+    o.iter().for_each(|v| w.extend(v.to_le_bytes()));
+    std::fs::write(nom, w).unwrap()
 }
 
 fn main() {
@@ -66,23 +90,32 @@ fn main() {
     r.placer(places.try_into().ok().unwrap());
 
     // Un combat que le premier gagne, et l'image de son dernier coup.
-    let (essai, fin) = (1..40)
+    let (essai, fin, bascule) = (1..90)
         .find_map(|g| {
             let mut c = Combat::nouveau(&d, &p, g);
-            let mut ko = 0;
+            let (mut ko, mut shift) = (0, 0);
             for n in 0..60 * 300 {
                 let avant = c.scene.duel.phase;
+                let libre = c.scene.duel.c[0].shift == 0;
                 c.tic();
+                c.scene.bruits.clear();
+                if libre && c.scene.duel.c[0].shift > 0 {
+                    shift = n
+                }
                 match c.scene.duel.phase {
                     Phase::Ko if avant != Phase::Ko => ko = n,
-                    Phase::Fini => return (c.scene.duel.gagnant == Some(0)).then_some((g, ko)),
+                    Phase::Fini => return (c.scene.duel.gagnant == Some(0) && (!c.court || (180..780).contains(&(ko - shift)))).then_some((g, ko, shift)),
                     _ => {}
                 }
             }
             None
         })
         .expect("aucun combat gagné");
-    println!("essai {essai}, dernier coup à l'image {fin}");
+    println!("essai {essai}, dernier coup à l'image {fin}, bascule à {bascule}");
+    let court = std::env::var("COURT").is_ok();
+    let (mut son, mut melange) = Son::hors_ligne(&d.dossier, &decor, Volumes { general: 0.8, musique: 1., effets: 1., ambiance: 1. });
+    son.voix([&p[0].id, &p[1].id]);
+    let (mut entendu, mut bloc) = (vec![], [0i16; 1600]);
 
     let texture = |w, h, usage| {
         let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
@@ -145,11 +178,48 @@ fn main() {
         (0.4, Lieu::Pause, Valide),
         (4.5, Lieu::Bilan, Bas),
     ];
+    if court {
+        touches = vec![(2.6, Lieu::Titre, Valide), (1.3, Lieu::Menu, Valide), (1.0, Lieu::Choix, Valide), (0.6, Lieu::Choix, Valide), (0.5, Lieu::Choix, Valide), (4.0, Lieu::Bilan, Bas)]
+    }
     touches.reverse();
     // PHOTOS=1 : une image de chaque écran, sans film.
     if std::env::var("PHOTOS").is_ok() {
         drop(ffmpeg.stdin.take());
         s.charge = 1.;
+        let prendre = |nom: &str| {
+            let mut e = dev.create_command_encoder(&Default::default());
+            e.copy_texture_to_buffer(cible.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &tampon, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
+            q.submit([e.finish()]);
+            tampon.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+            dev.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            {
+                let m = tampon.slice(..).get_mapped_range().unwrap();
+                image::RgbaImage::from_fn(w, h, |x, y| { let i = (y * ligne + x * 4) as usize; image::Rgba([m[i], m[i + 1], m[i + 2], 255]) }).save(format!("{}-{nom}.png", a[1])).unwrap()
+            }
+            tampon.unmap()
+        };
+        // PHOTOS=60,200 : ces images du combat, avec l'affichage.
+        let mut images: Vec<i32> = std::env::var("PHOTOS").unwrap().split(',').filter_map(|v| v.parse().ok()).filter(|n| *n > 1).collect();
+        if !images.is_empty() {
+            images.sort();
+            let mut c = Combat::nouveau(&d, &p, essai);
+            let mut im = c.scene.image();
+            c.scene.aspect = w as f32 / h as f32;
+            for n in images {
+                while c.scene.n() < n {
+                    c.tic()
+                }
+                let mut ui = r.ui.liste();
+                ui.vider([w, h]);
+                regler_ui(&mut ui, &s.reglages);
+                c.scene.composer(1., &mut im);
+                combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], n as f32, true);
+                let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
+                r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h]);
+                prendre(&format!("combat-{n:04}"))
+            }
+            return;
+        }
         for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.)] {
             s.ouvrir(l);
             if l == Lieu::Bilan {
@@ -164,16 +234,7 @@ fn main() {
             s.dessiner(&mut ui);
             Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(0)).dessiner(&mut r, &d, l, t, h);
             r.vide(&ui, &vue, [w, h]);
-            let mut e = dev.create_command_encoder(&Default::default());
-            e.copy_texture_to_buffer(cible.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &tampon, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
-            q.submit([e.finish()]);
-            tampon.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
-            dev.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-            {
-                let m = tampon.slice(..).get_mapped_range().unwrap();
-                image::RgbaImage::from_fn(w, h, |x, y| { let i = (y * ligne + x * 4) as usize; image::Rgba([m[i], m[i + 1], m[i + 2], 255]) }).save(format!("{}-{nom}.png", a[1])).unwrap()
-            }
-            tampon.unmap()
+            prendre(nom)
         }
         return;
     }
@@ -185,7 +246,17 @@ fn main() {
         for _ in 0..2 {
             s.charge = (s.charge + 0.02).min(1.);
             s.tic(1. / 60.);
-            s.sons.clear();
+            for n in s.sons.drain(..) {
+                son.menu(n)
+            }
+            son.moment(match s.lieu {
+                Lieu::Titre | Lieu::Menu => Moment::Menu,
+                Lieu::Choix => Moment::Selection,
+                Lieu::Duel => Moment::Versus,
+                Lieu::Combat => Moment::Combat,
+                Lieu::Bilan => Moment::Resultat,
+                _ => Moment::Pause,
+            });
             for o in std::mem::take(&mut s.ordres) {
                 match o {
                     Ordre::Commencer => {
@@ -214,12 +285,18 @@ fn main() {
                 && s.en_combat()
             {
                 c.tic();
+                for n in c.suivi.sons.drain(..) {
+                    son.menu(n)
+                }
+                for b in c.scene.bruits.drain(..) {
+                    son.faire(b)
+                }
+                son.suivre(&c.scene.duel);
                 // Le milieu du combat ne se filme pas.
-                if !saut && touches.len() == 1 && attente > 2. {
+                if !saut && touches.len() == 1 && attente > if court { 7. } else { 2. } {
                     saut = true;
-                    while c.scene.n() < fin - 110 {
-                        c.tic()
-                    }
+                    son.silence();
+                    c.sauter(if court { bascule - 80 } else { fin - 110 })
                 }
                 if !fini && c.scene.duel.phase == Phase::Fini {
                     fini = true;
@@ -227,6 +304,8 @@ fn main() {
                     s.passer(Lieu::Bilan)
                 }
             }
+            melange.remplir(&mut bloc, 2, |v| (v * 32767.) as i16);
+            entendu.extend_from_slice(&bloc);
         }
         let mut ui = r.ui.liste();
         ui.vider([w, h]);
@@ -283,5 +362,6 @@ fn main() {
     }
     drop(ffmpeg.stdin.take());
     ffmpeg.wait().unwrap();
+    ecrire_wav(&format!("{}.wav", a[1].trim_end_matches(".mp4")), &entendu);
     println!("{image_} images")
 }

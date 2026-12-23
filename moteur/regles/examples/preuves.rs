@@ -30,7 +30,7 @@ fn equilibre(m: &[Vec<f64>]) -> (Vec<f64>, Vec<f64>, f64) {
     (x, y, v)
 }
 fn matrices(r: &Regles, detail: bool) {
-    for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+    for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
         for (titre, ecart, releve, bord) in SITUATIONS {
             let d = situation(r, ids, ecart, releve, bord);
             let m: Vec<Vec<f64>> = ATTAQUES.iter().map(|a| DEFENSES.iter().map(|b| essai(&d, a, b)).collect()).collect();
@@ -120,17 +120,17 @@ fn main() {
     }
     if veut("crocs") {
         println!("\nCe que vaut un croc : manches gagnées par le premier selon ses crocs au départ (vies égales, niveau 0,7)");
-        for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+        for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
             let l: Vec<_> = (0..=6).map(|k| format!("{k} crocs {:.0} %", finir(&r, ids, [0.7; 2], 2000, |d| d.crocs = [k as f64, 6. - k as f64]))).collect();
             println!("  {} : {}", ids[0], l.join(", "))
         }
         println!("Dégâts d'avance pris en dix secondes, selon les crocs au départ :");
-        for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+        for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
             let l: Vec<_> = (0..=6).map(|k| format!("{k} crocs {:+.0}", avance(&r, ids, k as f64))).collect();
             println!("  {} : {}", ids[0], l.join(", "))
         }
         println!("Mené de 400 points de vie, avec 1, 3 ou 5 crocs :");
-        for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+        for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
             let l: Vec<_> = [1, 3, 5].map(|k| {
                 format!("{k} crocs {:.0} %", finir(&r, ids, [0.7; 2], 2000, |d| {
                     d.crocs = [k as f64, 6. - k as f64];
@@ -142,7 +142,7 @@ fn main() {
     }
     if veut("shift") {
         println!("\nDéclencher le SHIFT tout de suite, à vies et crocs égaux :");
-        for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+        for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
             let l = [false, true].map(|oui| {
                 finir(&r, ids, [0.7; 2], 2000, |d| {
                     for _ in 0..if oui { 3 } else { 0 } {
@@ -158,7 +158,7 @@ fn main() {
         let l = [0.1, 0.3, 0.5, 0.7, 0.9];
         println!("       {}", l.map(|v| format!("{v:6.1}")).join(""));
         for a in l {
-            println!("  {a:.1}  {}", l.map(|b| format!("{:5.0}%", (finir(&r, ["bagarreuse", "boxeur"], [a, b], 600, |_| {}) + finir(&r, ["boxeur", "bagarreuse"], [a, b], 600, |_| {})) / 2.)).join(""))
+            println!("  {a:.1}  {}", l.map(|b| format!("{:5.0}%", (finir(&r, ["ilse", "bastien"], [a, b], 600, |_| {}) + finir(&r, ["bastien", "ilse"], [a, b], 600, |_| {})) / 2.)).join(""))
         }
     }
 }

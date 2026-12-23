@@ -1,4 +1,4 @@
-//! Mesure sur les gestes la portée de chaque coup, pour les duels simulés : `cargo run --example portees -- bagarreuse boxeur`.
+//! Mesure sur les gestes la portée de chaque coup, pour les duels simulés : `cargo run --example portees -- ilse bastien`.
 use moteur::{corps, donnees::Donnees, scene::{Personnage, Scene}};
 use regles::COUPS;
 use std::sync::Arc;

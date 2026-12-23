@@ -2,7 +2,7 @@
 mod commun;
 use regles::*;
 
-const PAIRES: [[&str; 2]; 3] = [["bagarreuse", "boxeur"], ["bagarreuse", "bagarreuse"], ["boxeur", "boxeur"]];
+const PAIRES: [[&str; 2]; 3] = [["ilse", "bastien"], ["ilse", "ilse"], ["bastien", "bastien"]];
 /// Joue un match entier entre deux ordinateurs, en regardant chaque image.
 fn match_entier(r: &Regles, ids: [&str; 2], graine: u64, mut voir: impl FnMut(&Duel)) -> Duel {
     let mut d = commun::duel(r, ids[0], ids[1]);
@@ -16,7 +16,7 @@ fn match_entier(r: &Regles, ids: [&str; 2], graine: u64, mut voir: impl FnMut(&D
     d
 }
 fn face_a_face(r: &Regles, id: &str) -> Duel {
-    let mut d = commun::duel(r, id, "boxeur");
+    let mut d = commun::duel(r, id, "bastien");
     d.phase = Phase::Combat;
     d
 }
@@ -64,7 +64,7 @@ fn deux_matchs_identiques_donnent_le_meme_resultat() {
 fn chaque_touche_repond_en_trois_images() {
     let r = commun::regles();
     use Bouton::*;
-    for id in ["bagarreuse", "boxeur"] {
+    for id in ["ilse", "bastien"] {
         for touches in [&[Leger][..], &[Lourd], &[Special], &[Dash], &[Haut], &[Bas, Leger], &[Bas, Lourd], &[Bas, Dash], &[Droite, Lourd], &[Leger, Lourd], &[Lourd, Special], &[Leger, Special]] {
             let mut d = face_a_face(&r, id);
             let c = touches.iter().fold(Commande::default(), |c, b| c.avec(*b));
@@ -94,7 +94,7 @@ fn presque_aucun_appui_ne_se_perd() {
 #[test]
 fn la_bete_mord_au_bout_de_la_serie_simple() {
     let r = commun::regles();
-    for id in ["bagarreuse", "boxeur"] {
+    for id in ["ilse", "bastien"] {
         let mut d = face_a_face(&r, id);
         d.c[0].x = -0.3;
         d.c[1].x = 0.6;

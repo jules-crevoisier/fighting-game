@@ -1,27 +1,27 @@
 # Mixage du jeu. Relu dès qu'il est enregistré. Volumes : 1 = tel que fabriqué. Décibels : 6 = deux fois.
-pousse = 5.0            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
+pousse = 4.5            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
 
 [volumes]
-impact = 1.0
-mouvement = 0.9
-bete = 1.0
-ambiance = 0.8
-musique = 0.60
+impact = 1.15
+mouvement = 0.5 
+bete = 0.45             # les bêtes et les cris des combattants
+ambiance = 0.65
+musique = 0.45
 interface = 0.8
 
 [echo]                  # part de chaque famille envoyée dans l'écho du lieu
-impact = 0.20
+impact = 0.10
 mouvement = 0.12
-bete = 0.30
+bete = 0.18
 ambiance = 0.05         # le public et la nuit ont déjà le leur
 musique = 0.0
 interface = 0.0
 
-[baisse]                # de combien un gros impact fait taire chaque famille, en dB
+[baisse]                # de combien un gros impact fait taire chaque famille, en dB ; un cri fait la moitié
 impact = 0.0
 mouvement = 5.0
 bete = 0.0
-ambiance = 7.0
+ambiance = 8.0
 musique = 8.0
 interface = 0.0
 
@@ -38,6 +38,7 @@ danger = 0.28           # part de vie sous laquelle les cordes et la corne entre
 public = 1.0            # ardeur du public : 0 muet, 1 normal, 2 en furie
 calme = 0.4             # musique et lieu quand personne ne frappe : 0.5 = 6 dB plus bas
 creux = 0.075           # vide juste avant un gros coup, en secondes ; 0 : aucun
+cris = 0.42             # cris des combattants, à côté de leurs bêtes
 silence = 0.2           # durée du silence du SHIFT, en secondes
 
 # Le lieu, tant que le décor n'a pas son propre son.toml
@@ -52,5 +53,3 @@ murmure = 1.0
 [voix]
 ilse = { voix = "ilse", bete = "murene" }
 bastien = { voix = "bastien", bete = "dogue" }
-bagarreuse = { voix = "ilse", bete = "murene" }
-boxeur = { voix = "bastien", bete = "dogue" }

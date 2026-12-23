@@ -158,7 +158,7 @@ fn chercher(r: &Regles, ids: [&str; 2], garde: bool, shift: bool, crocs: f64, bo
 }
 fn main() {
     let r = commun::regles();
-    for ids in [["bagarreuse", "boxeur"], ["boxeur", "bagarreuse"]] {
+    for ids in [["ilse", "bastien"], ["bastien", "ilse"]] {
         for (titre, garde, shift, crocs, bord, plein) in [
             ("série, trois crocs, au centre", false, false, 3., false, false),
             ("série, six crocs, crans pleins, au bord", false, false, 6., true, true),

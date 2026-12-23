@@ -51,6 +51,10 @@ pub enum Ordre {
     Rembobiner(usize),
     /// Ouverture de la musique : 1 claire, 0 derrière un mur.
     Voile(f32),
+    /// Présence de la musique et du lieu : 1 en plein échange, moins quand on se tourne autour.
+    Fond(f32),
+    /// Un court vide dans la musique et le lieu, juste avant un gros coup : dans combien de temps, et combien de temps.
+    Creux(f32, f32),
     /// Le monde s'arrête pour cette durée, en secondes, puis reprend où il en était.
     Couper(f32),
     Echo(Box<Salle>),
@@ -230,6 +234,11 @@ pub struct Melange {
     bete: f32,
     voile: f32,
     voile_cible: f32,
+    fond: f32,
+    fond_cible: f32,
+    /// Images de son avant le début et la fin du vide.
+    creux: [i64; 2],
+    vide: f32,
     filtre: [[f32; 2]; 2],
     /// Images de son avant la fin de la coupure, et le gain du monde.
     coupe: i64,
@@ -264,6 +273,10 @@ impl Melange {
             bete: 0.,
             voile: 1.,
             voile_cible: 1.,
+            fond: 1.,
+            fond_cible: 1.,
+            creux: [0; 2],
+            vide: 1.,
             filtre: [[0.; 2]; 2],
             coupe: 0,
             monde: 1.,
@@ -304,6 +317,8 @@ impl Melange {
                 }
                 Ordre::Rembobiner(g) => self.pos[g] = 0.,
                 Ordre::Voile(v) => self.voile_cible = v,
+                Ordre::Fond(v) => self.fond_cible = v,
+                Ordre::Creux(a, d) => self.creux = [(a as f64 * self.sr) as i64, ((a + d) as f64 * self.sr) as i64],
                 Ordre::Couper(d) => self.coupe = (d as f64 * self.sr) as i64,
                 Ordre::Echo(s) => match &self.salle {
                     // Libérer ici ferait attendre la carte son : la seconde salle est oubliée, elle ne sert jamais.
@@ -383,6 +398,7 @@ impl Melange {
         let sr = self.sr as f32;
         let suit = |t: f32| 1. - (-1. / (t * sr)).exp();
         let (monte, retombe, glisse, ouvre) = (suit(0.0015), suit(0.22), suit(0.02), suit(0.10));
+        let (present, absent, serre) = (suit(0.06), suit(0.7), suit(0.008));
         let pousse = 10f32.powf(self.m.pousse / 20.);
         // Baisse d'un bus en dB, changée en gain par une exponentielle.
         let db = std::f32::consts::LN_10 / 20.;
@@ -399,6 +415,10 @@ impl Melange {
                 let c = (c * 2.2).min(1.);
                 *e += (c - *e) * if c > *e { monte } else { retombe }
             }
+            self.fond += (self.fond_cible - self.fond) * if self.fond_cible > self.fond { present } else { absent };
+            self.creux = self.creux.map(|c| (c - 1).max(0));
+            let v = if self.creux[0] == 0 && self.creux[1] > 0 { 0.16 } else { 1. };
+            self.vide += (v - self.vide) * serre;
             let mut o = [0f32; 2];
             let mut envoi = 0.;
             for b in 0..BUS {
@@ -417,6 +437,7 @@ impl Melange {
                 }
                 let bete = if b == Bus::Impact as usize || b == Bus::Bete as usize { 0. } else { self.bete * 0.7 };
                 let g = self.m.bus[b] * (-self.m.baisse[b] * self.choc.max(bete) * db).exp();
+                let g = if b == Bus::Musique as usize || b == Bus::Ambiance as usize { g * self.fond * self.vide } else { g };
                 x = x.map(|v| v * g);
                 envoi += (x[0] + x[1]) * 0.5 * self.m.echo[b];
                 o[0] += x[0];
@@ -543,5 +564,16 @@ mod essais {
         let _ = tx.push(note(vec![[20000, 0]; 480], Bus::Impact));
         let o = tirer(&mut m, 96000);
         assert!(o[900] < avant * 0.5 && (o[95000] - avant).abs() < 0.005, "{avant} {} {}", o[900], o[95000])
+    }
+    /// Le vide avant un gros coup touche la musique, jamais le coup.
+    #[test]
+    fn vide_avant_le_coup() {
+        let (mut tx, mut m) = monter(PLAT);
+        let _ = tx.push(Ordre::Boucle { place: 0, groupe: 0, bus: Bus::Musique, son: vec![[6000; 2]; 4800].into() });
+        let _ = tx.push(Ordre::Gain { place: 0, gain: 1., temps: 0., mesure: 0 });
+        let avant = tirer(&mut m, 4800)[4000];
+        let _ = tx.push(Ordre::Creux(0.05, 0.075));
+        let o = tirer(&mut m, 9600);
+        assert!((o[2000] - avant).abs() < 0.01 && o[5800] < avant * 0.25 && (o[9000] - avant).abs() < 0.01, "{} {} {}", o[2000], o[5800], o[9000])
     }
 }

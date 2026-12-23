@@ -1321,7 +1321,7 @@ impl Rendu {
             voile_c: r.voile_c[0],
             voile_d: r.voile_c[1],
             centre: Vec4::new(c.x, c.y, r.flou, r.lignes),
-            fin: Vec4::new(r.graine, r.impact, r.blanc, w as f32 / h as f32),
+            fin: Vec4::new(r.graine, 0., r.blanc, w as f32 / h as f32),
             encre: r.encre,
             fond: Vec4::new(self.z_decor, 0., 0., 0.),
             pieds: im.pieds.map(|p| p.extend(0.)),

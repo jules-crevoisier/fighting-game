@@ -186,6 +186,40 @@ fn main() {
     if std::env::var("PHOTOS").is_ok() {
         drop(ffmpeg.stdin.take());
         s.charge = 1.;
+        let prendre = |nom: &str| {
+            let mut e = dev.create_command_encoder(&Default::default());
+            e.copy_texture_to_buffer(cible.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &tampon, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
+            q.submit([e.finish()]);
+            tampon.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+            dev.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            {
+                let m = tampon.slice(..).get_mapped_range().unwrap();
+                image::RgbaImage::from_fn(w, h, |x, y| { let i = (y * ligne + x * 4) as usize; image::Rgba([m[i], m[i + 1], m[i + 2], 255]) }).save(format!("{}-{nom}.png", a[1])).unwrap()
+            }
+            tampon.unmap()
+        };
+        // PHOTOS=60,200 : ces images du combat, avec l'affichage.
+        let mut images: Vec<i32> = std::env::var("PHOTOS").unwrap().split(',').filter_map(|v| v.parse().ok()).filter(|n| *n > 1).collect();
+        if !images.is_empty() {
+            images.sort();
+            let mut c = Combat::nouveau(&d, &p, essai);
+            let mut im = c.scene.image();
+            c.scene.aspect = w as f32 / h as f32;
+            for n in images {
+                while c.scene.n() < n {
+                    c.tic()
+                }
+                let mut ui = r.ui.liste();
+                ui.vider([w, h]);
+                regler_ui(&mut ui, &s.reglages);
+                c.scene.composer(1., &mut im);
+                combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], n as f32, true);
+                let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
+                r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h]);
+                prendre(&format!("combat-{n:04}"))
+            }
+            return;
+        }
         for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.)] {
             s.ouvrir(l);
             if l == Lieu::Bilan {
@@ -200,16 +234,7 @@ fn main() {
             s.dessiner(&mut ui);
             Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(0)).dessiner(&mut r, &d, l, t, h);
             r.vide(&ui, &vue, [w, h]);
-            let mut e = dev.create_command_encoder(&Default::default());
-            e.copy_texture_to_buffer(cible.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &tampon, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
-            q.submit([e.finish()]);
-            tampon.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
-            dev.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-            {
-                let m = tampon.slice(..).get_mapped_range().unwrap();
-                image::RgbaImage::from_fn(w, h, |x, y| { let i = (y * ligne + x * 4) as usize; image::Rgba([m[i], m[i + 1], m[i + 2], 255]) }).save(format!("{}-{nom}.png", a[1])).unwrap()
-            }
-            tampon.unmap()
+            prendre(nom)
         }
         return;
     }

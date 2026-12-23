@@ -83,6 +83,12 @@ struct Etincelle { @builtin(position) pos: vec4f, @location(0) @interpolate(flat
     let w = fwidth(k) + 1e-4; let l = dot(normalize(vec3f(u + vec2f(q - .5) * .9, .6)), normalize(vec3f(-.5, .75, .4)));
     var o = mix(e[2].rgb, e[1].rgb, smoothstep(.12, .16, l));
     o = mix(o, e[0].rgb, smoothstep(.62, .66, l));
+    if V.mur_t.w > .5 {
+        // Sur la dalle mouillée, c'est de l'eau qui part, pas de la poussière : une peau claire et déchirée, le dedans laisse voir le décor.
+        let trous = smoothstep(.40, .46, fb(u * 6. - g + vec2f(0., t * 2.)) + t * .12);
+        let peau = (1. - smoothstep(.05, .11, k)) + .55 * (1. - trous) * smoothstep(.05, .11, k);
+        return vec4f(mix(vec3f(.030, .075, .068), vec3f(.52, .60, .54), min(peau, 1.) * (.55 + .45 * l)), smoothstep(-w, w, k) * mix(.22, .85, min(peau, 1.)) * (1. - t * .6));
+    }
     return vec4f(o, smoothstep(-w, w, k) * .93);
 }
 // Boule de feu : deux encres vives qui roulent, puis une fumée sombre que le trou central ronge.

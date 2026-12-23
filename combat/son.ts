@@ -4,7 +4,7 @@ import {SR,PASSAGE,catalogue,type Matiere,type Poids,type Elan} from './sons'
 import type {Duel,NomCoup} from './duel'
 
 /** Ce qu'on entend chez chacun : ce qui frappe, et le poids de ses pas. Un combattant absent d'ici frappe à mains nues. */
-const VOIX:Record<string,{matiere:Matiere,poids:Poids}>={bagarreuse:{matiere:'poing',poids:'normal'},boxeur:{matiere:'gant',poids:'normal'},ninja:{matiere:'glace',poids:'vif'},colosse:{matiere:'metal',poids:'lourd'}}
+const VOIX:Record<string,{matiere:Matiere,poids:Poids}>={bagarreuse:{matiere:'poing',poids:'normal'},boxeur:{matiere:'gant',poids:'normal'},ninja:{matiere:'glace',poids:'vif'},colosse:{matiere:'metal',poids:'lourd'},artificiere:{matiere:'poing',poids:'normal'}}
 const voix=(id:string)=>VOIX[id]??{matiere:'poing',poids:'normal'}
 /** Son des menus. */
 export type Menu='bouge'|'valide'|'retour'|'choisi'|'versus'|'titre'

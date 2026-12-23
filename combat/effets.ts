@@ -136,6 +136,42 @@ void main(){float r=length(u),q=fb(u*2.3+g),k=.86-r-(q-.5)*.75;k-=smoothstep(.25
   }
   maj(age:number,k:T.Camera){this.o.visible=age>=0&&age<this.vie+4;if(!this.o.visible)return;for(const b of this.l){const t=Math.max(0,age-b.d)/this.vie,e=1-(1-Math.min(1,t))**3;b.m.visible=t>0&&t<1;b.u.t.value=t;b.m.position.copy(b.p).addScaledVector(b.v,e);const r=b.r*(.35+.65*e);b.m.position.y=Math.max(b.m.position.y,r*.45);b.m.scale.setScalar(r);b.m.quaternion.copy(k.quaternion)}}
 }
+/** Boule de feu : deux encres vives qui roulent, puis une fumée sombre que le trou central ronge. */
+export class Boule {
+  o:T.Mesh;private u
+  constructor(e:Encres,private p:T.Vector3,private taille:number,private vie:number,graine:number,fumee='#1d4a52'){
+    this.u={...encres(e),f:C(fumee),t:N(0),g:N(graine)};this.o=new T.Mesh(plan,mat(`${RUIT}${COUL}uniform float t,g;uniform vec3 f;varying vec2 u;
+void main(){float r=length(u),a=atan(u.y,u.x),q=fb(u*2.1+vec2(g,g-t*2.2)),b=fb(u*4.3+vec2(-g,t*1.6)),R=.94*(1.-pow(1.-min(1.,t*4.5),3.));
+  // Bord en gros bourrelets, jamais un cercle.
+  float v=R*(.80+.34*(q-.5)*2.+.05*sin(a*7.+g))-r,trou=smoothstep(.26,.92,t);v-=trou*(.10+smoothstep(.22,.72,b)*1.5);
+  float chaud=1.-smoothstep(.22,.74,t+(b-.5)*.55+r*.22);vec4 o=encre(v*1.25+.10*chaud);float w=fwidth(v)+1e-4;
+  float l=(b-.5)*1.5+(q-.5)+u.y*.35-u.x*.2;vec3 s=mix(f*.5,f*1.25,smoothstep(-.06,-.02,l));s=mix(s,f*2.3+.05,smoothstep(.24,.28,l));o.rgb=mix(s,o.rgb,smoothstep(.45,.55,chaud));o.a=smoothstep(-w,w,v)*mix(.94,1.,chaud);gl_FragColor=o;if(o.a<.01)discard;${FIN}`,this.u));this.o.renderOrder=38;this.o.visible=false
+  }
+  maj(age:number,k:T.Camera){const t=age/this.vie;this.o.visible=t>=0&&t<1;if(!this.o.visible)return;this.u.t.value=t;this.o.quaternion.copy(k.quaternion);this.o.position.copy(this.p);this.o.position.y+=.35*t;this.o.scale.setScalar(this.taille*(1+.18*t))}
+}
+/** Une charge : grenade ronde cerclée, mèche qui grésille, et au sol un cercle qui dit jusqu'où elle souffle. */
+export class Grenade {
+  o=new T.Group();private c:T.Mesh;private s:T.Mesh;private u;private v
+  constructor(rayon:number,coque='#ffc21e',ombre='#b4560c',fer='#123a44',alerte='#ff3a2e'){
+    this.u={a:C(coque),b:C(ombre),f:C(fer),r:C(alerte),k:N(0),tour:N(0),g:N(0)};this.v={c:C(coque),r:C(alerte),k:N(0),t:N(0),vis:N(0)}
+    this.c=new T.Mesh(plan,mat(`${RUIT}uniform vec3 a,b,f,r;uniform float k,tour,g;varying vec2 u;
+void main(){vec2 p=u*1.9;float c=cos(tour),s=sin(tour);vec2 q=mat2(c,-s,s,c)*p;float R=length(p),w=fwidth(R)+1e-4;
+  float l=dot(normalize(vec3(p,sqrt(max(0.,1.-dot(p,p)))+.001)),normalize(vec3(-.5,.75,.5)));vec3 o=mix(b,a,smoothstep(.18,.24,l));o=mix(o,vec3(1.,.97,.8)*1.3,smoothstep(.90,.93,l));
+  float e=abs(q.x+.22*sqrt(max(0.,1.-q.y*q.y))*0.);o=mix(o,f*(l>.2?1.6:1.),smoothstep(.25+w,.25-w,e));o=mix(o,f*.35,smoothstep(.82-w,.82+w,R));o=mix(o,r*1.9,k*(R<.82?1.:.4));float al=smoothstep(1.+w,1.-w,R);
+  // Goulot et mèche, dans le repère de la grenade.
+  float n=max(abs(q.x)-.24,abs(q.y-1.08)-.16);if(al<.5&&n<0.){o=n>-.07?f*.35:f*1.5;al=1.;}
+  vec2 z=q-vec2(.06,1.42);float d=length(z),h=.16+.14*h1(floor(g)),y=h-d*(1.+.5*sin(atan(z.y,z.x)*5.+g*9.));if(y>0.&&al<.5){o=mix(vec3(1.,.55,.1),vec3(1.,1.,.8),smoothstep(.02,.12,y))*2.2;al=1.;}
+  if(al<.01)discard;gl_FragColor=vec4(o,al);${FIN}`,this.u,{depthTest:true}));this.c.renderOrder=30
+    this.s=new T.Mesh(plan,mat(`uniform vec3 c,r;uniform float k,t,vis;varying vec2 u;
+void main(){float R=length(u),a=atan(u.y,u.x),w=fwidth(R)+1e-4,b=smoothstep(w,-w,abs(R-.95)-.035)*step(.35,fract(a*1.91+t*.02)),d=smoothstep(w,-w,abs(R-.95*fract(t/18.))-.02)*.6;float o=(b+d+.10*step(R,.95))*vis;if(o<.01)discard;gl_FragColor=vec4(mix(c,r,k)*1.3,min(1.,o));${FIN}`,this.v,{depthTest:true}));this.s.rotation.x=-Math.PI/2;this.s.scale.setScalar(rayon);this.s.renderOrder=12
+    this.o.add(this.c,this.s);this.o.visible=false
+  }
+  /** reste : images avant l'explosion quand elle est posée, sinon null. */
+  poser(p:T.Vector3,n:number,tour:number,reste:number|null,k:T.Camera,taille=.125){
+    this.o.visible=true;this.c.position.copy(p);this.c.quaternion.copy(k.quaternion);const urgent=reste!==null&&reste<24,b=reste===null?0:Math.floor(reste/(urgent?3:7))%2;this.c.scale.setScalar(taille*1.9*(1+(urgent?.14*b:0)))
+    this.u.tour.value=tour;this.u.k.value=b*(urgent?.9:.28);this.u.g.value=Math.floor(n/2);this.s.position.set(p.x,.03,0);this.v.vis.value=reste===null?0:1;this.v.k.value=urgent?1:0;this.v.t.value=n
+  }
+}
 /** Colonne d'énergie horizontale : le corps du coup spécial. */
 export class Souffle {
   o:T.Mesh;private u

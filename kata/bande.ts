@@ -8,7 +8,7 @@ import { writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 const [f, n, r, liste, out] = process.argv.slice(2)
 const move = Object.values(await import(resolve(f))).find((m: any) => m && m.keys && m.name === n) as Move
-const rig = loadRig(r), bk = bake(rig, move), st = await new Studio(rig, +(process.env.BANDE_L ?? 600), 560).open(), tmp = `${dirname(resolve(out))}/.bande`
+const rig = loadRig(r), bk = bake(rig, move), st = await new Studio(rig, +(process.env.BANDE_L ?? 600), +(process.env.BANDE_H ?? 560)).open(), tmp = `${dirname(resolve(out))}/.bande`
 mkdirSync(tmp, { recursive: true })
 const images = liste === 'cles' ? move.keys.map(k => k.f).filter(t => t < bk.frames.length) : liste.split(',').map(Number)
 const fichiers = [] as string[]

@@ -4,7 +4,7 @@
 use crate::bete::{Bete, Point};
 use crate::ombre::VueBete;
 use crate::corps::{MORPHS, Corps, Geste, Membre, Pose, Repere, Tissus, mix};
-use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids};
+use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids, Secousse};
 use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger};
 use glam::{Quat, Vec3, Vec4, vec2};
 use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, EtatOmbre, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, NomOrdre, Phase, Portees, Reaction, Table};
@@ -23,6 +23,8 @@ fn signe(x: f32) -> f32 {
     }
 }
 
+/// Images entre le K.O. et le moment où la porte lâche.
+pub const RUPTURE: f32 = 26.;
 /// Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés.
 #[derive(Clone, Copy, Debug)]
 struct Allonge {
@@ -362,13 +364,18 @@ pub struct Image {
     /// Horloge des dessins animés, en images.
     pub temps: f32,
     /// Images de la dernière chute, du dernier gros coup et du dernier K.O. : le lieu y réagit.
-    pub secousses: [f32; 3],
+    pub secousses: [f32; 5],
+    /// Celui dont l'ombre se déchire quand la porte lâche.
+    pub perdant: usize,
 }
 
 pub struct Scene {
     pub duel: Duel,
     /// Images de la dernière chute, du dernier gros coup et du dernier K.O.
-    chocs: [f32; 3],
+    chocs: [f32; 5],
+    perdant: usize,
+    /// Vrai dans un lieu dont la porte peut lâcher.
+    fragile: bool,
     pub aspect: f32,
     pub bruits: Vec<Bruit>,
     pub annonce: Option<Annonce>,
@@ -558,7 +565,9 @@ impl Scene {
             regles: Self::mise_en_scene(d),
             a,
             n: 0,
-            chocs: [-1e6; 3],
+            chocs: [-1e6; 5],
+            perdant: 0,
+            fragile: Self::fragile(d),
             fx: Vec::with_capacity(64),
             choc: None,
             trauma: 0.,
@@ -602,6 +611,25 @@ impl Scene {
     }
     fn phare(d: &Donnees) -> f32 {
         d.decor.lieux.first().map_or(0., |l| l.phare.periode)
+    }
+    fn fragile(d: &Donnees) -> bool {
+        d.decor.lieux.last().is_some_and(|l| l.reactions.iter().any(|r| matches!(r.quand, Secousse::PorteGauche | Secousse::PorteDroite)))
+    }
+    /// Le dernier K.O. de la troisième manche emporte la porte, du côté du perdant : elle craque, puis lâche et retombe.
+    fn rompre(&mut self) {
+        let n = self.n as f32;
+        if self.fragile && self.duel.manche >= 3 && self.chocs[2] == n {
+            self.perdant = (self.duel.c[1].vie <= self.duel.c[0].vie) as usize;
+            let (x, y) = (self.duel.c[self.perdant].x, self.duel.c[1 - self.perdant].x);
+            // Contre un bord, elle lâche de l'autre côté : la bête du gagnant doit rester entière.
+            let droite = if y.abs() > 1.5 { y < 0. } else { x > y };
+            self.chocs[3 + droite as usize] = n
+        }
+        match n - self.chocs[3].max(self.chocs[4]) {
+            a if a == RUPTURE => self.trauma = self.trauma.max(0.16),
+            a if a == RUPTURE + 26. => self.trauma = self.trauma.max(0.11),
+            _ => {}
+        }
     }
     /// Le phare s'annonce avant de balayer la porte ; le SHIFT coupe tout au moment où l'image bascule.
     fn lieu_entendu(&mut self) {
@@ -770,6 +798,7 @@ impl Scene {
         self.lampe = Self::lampe(d);
         self.tetes = d.decor.lieux.first().map_or(99., |l| l.mur.tetes);
         self.phare = Self::phare(d);
+        self.fragile = Self::fragile(d);
         self.ombres = [Ombre::nouvelle(&x, self.duel.c[0].x as f32), Ombre::nouvelle(&y, self.duel.c[1].x as f32)];
         self.peindre()
     }
@@ -833,6 +862,7 @@ impl Scene {
         }
         self.duel.pas(cmd);
         self.reagir();
+        self.rompre();
         self.pas_entendus();
         self.lieu_entendu();
         self.betes();
@@ -1065,7 +1095,7 @@ impl Scene {
                     self.bruit("combat", 0., None)
                 }
                 Fait::Manche => {
-                    self.chocs = [-1e6; 3];
+                    self.chocs = [-1e6; 5];
                     self.annoncer(&format!("MANCHE {}", self.duel.manche), 44);
                     self.bruit("manche", 0., None);
                     self.coupe = true;
@@ -1785,7 +1815,8 @@ impl Scene {
             visages: [[0.; MORPHS]; 2],
             phare: Vec4::new(0., 0., 0., 0.),
             temps: 0.,
-            secousses: [-1e6; 3],
+            secousses: [-1e6; 5],
+            perdant: 0,
         }
     }
     /// Prépare l'image à l'instant `k` (0 exclu, 1 compris) entre l'avant-dernière image du combat et la dernière.
@@ -1793,6 +1824,7 @@ impl Scene {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
         im.secousses = self.chocs;
+        im.perdant = self.perdant;
         im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;

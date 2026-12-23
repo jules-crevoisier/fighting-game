@@ -35,7 +35,6 @@ def porte():
             for d in (-0.035, 0.035): t.tour((-X + 0.07 + i * 0.14, y + d, PORTE_Z + 0.02), [(0.014, 0), (0.012, 0.008), (0.004, 0.012)], 7, (0, 0, 1))
     b = t.donner("mur_porte_joints", "tole_chaulee", "mur", 35)
     for o in (a, b): deplier(o, -X, X, 0, PORTE_H)
-    ceder((a, b))
     f = Tas(); f.boite(-X, X, 0.0, 0.10, PORTE_Z - 0.2, PORTE_Z + 0.10, 0.03, 0.01)
     f.boite(-X - 0.1, X + 0.1, PORTE_H - 0.02, PORTE_H + 0.16, PORTE_Z - 0.1, PORTE_Z + 0.2, 0.02)  # tête de la porte
     for i in range(13):
@@ -284,15 +283,6 @@ def sursaut(nom, L, haut, angle, sens=1, eau=False):
         t += n; h *= 0.28; a *= -0.45
     cle(t, 0, 0); o.location = p0; o.rotation_quaternion = q0; o.animation_data.action.name = o.name; REACTIONS.append((o.name, t / 30)); return o
 
-def ceder(L):
-    """La porte lâche au dernier K.O. : une chaîne casse, elle tremble et reste de travers."""
-    e = objet("reac_porte", None); e.location = B(0, PORTE_H, PORTE_Z)
-    bpy.context.view_layer.update()
-    for o in L: o.parent = e; o.matrix_parent_inverse = e.matrix_world.inverted()
-    e.rotation_mode = "XYZ"; fin = 48
-    for k in range(fin + 1):
-        t = k / 30; c = 1 - math.exp(-t * 9) * math.cos(t * 26); e.rotation_euler = (math.radians(-2.2 * c), math.radians(3.4 * c), math.radians(0.5 * math.sin(t * 40) * math.exp(-t * 4))); e.keyframe_insert("rotation_euler", frame=k)
-    e.rotation_euler = (0, 0, 0); e.animation_data.action.name = e.name; REACTIONS.append((e.name, fin / 30))
 REACTIONS = []
 
 def objets():
@@ -380,21 +370,24 @@ def fanions():
     c.donner("cordes_fanions", "corde", "vent", 50); print("fanions", n)
 
 def jets():
-    """Nappes d'eau qui jaillissent de la porte. Le moteur les fait couler ; ici, seulement leur forme. teinte rouge : 0 filet d'un joint, 1 nappe du bas."""
+    """Nappes d'eau qui jaillissent de la porte. Le moteur les fait couler ; ici, seulement leur forme. teinte rouge : 0 filet d'un joint, 1 nappe du bas ; verte : brèche ; bleue : son côté."""
     m = matiere("jet"); m.surface_render_method = "BLENDED"; m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.5
-    def nappe(nom, x, l0, l1, y, z, v, genre, bas=0.0, nu=14, nv=20):
+    def nappe(nom, x, l0, l1, y, z, v, genre, bas=0.0, nu=14, nv=20, breche=(0, 0), pente=0.0):
         fin = math.sqrt(2 * (y - bas) / 9.81); P = []; F = []; U = []
         for j in range(nv + 1):
             t = fin * j / nv; l = l0 + (l1 - l0) * j / nv
-            for i in range(nu + 1): u = i / nu; P.append(B(x + (u - 0.5) * l, y - 4.905 * t * t, z + v * t * (0.9 + 0.1 * math.sin(u * 9)))); U.append((u, 1 - j / nv))
+            for i in range(nu + 1): u = i / nu; P.append(B(x + (u - 0.5) * l, y + pente * (u - 0.5) - 4.905 * t * t, z + v * t * (0.9 + 0.1 * math.sin(u * 9)))); U.append((u, 1 - j / nv))
         for j in range(nv):
             for i in range(nu): a = j * (nu + 1) + i; F.append((a, a + 1, a + nu + 2, a + nu + 1))
         me = bpy.data.meshes.new(nom); me.from_pydata(P, [], F); uv = me.uv_layers.new(name="UVMap"); c = me.color_attributes.new("teinte", "BYTE_COLOR", "CORNER"); me.color_attributes.active_color = c
-        for b in me.loops: uv.data[b.index].uv = U[b.vertex_index]; c.data[b.index].color = (genre, 0, 0, 1)
+        for b in me.loops: uv.data[b.index].uv = U[b.vertex_index]; c.data[b.index].color = (genre, *breche, 1)
         me.shade_smooth(); me.materials.append(m); o = objet(nom, me, None, "jets"); o.hide_render = True
     k = 0
     for x, l, y in ((-2.8, 0.42, 1.85), (0.0, 0.65, 1.85), (2.8, 0.36, 1.85), (-1.4, 0.24, 1.85), (1.4, 0.30, 3.3), (-4.05, 0.22, 2.7), (4.05, 0.22, 2.2)):
         for v in (1.0, 1.45): nappe(f"jet_{k}", x, l * 0.6, l * 1.5, y, PORTE_Z + 0.02, v, 0); k += 1
+    for d in (0, 1):  # la brèche du dernier K.O., une par côté : le gros de l'eau par la déchirure, le reste par-dessus la tôle tombée
+        s = 2 * d - 1
+        for x, l0, l1, y, v, creux, p in ((2.0, 0.8, 1.0, 3.3, 1.5, 0.05, 0), (1.95, 0.7, 1.5, 2.6, 2.6, 0.1, 0), (1.9, 0.6, 2.0, 1.6, 3.8, 0.15, 0), (3.3, 1.9, 2.2, 2.80, 1.2, 0.62, -0.9), (2.3, 2.0, 4.0, 0.6, 5.0, 0.1, 0), (2.5, 2.6, 4.2, 0.4, 3.4, 0, 0)): nappe(f"jet_{k}", s * x, l0, l1, y, PORTE_Z - 0.08, v, creux, 0.05, 26, 22, (1, d), s * p); k += 1
     for v, y in ((1.8, 0.30), (3.0, 0.24)): nappe(f"jet_{k}", 0, 8.3, 8.5, y, PORTE_Z + 0.02, v, 1, 0.08, 40, 10); k += 1
 
 def adoucir(im, k_=1.0):

@@ -371,10 +371,12 @@ pub struct Mur {
     pub encre: Couleur,
     /// Jusqu'où une tête de bête s'écarte du centre au guet, en mètres : elle reste sur la partie claire du mur.
     pub tetes: f32,
+    /// Demi-largeur et hauteur du panneau qui reçoit les bêtes, d'après ses coordonnées de texture.
+    pub panneau: [f32; 2],
 }
 impl Default for Mur {
     fn default() -> Self {
-        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap(), tetes: 3.1 }
+        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap(), tetes: 3.1, panneau: [4.2, 3.65] }
     }
 }
 /// Première et dernière image de chaque boucle.
@@ -399,6 +401,9 @@ pub enum Secousse {
     Chute = 0,
     Lourd = 1,
     Ko = 2,
+    /// La porte lâche du côté du perdant, à la dernière manche.
+    PorteGauche = 3,
+    PorteDroite = 4,
 }
 /// `arene.toml` : tout ce qui se règle d'une arène en volume.
 #[derive(Clone, Debug, Default, Deserialize)]

@@ -1,5 +1,5 @@
 // Kata : fabrique, contrôle et filme un mouvement.
-//   npx tsx kata/kata.ts <fichier du mouvement> [--sans-rendu] [--debug] [--rig chemin.glb]
+//   npx tsx kata/kata.ts <fichier du mouvement> [--sans-rendu] [--debug] [--rig chemin.glb] [--seul jab,cross]
 // Sorties dans kata/out/<nom>/ : rapport.json, planche.png, film.mp4, ralenti.mp4, <nom>.glb
 import { bake, FPS, type Move } from './src/motion.ts'
 import { check, printReport, capsulesAt, collisions, centerOfMass, support } from './src/check.ts'
@@ -12,11 +12,12 @@ import { execFileSync } from 'node:child_process'
 const args = process.argv.slice(2)
 const flag = (n: string) => args.includes(n)
 const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
-const file = args.find(a => !a.startsWith('--') && a !== opt('--rig') && a !== opt('--sortie'))!
+const file = args.find(a => !a.startsWith('--') && a !== opt('--rig') && a !== opt('--sortie') && a !== opt('--seul'))!
 if (opt('--rig')) process.env.KATA_RIG = opt('--rig')
 const { rig } = await import('./src/kit.ts')
 const mod = await import(resolve(file))
-const moves: Move[] = Object.values(mod).filter((m: any) => m && m.keys && m.name) as Move[]
+const seul = opt('--seul')?.split(',')   // --seul jab,cross : ne refait que ces mouvements
+const moves: Move[] = (Object.values(mod).filter((m: any) => m && m.keys && m.name) as Move[]).filter(m => !seul || seul.includes(m.name))
 let allOk = true
 const st = flag('--sans-rendu') ? null : await new Studio(rig, 640, 720).open()
 for (const move of moves) {

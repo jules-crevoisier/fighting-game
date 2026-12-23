@@ -2,7 +2,7 @@
 // recul. Toutes les poses sont écrites en écarts par rapport à la garde du personnage, pour que chacun garde sa
 // silhouette. Mêmes noms, durées et clés que les séries écrites à la main de la Bagarreuse et du Boxeur.
 import { HAND, type Pose } from '../src/pose.ts'
-import { attach, extend, vary, within } from '../src/kit.ts'
+import { attach, between, extend, vary, within } from '../src/kit.ts'
 import { late, type Move } from '../src/motion.ts'
 import { couche as coucheCommune } from './projection.ts'
 
@@ -164,7 +164,7 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   const sauteImpact = pose({ pelvis: pv(0, 0, -bz, 6, -16), chest: ch(8, brut.chest.bend - 1), head: hd(0, brut.head.pitch + 3), armL: mL(.06, -.06, -.18), armR: mR(-.09, -.11, -.25), legL: { ball: [xl - .03, g - .04, o.porteeAir ?? zb], yaw: -8, heel: -34, knee: [.1, 1, .3] }, legR: { ball: [xr, g + .09, -.1], yaw: yr + 10, heel: 50, knee: [-.5, .3, 1] } })
   const sauteTenue = vary(sauteImpact, { legL: { ...sauteImpact.legL, ball: [xl - .03, g - .045, (o.porteeAir ?? zb) + .004] } })
   const air = (name: string, data: Move['data'], keys: Move['keys']): Move => ({ name, air: true, data, keys })
-  const jumpKick = air('jump_kick', { startup: 6, active: 4, recovery: 9, limb: 'legL' }, [
+  const jumpKick = air('jump_kick', { startup: 6, active: 4, recovery: 9, limb: 'legL', straight: true }, [
     { f: 0, pose: sautSommet, label: 'sommet' },
     { f: 3, pose: sauteArme, label: 'armé', ease: 'sine' },
     { f: 6, pose: sauteImpact, label: 'impact', ease: { legL: late(1.3), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' } },
@@ -172,10 +172,10 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
     { f: 19, pose: sautSommet, label: 'sommet', ease: 'inOut' },
   ])
   const poingArme = pose({ pelvis: pv(0, 0, -bz, -8, 3), chest: ch(-6, Math.max(brut.chest.bend - 4, 4)), head: hd(-4, brut.head.pitch - 3), armL: mL(.03, -.08, -.06), armR: { space: 'world', hand: [B[0] - .13, by + .71, B[2] - .26], elbow: [-.8, .2, -.6], palm: [.6, -.2, .8], clav: [8, -8], fingers: HAND.fist }, legL: { ball: [xl, g + .03, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, g - .05, -.18], yaw: yr + 10, heel: 40, knee: [-.4, .4, 1] } })
-  const poingMonde = extend(vary(brut, { pelvis: pv(0, 0, -bz, 26, 15), chest: ch(30, 20), head: hd(0, brut.head.pitch + 5), armL: mL(.1, -.2, -.26), armR: { space: 'world', hand: [.02, by + .11, .9], elbow: [-.7, .5, -.4], palm: [0, -1, .2], clav: [-2, 14], fingers: HAND.fist }, legL: { ball: [xl, g - .07, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, g + .03, -.22], yaw: yr + 13, heel: 50, knee: [-.4, .3, 1] } }), 'R', .95)
+  const poingMonde = extend(vary(brut, { pelvis: pv(0, 0, -bz, 26, 15), chest: ch(30, 20), head: hd(0, brut.head.pitch + 5), armL: mL(.1, -.2, -.26), armR: { space: 'world', hand: [.02, by + .11, .9], elbow: [-.7, .5, -.4], palm: [0, -1, .2], clav: [-2, 14], fingers: HAND.fist }, legL: { ball: [xl, g - .07, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, g + .03, -.22], yaw: yr + 13, heel: 50, knee: [-.4, .3, 1] } }), 'R', .99)
   const poingImpact = attach(poingMonde, 'chest', ['armL'])
-  const poingTenue = vary(poingImpact, { pelvis: pv(0, 0, -bz, 28, 16), chest: ch(31, 21) })
-  const jumpPunch = air('jump_punch', { startup: 5, active: 4, recovery: 10, limb: 'armR' }, [
+  const poingTenue = between(poingImpact, vary(poingImpact, { pelvis: pv(0, 0, -bz, 28, 16), chest: ch(31, 21) }), .4)
+  const jumpPunch = air('jump_punch', { startup: 5, active: 4, recovery: 10, limb: 'armR', straight: true }, [
     { f: 0, pose: sautSommet, label: 'sommet' },
     { f: 2, pose: poingArme, label: 'armé', ease: { armL: 'in', armR: 'sine', pelvis: 'sine', chest: 'sine', head: 'sine', legL: 'sine', legR: 'sine' } },
     { f: 5, pose: poingImpact, label: 'impact', ease: { pelvis: 'sine', chest: 'sine', head: 'sine', armR: late(1.5), armL: 'linear', legL: 'sine', legR: 'sine' } },

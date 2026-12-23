@@ -19,7 +19,18 @@ export type Key = {
   ease?: Ease | Partial<Record<Group, Ease>>  // courbe d'arrivée sur cette pose
   shift?: Partial<Record<Group, number>>      // avance (-) ou retard (+) en images, par groupe
 }
-export type FrameData = { startup: number, active: number, recovery: number, limb: 'armL' | 'armR' | 'legL' | 'legR', power?: boolean, range?: number }
+export type FrameData = { startup: number, active: number, recovery: number, limb: 'armL' | 'armR' | 'legL' | 'legR', power?: boolean, range?: number,
+  /** Coup droit : le membre qui frappe est tendu à l'impact et le reste jusqu'à la clé « traverse » (voir `tendre`).
+   * Un nombre fixe l'extension visée (1 = os alignés) ; `true` vaut STRAIGHT.
+   */
+  straight?: boolean | number }
+/** Extension visée d'un coup droit : coude ou genou à 172° environ, juste sous le verrou du solveur (99,85 %). */
+export const STRAIGHT = .9975
+export const straightOf = (d?: FrameData) => !d?.straight ? 0 : d.straight === true ? STRAIGHT : d.straight
+/** Images de relâchement après la traverse : une jambe est lourde, elle se replie moins sèchement qu'un bras. */
+export const straightOut = (d: FrameData) => d.limb.startsWith('arm') ? 6 : 9
+/** Images où le membre d'un coup droit est tenu tendu : de l'impact à la clé « traverse » (ou à la fin des images actives). */
+export const straightSpan = (m: Move): [number, number] => [m.data!.startup, Math.max(m.data!.startup + m.data!.active - 1, m.keys.find(k => k.label?.includes('traverse'))?.f ?? 0)]
 export type Move = {
   name: string
   loop?: boolean
@@ -248,6 +259,53 @@ function steady(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], limit =
   return frames
 }
 
+/** Coup droit : un coup qui se retient se voit à son coude plié. Le membre qui frappe est donc amené à l'extension
+ * visée à l'impact, et il y reste pendant que le corps traverse la cible : c'est le buste et l'épaule qui avancent,
+ * le poing est poussé devant eux. Avant l'impact le membre arrive (3 images), après la traverse il se relâche (6 images). */
+function tendre(rig: Rig, m: Move, poses: FramePose[], frames: Solved[], plant = false) {
+  const d = m.data!, ext = straightOf(d), [a, tr] = straightSpan(m)
+  const arm = d.limb.startsWith('arm'), S = d.limb.endsWith('L') ? 'Left' : 'Right'
+  const I = (nm: string) => rig.idx.get(S + nm)!
+  const [A, B, C] = arm ? [I('Arm'), I('ForeArm'), I('Hand')] : [I('UpLeg'), I('Leg'), I('Foot')]
+  const len = rig.joints[B].p0.distanceTo(rig.joints[A].p0) + rig.joints[C].p0.distanceTo(rig.joints[B].p0)
+  const sm = (u: number) => u * u * (3 - 2 * u), out = straightOut(d)
+  const w = (t: number) => t <= a - 3 ? 0 : t < a ? sm((t - (a - 3)) / 3) : t <= tr ? 1 : t < tr + out ? sm(1 - (t - tr) / out) : 0
+  if (arm && plant && d.straight === true) {   // un coup montant (extension chiffrée) ne se plante pas : il traverse vers le haut
+    // À l'impact le poing rencontre la cible : c'est elle qui arrête le corps. Pendant les images actives le poing reste
+    // donc près d'où il a touché (le bassin encaisse l'élan restant), puis le corps repart et traverse.
+    const e = Math.min(frames.length - 1, a + d.active - 1), fade = Math.max(4, tr - e)
+    const drift = (t: number) => frames[t].P[C].clone().sub(frames[a].P[C]).multiplyScalar(1 / rig.scale)
+    // seul l'excès est repris : 2,5 cm de pénétration restent, un corps lancé ne s'arrête pas net
+    const keep = (v: T.Vector3) => v.multiplyScalar(Math.max(0, 1 - .025 / Math.max(1e-6, Math.hypot(end0.x, end0.z))))
+    const end0 = drift(e), end = keep(end0.clone())
+    for (let t = a + 1; t < Math.min(frames.length, e + fade); t++) {
+      const o = t <= e ? keep(drift(t)) : end.clone().multiplyScalar(1 - sm((t - e) / fade)), p = poses[t].pelvis
+      poses[t].pelvis = { ...p, pos: [p.pos[0] - o.x, p.pos[1], p.pos[2] - o.z] }
+      frames[t] = solve(rig, poses[t])
+    }
+  }
+  return frames.map((f, t) => {
+    const wt = w(t)
+    if (!wt) return f
+    for (let it = 0; it < 4; it++) {
+      // extension demandée (elle dépasse 1 quand la cible est hors de portée : le membre est alors ramené, jamais étiré)
+      const cur = f.reach[d.limb], v = f.P[C].clone().sub(f.P[A]).normalize()
+      const goal = cur + (ext - cur) * (cur > ext ? Math.max(wt, Math.min(1, (cur - ext) / .004)) : wt)
+      if (Math.abs(goal - cur) < 2e-4) break
+      const o = v.multiplyScalar((goal - cur) * len / rig.scale)
+      if (arm) {
+        const src = f.arms![S[0] as 'L' | 'R']
+        ;(poses[t] as any)[d.limb] = [{ w: 1, v: { ...src, hand: [src.hand[0] + o.x, src.hand[1] + o.y, src.hand[2] + o.z] } }]
+      } else {
+        const leg = (poses[t] as any)[d.limb] as Leg
+        ;(poses[t] as any)[d.limb] = { ...leg, ball: [leg.ball[0] + o.x, leg.ball[1] + o.y, leg.ball[2] + o.z] }
+      }
+      f = solve(rig, poses[t])
+    }
+    return f
+  })
+}
+
 /** Calcule toutes les images (une par 1/60 s). Une boucle ne répète pas sa dernière image.
  * Chaque pose clé est d'abord adaptée à la morphologie du squelette (voir `fit`). */
 export function bake(rig: Rig, m: Move, adapt = true): Baked {
@@ -273,7 +331,10 @@ export function bake(rig: Rig, m: Move, adapt = true): Baked {
   const n = length(m) + (m.loop ? 0 : 1)
   const poses = Array.from({ length: n }, (_, t) => evaluate(m, t))
   let frames = poses.map(p => solve(rig, p))
+  // membre tendu d'abord (l'équilibre se règle sur les vraies masses), puis de nouveau après le déplacement du bassin
+  if (adapt && m.data?.straight) frames = tendre(rig, m, poses, frames)
   if (adapt) frames = steady(rig, m, poses, frames)
+  if (adapt && m.data?.straight) frames = tendre(rig, m, poses, frames, true)
   if (adapt) {
     // Entre deux poses clés, un bras peut encore frôler le corps (trajet en ligne droite).
     // On ajoute alors une déviation en cloche, nulle sur les poses clés : le rythme ne change pas.

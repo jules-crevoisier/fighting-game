@@ -44,14 +44,14 @@ const jabMonde = extend(vary(brut, {
   armR: { space: 'world', hand: [-.3, 1.16, -.04], elbow: [-.5, -.6, -.7], palm: [.9, -.2, .3], clav: [2, -6], fingers: HAND.fist },
   armL: { space: 'world', hand: [.03, 1.36, .9], elbow: [.5, -.85, 0], palm: [-.25, -1, 0], clav: [5, 4], fingers: HAND.fist },
   legR: { ...brut.legR, heel: 34 },
-}), 'L', .97)
+}), 'L', .99)
 const jabImpact = attach(jabMonde, 'chest', 'R')
 const jabTenue = vary(jabImpact, { pelvis: { pos: [-.017, .797, .04], yaw: -62.5, pitch: 14.5, roll: 0 }, chest: { twist: -17.5, bend: 21.5, lean: -4.2 }, legR: { ...brut.legR, heel: 37 } })
 // Après le contact elle ne s'arrête pas : le buste continue de tomber dans le coup avant de revenir.
 const jabTraverse = vary(jabImpact, { pelvis: { pos: [-.012, .792, .085], yaw: -63, pitch: 16, roll: 0 }, chest: { twist: -19, bend: 24, lean: -5 }, head: { yaw: -24, pitch: 11, roll: 0 }, legR: { ...brut.legR, heel: 44 } })
 export const jab: Move = {
   name: 'jab',
-  data: { startup: 4, active: 3, recovery: 11, limb: 'armL', range: .76 },
+  data: { startup: 4, active: 3, recovery: 11, limb: 'armL', range: .76, straight: true },
   keys: [
     { f: 0, pose: garde, label: 'garde' },
     { f: 1, pose: jabArme, label: 'élan', ease: 'out' },
@@ -77,13 +77,13 @@ const crossMonde = extend(vary(brut, {
   armR: { space: 'world', hand: [-.02, 1.28, 1.02], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [5, 5], fingers: HAND.fist },
   armL: { space: 'world', hand: [.2, 1.2, .3], elbow: [.5, -.9, -.3], palm: [-.8, -.4, -.2], clav: [3, -3], fingers: HAND.fist },
   legR: { ...brut.legR, yaw: -12, heel: 58 },
-}), 'R', .97)
+}), 'R', .99)
 const crossImpact = attach(crossMonde, 'chest', 'L')
 const crossTenue = vary(crossImpact, { pelvis: { pos: [-.008, .771, .155], yaw: 7, pitch: 15.5, roll: 0 }, chest: { twist: 29, bend: 21, lean: 4.2 }, legR: { ...brut.legR, yaw: -11, heel: 60 } })
 const crossTraverse = vary(crossImpact, { pelvis: { pos: [-.004, .758, .2], yaw: 11, pitch: 18, roll: 0 }, chest: { twist: 32, bend: 24, lean: 5 }, legR: { ...brut.legR, yaw: -7, heel: 66 } })
 export const cross: Move = {
   name: 'cross',
-  data: { startup: 7, active: 3, recovery: 16, limb: 'armR', power: true, range: .77 },
+  data: { startup: 7, active: 3, recovery: 16, limb: 'armR', power: true, range: .77, straight: true },
   pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
@@ -154,7 +154,7 @@ const upperMonde = extend(vary(brut, {
   armL: { space: 'world', hand: [.3, 1.04, .08], elbow: [.6, -.5, -.7], palm: [-1, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
   legL: { ...brut.legL, heel: 26 },
   legR: { ...brut.legR, yaw: -14, heel: 58 },
-}), 'R', .96)
+}), 'R', .975)
 const upperImpact = attach(upperMonde, 'chest', 'L')
 const upperTenue = vary(upperImpact, { pelvis: { pos: [-.018, 0.86, .03], yaw: 2, pitch: 4, roll: 0 }, chest: { twist: 21.5, bend: -13.5, lean: 2 }, legL: { ...brut.legL, heel: 32 }, legR: { ...brut.legR, yaw: -12, heel: 62 } })
 // Le pied avant retombe : le corps est déjà engagé, le poing encore armé.
@@ -193,13 +193,13 @@ const superMonde = extend(vary(brut, {
   armR: { space: 'world', hand: [-.02, 1.14, 1.1], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [6, 6], fingers: HAND.fist },
   armL: { space: 'world', hand: [.24, 1.06, .26], elbow: [.6, -.6, -.5], palm: [-.8, -.4, -.2], clav: [0, -6], fingers: HAND.fist },
   legR: { ...brut.legR, yaw: -10, heel: 66 },
-}), 'R', .95)
+}), 'R', .985)
 const superImpact = attach(superMonde, 'chest', 'L')
 const superTenue = vary(superImpact, { pelvis: { pos: [.002, .717, .222], yaw: 11, pitch: 17.4, roll: 0 }, chest: { twist: 31, bend: 25, lean: 4.2 }, legR: { ...brut.legR, yaw: -9, heel: 68 } })
 const superTraverse = vary(superImpact, { pelvis: { pos: [.006, .705, .27], yaw: 15, pitch: 19, roll: 0 }, chest: { twist: 34, bend: 27, lean: 5 }, legR: { ...brut.legR, yaw: -5, heel: 74 } })
 export const superMove: Move = {
   name: 'super',
-  data: { startup: 21, active: 3, recovery: 23, limb: 'armR', power: true },
+  data: { startup: 21, active: 3, recovery: 23, limb: 'armR', power: true, straight: true },
   pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
@@ -343,7 +343,7 @@ const kickPose = attach(vary(brut, {
 }), 'chest')
 export const kick: Move = {
   name: 'kick',
-  data: { startup: 13, active: 3, recovery: 19, limb: 'legR' },
+  data: { startup: 13, active: 3, recovery: 19, limb: 'legR', straight: true },
   pivots: ['legL'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },

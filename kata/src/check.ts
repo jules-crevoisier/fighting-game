@@ -3,7 +3,7 @@
 import * as T from 'three'
 import type { Rig, Capsule } from './rig.ts'
 import { HAND, type Solved } from './pose.ts'
-import { FPS, type Baked, type Move } from './motion.ts'
+import { FPS, straightOf, straightOut, straightSpan, type Baked, type Move } from './motion.ts'
 import { anatomyReport } from './anatomy.ts'
 
 export type Result = { id: string, label: string, ok: boolean, value: number, limit: number, unit: string, frame?: number, detail?: string }
@@ -230,8 +230,19 @@ export function check(rig: Rig, bk: Baked): Report {
     }
   }
   // 5. Coudes et genoux : jamais verrouillés en hyperextension, torsions réalistes
-  const lock = worst(F, f => Math.max(f.reach.armL, f.reach.armR, f.reach.legL, f.reach.legR))
+  // Un coup droit fait exception pour le membre qui frappe : il est tendu exprès de l'impact à la traverse (voir `tendre`),
+  // jusqu'au verrou du solveur (99,85 %, les os ne s'alignent jamais tout à fait). Au-delà, la cible est hors de portée.
+  const st = straightOf(data), span = st ? straightSpan(move) : null
+  const held = (t: number) => !!span && t >= span[0] - 3 && t <= span[1] + straightOut(data!)
+  const lock = worst(F, (f, t) => Math.max(...(['armL', 'armR', 'legL', 'legR'] as const).map(g => held(t) && g === data!.limb && f.reach[g] <= .999 ? 0 : f.reach[g])))
   add('verrou', 'Coudes et genoux jamais en hyperextension', lock.v * 100, 99.6, '% extension', lock.v <= .996, lock.at)
+  if (st && span) {
+    // Un coup qui se retient se voit à son coude plié : le membre qui frappe doit être tendu à l'impact et le rester.
+    const arm = data!.limb.startsWith('arm'), [A, B, C] = arm ? [I(limbSide + 'Arm'), I(limbSide + 'ForeArm'), I(limbSide + 'Hand')] : [I(limbSide + 'UpLeg'), I(limbSide + 'Leg'), I(limbSide + 'Foot')]
+    const fold = worst(F.slice(span[0], span[1] + 1), f => -f.reach[data!.limb])
+    const f = F[span[0] + fold.at], ang = angleBetween(f.P[A].clone().sub(f.P[B]), f.P[C].clone().sub(f.P[B]))
+    add('tendu', `${arm ? 'Bras' : 'Jambe'} qui frappe tendu${arm ? '' : 'e'} de l'impact à la traverse`, -fold.v * 100, +((st - .004) * 100).toFixed(2), '% extension', -fold.v >= st - .004, span[0] + fold.at, `${arm ? 'coude' : 'genou'} à ${ang.toFixed(0)}°`)
+  }
   // 5 bis. Anatomie : chaque articulation reste dans l'amplitude d'un corps humain (voir anatomy.ts)
   const NOM: Record<string, string> = { 'colonne': 'Colonne', 'nuque': 'Nuque', 'clavicule': 'Ceinture scapulaire', 'épaule': 'Épaule', 'coude': 'Coude', 'avant-bras': 'Avant-bras', 'poignet': 'Poignet', 'hanche': 'Hanche', 'genou': 'Genou', 'cheville': 'Cheville', 'orteils': 'Orteils' }
   for (const [region, w] of anatomyReport(rig, F)) add('anat-' + region, `${NOM[region] ?? region} : amplitude humaine respectée`, w.over, .5, '° de dépassement', w.over <= .5, w.frame, w.detail)
@@ -321,7 +332,9 @@ export function check(rig: Rig, bk: Baked): Report {
   if (data && contact != null) {
     const end = I(data.limb.startsWith('arm') ? limbSide + 'HandMiddle1' : limbSide + 'ToeBase')
     const hipsZ = (f: Solved) => f.P[end].z - F[0].P[0].z
-    const reachMax = worst(F, f => hipsZ(f))
+    // Coup droit : après les images actives le corps traverse la cible et pousse le poing devant lui ; l'extension
+    // maximale se juge donc jusqu'à la fin des images actives, la suite est de l'accompagnement.
+    const reachMax = worst(st ? F.slice(0, contact + data.active) : F, f => hipsZ(f))
     const atContact = hipsZ(F[contact])
     add('impact', 'Extension maximale sur la 1re image active', atContact / reachMax.v * 100, 97, '% de la portée', atContact / reachMax.v >= .97, contact, `portée max à l'image ${reachMax.at}`)
     if (data.range) add('allonge', 'Allonge du coup conforme', cm(reachMax.v / s), cm(data.range), 'cm', reachMax.v / s >= data.range, reachMax.at)

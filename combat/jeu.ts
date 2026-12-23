@@ -22,7 +22,7 @@ const VUE:Record<NomCoup,{os:string,pivot:string,angle:number,taille:number,lame
   airPunch:{os:'RightHandMiddle1',pivot:'RightArm',angle:-.5,taille:.8,lames:LEGERE,attente:2},
   airKick:{os:'RightToeBase',pivot:'RightUpLeg',angle:-.4,taille:1.2,lames:FRANCHE,attente:2},
 }
-const GESTES=['garde','walk','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS)]
+const GESTES=['garde','walk','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS)]
 const LAME:[string,string]=['#ff7a1e','#ffd23c'],ARC:[string,string,string]=['#fff3dc','#ff5a48','#2a0a30'],GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
@@ -107,14 +107,15 @@ export async function demarrer(){
       case 'appel':return b('jump',t*1.2,3)
       case 'saut':return b('jump',mix(5,29,Math.min(1,Math.max(0,(SAUT-c.vy)/(2*SAUT)))),3,false)
       case 'dash':return b('dash',Math.min(16,t+1),2)
-      case 'bond':return b('backdash',Math.min(12,t*.8),2)
+      case 'bond':return b('backdash',Math.min(16,t),2,false)
       case 'coup':if(c.coup==='sweep')basse[i]=n
         return b(c.coup!,imageCoup(c,gel),c.t<COUPS[c.coup!].debut?3:0,!COUPS[c.coup!].air,c.y,c.coup!+'#'+debuts[i])
-      case 'touche':{const k=COUPS[c.recu!],g=gel>0&&t===0;return b(k.reaction==='ventre'?'hit_ventre':'hit_haut',g?5:Math.min(28,5+t*(20/Math.max(16,k.etourdi))),0,true,c.y,'touche#'+debuts[i])}
+      case 'touche':{const k=COUPS[c.recu!],g=gel>0&&t===0,bas=n-basse[i]<5;if(bas)basse[i]=n
+        return b(bas?'hit_low':k.reaction==='ventre'?'hit_ventre':'hit_haut',g?5:Math.min(28,5+t*(20/Math.max(16,k.etourdi))),0,true,c.y,'touche#'+debuts[i])}
       case 'bloque':{
         // Accroupie, elle bloque sans se relever.
         const bas=COUPS[c.recu!].hauteur==='bas'||n-basse[i]<5;if(bas)basse[i]=n
-        return bas?b('lowGuard',0,2):b('block',gel>0&&t===0?3:Math.min(14,3+t*.8),0,true,c.y,'bloque#'+debuts[i])}
+        return b(bas?'block_low':'block',gel>0&&t===0?3:Math.min(13,3+t*.8),0,true,c.y,'bloque#'+debuts[i])}
       case 'envol':{
         const leve=gel>0&&t===0&&c.recu==='uppercut'?.16*lisse(0,6,duel.gelTotal-gel):0
         const v=c.vy,im=gel>0&&t===0?(c.envols>1?9:4+2*lisse(0,4,duel.gelTotal-gel)):v>.05?mix(12,5,Math.min(1,(v-.05)/.08)):v>-.06?mix(17,12,(v+.06)/.11):Math.min(26,mix(17,26,Math.min(1,(-v-.06)/.08)));return b('launch',im,2,false,c.y+leve,'envol')}

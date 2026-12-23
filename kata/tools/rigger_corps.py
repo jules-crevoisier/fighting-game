@@ -570,6 +570,17 @@ for S, sg in (('Left', 1), ('Right', -1)):
 idx = np.argsort(-Wt, axis=1)[:, 4:]
 np.put_along_axis(Wt, idx, 0, axis=1)
 Wt /= Wt.sum(1, keepdims=True)
+if PARTIES:      # raccords bord à bord entre deux objets (cou : tête contre corps) : mêmes poids des deux côtés, sinon une fente s'ouvre
+    kb = kdtree.KDTree(nw)
+    for i in range(nw): kb.insert(Pw[i], i)
+    kb.balance(); vu = np.zeros(nw, bool); nb_ = 0; objet = np.zeros(nw, int)
+    for k_, nm_ in enumerate(NOMS): objet[de(nm_)] = k_
+    for i in range(nw):
+        if vu[i]: continue
+        gr = [j for _, j, _ in kb.find_range(Pw[i], 3e-4)]
+        if len(gr) > 1 and len({int(objet[j]) for j in gr}) > 1: Wt[gr] = Wt[gr].mean(0); nb_ += len(gr)
+        vu[gr] = True
+    print(f'{nb_} sommets de raccord entre objets, poids égalisés')
 Wo = Wt[inv]                                  # retour sur les sommets d'origine
 for k, nm in enumerate(names):
     g = body.vertex_groups.new(name=nm)

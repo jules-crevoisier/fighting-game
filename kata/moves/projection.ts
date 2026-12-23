@@ -81,14 +81,14 @@ export const projection = (garde: Pose, { ecart = 0, sol: h = 0 } = {}): Move =>
 // --- K.-O. (45 images) : chute en arrière sur place, sans envol. Le coup rejette la tête, les jambes lâchent
 // (elle s'affaisse assise sur ses talons, buste qui part en arrière), le dos touche le sol, et elle finit
 // exactement sur la pose « couché » de la projection. Clés lues par le jeu : « touché », « genou », « sol ».
-const koGenou: Pose = bras({
-  pelvis: { pos: [-.04, .46, -.2], yaw: -40, pitch: -22, roll: 0 },
+const koGenou = (recul: number, haut: number): Pose => bras({
+  pelvis: { pos: [-.04, .46 + haut, -.2], yaw: -40, pitch: -22, roll: 0 },
   chest: { twist: -4, bend: -10, lean: 2 },
   head: { yaw: -22, pitch: -40, roll: 4 },
   armL: { space: 'world', hand: [.4, .7, .1], elbow: [.8, -.4, -.2], palm: [-.3, -.8, .3], clav: [0, -4], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.5, .66, -.2], elbow: [-.8, -.4, -.2], palm: [.3, -.8, .3], clav: [0, -6], fingers: HAND.relaxed },
-  legL: { ball: [.16, 0, .4], yaw: -6, heel: 10, knee: [.3, .6, 1] },
-  legR: { ball: [-.22, 0, -.2], yaw: -50, heel: 60, knee: [-.6, .3, 1] },
+  legL: { ball: [.16, 0, .4 + recul * .4], yaw: -6, heel: 10, knee: [.3, .6, 1] },
+  legR: { ball: [-.22, 0, -.2 - recul], yaw: -50, heel: 60, knee: [-.6, .3, 1] },
 })
 const koSol: Pose = bras({
   pelvis: { pos: [-.04, .24, -.1], yaw: -24, pitch: -78, roll: 0 },
@@ -99,12 +99,13 @@ const koSol: Pose = bras({
   legL: { ball: [.2, .3, .7], yaw: 20, heel: -40, knee: [.4, 1, .1] },
   legR: { ball: [-.26, .22, .52], yaw: -24, heel: -30, knee: [-.45, .8, .2] },
 })
-export const ko = (garde: Pose, touche: Pose): Move => ({
+/** `recul` éloigne le pied arrière et `haut` remonte le bassin quand les jambes lâchent (cuisses courtes). */
+export const ko = (garde: Pose, touche: Pose, recul = 0, haut = 0): Move => ({
   name: 'ko', react: true, free: ['legL', 'legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
     { f: 2, pose: touche, label: 'touché', ease: 'out', shift: { armL: 1, armR: 1 } },
-    { f: 16, pose: koGenou, label: 'genou', ease: 'in', shift: { armL: 2, armR: 3, head: 1 } },
+    { f: 16, pose: koGenou(recul, haut), label: 'genou', ease: 'in', shift: { armL: 2, armR: 3, head: 1 } },
     { f: 30, pose: koSol, label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'sine', legR: 'sine' }, shift: { armL: 2, armR: 3 } },
     { f: 44, pose: couche, label: 'couché', ease: 'out' },
   ],

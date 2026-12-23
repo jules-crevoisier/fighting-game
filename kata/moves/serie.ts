@@ -1,0 +1,197 @@
+// Série de déplacements commune (Ninja, Colosse) : marche, gardes, saut, accroupi, relevé, balayage, coups sautés,
+// recul. Toutes les poses sont écrites en écarts par rapport à la garde du personnage, pour que chacun garde sa
+// silhouette. Mêmes noms, durées et clés que les séries écrites à la main de la Bagarreuse et du Boxeur.
+import { HAND, type Pose } from '../src/pose.ts'
+import { attach, extend, vary } from '../src/kit.ts'
+import { late, type Move } from '../src/motion.ts'
+import { couche } from './projection.ts'
+
+type V3 = [number, number, number]
+export type Reglages = {
+  vitesse?: number            // marche, m/s
+  accroupi?: number           // hauteur du bassin accroupi
+  genoux?: number             // ouverture des genoux vers l'extérieur dans le relevé (corps épais)
+  portee?: number             // z du pied au balayage
+  groupe?: number             // hauteur des pieds au sommet du saut
+  poseAuSol?: boolean         // recul rapide sans quitter le sol (corps lourds)
+  coude?: number              // écarte le gant arrière du buste en garde haute (corps de profil)
+  releve?: number             // hauteur du bassin au milieu du relevé (jambes courtes : plus haut)
+  piedsReleve?: number        // éloigne les pieds dans le relevé (cuisses courtes)
+  assise?: number             // bascule du bassin assise dans le relevé (cuisses courtes : plus en arrière)
+  tourBalai?: number          // rotation du bassin à l'impact du balayage (garde déjà de profil : moins)
+  piedBalai?: number          // part de cette rotation suivie par le pied d'appui
+  armeBalai?: number          // remonte le bassin à l'armé du balayage (cuisses courtes)
+}
+export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
+  const [bx, by, bz] = brut.pelvis.pos, Y = brut.pelvis.yaw
+  const T = brut.chest.twist, HY = brut.head.yaw
+  const xl = brut.legL.ball[0], xr = brut.legR.ball[0], zl = brut.legL.ball[2], zr = brut.legR.ball[2]
+  const hl0 = brut.legL.heel, hr0 = brut.legR.heel, yl = brut.legL.yaw, yr = brut.legR.yaw
+  const A = brut.armL.hand as V3, B = brut.armR.hand as V3
+  const pv = (dx: number, dy: number, dz: number, dyaw: number, pitch: number, roll = 0) => ({ pos: [bx + dx, by + dy, bz + dz] as V3, yaw: Y + dyaw, pitch, roll })
+  const ch = (dt: number, bend: number, lean = 0) => ({ twist: T + dt, bend, lean })
+  const hd = (dy: number, pitch: number, roll = 0) => ({ yaw: HY + dy, pitch, roll })
+  const mL = (dx: number, dy: number, dz: number) => ({ ...brut.armL, hand: [A[0] + dx, A[1] + dy, A[2] + dz] as V3 })
+  const mR = (dx: number, dy: number, dz: number) => ({ ...brut.armR, hand: [B[0] + dx, B[1] + dy, B[2] + dz] as V3 })
+  const pose = (p: Partial<Pose>) => attach(vary(brut, p), 'chest')
+
+  // --- Marche avant et arrière (boucles de 16 images)
+  const VM = o.vitesse ?? 1.8, PM = VM / 60 * 4, zm = Math.min(zl, .38) - .04
+  const pL = (z: number, y = 0, heel = hl0) => ({ ...brut.legL, ball: [xl, y, z] as V3, heel })
+  const pR = (z: number, y = 0, heel = hr0) => ({ ...brut.legR, ball: [xr, y, z] as V3, heel })
+  const marche = (dy: number, legL: Pose['legL'], legR: Pose['legR'], db = 0) => pose({ pelvis: pv(0, dy, -bz, 0, brut.pelvis.pitch + 1), chest: ch(0, brut.chest.bend + db), legL, legR })
+  const jm = { legL: 'linear', legR: 'linear', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } as const
+  const m0 = marche(0, pL(zm - PM, 0, hl0 + 18), pR(-zm + PM, 0, Math.max(hr0 - 4, 14)))
+  const m1 = marche(-.015, pL(zm, .06, hl0 + 5), pR(-zm, 0, hr0 + 6), .5)
+  const m2 = marche(-.035, pL(zm + PM, 0, hl0), pR(-zm - PM, 0, hr0 + 16), 2)
+  const m3 = marche(-.015, pL(zm, 0, hl0 + 5), pR(-zm, .05, hr0 + 10), .5)
+  const pas = (noms: [Pose, string][]): Move['keys'] => [{ f: 0, pose: m0, label: 'pieds rapprochés' }, ...noms.map(([q, label], i) => ({ f: 4 * (i + 1), pose: q, label, ease: jm })), { f: 16, pose: m0, label: 'pieds rapprochés', ease: jm }]
+  const walk: Move = { name: 'walk', loop: true, travel: VM, keys: pas([[m1, 'pied avant en l\'air'], [m2, 'pied avant posé'], [m3, 'pied arrière en l\'air']]) }
+  const back: Move = { name: 'back', loop: true, travel: -VM, keys: pas([[m3, 'pied arrière en l\'air'], [m2, 'pied arrière posé'], [m1, 'pied avant en l\'air']]) }
+
+  // --- Garde haute et choc
+  const epaule = by + .56
+  const brasHaut = (dy = 0, dz = 0) => ({
+    armL: { space: 'world' as const, hand: [bx + .09, epaule + .03 + dy, bz + .33 + dz] as V3, elbow: [.35, -1, -.1] as V3, palm: [-.9, 0, -.3] as V3, clav: [6, 6] as [number, number], fingers: HAND.fist },
+    armR: { space: 'world' as const, hand: [bx - .08 - (o.coude ?? 0), epaule + .02 + dy, bz + .25 + dz] as V3, elbow: [-.3, -1, -.2] as V3, palm: [.9, 0, .3] as V3, clav: [6, 4] as [number, number], fingers: HAND.fist },
+  })
+  const bouclier = pose({ pelvis: pv(-.01, -.03, -.03, 4, brut.pelvis.pitch + 2), chest: ch(3, brut.chest.bend + 6), head: hd(0, brut.head.pitch + 5), ...brasHaut(), legR: { ...brut.legR, heel: Math.max(hr0 - 8, 0) } })
+  const bouclier2 = vary(bouclier, { pelvis: { ...bouclier.pelvis, pos: [bx - .01, by - .038, bz - .032] }, chest: ch(3, brut.chest.bend + 7.5) })
+  const bouclierChoc = pose({ pelvis: pv(-.02, -.05, -.08, 2, brut.pelvis.pitch - 1), chest: ch(0, brut.chest.bend + 3), head: hd(0, brut.head.pitch + 8), ...brasHaut(-.03, -.08), legR: { ...brut.legR, heel: Math.max(hr0 - 18, 0) } })
+  const guard: Move = { name: 'guard', loop: true, keys: [{ f: 0, pose: bouclier, label: 'garde haute' }, { f: 15, pose: bouclier2, label: 'respire', ease: 'sine' }, { f: 30, pose: bouclier, label: 'garde haute', ease: 'sine' }] }
+  const block: Move = { name: 'block', react: true, keys: [{ f: 0, pose: bouclier, label: 'garde haute' }, { f: 3, pose: bouclierChoc, label: 'choc', ease: 'out', shift: { chest: 1, pelvis: 1 } }, { f: 13, pose: bouclier, label: 'garde haute', ease: 'inOut' }] }
+
+  // --- Saut (37 images), bassin à hauteur constante en l'air
+  const g = o.groupe ?? .41
+  const sautAppel = pose({ pelvis: pv(0, -.16, -bz, 0, 12), chest: ch(0, brut.chest.bend + 8), head: hd(0, brut.head.pitch - 11), armL: mL(.01, -.2, -.02), armR: mR(-.02, -.21, -.02), legR: { ...brut.legR, heel: hr0 + 10 } })
+  const sautMonte = pose({ pelvis: pv(0, 0, -bz, 0, 0), chest: ch(0, Math.max(brut.chest.bend - 6, 2)), head: hd(0, brut.head.pitch + 3), armL: mL(0, .04, -.02), armR: mR(0, .05, -.01), legL: { ball: [xl, .08, zl - .1], yaw: yl, heel: 50 }, legR: { ball: [xr, .1, zr + .06], yaw: yr, heel: 60 } })
+  const sautSommet = pose({ pelvis: pv(0, 0, -bz, 0, 8), chest: ch(0, brut.chest.bend + 3), head: hd(0, brut.head.pitch - 4), armL: mL(0, -.02, .02), armR: mR(-.01, -.01, .01), legL: { ball: [xl, g + .01, .32], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, g - .01, -.14], yaw: yr + 10, heel: 40, knee: [-.4, .4, 1] } })
+  const sautDescend = pose({ pelvis: pv(0, 0, -bz, 0, 4), chest: ch(0, brut.chest.bend - 1), head: hd(0, brut.head.pitch - 6), armL: mL(.01, .02, 0), armR: mR(-.02, .05, -.02), legL: { ball: [xl, .1, zl], yaw: yl, heel: 30 }, legR: { ball: [xr, .08, zr + .02], yaw: yr, heel: 44 } })
+  const sautRecep = pose({ pelvis: pv(0, -.12, -bz, 0, 10), chest: ch(0, brut.chest.bend + 6), head: hd(0, brut.head.pitch - 9), armL: mL(.01, -.14, -.02), armR: mR(-.02, -.15, -.02), legR: { ...brut.legR, heel: hr0 + 6 } })
+  const jump: Move = {
+    name: 'jump', air: [5, 29],
+    keys: [
+      { f: 0, pose: garde, label: 'garde' },
+      { f: 4, pose: sautAppel, label: 'appel', ease: 'out' },
+      { f: 9, pose: sautMonte, label: 'montée', ease: 'out', shift: { armL: 1, armR: 2 }, offBalance: true },
+      { f: 17, pose: sautSommet, label: 'sommet', ease: 'sine', offBalance: true },
+      { f: 26, pose: sautDescend, label: 'descente', ease: 'sine', offBalance: true },
+      { f: 30, pose: sautRecep, label: 'réception', ease: 'in' },
+      { f: 36, pose: garde, label: 'garde', ease: 'out' },
+    ],
+  }
+
+  // --- Accroupi, garde basse, choc et coup reçu accroupi
+  const ya = o.accroupi ?? Math.min(by - .27, .6), da = ya - by
+  const jbas = { legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, heel: Math.max(hr0 + 22, 50) } }
+  const accroupi = pose({ pelvis: pv(-.01, da, -.05, 2, 8), chest: ch(1, 16), head: hd(0, 2), armL: mL(0, da + .03, -.04), armR: mR(0, da + .05, -.02), ...jbas })
+  const accroupi2 = vary(accroupi, { pelvis: { ...accroupi.pelvis, pos: [bx - .01, ya - .008, bz - .052] }, chest: ch(1, 17.5) })
+  const basBras = (dz = 0) => ({
+    armL: { space: 'world' as const, hand: [A[0] + .01, ya + .12, A[2] + .02 + dz] as V3, elbow: [.6, -.3, -.4] as V3, palm: [-.9, 0, -.3] as V3, clav: [0, 6] as [number, number], fingers: HAND.fist },
+    armR: { space: 'world' as const, hand: [B[0] + .01, ya + .52 + dz * .4, B[2] + .01 + dz] as V3, elbow: [-.4, -1, -.2] as V3, palm: [.9, 0, .3] as V3, clav: [5, 4] as [number, number], fingers: HAND.fist },
+  })
+  const bouclierBas = pose({ pelvis: pv(-.015, da, -.06, 2, 8), chest: ch(2, 18), head: hd(0, 4), ...basBras(), ...jbas })
+  const bouclierBas2 = vary(bouclierBas, { pelvis: { ...bouclierBas.pelvis, pos: [bx - .015, ya - .007, bz - .062] }, chest: ch(2, 19.4) })
+  const bouclierBasChoc = pose({ pelvis: pv(-.025, da - .015, -.1, 2, 5), chest: ch(0, 22), head: hd(0, 13), ...basBras(-.08), legL: jbas.legL, legR: { ...brut.legR, heel: jbas.legR.heel - 10 } })
+  const touchBas = pose({
+    pelvis: pv(-.025, da + .02, -.12, -4, -4), chest: ch(-5, -6, 3), head: hd(-16, -20, 6),
+    armL: { space: 'world', hand: [A[0] + .16, ya + .42, A[2] - .08], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [0, -4], fingers: HAND.fist },
+    armR: { space: 'world', hand: [B[0] - .19, ya + .4, B[2] - .25], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [0, -6], fingers: HAND.fist },
+    legL: jbas.legL, legR: { ...brut.legR, heel: jbas.legR.heel - 12 },
+  })
+  const touchBas2 = vary(touchBas, { pelvis: { ...touchBas.pelvis, pos: [bx - .025, ya + .015, bz - .132] }, chest: ch(-6, -7.5, 3), head: hd(-18, -23, 7) })
+  const crouchIn: Move = { name: 'crouch_in', react: true, keys: [{ f: 0, pose: garde, label: 'garde' }, { f: 6, pose: accroupi, label: 'accroupie', ease: 'out', shift: { armL: 1, armR: 1 } }] }
+  const crouch: Move = { name: 'crouch', loop: true, keys: [{ f: 0, pose: accroupi, label: 'accroupie' }, { f: 16, pose: accroupi2, label: 'respire', ease: 'sine' }, { f: 32, pose: accroupi, label: 'accroupie', ease: 'sine' }] }
+  const crouchOut: Move = { name: 'crouch_out', react: true, keys: [{ f: 0, pose: accroupi, label: 'accroupie' }, { f: 7, pose: garde, label: 'garde', ease: 'inOut' }] }
+  const lowGuard: Move = { name: 'low_guard', loop: true, keys: [{ f: 0, pose: bouclierBas, label: 'garde basse' }, { f: 15, pose: bouclierBas2, label: 'respire', ease: 'sine' }, { f: 30, pose: bouclierBas, label: 'garde basse', ease: 'sine' }] }
+  const blockLow: Move = { name: 'block_low', react: true, keys: [{ f: 0, pose: bouclierBas, label: 'garde basse' }, { f: 3, pose: bouclierBasChoc, label: 'choc', ease: 'out', shift: { chest: 1, pelvis: 1 } }, { f: 13, pose: bouclierBas, label: 'garde basse', ease: 'inOut' }] }
+  const hitLow: Move = { name: 'hit_low', react: true, keys: [{ f: 0, pose: accroupi, label: 'accroupie' }, { f: 2, pose: touchBas, label: 'touchée', ease: 'out', shift: { armL: 1, armR: 1 } }, { f: 8, pose: touchBas2, label: 'encaisse', ease: 'out' }, { f: 28, pose: accroupi, label: 'accroupie', ease: 'inOut', shift: { head: -2 } }] }
+
+  // --- Se relever (27 images) depuis « couché »
+  const k = o.genoux ?? 0, pr = o.piedsReleve ?? 0
+  const releveAssise: Pose = attach({
+    pelvis: { pos: [-.04, .27, -.04], yaw: -30, pitch: o.assise ?? -30, roll: 0 }, chest: { twist: 0, bend: 26 - 30 - (o.assise ?? -30), lean: 0 }, head: { yaw: -10, pitch: 6, roll: 0 },
+    armL: { space: 'world', hand: [.36, .5, .3], elbow: [.7, -.3, -.4], palm: [-.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+    armR: { space: 'world', hand: [-.42, .6, .2], elbow: [-.7, -.3, -.4], palm: [.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+    legL: { ball: [.22, 0, .66 + pr], yaw: 10, heel: 0, knee: [.7 + k, 1, .3] },
+    legR: { ball: [-.36, 0, .6 + pr], yaw: -36, heel: 0, knee: [-1.7 - k, 1, .3] },
+  }, 'chest')
+  const releveAccroupie: Pose = attach({
+    pelvis: { pos: [-.03, o.releve ?? ya + .01, .18], yaw: Y + 4, pitch: 5, roll: 0 }, chest: { twist: -4, bend: 8, lean: 0 }, head: { yaw: -4, pitch: -2, roll: 0 },
+    armL: { space: 'world', hand: [.16, ya + .32, .6], elbow: [.6, -.6, -.3], palm: [-.9, -.1, -.3], clav: [0, 2], fingers: HAND.fist },
+    armR: { space: 'world', hand: [-.26, ya + .26, .38], elbow: [-.7, -.5, -.3], palm: [.7, -.4, .4], clav: [0, 0], fingers: HAND.fist },
+    legL: { ball: [xl + .03, 0, .52 + pr], yaw: -4, heel: 0, knee: [.3, .4, 1] },
+    legR: { ball: [xr - .1, 0, .12], yaw: yr + 6, heel: 46, knee: [-1.4 - k, .3, .5] },
+  }, 'chest')
+  const relevePousse = pose({ pelvis: pv(0, -.13, .07, 0, 12), chest: ch(0, 16), armL: mL(.01, -.16, .08), armR: mR(-.02, -.15, .07), legL: { ...brut.legL, ball: [xl + .01, 0, zl + .08] }, legR: { ball: [xr, .07, zr + .22], yaw: yr + 5, heel: 38 } })
+  const rise: Move = {
+    name: 'rise', react: true, free: ['legL', 'legR'],
+    keys: [
+      { f: 0, pose: couche, label: 'couché' },
+      { f: 8, pose: releveAssise, label: 'assise', ease: 'inOut', shift: { armL: 1, armR: 2 } },
+      { f: 15, pose: releveAccroupie, label: 'accroupie', ease: 'sine', shift: { chest: -2, legR: 1 } },
+      { f: 21, pose: relevePousse, label: 'pousse', ease: 'sine', offBalance: true },
+      { f: 26, pose: garde, label: 'garde', ease: 'out' },
+    ],
+  }
+
+  // --- Balayage accroupi (28 images, impact à 9)
+  const zb = o.portee ?? .9, tb = o.tourBalai ?? -18, ab = o.armeBalai ?? 0
+  const balaiArme = pose({ pelvis: pv(-.02, da - .02 + (o.armeBalai ?? 0), -.11, 6, 6), chest: ch(-3, 18), head: hd(0, 2), armL: mL(0, da + .01, -.1), armR: mR(-.02, da + .02, -.09), legL: { ball: [xl, .08, zl], yaw: yl, heel: 10, knee: [.4, .4, 1] }, legR: { ...brut.legR, heel: jbas.legR.heel } })
+  const balaiImpact = pose({ pelvis: pv(-.02, da - .06 + ab * .5, -.07, tb, -4, 14 - ab * 60), chest: ch(12, 12, -8), head: hd(-6, 4), armL: mL(.06, da - .07, -.28), armR: mR(-.11, da - .02, -.27), legL: { ball: [xl - .05, .1, zb], yaw: yl - 30, heel: -10, roll: 50, knee: [-.4, .6, .6] }, legR: { ...brut.legR, yaw: yr + tb * (o.piedBalai ?? 1.25), heel: jbas.legR.heel } })
+  const balaiTenue = vary(balaiImpact, { pelvis: { ...balaiImpact.pelvis, pos: [bx - .02, ya - .06 + ab * .5, bz - .065], yaw: Y + tb - 1 }, legL: { ...balaiImpact.legL, ball: [xl - .06, .1, zb + .005] } })
+  const balaiRetour = pose({ pelvis: pv(-.015, da - .02 + (o.armeBalai ?? 0), -.08, -4, 4, 4), chest: ch(2, 16, -2), head: hd(0, 2), armL: mL(0, da + .01, -.1), armR: mR(-.02, da + .03, -.07), legL: { ball: [xl, .1 - ab * .4, zl + .08 + ab * .5], yaw: yl - 4, heel: 10, knee: [.3, .5, 1] }, legR: { ...brut.legR, yaw: yr + tb * (o.piedBalai ?? 1.25) * .22, heel: jbas.legR.heel } })
+  const sweep: Move = {
+    name: 'sweep', data: { startup: 9, active: 3, recovery: 15, limb: 'legL' }, pivots: ['legR'],
+    keys: [
+      { f: 0, pose: accroupi, label: 'accroupie' },
+      { f: 4, pose: balaiArme, label: 'armé', ease: 'sine', offBalance: true },
+      { f: 9, pose: balaiImpact, label: 'impact', ease: { legL: late(1.3), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' }, offBalance: true },
+      { f: 12, pose: balaiTenue, label: 'tenue', ease: 'out', offBalance: true },
+      { f: 19, pose: balaiRetour, label: 'repli', ease: 'sine', offBalance: true },
+      { f: 24, pose: vary(accroupi, { legL: { ...brut.legL, ball: [xl, .04 - ab * .1, zl], heel: 0 } }), label: 'pose le pied', ease: 'linear', offBalance: true },
+      { f: 27, pose: accroupi, label: 'accroupie', ease: 'out' },
+    ],
+  }
+
+  // --- Coups sautés (20 images, du « sommet » du saut au « sommet »)
+  const sauteArme = pose({ pelvis: pv(0, 0, -bz, 2, -2), chest: ch(1, brut.chest.bend + 1), head: hd(0, brut.head.pitch - 3), armL: mL(.02, -.02, -.04), armR: mR(-.02, -.01, -.03), legL: { ball: [xl, g + .09, .28], yaw: yl, heel: 10, knee: [.2, .7, 1] }, legR: { ball: [xr, g + .01, -.18], yaw: yr + 10, heel: 40, knee: [-.4, .3, 1] } })
+  const sauteImpact = pose({ pelvis: pv(0, 0, -bz, 6, -16), chest: ch(8, brut.chest.bend - 1), head: hd(0, brut.head.pitch + 3), armL: mL(.06, -.06, -.18), armR: mR(-.09, -.11, -.25), legL: { ball: [xl - .03, g - .04, zb], yaw: -8, heel: -34, knee: [.1, 1, .3] }, legR: { ball: [xr, g + .09, -.1], yaw: yr + 10, heel: 50, knee: [-.5, .3, 1] } })
+  const sauteTenue = vary(sauteImpact, { legL: { ...sauteImpact.legL, ball: [xl - .03, g - .045, zb + .004] } })
+  const air = (name: string, data: Move['data'], keys: Move['keys']): Move => ({ name, air: true, data, keys })
+  const jumpKick = air('jump_kick', { startup: 6, active: 4, recovery: 9, limb: 'legL' }, [
+    { f: 0, pose: sautSommet, label: 'sommet' },
+    { f: 3, pose: sauteArme, label: 'armé', ease: 'sine' },
+    { f: 6, pose: sauteImpact, label: 'impact', ease: { legL: late(1.3), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' } },
+    { f: 10, pose: sauteTenue, label: 'tenue', ease: 'out' },
+    { f: 19, pose: sautSommet, label: 'sommet', ease: 'inOut' },
+  ])
+  const poingArme = pose({ pelvis: pv(0, 0, -bz, -8, 3), chest: ch(-6, Math.max(brut.chest.bend - 4, 4)), head: hd(-4, brut.head.pitch - 3), armL: mL(.03, -.08, -.06), armR: { space: 'world', hand: [B[0] - .13, by + .71, B[2] - .26], elbow: [-.8, .2, -.6], palm: [.6, -.2, .8], clav: [8, -8], fingers: HAND.fist }, legL: { ball: [xl, g + .03, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, g - .05, -.18], yaw: yr + 10, heel: 40, knee: [-.4, .4, 1] } })
+  const poingMonde = extend(vary(brut, { pelvis: pv(0, 0, -bz, 26, 15), chest: ch(30, 20), head: hd(0, brut.head.pitch + 5), armL: mL(.1, -.2, -.26), armR: { space: 'world', hand: [.02, by + .11, .9], elbow: [-.7, .5, -.4], palm: [0, -1, .2], clav: [-2, 14], fingers: HAND.fist }, legL: { ball: [xl, g - .07, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, g + .03, -.22], yaw: yr + 13, heel: 50, knee: [-.4, .3, 1] } }), 'R', .95)
+  const poingImpact = attach(poingMonde, 'chest', ['armL'])
+  const poingTenue = vary(poingImpact, { pelvis: pv(0, 0, -bz, 28, 16), chest: ch(31, 21) })
+  const jumpPunch = air('jump_punch', { startup: 5, active: 4, recovery: 10, limb: 'armR' }, [
+    { f: 0, pose: sautSommet, label: 'sommet' },
+    { f: 2, pose: poingArme, label: 'armé', ease: { armL: 'in', armR: 'sine', pelvis: 'sine', chest: 'sine', head: 'sine', legL: 'sine', legR: 'sine' } },
+    { f: 5, pose: poingImpact, label: 'impact', ease: { pelvis: 'sine', chest: 'sine', head: 'sine', armR: late(1.5), armL: 'linear', legL: 'sine', legR: 'sine' } },
+    { f: 9, pose: poingTenue, label: 'tenue', ease: 'out' },
+    { f: 19, pose: sautSommet, label: 'sommet', ease: 'inOut' },
+  ])
+
+  // --- Recul rapide (17 images)
+  const sol = o.poseAuSol ?? false
+  const reculPousse = pose({ pelvis: pv(0, -.11, .06, 0, 11), chest: ch(0, brut.chest.bend + 10), head: hd(0, brut.head.pitch - 6), armL: mL(.01, -.1, .02), armR: mR(-.02, -.09, .03), legL: { ...brut.legL, heel: hl0 + 18 } })
+  const reculVol = pose({ pelvis: pv(-.02, -.1, -.14, -6, -10), chest: ch(-4, brut.chest.bend + 10), head: hd(0, brut.head.pitch + 1), armL: mL(.04, -.08, -.1), armR: mR(-.06, -.09, -.13), legL: { ball: [xl, sol ? 0 : .16, zl + .12], yaw: yl + 2, heel: sol ? 0 : -14, ...(sol ? {} : { knee: [.2, .3, 1] as V3 }) }, legR: { ball: [xr, sol ? .08 : .14, zr - .22], yaw: yr + 10, heel: 30 } })
+  const reculRecep = pose({ pelvis: pv(-.025, -.14, -.12, -2, 8), chest: ch(0, brut.chest.bend + 10), head: hd(0, brut.head.pitch - 6), armL: mL(0, -.12, -.08), armR: mR(-.02, -.11, -.07), legR: { ...brut.legR, heel: Math.max(hr0 - 12, 0) } })
+  const backdash: Move = {
+    name: 'backdash', ...(sol ? { pivots: ['legL'] as Move['pivots'] } : { air: [4, 10] as [number, number] }),
+    keys: [
+      { f: 0, pose: garde, label: 'garde' },
+      { f: 3, pose: reculPousse, label: 'poussée', ease: 'out' },
+      { f: 7, pose: reculVol, label: 'élan', ease: 'sine', offBalance: true },
+      { f: 11, pose: reculRecep, label: 'réception', ease: 'sine', offBalance: true },
+      { f: 16, pose: garde, label: 'garde', ease: 'out' },
+    ],
+  }
+  return { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash }
+}

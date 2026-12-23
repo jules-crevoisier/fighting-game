@@ -4,7 +4,8 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
-import { projection } from './projection.ts'
+import { ko as chuteKo, projection } from './projection.ts'
+import { serieDe } from './serie.ts'
 import { dashDe } from './elan.ts'
 
 const brut: Pose = {
@@ -247,3 +248,9 @@ export const win: Move = {
     { f: 110, pose: winCapuche, label: 'capuche', ease: 'sine' },
   ],
 }
+
+// --- Déplacements : la série commune (voir serie.ts), sur sa garde basse et de profil.
+const serie = serieDe(brut, garde, { groupe: .15, coude: .11, releve: .66, portee: .8, assise: -30, piedsReleve: .14, armeBalai: .15, tourBalai: 0, piedBalai: 0 })
+export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash } = serie
+// --- K.-O. : voir projection.ts.
+export const ko = chuteKo(garde, touchHaut, .0, .1)

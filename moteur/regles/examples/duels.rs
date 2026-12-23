@@ -206,7 +206,7 @@ fn main() {
     let a: Vec<f64> = std::env::args().skip(1).map(|v| v.parse().unwrap()).collect();
     let nb = a.first().map_or(1000, |v| *v as u64);
     let r = commun::regles();
-    let (x, y) = ("bagarreuse", "boxeur");
+    let (x, y) = ("ilse", "bastien");
     let niveaux = if a.len() > 2 { vec![[a[1], a[2]]] } else { vec![[0.5, 0.5], [0.9, 0.9]] };
     for niv in niveaux {
         for ids in [[x, y], [x, x], [y, y]] {

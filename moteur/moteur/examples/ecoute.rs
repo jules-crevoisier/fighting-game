@@ -16,7 +16,7 @@ fn main() {
     let v = |k: &str| std::env::var(k).map_or(1., |v| v.parse().unwrap());
     let (mut son, mut m) = Son::hors_ligne(&d.dossier, &decor, Volumes { general: 0.8, musique: v("MUSIQUE"), effets: v("EFFETS"), ambiance: v("AMBIANCE") });
     println!("sons lus en {:?}", t.elapsed());
-    let p = [a.get(2).map_or("bagarreuse", |s| s), a.get(3).map_or("boxeur", |s| s)]
+    let p = [a.get(2).map_or("ilse", |s| s), a.get(3).map_or("bastien", |s| s)]
         .map(|id| Arc::new(Personnage::nouveau(id, &d, Arc::new(moteur::corps::charger(&d.combattant(id)).unwrap().corps)).unwrap()));
     son.voix([&p[0].id, &p[1].id]);
     let mut s = Scene::nouvelle(&d, p, false);

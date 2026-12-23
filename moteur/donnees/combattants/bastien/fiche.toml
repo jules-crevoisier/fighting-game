@@ -14,6 +14,7 @@ couleur = "#ffc043"            # sa couleur partout dans les écrans
 bete = "dogue"                # murene ou dogue
 surnom = "LE DOGUE"
 notes = [5, 2, 3]                # force, vitesse, allonge, de 1 à 5
+recul = 1.35                    # carrure large : les écrans reculent
 
 [couleurs]
 gerbe = ["#f2e8d5", "#ffe09a", "#ffc043", "#0b1016"]

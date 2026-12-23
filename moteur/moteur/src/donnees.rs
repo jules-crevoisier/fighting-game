@@ -483,7 +483,7 @@ impl Default for Options {
             musique: 1.,
             effets: 1.,
             ambiance: 1.,
-            combattants: ["bagarreuse".into(), "boxeur".into()],
+            combattants: ["ilse".into(), "bastien".into()],
             niveau: 0.5,
             decor: "ecluse".into(),
             secousses: 1.,

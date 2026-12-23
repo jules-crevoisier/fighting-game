@@ -837,7 +837,7 @@ fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
     let enfants = |i: usize| (i + 1..c.s.fin[i]).filter(move |&k| c.s.parent[k] == i && c.s.os.contains_key(&c.s.noms[k]));
     fn tete(c: &Corps, noeuds: &[gltf::Node], i: usize, n: f32, l: &mut Vec<Ressort>, enfants: &dyn Fn(usize) -> Vec<usize>) {
         for f in enfants(i) {
-            if c.s.noms[f].starts_with("Queue") || !noeuds[f].name().unwrap_or("").starts_with("mixamorig") {
+            if ["Queue", "Meche"].iter().any(|d| c.s.noms[f].starts_with(d)) || !noeuds[f].name().unwrap_or("").starts_with("mixamorig") {
                 let axe = enfants(f).first().map_or(Vec3::new(0., 0.12, 0.), |&s| c.s.t0[s]);
                 l.push(Ressort { os: f, axe, raideur: (190. / (1. + n * 0.7)).max(45.), frein: (10. - n * 1.3).max(5.), max: 0.45 + 0.12 * n, pan: None, jambes: None });
                 tete(c, noeuds, f, n + 1., l, enfants)

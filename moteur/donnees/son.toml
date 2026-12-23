@@ -53,5 +53,3 @@ murmure = 1.0
 [voix]
 ilse = { voix = "ilse", bete = "murene" }
 bastien = { voix = "bastien", bete = "dogue" }
-bagarreuse = { voix = "ilse", bete = "murene" }
-boxeur = { voix = "bastien", bete = "dogue" }

@@ -3,7 +3,7 @@
 // pas : il respire, pèse d'un pied sur l'autre, et bouge le moins possible.
 // Écrit pour l'instant sur le squelette du boxeur, en attendant son corps.
 import { HAND, type Pose } from '../src/pose.ts'
-import { attach, vary } from '../src/kit.ts'
+import { attach, between, extend, vary } from '../src/kit.ts'
 import type { Move } from '../src/motion.ts'
 import { serieDe } from './serie.ts'
 import { reactionsDe } from './reactions.ts'
@@ -145,5 +145,63 @@ export const intro: Move = {
     { f: 112, pose: attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.02, .86, .01] }, legL: { ...brut.legL, ball: [.2, .025, .38] }, armR: { space: 'world', hand: [-.22, 1.1, .1], elbow: [-.5, -.8, -.5], palm: [.8, -.2, .4], clav: [0, -2], fingers: HAND.fist } }), 'chest'), label: 'pose le pied', offBalance: true, ease: 'sine' },
     { f: 122, pose: eBloc, label: 'le bloc se ferme', ease: 'sine', shift: { head: 2 } },
     { f: 140, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+
+// --- Assaut blindé (22 / 4 / 26) : le dogue qui charge. Dès l'image 6 il s'est tassé derrière son épaule avant,
+// menton dans le gant, poing arrière descendu à la hanche : il va encaisser en avançant. Il pèse jusqu'à 14, puis
+// le pied avant écrase le sol et le crochet arrière monte du sol dans les côtes, coude plié, tout le dos derrière.
+const aArme = attach(vary(brut, {
+  pelvis: { pos: [-.03, .79, -.05], yaw: -62, pitch: 9, roll: -2 },
+  chest: { twist: -14, bend: 19, lean: 4 },
+  head: { yaw: -12, pitch: 17, roll: 0 },
+  armL: { space: 'world', hand: [.17, 1.2, .3], elbow: [.7, -.6, -.2], palm: [-.9, -.1, -.3], clav: [8, 8], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.33, .86, -.2], elbow: [-.5, -.1, -.9], palm: [.6, .3, .7], clav: [0, -8], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, yaw: -66, heel: 0 },
+}), 'chest')
+const aArme2 = attach(vary(brut, {
+  pelvis: { pos: [-.035, .765, -.07], yaw: -66, pitch: 10, roll: -3 },
+  chest: { twist: -17, bend: 21, lean: 5 },
+  head: { yaw: -22, pitch: 18, roll: 0 },
+  armL: { space: 'world', hand: [.17, 1.17, .28], elbow: [.7, -.6, -.2], palm: [-.9, -.1, -.3], clav: [8, 8], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.34, .82, -.24], elbow: [-.5, -.1, -.9], palm: [.6, .3, .7], clav: [0, -9], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 16 }, legR: { ...brut.legR, yaw: -68, heel: 0 },
+}), 'chest')
+const PB: V3 = [.2, 0, .5]            // le pied avant avance de 12 cm
+const aImpact = attach(vary(brut, {
+  pelvis: { pos: [-.01, .8, .08], yaw: 2, pitch: 10, roll: 3 },
+  chest: { twist: 26, bend: 14, lean: 6 },
+  head: { yaw: 2, pitch: 12, roll: 0 },
+  armR: { space: 'world', hand: [.08, 1.16, .62], elbow: [-.8, -.5, -.3], palm: [.6, .3, -.7], clav: [4, 6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.24, 1.26, .2], elbow: [.6, -.6, -.6], palm: [-1, -.1, -.3], clav: [4, -2], fingers: HAND.fist },
+  legL: { ...brut.legL, ball: PB },
+  legR: { ...brut.legR, yaw: -20, heel: 52 },
+}), 'chest', 'L')
+const aTenue = vary(aImpact, { pelvis: { pos: [-.008, .802, .095], yaw: 4, pitch: 10, roll: 3 }, chest: { twist: 28, bend: 14, lean: 6 } })
+const aTraverse = vary(aImpact, {
+  pelvis: { pos: [0, .81, .14], yaw: 12, pitch: 8, roll: 4 }, chest: { twist: 36, bend: 11, lean: 8 },
+  armR: { space: 'world', hand: [.2, 1.26, .56], elbow: [-.8, -.4, -.35], palm: [.7, .3, -.6], clav: [6, 8], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -12, heel: 60 },
+})
+const aPas = vary(between(aArme2, aImpact, { pelvis: .62, armR: .15, chest: .5, armL: .5 }), { legL: { ...brut.legL, ball: PB } })
+const aRetour = attach(vary(brut, { pelvis: { pos: [-.02, .84, .06], yaw: -36, pitch: 7, roll: 0 }, chest: { twist: -2, bend: 13, lean: 2 }, legL: { ...brut.legL, ball: [.2, .04, .45], heel: 8 },
+  armR: { space: 'world', hand: [-.04, 1.22, .4], elbow: [-.7, -.6, -.3], palm: [.8, 0, -.1], clav: [2, 2], fingers: HAND.fist } }), 'chest')
+export const assaut: Move = {
+  name: 'assaut',
+  data: { startup: 22, active: 4, recovery: 26, limb: 'armR', power: true, range: .5 },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 6, a: 20 }, { nom: 'cri', de: 20, a: 32 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 6, pose: aArme, label: 'armé', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'out', armR: 'sine', legL: 'out', legR: 'out' }, shift: { armR: 1 } },
+    { f: 14, pose: aArme2, label: 'armé tenu', ease: 'sine' },
+    { f: 16, pose: vary(between(aArme2, aImpact, { pelvis: .26, armR: 0, chest: .18, armL: .1 }), { legL: { ...brut.legL, ball: [.2, .04, .44], heel: 10 } }), label: 'le pied part', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'in', armR: 'in', legL: 'out', legR: 'in' }, offBalance: true },
+    { f: 18, pose: aPas, label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'in', legR: 'linear' }, offBalance: true },
+    { f: 22, pose: aImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
+    { f: 25, pose: aTenue, label: 'tenue', ease: 'linear' },
+    { f: 32, pose: aTraverse, label: 'traverse', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'out', armR: 'sine', legL: 'out', legR: 'out' } },
+    { f: 35, pose: vary(aTraverse, { legL: { ...brut.legL, ball: [PB[0], .03, PB[2]], heel: 8 } }), label: 'décolle', ease: 'sine', offBalance: true },
+    { f: 43, pose: aRetour, label: 'ramène le pied', ease: 'sine', offBalance: true },
+    { f: 49, pose: attach(vary(brut, { legL: { ...brut.legL, ball: [.2, .025, .38] } }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
+    { f: 52, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }

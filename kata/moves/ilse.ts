@@ -3,7 +3,7 @@
 // molle qui ondule comme la tête d'une murène, menton rentré, tête penchée. Elle ne sautille pas : elle ondule.
 // Écrite pour l'instant sur le squelette de la bagarreuse, en attendant son corps.
 import { HAND, type Pose } from '../src/pose.ts'
-import { attach, vary } from '../src/kit.ts'
+import { attach, between, extend, vary } from '../src/kit.ts'
 import type { Move } from '../src/motion.ts'
 import { serieDe } from './serie.ts'
 import { reactionsDe } from './reactions.ts'
@@ -122,11 +122,68 @@ export const intro: Move = {
     { f: 30, pose: vPose2, label: 'respire', ease: 'sine' },
     { f: 46, pose: eRegarde, label: 'regarde enfin', ease: 'inOut' },
     { f: 60, pose: eRegarde, label: 'regard tenu' },
-    { f: 76, pose: eLache, label: 'lâche la hanche', ease: 'sine', shift: { armR: 3, head: 2 } },
+    { f: 76, pose: eLache, label: 'lâche la hanche', ease: 'sine', shift: { armL: 5, armR: 1, head: 2 } },
     { f: 79, pose: vary(eLache, { legL: PG(.0, .03, -70, 12) }), label: 'décolle', offBalance: true, ease: 'sine' },
     { f: 86, pose: eGlisse, label: 'glisse le pied', offBalance: true, ease: 'sine', shift: { armL: 2, armR: 3 } },
     { f: 92, pose: attach(vary(brut, { pelvis: { pos: [-.03, .835, -.03], yaw: -56, pitch: -2, roll: 0 }, legL: { ...brut.legL, ball: [.14, .025, .46], heel: 6 }, legR: { ...brut.legR, heel: 6 } }), 'chest'), label: 'pose le pied', offBalance: true, ease: 'sine', shift: { armL: 3, armR: 3, head: 2 } },
     { f: 100, pose: eCoule, label: 'coule dans la garde', ease: 'sine', shift: { armL: 4, armR: 3, head: 3 } },
     { f: 118, pose: garde, label: 'garde', ease: 'flow', shift: { armL: 4 } },
+  ],
+}
+
+// --- Assaut blindé (22 / 4 / 26) : la murène qui se détend. Dès l'image 6 tout est dit : elle s'est ramassée sur la
+// jambe arrière, buste vrillé loin, poing arrière parti derrière la hanche, main avant tendue vers l'autre pour
+// prendre la mesure, menton rentré derrière l'épaule (c'est là qu'elle encaisse). Elle s'enfonce encore jusqu'à 18,
+// puis tout part d'un seul trait oblique : le pied avant plonge, la hanche passe, le bras se déplie jusqu'au bout.
+const aArme = attach(vary(brut, {
+  pelvis: { pos: [-.05, .8, -.075], yaw: -64, pitch: 2, roll: -3 },
+  chest: { twist: -14, bend: 10, lean: 8 },
+  head: { yaw: -14, pitch: 14, roll: 8 },
+  armR: { space: 'world', hand: [-.3, 1.0, -.5], elbow: [-.6, -.2, -.8], palm: [.9, -.3, .2], clav: [0, -8], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.1, 1.26, .34], elbow: [.6, -.6, -.2], palm: [-1, -.1, -.1], clav: [6, 6], fingers: HAND.open },
+  legL: { ...brut.legL, heel: 20 },
+  legR: { ...brut.legR, yaw: -78, heel: 0 },
+}), 'chest')
+const aArme2 = attach(vary(brut, {
+  pelvis: { pos: [-.055, .78, -.085], yaw: -68, pitch: 3, roll: -4 },
+  chest: { twist: -16, bend: 13, lean: 9 },
+  head: { yaw: -18, pitch: 15, roll: 8 },
+  armR: { space: 'world', hand: [-.31, .97, -.56], elbow: [-.6, -.2, -.8], palm: [.9, -.3, .2], clav: [0, -9], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.1, 1.24, .3], elbow: [.6, -.6, -.2], palm: [-1, -.1, -.1], clav: [6, 6], fingers: HAND.open },
+  legL: { ...brut.legL, heel: 30 },
+  legR: { ...brut.legR, yaw: -80, heel: 0 },
+}), 'chest')
+const PA: V3 = [.14, 0, .6]          // le pied avant plonge de 14 cm
+const aMonde = extend(vary(brut, {
+  pelvis: { pos: [-.01, .8, .06], yaw: 14, pitch: 15, roll: 0 },
+  chest: { twist: 30, bend: 22, lean: 5 },
+  head: { yaw: 4, pitch: 10, roll: 0 },
+  armR: { space: 'world', hand: [0, 1.32, 1.0], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [3, 4], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.3, 1.02, .2], elbow: [.6, -.5, -.7], palm: [-1, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
+  legL: { ...brut.legL, ball: PA },
+  legR: { ...brut.legR, yaw: -6, heel: 66 },
+}), 'R', .99)
+const aImpact = attach(aMonde, 'chest', 'L')
+const aTenue = between(aImpact, vary(aImpact, { pelvis: { pos: [-.008, .796, .105], yaw: 15, pitch: 15.4, roll: 0 }, chest: { twist: 31, bend: 23, lean: 5.2 } }), 1)
+const aTraverse = vary(aImpact, { pelvis: { pos: [0, .785, .16], yaw: 19, pitch: 18, roll: 0 }, chest: { twist: 34, bend: 26, lean: 6 }, legR: { ...brut.legR, yaw: -2, heel: 74 } })
+const aPas = vary(between(aArme2, aImpact, { pelvis: .66, armR: 0, chest: .5, armL: .35 }), { legL: { ...brut.legL, ball: PA } })
+const aRetour = attach(vary(brut, { pelvis: { pos: [-.03, .83, .06], yaw: -30, pitch: 4, roll: 0 }, chest: { twist: -2, bend: 8, lean: 4 }, legL: { ...brut.legL, ball: [.14, .05, .54], heel: 10 } }), 'chest')
+export const assaut: Move = {
+  name: 'assaut',
+  data: { startup: 22, active: 4, recovery: 26, limb: 'armR', power: true, range: .75, straight: true },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 6, a: 20 }, { nom: 'cri', de: 20, a: 32 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 6, pose: aArme, label: 'armé', ease: 'out', shift: { armL: 1 } },
+    { f: 14, pose: aArme2, label: 'armé tenu', ease: 'sine' },
+    { f: 16, pose: vary(between(aArme2, aImpact, { pelvis: .3, armR: 0, chest: .18, armL: .1 }), { legL: { ...brut.legL, ball: [.14, .05, .52], heel: 12 } }), label: 'le pied part', ease: 'in', offBalance: true },
+    { f: 18, pose: aPas, label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'in', legR: 'linear' }, offBalance: true },
+    { f: 22, pose: aImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
+    { f: 25, pose: aTenue, label: 'tenue', ease: 'linear' },
+    { f: 31, pose: aTraverse, label: 'traverse', ease: 'out' },
+    { f: 33, pose: vary(aTraverse, { legL: { ...brut.legL, ball: [PA[0], .03, PA[2]], heel: 10 } }), label: 'décolle', ease: 'sine', offBalance: true },
+    { f: 42, pose: aRetour, label: 'ramène le pied', ease: 'inOut', offBalance: true },
+    { f: 49, pose: attach(vary(brut, { legL: { ...brut.legL, ball: [.14, .025, .46] } }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
+    { f: 52, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }

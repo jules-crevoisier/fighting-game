@@ -133,7 +133,7 @@ impl Personnage {
         let duree = |n: &str| geste(n).map(Geste::duree);
         let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
         let dossier = d.combattant(id).join("bete");
-        let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier)?)) } else { None };
+        let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier, &d.dossier.join(format!("betes/{}.json", fiche.affiche.bete)))?)) } else { None };
         Ok(Personnage { id: id.into(), bete, fiche, table, ordres, coups, fin_course, fin_garde, fin_ko, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
@@ -654,9 +654,9 @@ impl Scene {
                     "cri" => cri,
                     "douleur" => douleur,
                     "victoire" => victoire,
-                    "cligne" | "cligne_gauche" | "cligne_droite" => cligne,
-                    "regard_haut" => vise.max(0.),
-                    "regard_bas" => (-vise).max(0.),
+                    "cligne" => cligne,
+                    "haut" | "regard_haut" => vise.max(0.),
+                    "bas" | "regard_bas" => (-vise).max(0.),
                     "machoire" => 0.05 * respire + 0.25 * effort,
                     _ => 0.,
                 };

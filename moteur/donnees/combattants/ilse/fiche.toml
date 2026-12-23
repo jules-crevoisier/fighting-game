@@ -1,0 +1,38 @@
+# La fiche d'un combattant. Pour en ajouter un : copier ce dossier, changer le modèle, les tenues et les gestes, puis cette fiche.
+rang = 1
+nom = "ILSE"
+double = "RIVALE"              # son nom avec l'autre tenue
+mot = "Enchaîne de près, poings et pieds."
+bete = "murene"                # son ombre, réglée dans regles.toml
+allure = 1.06                  # vitesse de déplacement
+corps = 0.33                   # demi-largeur du corps, en mètres
+matiere = "poing"              # ce qui frappe à l'oreille : poing, gant, glace, metal
+poids = "normal"               # poids des pas : vif, normal, lourd
+
+# Ce que les écrans disent de lui.
+[affiche]
+couleur = "#2fd9a8"            # sa couleur partout dans les écrans
+bete = "murene"                # murene ou dogue
+surnom = "LA MURÈNE"
+notes = [3, 4, 5]                # force, vitesse, allonge, de 1 à 5
+
+[couleurs]
+gerbe = ["#f2e8d5", "#8ff5d6", "#2fd9a8", "#0b1016"]   # étincelles et ondes : coeur, vif, plein, bord
+lame = ["#2fd9a8", "#d8fff2"]                          # éclat du coup : bord, milieu
+arc = ["#f2e8d5", "#7ff0cc", "#0f6b52"]                # trace du membre
+lueur = "#2fd9a8"                                      # lumière jetée sur les corps
+corps = ["#0b1016", "#0f6b52", "#2fd9a8", "#d8fff2"]   # corps touché par un coup lourd
+impact = "#2fd9a8"                                     # image d'impact du grand spécial
+aura = ["#d8fff2", "#2fd9a8"]
+voile = ["#0b1016", "#12302f"]                         # fond du gros plan : ombre, lumière
+
+[victoire]
+hauteur = 0.95
+decalage = -0.03
+
+[gros_plan]
+recul = 1.0
+cote = 0.17
+descente = 1.0
+
+# [coups.jab] : ne mettre ici que ce qui change par rapport à regles.toml.

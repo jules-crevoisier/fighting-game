@@ -1,0 +1,49 @@
+rang = 2
+nom = "BASTIEN"
+double = "RIVAL"
+mot = "Des poings droits et francs."
+bete = "dogue"
+allure = 0.88
+corps = 0.33
+matiere = "gant"
+poids = "normal"
+
+# Ce que les écrans disent de lui.
+[affiche]
+couleur = "#ffc043"            # sa couleur partout dans les écrans
+bete = "dogue"                # murene ou dogue
+surnom = "LE DOGUE"
+notes = [5, 2, 3]                # force, vitesse, allonge, de 1 à 5
+
+[couleurs]
+gerbe = ["#f2e8d5", "#ffe09a", "#ffc043", "#0b1016"]
+lame = ["#ffc043", "#fff3d2"]
+arc = ["#f2e8d5", "#ffd98a", "#8a5410"]
+lueur = "#ffc043"
+corps = ["#0b1016", "#8a5410", "#ffc043", "#fff3d2"]
+impact = "#ffc043"
+aura = ["#fff3d2", "#ffc043"]
+voile = ["#0b1016", "#3a2408"]
+
+[victoire]
+hauteur = 1.0
+decalage = -0.08
+
+[gros_plan]
+recul = 1.0
+cote = 0.17
+descente = 1.0
+
+# Lent et lourd : chaque ouverture coûte cher à l'autre. Le coup lourd se charge en gardant le bouton enfoncé.
+[coups]
+jab = { debut = 5, degats = 48, retour = 10 }
+cross = { debut = 8, degats = 75, etourdi = 23 }
+hook = { debut = 11, degats = 105, gel = 9 }
+kick = { debut = 13, degats = 120, tenue = 26, gel = 9 }
+uppercut = { debut = 11, degats = 125 }
+petit_bas = { debut = 6 }
+plongeant = { debut = 23, degats = 100 }
+percee = { avance = 1.2, degats = 125 }
+contre_leger = { degats = 75 }
+contre_lourd = { degats = 135 }
+assaut = { degats = 130 }

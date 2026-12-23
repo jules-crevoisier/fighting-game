@@ -130,7 +130,7 @@ pub fn dessiner(c: &Choix, ui: &mut Ui) {
         });
         let pied = [("Entrée", "A", "Choisir"), ("Échap", "B", "Retour")];
         ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.82), 0., vec2(960., 1026. + monte)), |ui| {
-            touches(ui, 0., 0., 0.5, &pied, c.manette, 0xb9b3a4, ENCRE)
+            touches(ui, 0., 0., 0.5, &pied, c.manette, 0xb9b3a4, ENCRE);
         })
     })
 }

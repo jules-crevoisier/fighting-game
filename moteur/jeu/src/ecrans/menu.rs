@@ -26,7 +26,7 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, ici: usize, t: f32, bouge: f32, vie: Vie
         let a = vient(bouge, 0.04, 0.2);
         ui.texte(AIDES[ici], 92. - d.x, 948., &Style { alpha: a, ..mot(31., OS) });
         ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(92. - d.x, 1016. + d.y)), |ui| {
-            touches(ui, 0., 0., 0., &[("↑ ↓", "↑ ↓", "Choisir"), ("Entrée", "A", "Valider")], manette, 0xb9b3a4, ENCRE)
+            touches(ui, 0., 0., 0., &[("↑ ↓", "↑ ↓", "Choisir"), ("Entrée", "A", "Valider")], manette, 0xb9b3a4, ENCRE);
         })
     })
 }

@@ -196,6 +196,8 @@ pub struct Fiche {
     pub bete: super::betes::Bete,
     /// Force, vitesse, allonge, de 1 à 5.
     pub notes: [i32; 3],
+    /// Crocs dépensés : assaut, riposte, volte, échange de place, rupture, SHIFT.
+    pub couts: [usize; 6],
 }
 
 /// Une dent qui porte un portrait, accrochée en haut. Allumée : elle s'allonge et prend ses couleurs.
@@ -232,12 +234,13 @@ pub fn griffes(ui: &mut Ui, x: f32, y: f32, n: i32, c: Vec4, vide: Vec4, t: f32)
     }
 }
 
-/// Les touches utiles, en bas de l'écran. Clavier ou manette : on montre ce que la main tient.
-pub fn touches(ui: &mut Ui, x: f32, y: f32, cale: f32, l: &[(&str, &str, &str)], manette: bool, c: u32, fond: u32) {
+/// Les touches utiles, en bas de l'écran. Clavier ou manette : on montre ce que la main tient. Rend la largeur sans phrase.
+pub fn touches(ui: &mut Ui, x: f32, y: f32, cale: f32, l: &[(&str, &str, &str)], manette: bool, c: u32, fond: u32) -> f32 {
     let (st, tc) = (mot(30., c), mot(27., fond));
     // Les flèches sont dessinées, pas écrites : aucune police n'en a d'assez franches.
     let fleche = |k: &str| k.chars().next().is_some_and(|c| "←→↑↓".contains(c));
     let large = |ui: &Ui, k: &str| if fleche(k) { 14. + 26. * k.chars().filter(|c| *c != ' ').count() as f32 } else { (ui.largeur(k, &tc) + 22.).max(40.) };
+    let debut = x;
     let total: f32 = l.iter().map(|(k, m, s)| large(ui, if manette { m } else { k }) + 12. + ui.largeur(s, &st) + 36.).sum::<f32>() - 36.;
     let mut x = x - total * cale;
     for (i, (k, m, s)) in l.iter().enumerate() {
@@ -261,8 +264,9 @@ pub fn touches(ui: &mut Ui, x: f32, y: f32, cale: f32, l: &[(&str, &str, &str)],
             ui.texte(k, x + w / 2., y, &Style { cale: 0.5, ..tc })
         }
         ui.texte(s, x + w + 12., y, &st);
-        x += w + 12. + ui.largeur(s, &st) + 36.
+        x += w + if s.is_empty() { 0. } else { 12. + ui.largeur(s, &st) + 36. }
     }
+    x - debut
 }
 
 /// Toute la page, jusqu'aux bords d'un écran d'une autre forme.

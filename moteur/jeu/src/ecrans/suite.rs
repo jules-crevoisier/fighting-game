@@ -5,7 +5,7 @@ use super::betes::Vie;
 use super::bilan::Bilan;
 use super::charte::*;
 use super::options::{Ligne, Valeur};
-use super::{bilan, choix, duel, menu, options, pause, titre};
+use super::{bilan, choix, commandes, duel, menu, options, pause, titre};
 use crate::entrees::Menu;
 use moteur::ui::{Matiere, Ui, rect, teinte};
 
@@ -73,15 +73,6 @@ const PAGES: [&[Reglage]; 3] = [
     &[Reglage::PleinEcran, Reglage::Synchro, Reglage::Finesse, Reglage::Bords, Reglage::Ombres],
     &[Reglage::Volume(0), Reglage::Volume(1), Reglage::Volume(2), Reglage::Volume(3)],
     &[Reglage::Niveau, Reglage::Secousses, Reglage::Eclairs, Reglage::Texte, Reglage::Langue, Reglage::Mesures],
-];
-const COMMANDES: [(&str, &str, &str); 7] = [
-    ("BOUGER", "← → ↓", "Stick"),
-    ("SAUTER", "↑", "A"),
-    ("LÉGER", "J", "X"),
-    ("LOURD", "K", "Y"),
-    ("SPÉCIAL", "L", "RB"),
-    ("DASH", "Espace", "LB"),
-    ("PAUSE", "Échap", "Start"),
 ];
 
 /// Un passage d'un écran à l'autre. La mâchoire garde les grands moments, l'entrée au combat et le bilan ;
@@ -246,6 +237,7 @@ impl Suite {
         let vise = match self.lieu {
             Lieu::Menu => self.ici as f32 / 2. - 0.9,
             Lieu::Options => self.ici as f32 / 3. - 0.8,
+            Lieu::Commandes => self.ici as f32 / 5. - 0.9,
             _ => 0.1 * (self.t * 0.8).sin(),
         };
         self.regard += (vise - self.regard) * (1. - (-11. * dt).exp());
@@ -356,9 +348,18 @@ impl Suite {
             }
             Lieu::Options => self.options(m),
             Lieu::Commandes => {
-                if matches!(m, Menu::Retour | Menu::Valide) {
-                    self.sons.push("ferme");
-                    self.ouvrir(self.retour)
+                let n = commandes::PAGES.len();
+                if self.bouger(m, commandes::gestes(&self.fiches[self.qui[0]], self.onglet).len()) {
+                    return;
+                }
+                match m {
+                    Menu::Retour => {
+                        self.sons.push("ferme");
+                        self.ouvrir(self.retour)
+                    }
+                    Menu::Gauche | Menu::PageAvant => self.tourner(n - 1, n),
+                    Menu::Droite | Menu::PageApres => self.tourner(1, n),
+                    _ => {}
                 }
             }
             Lieu::Bilan => {
@@ -377,6 +378,7 @@ impl Suite {
     }
     fn feuille(&mut self, l: Lieu) {
         self.retour = self.lieu;
+        self.onglet = 0;
         self.sons.push("ouvre");
         self.ouvrir(l)
     }
@@ -418,6 +420,14 @@ impl Suite {
             _ => {}
         }
     }
+    /// Tourne `de` pages dans une feuille qui en a `n`.
+    fn tourner(&mut self, de: usize, n: usize) {
+        self.onglet = (self.onglet + de) % n;
+        self.ici = 0;
+        self.tourne = 0.;
+        self.bouge = 0.;
+        self.sons.push("onglet")
+    }
     fn options(&mut self, m: Menu) {
         let page = PAGES[self.onglet];
         if self.bouger(m, page.len()) {
@@ -430,11 +440,7 @@ impl Suite {
             }
             Menu::PageAvant | Menu::PageApres => {
                 let n = PAGES.len();
-                self.onglet = (self.onglet + if m == Menu::PageApres { 1 } else { n - 1 }) % n;
-                self.ici = 0;
-                self.tourne = 0.;
-                self.bouge = 0.;
-                self.sons.push("onglet")
+                self.tourner(if m == Menu::PageApres { 1 } else { n - 1 }, n)
             }
             Menu::Gauche | Menu::Droite | Menu::Valide => {
                 let plus = m != Menu::Gauche;
@@ -569,7 +575,7 @@ impl Suite {
                 let l: Vec<_> = PAGES[self.onglet].iter().map(|r| self.ligne(*r)).collect();
                 options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, vie, manette: m })
             }
-            Lieu::Commandes => options::commandes(ui, f, &COMMANDES, t, vie, m),
+            Lieu::Commandes => commandes::dessiner(ui, f, &commandes::Commandes { page: self.onglet, ici: self.ici, t, bouge: b, tourne: self.tourne, vie, manette: m }),
             Lieu::Bilan => bilan::dessiner(ui, &self.bilan, self.ici, t, b, m),
         }
         if let Some(p) = self.passage {
@@ -644,6 +650,36 @@ mod essais {
         touches(&mut s, &[Menu::Retour, Menu::Haut, Menu::Valide]);
         assert_eq!(s.lieu, Lieu::Menu);
         assert_eq!(s.ordres.last(), Some(&Ordre::Ranger))
+    }
+
+    #[test]
+    fn les_commandes_tournent_leurs_pages() {
+        let mut s = suite();
+        s.passer(Lieu::Menu);
+        passe(&mut s, 1.);
+        touches(&mut s, &[Menu::Bas, Menu::Bas, Menu::Valide, Menu::Haut]);
+        assert_eq!((s.lieu, s.onglet, s.ici), (Lieu::Commandes, 0, 2));
+        touches(&mut s, &[Menu::Gauche, Menu::Haut]);
+        assert_eq!((s.onglet, s.ici), (3, 8));
+        touches(&mut s, &[Menu::Droite, Menu::Retour]);
+        assert_eq!((s.lieu, s.ici), (Lieu::Menu, 2))
+    }
+
+    /// Une phrase sans anglais resterait en français dans la version anglaise.
+    #[test]
+    fn les_commandes_se_lisent_en_anglais() {
+        for m in commandes::PAGES.iter().chain(&commandes::REGLES) {
+            assert!(super::super::langue::anglais(m).is_some(), "{m}")
+        }
+        for bete in [super::super::betes::Bete::Murene, super::super::betes::Bete::Dogue] {
+            for page in 0..commandes::PAGES.len() {
+                for g in commandes::gestes(&Fiche { bete, ..Default::default() }, page) {
+                    let meme = ["SHIFT", "DASH", "UPPERCUT"].contains(&g.nom);
+                    assert!(meme || super::super::langue::anglais(g.nom).is_some(), "{}", g.nom);
+                    assert!(super::super::langue::anglais(g.mot).is_some(), "{}", g.mot)
+                }
+            }
+        }
     }
 
     #[test]

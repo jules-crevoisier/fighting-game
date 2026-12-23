@@ -15,6 +15,8 @@ use regles::Phase;
 
 /// Ce que les écrans disent des combattants, dans l'ordre de la sélection.
 pub fn fiches(d: &Donnees) -> Vec<Fiche> {
+    let c = &d.regles.crocs;
+    let couts = [c.assaut, c.riposte, c.volte, c.permutation, c.rupture, c.shift].map(|v| v.round() as usize);
     let une = |(i, (_, f)): (usize, &(String, moteur::donnees::Fiche))| Fiche {
         nom: f.nom.clone(),
         surnom: f.affiche.surnom.clone(),
@@ -23,6 +25,7 @@ pub fn fiches(d: &Donnees) -> Vec<Fiche> {
         portrait: i,
         bete: if f.affiche.bete == "dogue" { Bete::Dogue } else { Bete::Murene },
         notes: f.affiche.notes,
+        couts,
     };
     d.fiches.iter().enumerate().map(une).collect()
 }

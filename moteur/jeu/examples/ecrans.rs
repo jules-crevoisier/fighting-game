@@ -40,7 +40,7 @@ fn fiches() -> Vec<charte::Fiche> {
         ("ARTIFICIÈRE", "LE CRAPAUD", "Elle pose ses charges et choisit le moment.", 0xe88a3a, 4, [4, 3, 4]),
         ("LUTTEUR", "LE HIBOU", "S’il t’attrape, c’est fini.", 0x4aa7b0, 5, [5, 2, 2]),
     ]
-    .map(|(n, s, m, c, p, k)| charte::Fiche { nom: n.into(), surnom: s.into(), mot: m.into(), couleur: teinte(c), portrait: p, notes: k, bete: if p % 2 == 0 { ecrans::betes::Bete::Murene } else { ecrans::betes::Bete::Dogue } })
+    .map(|(n, s, m, c, p, k)| charte::Fiche { nom: n.into(), surnom: s.into(), mot: m.into(), couleur: teinte(c), portrait: p, notes: k, bete: if p % 2 == 0 { ecrans::betes::Bete::Murene } else { ecrans::betes::Bete::Dogue }, ..Default::default() })
     .to_vec()
 }
 fn choix() -> ecrans::choix::Choix {
@@ -89,7 +89,12 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO", "", "OUI"), Ligne { nom: "FINESSE".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("BORDS LISSÉS", "", "X 4"), m("OMBRES", "", "FINES")];
         dessiner(ui, &fiches()[0], &Options { onglets: &["IMAGE", "SON", "JEU"], onglet: 0, lignes: &l, ici: 2, t: 9., bouge: 9., tourne: 9., vie: Default::default(), manette: false })
     })));
-    l.push(("commandes", Box::new(|ui| ecrans::options::commandes(ui, &fiches()[0], &[("BOUGER", "Flèches", "Stick"), ("LÉGER", "J", "X"), ("LOURD", "K", "Y"), ("SPÉCIAL", "L", "RB"), ("DASH", "Espace", "LB"), ("SAUTER", "Haut", "A"), ("PAUSE", "Échap", "Start")], 9., Default::default(), false))));
+    for (n, page, ici, qui, manette) in [("commandes", 0, 2, 0, false), ("commandes-tenir", 1, 2, 1, true), ("commandes-ruser", 2, 1, 0, false), ("commandes-corps", 3, 7, 1, true)] {
+        l.push((n, Box::new(move |ui| {
+            let f = charte::Fiche { couts: [1, 1, 1, 1, 2, 3], ..fiches()[qui].clone() };
+            ecrans::commandes::dessiner(ui, &f, &ecrans::commandes::Commandes { page, ici, t: 9., bouge: 9., tourne: 9., vie: ecrans::betes::Vie { t: 1., gueule: 0.6, vers: glam::vec2(-0.9, 0.3) }, manette })
+        })));
+    }
     for (n, f) in [("machoire-1", 0.45), ("machoire-2", 0.8), ("machoire-3", 1.)] {
         l.push((n, Box::new(move |ui| charte::machoire(ui, f, [teinte(0x2fd9a8), teinte(0xffc043)]))));
     }

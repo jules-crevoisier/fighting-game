@@ -2,7 +2,7 @@
 rang = 1
 nom = "ILSE"
 double = "RIVALE"              # son nom avec l'autre tenue
-mot = "Enchaîne de près, poings et pieds."
+mot = "Elle s’enroule, tire et mord de loin."
 bete = "murene"                # son ombre, réglée dans regles.toml
 allure = 1.06                  # vitesse de déplacement
 corps = 0.33                   # demi-largeur du corps, en mètres

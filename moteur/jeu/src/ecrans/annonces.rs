@@ -24,7 +24,7 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
     }
     ui.sous(p, |ui| {
         let frappe = vient(t, 0., 0.11);
-        let taille = if ko { 330. } else if combat { 280. } else { 230. };
+        let taille = if ko { 330. } else if combat { 240. } else { 230. };
         let mut st = Style { cale: 0.5, epais: 0.03, ..titre(taille, OS) };
         st.taille *= (1500. / ui.largeur(texte, &st)).min(1.);
         let y = 400. - st.taille * 0.36;

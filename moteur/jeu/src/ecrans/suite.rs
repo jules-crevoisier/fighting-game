@@ -512,9 +512,9 @@ impl Suite {
         const TARD: &str = " Pris en compte au prochain lancement.";
         let (nom, aide, valeur) = match r {
             Reglage::PleinEcran => ("PLEIN ÉCRAN", "Le jeu prend tout l’écran.".into(), oui(o.plein_ecran)),
-            Reglage::Synchro => ("SYNCHRO", "Images calées sur l’écran. Sans elle, la réponse est plus vive mais l’image peut se déchirer.".into(), oui(o.synchro)),
-            Reglage::Finesse => ("FINESSE", "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), Valeur::Part(o.finesse)),
-            Reglage::Bords => ("BORDS LISSÉS", format!("Contours nets, sans marches d’escalier.{TARD}"), mot(if o.lissage > 1 { "X 4" } else { "NON" })),
+            Reglage::Synchro => ("SYNCHRO VERTICALE", "Images calées sur l’écran. Sans elle, la réponse est plus vive mais l’image peut se déchirer.".into(), oui(o.synchro)),
+            Reglage::Finesse => ("DÉFINITION", "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), Valeur::Part(o.finesse)),
+            Reglage::Bords => ("LISSAGE", format!("Contours nets, sans marches d’escalier.{TARD}"), mot(if o.lissage > 1 { "X 4" } else { "NON" })),
             Reglage::Ombres => ("OMBRES", format!("Finesse des ombres.{TARD}"), mot(match o.ombres {
                 0..=1024 => "SIMPLES",
                 1025..=2048 => "FINES",
@@ -534,7 +534,7 @@ impl Suite {
             Reglage::Eclairs => ("ÉCLAIRS", "Les éclairs blancs sur les gros coups.".into(), Valeur::Part(o.eclairs)),
             Reglage::Texte => ("PETIT TEXTE", "La taille des phrases comme celle-ci.".into(), mot(if o.texte > 1.2 { "TRÈS GRAND" } else if o.texte > 1.05 { "GRAND" } else { "NORMAL" })),
             Reglage::Langue => ("LANGUE", "Tous les écrans changent tout de suite.".into(), mot(if o.anglais { "ENGLISH" } else { "FRANÇAIS" })),
-            Reglage::Mesures => ("MESURES", "La vitesse du jeu, écrite en bas de l’écran.".into(), oui(o.mesures)),
+            Reglage::Mesures => ("IMAGES PAR SECONDE", "Le nombre d’images par seconde, en bas de l’écran.".into(), oui(o.mesures)),
         };
         Ligne { nom: nom.into(), aide, valeur }
     }

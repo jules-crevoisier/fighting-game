@@ -353,4 +353,4 @@ export const kick: Move = {
 }
 
 // Course de combat (boucle de 16 images) : voir course.ts.
-export const run = courseDe(brut, { lever: .15 })
+export const run = courseDe(brut, { lever: .2, griffe: .1 })

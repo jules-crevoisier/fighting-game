@@ -382,4 +382,4 @@ export const kick: Move = {
 }
 
 // Course de combat (boucle de 16 images) : voir course.ts.
-export const run = courseDe(brut, { lever: .12, appui: 6, ecart: .9, penche: 9, buste: 6, recul: -.04 })
+export const run = courseDe(brut, { lever: .16, appui: 6, ecart: .9, penche: 11, buste: 7, griffe: .08, recul: -.05 })

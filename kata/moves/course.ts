@@ -11,6 +11,7 @@ export type Course = {
   appui?: number      // images au sol par foulée (sur 8)
   pose?: number       // où le pied se pose, devant le bassin (m)
   lever?: number      // hauteur du pied pendant le retour (m)
+  griffe?: number     // dépassement du pied vers l'avant avant la pose (m)
   penche?: number     // inclinaison du bassin vers l'avant (°)
   buste?: number      // flexion du buste en plus de la garde (°)
   hauteur?: number    // hauteur du bassin (m) : plus haut qu'en garde, les jambes se tendent à la poussée
@@ -21,15 +22,18 @@ export type Course = {
 }
 
 export function courseDe(brut: Pose, o: Course = {}): Move {
-  const { vitesse: V = 5, appui: S = 5, pose: zc = .24, lever: H = .26, penche = 12, buste = 8, hauteur = .975, rebond = .025, epaules = 8, ecart = .7, recul = -.055 } = o
+  const { vitesse: V = 5, appui: S = 5, pose: zc = .25, lever: H = .34, griffe = .14, penche = 18, buste = 9, hauteur = .975, rebond = .025, epaules = 8, ecart = .7, recul = -.035 } = o
   const v = V / 60, sm = (u: number) => .5 - .5 * Math.cos(Math.PI * u)
   const [bx, by] = brut.pelvis.pos, garde = attach(brut, 'chest')
   const jambe = (leg: Pose['legL'], ph: number, yaw: number): Pose['legL'] => {
     ph = ((ph % 16) + 16) % 16
     const x = leg.ball[0] * ecart
     if (ph <= S) return { ball: [x, 0, zc - v * ph], yaw, heel: 4 + 50 * (ph / S) ** 2 }
-    const u = (ph - S) / (16 - S), up = Math.sin(Math.PI * u)
-    return { ball: [x, H * up ** .8, zc - v * S + v * S * sm(u)], yaw, heel: 54 - 50 * sm(u) + 24 * up, knee: [x > 0 ? .1 : -.1, .2, 1] }
+    // Retour : le talon fouette haut derrière, le genou monte devant, le pied dépasse sa place de pose puis
+    // revient vers le sol en reculant déjà (il « griffe »), si bien qu'il touche à la vitesse du sol.
+    const u = (ph - S) / (16 - S), up = Math.sin(Math.PI * u), z0 = zc - v * S
+    const z = u < .8 ? z0 + (zc + griffe - z0) * sm(u / .8) : zc + griffe * (1 - ((u - .8) / .2) ** 2)
+    return { ball: [x, H * up ** .8, z], yaw, heel: 54 - 50 * sm(u) + 24 * up, knee: [x > 0 ? .1 : -.1, .2, 1] }
   }
   const image = (t: number): Pose => {
     const a = 2 * Math.PI * t / 16, dy = hauteur - by - rebond * Math.cos(2 * Math.PI * (t - S / 2) / 8), sw = Math.sin(a + .6)

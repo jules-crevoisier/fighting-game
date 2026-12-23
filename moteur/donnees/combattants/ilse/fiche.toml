@@ -36,3 +36,6 @@ cote = 0.17
 descente = 1.0
 
 # [coups.jab] : ne mettre ici que ce qui change par rapport à regles.toml.
+[coups]
+hook = { degats = 102 }          # elle porte moins loin que Bastien : ses coups lourds paient mieux
+kick = { degats = 118 }

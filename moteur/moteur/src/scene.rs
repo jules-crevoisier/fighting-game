@@ -379,6 +379,8 @@ pub struct Scene {
     fx: Vec<Effet>,
     choc: Option<Choc>,
     trauma: f32,
+    /// Force des secousses de caméra, choisie par le joueur.
+    pub secousses: f32,
     graine: u32,
     cam: [f32; 4],
     coupe: bool,
@@ -544,6 +546,7 @@ impl Scene {
             fx: Vec::with_capacity(64),
             choc: None,
             trauma: 0.,
+            secousses: 1.,
             graine: 0,
             cam: [0., 1.12, Self::mise_en_scene(d).camera.hauteur, d.scene.camera.oeil],
             coupe: true,
@@ -1636,8 +1639,8 @@ impl Scene {
             r.roulis = -0.07 * s
         } else {
             r.cam = self.cam;
-            r.cam[0] += (aef * 2.7).sin() * secousse;
-            r.cam[1] += (aef * 3.4).cos() * secousse - self.trauma * (n as f32 * 2.2).cos()
+            r.cam[0] += (aef * 2.7).sin() * secousse * self.secousses;
+            r.cam[1] += ((aef * 3.4).cos() * secousse - self.trauma * (n as f32 * 2.2).cos()) * self.secousses
         }
         r.lumiere_x = self.cam[0];
         if self.coupe {

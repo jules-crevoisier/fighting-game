@@ -7,6 +7,13 @@ corps = 0.33
 matiere = "poing"
 poids = "normal"
 
+# Ce que les écrans disent de lui.
+[affiche]
+couleur = "#e88a3a"            # sa couleur partout dans les écrans
+bete = "murene"                # murene ou dogue
+surnom = "LE CRAPAUD"
+notes = [4, 3, 4]                # force, vitesse, allonge, de 1 à 5
+
 [couleurs]
 gerbe = ["#fffce6", "#ffe14a", "#ff9a12", "#0b3640"]
 lame = ["#ffab00", "#fff07a"]

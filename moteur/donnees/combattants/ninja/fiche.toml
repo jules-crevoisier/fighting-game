@@ -7,6 +7,13 @@ corps = 0.33
 matiere = "glace"
 poids = "vif"
 
+# Ce que les écrans disent de lui.
+[affiche]
+couleur = "#7fb8d8"            # sa couleur partout dans les écrans
+bete = "murene"                # murene ou dogue
+surnom = "LE HÉRON"
+notes = [2, 5, 3]                # force, vitesse, allonge, de 1 à 5
+
 [couleurs]
 gerbe = ["#ffffff", "#a8f2ff", "#2f9dff", "#0c1a56"]
 lame = ["#2a8cff", "#7df5e6"]

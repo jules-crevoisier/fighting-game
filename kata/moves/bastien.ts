@@ -4,7 +4,7 @@
 // Écrit pour l'instant sur le squelette du boxeur, en attendant son corps.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
-import type { Move } from '../src/motion.ts'
+import { lead, type Move } from '../src/motion.ts'
 import { serieDe } from './serie.ts'
 import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
@@ -785,7 +785,142 @@ export const sweep: Move = {
 
 // --- Gestes communs, écrits une fois pour tous les corps et construits ici sur sa garde : accroupi, blocages, saut,
 // élans, course, coups en l'air. Provisoires tant qu'ils n'ont pas reçu sa manière propre.
-export const { guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, jumpKick, jumpPunch, backdash } = serie
+export const { guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, backdash } = serie
 export const dash = dashDe(brut)
 export const run = courseDe(brut, { cycle: 36, appui: 9, lever: .4 })
-export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, choc: 0, cambre: .5, arme: .6, suit: .14, pousse: 1.4 })
+export const { airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, choc: 0, cambre: .5, arme: .6, suit: .14, pousse: 1.4 })
+
+// --- Coups en l'air. Tous partent du sommet de son saut et y reviennent : le moteur porte le corps. Il ne vole pas,
+// il tombe : chaque coup est tout son poids qui descend derrière un gant ou un talon.
+const sommet = serie.sautSommet
+const enAir = (p: Partial<Pose>) => vary(brut, { legL: sommet.legL, legR: sommet.legR, ...p })
+const traine = (y: number, z: number, heel = 44): Pose['legR'] => ({ ...sommet.legR, ball: [-.27, y, z], heel })
+
+// Poing en l'air (4/6/8) : le direct du gant avant, court, piqué vers le bas. L'épaule avant tombe derrière le gant,
+// le gant arrière ne quitte pas le menton.
+const apArme = attach(enAir({
+  pelvis: { pos: [-.02, .855, -.02], yaw: -56, pitch: 13, roll: 0 }, chest: { twist: -9, bend: 19, lean: 0 },
+  armL: { ...brut.armL, hand: [.24, 1.12, .3] },
+  legR: { ...traine(.37, -.26), yaw: -66, knee: [-.3, .4, 1] },
+}), 'chest')
+const apMonde = extend(enAir({
+  pelvis: { pos: [-.02, .855, .03], yaw: -60, pitch: 20, roll: 0 }, chest: { twist: -10, bend: 22, lean: 0 },
+  head: { yaw: -20, pitch: 12, roll: 0 },
+  armR: sommet.armR,
+  armL: { space: 'world', hand: [.06, .98, 1.0], elbow: [.55, -.8, 0], palm: [-.25, -1, 0], clav: [2, 12], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.2, .46, .24] }, legR: { ...traine(.34, -.36), yaw: -84, knee: [-.2, .4, 1] },
+}), 'L', .99)
+const apImpact = attach(apMonde, 'chest', 'R')
+const apDepasse = vary(apImpact, { pelvis: { pos: [-.02, .855, .05], yaw: -62, pitch: 22, roll: 0 }, chest: { twist: -11, bend: 23, lean: 0 }, legR: { ...traine(.35, -.39), yaw: -86, knee: [-.2, .4, 1] } })
+export const airPunch: Move = {
+  name: 'air_punch', air: true,
+  data: { startup: 4, active: 6, recovery: 8, limb: 'armL', straight: true },
+  visage: [{ nom: 'effort', de: 2, a: 9 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 2, pose: apArme, label: 'élan', ease: 'out' },
+    { f: 4, pose: apImpact, label: 'impact', ease: { armL: 'whip', pelvis: lead(1.4), chest: lead(1.3), head: 'linear', armR: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 6, pose: apDepasse, label: 'dépasse', ease: 'out' },
+    { f: 9, pose: attach(apDepasse, 'chest', 'L'), label: 'tenue', ease: 'sine' },
+    { f: 18, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}
+
+// Pied en l'air (6/7/10) : pas un coup de pied de danseur, un écrasement. Le genou avant monte, puis le talon descend
+// droit devant lui avec tout le poids, gants serrés, buste à peine en arrière.
+const akArme = attach(enAir({
+  pelvis: { pos: [-.02, .855, -.03], yaw: -52, pitch: 2, roll: 0 }, chest: { twist: -6, bend: 16, lean: 0 },
+  armL: { ...brut.armL, hand: [.3, 1.2, .2] },
+  legL: { ball: [.2, .5, .34], yaw: -30, heel: 10, knee: [.1, .8, .8] }, legR: { ...traine(.38, -.2, 36), yaw: -54, knee: [-.3, .4, 1] },
+}), 'chest')
+const akImpact = attach(enAir({
+  pelvis: { pos: [-.02, .855, .04], yaw: -42, pitch: -14, roll: 0 }, chest: { twist: 4, bend: 6, lean: 0 },
+  head: { yaw: -6, pitch: 14, roll: 0 },
+  armL: { ...brut.armL, hand: [.32, 1.14, .24] },
+  legL: { ball: [.1, .34, .74], yaw: -20, heel: -24, knee: [.05, .6, 1] }, legR: { ...traine(.4, -.18, 34), yaw: -48, knee: [-.3, .4, 1] },
+}), 'chest')
+const akDepasse = vary(akImpact, { pelvis: { pos: [-.02, .855, .06], yaw: -40, pitch: -16, roll: 0 } })
+export const airKick: Move = {
+  name: 'air_kick', air: true,
+  data: { startup: 6, active: 7, recovery: 10, limb: 'legL', straight: true },
+  visage: [{ nom: 'effort', de: 3, a: 12 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 3, pose: akArme, label: 'genou monté', ease: 'sine' },
+    { f: 6, pose: akImpact, label: 'impact', ease: { legL: 'in', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' } },
+    { f: 9, pose: akDepasse, label: 'dépasse', ease: 'out' },
+    { f: 12, pose: akDepasse, label: 'tenue', ease: 'sine' },
+    { f: 23, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}
+
+// Montant en l'air (6/6/12) : il se tasse sous lui-même, puis le gant arrière monte droit au-dessus de sa tête,
+// tout le dos derrière, jambe arrière allongée vers le bas.
+const auArme = attach(enAir({
+  pelvis: { pos: [-.02, .855, -.02], yaw: -60, pitch: 14, roll: 0 }, chest: { twist: -14, bend: 17, lean: 0 },
+  head: { yaw: -12, pitch: 14, roll: 0 },
+  armL: { ...brut.armL, hand: [.22, 1.14, .36] },
+  armR: { ...sommet.armR, hand: [-.17, -.07, .1], clav: [0, -4] },
+  legL: { ...sommet.legL, ball: [.2, .44, .28] }, legR: { ...traine(.37, -.16), yaw: -54 },
+}), 'chest')
+const auMonde = extend(enAir({
+  pelvis: { pos: [-.02, .855, .03], yaw: -40, pitch: -6, roll: 0 }, chest: { twist: 12, bend: 2, lean: 0 },
+  head: { yaw: 14, pitch: -2, roll: 0 },
+  armL: { space: 'world', hand: [.3, 1.0, .2], elbow: [.6, -.5, -.6], palm: [-.9, -.3, -.3], clav: [0, -6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.06, 1.97, .34], elbow: [-.6, -.2, .6], palm: [.6, 0, .8], clav: [16, 6], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.2, .44, .36], knee: [.2, .8, 1] }, legR: traine(.26, -.24),
+}), 'R', .99)
+const auImpact = attach(auMonde, 'chest', 'L')
+const auTenue = vary(auImpact, { pelvis: { pos: [-.02, .855, .035], yaw: -39, pitch: -7, roll: 0 } })
+export const airUppercut: Move = {
+  name: 'air_uppercut', air: true,
+  data: { startup: 6, active: 6, recovery: 12, limb: 'armR', power: true, straight: .99 },
+  visage: [{ nom: 'cri', de: 4, a: 12 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 3, pose: auArme, label: 'tassé', ease: 'out' },
+    { f: 6, pose: auImpact, label: 'impact', ease: { pelvis: 'sine', chest: 'sine', head: 'sine', armR: 'in', armL: 'sine', legL: 'sine', legR: 'sine' } },
+    { f: 11, pose: auTenue, label: 'tenue', ease: 'out' },
+    { f: 24, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}
+
+// Plongeant en l'air (9/7/14) : son marteau, en tombant. Le gant arrière monte au-dessus de la tête, dos ouvert,
+// puis tout le corps se casse en deux et l'abat devant lui. Le gant avant est ramené contre le ventre.
+const asArme = attach(enAir({
+  pelvis: { pos: [-.02, .855, .0], yaw: -48, pitch: -8, roll: 0 }, chest: { twist: -2, bend: 2, lean: 0 },
+  head: { yaw: 0, pitch: 6, roll: 0 },
+  armL: { ...brut.armL, hand: [.24, 1.14, .34] },
+  armR: { space: 'world', hand: [-.26, 1.66, .08], elbow: [-.9, .1, .3], palm: [.3, .3, 1], clav: [14, 0], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.2, .36, .24] }, legR: traine(.32, -.24),
+}), 'chest')
+const asMonde = extend(enAir({
+  pelvis: { pos: [-.02, .855, -.03], yaw: -16, pitch: 14, roll: 0 }, chest: { twist: 20, bend: 24, lean: 0 },
+  head: { yaw: 14, pitch: 0, roll: 0 },
+  armL: { space: 'world', hand: [.28, .92, .2], elbow: [.6, -.4, -.7], palm: [-.9, -.3, -.3], clav: [0, -6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.04, .95, .82], elbow: [-.7, .3, -.3], palm: [.4, -.9, .2], clav: [-2, 12], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.2, .27, .08], heel: 30, yaw: 4 }, legR: { ...traine(.34, -.3), yaw: -18 },
+}), 'R', .98)
+const asImpact = attach(asMonde, 'chest', 'L')
+const asTombe = attach(enAir({
+  pelvis: { pos: [-.02, .855, -.015], yaw: -32, pitch: 3, roll: 0 }, chest: { twist: 9, bend: 13, lean: 0 },
+  head: { yaw: 7, pitch: 3, roll: 0 },
+  armL: { space: 'world', hand: [.26, 1.02, .28], elbow: [.6, -.5, -.6], palm: [-.9, -.3, -.3], clav: [0, -2], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.2, 1.62, .34], elbow: [-.9, .2, 0], palm: [.4, -.3, .9], clav: [12, 6], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.2, .31, .16], heel: 25, yaw: -2 }, legR: { ...traine(.33, -.27), yaw: -32 },
+}), 'chest')
+const asDepasse = vary(asImpact, { pelvis: { pos: [-.02, .855, -.035], yaw: -15, pitch: 15, roll: 0 }, chest: { twist: 21, bend: 26, lean: 0 } })
+export const airSmash: Move = {
+  name: 'air_smash', air: true,
+  data: { startup: 9, active: 7, recovery: 14, limb: 'armR', power: true, straight: true },
+  visage: [{ nom: 'cri', de: 6, a: 16 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 5, pose: asArme, label: 'armé', ease: 'sine' },
+    { f: 7, pose: asTombe, label: 'tombe', ease: 'in' },
+    { f: 9, pose: asImpact, label: 'impact', ease: { pelvis: 'linear', chest: 'linear', head: 'linear', armR: 'in', armL: 'sine', legL: 'sine', legR: 'sine' } },
+    { f: 12, pose: asDepasse, label: 'dépasse', ease: 'out' },
+    { f: 15, pose: attach(asDepasse, 'chest'), label: 'tenue', ease: 'sine' },
+    { f: 30, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}

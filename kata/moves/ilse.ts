@@ -778,7 +778,141 @@ export const sweep: Move = {
 
 // --- Gestes communs, écrits une fois pour tous les corps et construits ici sur sa garde : accroupi, blocages, saut,
 // élans, course, coups en l'air. Provisoires tant qu'ils n'ont pas reçu sa manière propre.
-export const { guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, jumpKick, jumpPunch, backdash } = serie
+export const { guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, backdash } = serie
 export const dash = dashDe(brut)
 export const run = courseDe(brut, { cycle: 36, appui: 9, lever: .4 })
-export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, cambre: .7, arme: .6, tire: .2 })
+export const { airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { jambeAr: { ball: [serie.sautSommet.legR.ball[0], .14, -.16], yaw: brut.legR.yaw + 10, heel: 40, knee: [-.4, .4, 1] }, cambre: .7, arme: .6, tire: .2 })
+
+// --- Coups en l'air. Tous partent du sommet de son saut et y reviennent : le moteur porte le corps.
+const sommet = serie.sautSommet
+const enAir = (p: Partial<Pose>) => vary(brut, { legL: sommet.legL, legR: sommet.legR, ...p })
+const traine = (y: number, z: number, heel = 44): Pose['legR'] => ({ ...sommet.legR, ball: [-.2, y, z], heel })
+
+// Poing en l'air (4/6/8) : le même fouet que son jab, lancé vers le bas. La main avant part de la hanche, l'épaule
+// plonge derrière elle, le corps se couche de profil sur le coup et la jambe arrière s'allonge derrière en balancier.
+const apArme = attach(enAir({
+  pelvis: { pos: [-.03, .855, -.02], yaw: -57, pitch: 10, roll: 0 }, chest: { twist: -9, bend: 11, lean: 4 },
+  armL: { ...brut.armL, hand: [.26, .9, .2], clav: [-2, -8] },
+}), 'chest')
+const apMonde = extend(enAir({
+  pelvis: { pos: [-.03, .855, .03], yaw: -66, pitch: 22, roll: 0 }, chest: { twist: -12, bend: 22, lean: 3 },
+  head: { yaw: -26, pitch: 12, roll: 6 },
+  armR: sommet.armR,
+  armL: { space: 'world', hand: [.04, .92, .98], elbow: [.55, -.8, 0], palm: [-.25, -1, 0], clav: [2, 14], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.14, .46, .24] }, legR: { ...traine(.42, -.3), yaw: -86, knee: [-.2, .4, 1] },
+}), 'L', .99)
+const apImpact = attach(apMonde, 'chest', 'R')
+const apDepasse = vary(apImpact, { pelvis: { pos: [-.03, .855, .05], yaw: -68, pitch: 24, roll: 0 }, chest: { twist: -13, bend: 23, lean: 2 }, head: { yaw: -27, pitch: 13, roll: 6 }, legR: { ...traine(.43, -.33), yaw: -88, knee: [-.2, .4, 1] } })
+export const airPunch: Move = {
+  name: 'air_punch', air: true,
+  data: { startup: 4, active: 6, recovery: 8, limb: 'armL', straight: true },
+  visage: [{ nom: 'effort', de: 2, a: 9 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 2, pose: apArme, label: 'élan', ease: 'out' },
+    { f: 4, pose: apImpact, label: 'impact', ease: { armL: 'whip', pelvis: lead(1.4), chest: lead(1.3), head: 'linear', armR: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 6, pose: apDepasse, label: 'dépasse', ease: 'out' },
+    { f: 9, pose: attach(apDepasse, 'chest', 'L'), label: 'tenue', ease: 'sine' },
+    { f: 18, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}
+
+// Pied en l'air (6/7/10) : le genou avant monte contre la poitrine puis la jambe se détend vers le bas et l'avant,
+// talon en tête. Le buste part en arrière pour allonger, le bras avant se jette derrière en balancier.
+const akArme = attach(enAir({
+  pelvis: { pos: [-.03, .855, -.03], yaw: -52, pitch: -4, roll: 0 }, chest: { twist: -4, bend: 8, lean: 2 },
+  armL: { ...brut.armL, hand: [.32, 1.1, .12] },
+  legL: { ball: [.14, .5, .34], yaw: -30, heel: 10, knee: [.1, .8, .8] }, legR: traine(.4, -.18),
+}), 'chest')
+const akImpact = attach(enAir({
+  pelvis: { pos: [-.03, .855, .04], yaw: -40, pitch: -20, roll: 0 }, chest: { twist: 8, bend: -4, lean: 0 },
+  head: { yaw: -6, pitch: 12, roll: 0 },
+  armL: { space: 'world', hand: [.34, 1.0, .26], elbow: [.7, -.3, -.6], palm: [-.9, -.3, -.2], clav: [0, -8], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.2, 1.2, .0], elbow: [-.6, -.8, -.3], palm: [.8, -.1, .6], clav: [2, 0], fingers: HAND.fist },
+  legL: { ball: [.06, .42, .82], yaw: -20, heel: -24, knee: [.05, .6, 1] }, legR: traine(.44, -.14),
+}), 'chest')
+const akDepasse = vary(akImpact, { pelvis: { pos: [-.03, .855, .06], yaw: -38, pitch: -22, roll: 0 } })
+export const airKick: Move = {
+  name: 'air_kick', air: true,
+  data: { startup: 6, active: 7, recovery: 10, limb: 'legL', straight: true },
+  visage: [{ nom: 'effort', de: 3, a: 12 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 3, pose: akArme, label: 'genou monté', ease: 'sine' },
+    { f: 6, pose: akImpact, label: 'impact', ease: { legL: 'in', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' } },
+    { f: 9, pose: akDepasse, label: 'dépasse', ease: 'out' },
+    { f: 12, pose: akDepasse, label: 'tenue', ease: 'sine' },
+    { f: 23, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}
+
+// Montant en l'air (6/6/12) : elle se visse sous elle-même, puis tout le corps se détend vers le haut derrière le
+// poing arrière, bras tendu au-dessus de la tête, dos cambré, jambe arrière allongée vers le bas.
+const auArme = attach(enAir({
+  pelvis: { pos: [-.03, .855, -.02], yaw: -62, pitch: 10, roll: 0 }, chest: { twist: -17, bend: 12, lean: 0 },
+  head: { yaw: -14, pitch: 11, roll: 0 },
+  armL: { ...brut.armL, hand: [.22, .98, .3] },
+  armR: { space: 'world', hand: [-.24, 1.08, -.02], elbow: [-.6, -.6, -.5], palm: [.8, -.3, .5], clav: [0, -4], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.14, .44, .28] }, legR: traine(.42, -.1, 44),
+}), 'chest')
+const auMonde = extend(enAir({
+  pelvis: { pos: [-.03, .855, .03], yaw: -40, pitch: -8, roll: 0 }, chest: { twist: 13, bend: -6, lean: 0 },
+  head: { yaw: 16, pitch: -5, roll: 0 },
+  armL: { space: 'world', hand: [.28, .86, .14], elbow: [.6, -.5, -.6], palm: [-.9, -.3, -.3], clav: [0, -6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.05, 1.97, .34], elbow: [-.6, -.2, .6], palm: [.6, 0, .8], clav: [16, 6], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.14, .44, .36], knee: [.2, .8, 1] }, legR: traine(.26, -.24),
+}), 'R', .99)
+const auImpact = attach(auMonde, 'chest', 'L')
+const auTenue = vary(auImpact, { pelvis: { pos: [-.03, .855, .035], yaw: -39, pitch: -9, roll: 0 } })
+export const airUppercut: Move = {
+  name: 'air_uppercut', air: true,
+  data: { startup: 6, active: 6, recovery: 12, limb: 'armR', power: true, straight: .99 },
+  visage: [{ nom: 'cri', de: 4, a: 12 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 3, pose: auArme, label: 'vissée', ease: 'out' },
+    { f: 6, pose: auImpact, label: 'impact', ease: { pelvis: 'sine', chest: 'sine', head: 'sine', armR: 'whip', armL: 'sine', legL: 'sine', legR: 'sine' } },
+    { f: 11, pose: auTenue, label: 'tenue', ease: 'out' },
+    { f: 24, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}
+
+// Plongeant en l'air (9/7/14) : le poing arrière monte au-dessus de la tête, dos cambré, puis tout le corps se casse
+// en deux et l'abat devant elle comme une masse. La main avant est ramenée à la hanche, les genoux remontent.
+const asArme = attach(enAir({
+  pelvis: { pos: [-.03, .855, .0], yaw: -48, pitch: -10, roll: 0 }, chest: { twist: -1, bend: -6, lean: 0 },
+  head: { yaw: 0, pitch: 3, roll: 0 },
+  armL: { ...brut.armL, hand: [.22, 1.0, .3] },
+  armR: { space: 'world', hand: [-.23, 1.69, .08], elbow: [-.9, .1, .3], palm: [.3, .3, 1], clav: [14, 0], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.14, .36, .24] }, legR: traine(.32, -.24),
+}), 'chest')
+const asMonde = extend(enAir({
+  pelvis: { pos: [-.03, .855, -.05], yaw: -30, pitch: 20, roll: 0 }, chest: { twist: 12, bend: 30, lean: 0 },
+  head: { yaw: 4, pitch: -7, roll: 0 },
+  armL: { space: 'world', hand: [.3, .93, .17], elbow: [.6, -.4, -.7], palm: [-.9, -.3, -.3], clav: [0, -6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.08, .76, .74], elbow: [-.7, .3, -.3], palm: [.4, -.9, .2], clav: [-2, 12], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.14, .3, .1], heel: 30 }, legR: { ...traine(.44, -.32, 52), yaw: -36 },
+}), 'R', .98)
+const asImpact = attach(asMonde, 'chest', 'L')
+const asTombe = attach(enAir({
+  pelvis: { pos: [-.03, .855, -.025], yaw: -38, pitch: 6, roll: 0 }, chest: { twist: 6, bend: 13, lean: 0 },
+  head: { yaw: 2, pitch: 2, roll: 0 },
+  armL: { space: 'world', hand: [.26, .98, .26], elbow: [.6, -.5, -.6], palm: [-.9, -.3, -.3], clav: [0, -2], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.2, 1.66, .08], elbow: [-.9, .2, 0], palm: [.4, .1, .9], clav: [12, 6], fingers: HAND.fist },
+  legL: { ...sommet.legL, ball: [.14, .34, .2], heel: 25 }, legR: { ...traine(.4, -.26, 40), yaw: -44 },
+}), 'chest')
+const asDepasse = vary(asImpact, { pelvis: { pos: [-.03, .855, -.06], yaw: -29, pitch: 22, roll: 0 }, chest: { twist: 13, bend: 32, lean: 0 } })
+export const airSmash: Move = {
+  name: 'air_smash', air: true,
+  data: { startup: 9, active: 7, recovery: 14, limb: 'armR', power: true, straight: true },
+  visage: [{ nom: 'cri', de: 6, a: 16 }],
+  keys: [
+    { f: 0, pose: sommet, label: 'sommet' },
+    { f: 5, pose: asArme, label: 'armé', ease: 'sine' },
+    { f: 7, pose: asTombe, label: 'tombe', ease: 'in' },
+    { f: 9, pose: asImpact, label: 'impact', ease: { pelvis: 'linear', chest: 'linear', head: 'linear', armR: 'in', armL: 'sine', legL: 'sine', legR: 'sine' } },
+    { f: 12, pose: asDepasse, label: 'dépasse', ease: 'out' },
+    { f: 15, pose: attach(asDepasse, 'chest'), label: 'tenue', ease: 'sine' },
+    { f: 30, pose: sommet, label: 'sommet', ease: 'sine' },
+  ],
+}

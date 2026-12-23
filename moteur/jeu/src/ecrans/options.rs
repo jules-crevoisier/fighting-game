@@ -68,7 +68,7 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Options) {
                 let ici = i == o.ici;
                 if ici {
                     let e = vient(o.bouge, 0., 0.12);
-                    lame(ui, [-600., y - 21., 600. + 1190. * e, 78.], f.couleur)
+                    lame(ui, [-600., y - 21., 600. + 1206. * e, 78.], f.couleur)
                 }
                 let c = if ici { NOIR } else { PALE };
                 ui.texte(&l.nom, 110. - 40. * (1. - v), y, &Style { alpha: v, ecart: 0.02, ..titre(50., c) });

@@ -291,7 +291,7 @@ fn main() {
             return;
         }
         let voulu = std::env::var("ECRAN").ok();
-        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Menu, "menu-2", 1.5), (Lieu::Menu, "menu-3", 1.5), (Lieu::Menu, "menu-4", 1.5), (Lieu::Menu, "menu-5", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
+        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Menu, "menu-2", 1.5), (Lieu::Menu, "menu-3", 1.5), (Lieu::Menu, "menu-4", 1.5), (Lieu::Menu, "menu-5", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Commandes, "commandes", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
             if voulu.as_ref().is_some_and(|v| !v.split(',').any(|v| v == nom)) {
                 continue;
             }

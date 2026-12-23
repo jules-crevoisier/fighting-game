@@ -135,7 +135,7 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
                     let a = vec2(1180. - 50. * k as f32, y - 9. + part);
                     let b = a + vec2(-4., 58.);
                     ui.forme(&moteur::ui::croc(a - vec2(0., 4.), b + vec2(0., 7.), 43., 0.12), &encre());
-                    ui.forme(&moteur::ui::croc(a, b, 33., 0.12), &papier(f.couleur))
+                    ui.forme(&moteur::ui::croc(a, b, 33., 0.12), &if ici { encre() } else { papier(f.couleur) })
                 }
             }
             let phrase = if large { REGLES[o.page] } else { l.get(o.ici).map_or("", |g| g.mot) };

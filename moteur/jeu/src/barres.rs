@@ -318,7 +318,7 @@ impl Affiche {
         let souffle = 1.5 * (self.n * 0.05).sin();
         let cadre = [788. + 10. * coup, -2. + souffle + 9. * coup, 196. - 6. * coup, 196. - 14. * coup];
         let m = Matiere::image(image, cadre);
-        ui.forme(&l, &if coup > 0.6 { m.silhouette(teinte(OS)) } else { m });
+        ui.forme(&l, &if c.touche < 1. { m.silhouette(teinte(OS)) } else { m });
         // Les manches gagnées, à côté du portrait.
         for k in 0..self.manches.min(c.manches) {
             let x = 776. - 34. * k as f32;

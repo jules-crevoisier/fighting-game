@@ -57,6 +57,10 @@ impl Cours {
     /// À chaque image, juste après le combat. Rend le son à jouer.
     pub fn avancer(&mut self, d: &Duel) -> Option<&'static str> {
         self.vieillir();
+        // La leçon attend que l'arbitre ait fini de crier.
+        if d.phase != Phase::Combat {
+            self.t = -30
+        }
         if self.apprise.is_some() {
             if self.bien > APPRISE {
                 self.apprise = None;

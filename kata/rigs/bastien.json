@@ -183,7 +183,8 @@
   "tissu_repli": "Spine2",
   "matieres_amples": [
    "satin_corps"
-  ]
+  ],
+  "tissu_sans_bras": true
  },
  "chaines": {
   "Pan_G": {

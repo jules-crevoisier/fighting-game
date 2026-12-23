@@ -380,7 +380,8 @@ if PARTIES:
     # Tissus : ils reprennent le poids de la chair la plus proche, mais jamais celui de la tête, du cou ni des mains.
     tis = de(*PARTIES.get('tissu', []))
     if tis.any():
-        interdits = [k for k, nm in enumerate(names) if any(x in nm for x in ('Head', 'Neck', 'Hand', 'ForeArm'))]
+        sans = ('Head', 'Neck', 'Hand', 'ForeArm') + (('Arm',) if PARTIES.get('tissu_sans_bras') else ())      # tissu_sans_bras : vêtement sans manches, le haut suit la cage thoracique et les clavicules, jamais les bras
+        interdits = [k for k, nm in enumerate(names) if any(x in nm for x in sans)]
         perdu = Wt[np.ix_(tis, interdits)].sum(1)
         tmp_ = Wt[tis]; tmp_[:, interdits] = 0; tmp_[:, col(PARTIES.get('tissu_repli', 'Spine2'))] += perdu; Wt[tis] = tmp_
         # ni celui des jambes : une étoffe qui tombe des hanches suit le bassin (ou sa chaîne), sinon chaque pas la déchire

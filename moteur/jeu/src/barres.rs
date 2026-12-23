@@ -2,7 +2,9 @@
 
 use crate::ecrans::charte::*;
 use glam::{Affine2, Vec2, Vec4, vec2};
+use crate::ecrans::betes::Bete;
 use moteur::ui::{Matiere, Style, Ui, dechire, hasard, teinte};
+use regles::{Duel, Phase};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Oeil {
@@ -37,6 +39,8 @@ pub struct Camp {
     pub serie_vue: f32,
     pub serie_change: f32,
     pub touche: f32,
+    /// Crocs fins et longs, ou larges et courts : on sait à qui ils sont même sans leur couleur.
+    pub fin: bool,
 }
 #[derive(Clone, Copy)]
 pub struct Voyage {
@@ -101,12 +105,14 @@ impl Affiche {
             let courbe = (i as f32 - 2.5) * 0.075;
             // Le plein se compte depuis le bord de chacun.
             let (pa, pb) = ((a - i as f32).clamp(0., 1.), (b - (5 - i) as f32).clamp(0., 1.));
-            let (plein, c) = if pa >= pb { (pa, self.c[0].couleur) } else { (pb, self.c[1].couleur) };
+            let (plein, a_qui) = if pa >= pb { (pa, &self.c[0]) } else { (pb, &self.c[1]) };
+            let c = a_qui.couleur;
+            let (large, long) = if plein < 0.02 { (0.86, 0.94) } else if a_qui.fin { (0.70, 1.12) } else { (1.08, 0.92) };
             let toutes = a >= 5.99 || b >= 5.99;
             let bat = if toutes { 0.5 + 0.5 * (self.n * 0.25 - i as f32 * 0.7).sin() } else { 0. };
             // Vide : un vieil ivoire éteint. L'encre du joueur y coule depuis la gencive.
             let ivoire = teinte(OS).lerp(teinte(0x2a2d2e), 1. - plein.powi(2));
-            Dent { courbe, plein, ivoire, contour: 6., graine: i as f32 * 7. + 1., ..Dent::nouvelle(p - vec2(0., 6.), pointe, PAS * 0.95, ton(c, bat * 0.5)) }.dessiner(ui)
+            Dent { courbe, plein, ivoire, contour: 6., graine: i as f32 * 7. + 1., ..Dent::nouvelle(p - vec2(0., 6.), p + (pointe - p) * long, PAS * large, ton(c, bat * 0.5)) }.dessiner(ui)
         }
         for v in &self.voyages {
             self.voyage(ui, v)
@@ -301,6 +307,10 @@ impl Affiche {
 
 /// L'œil d'une bête : une fente quand elle dort, grand ouvert quand elle est dehors, barré quand elle est blessée.
 pub fn oeil(ui: &mut Ui, p: Vec2, c: Vec4, o: Oeil, n: f32) {
+    regard(ui, p, c, o, n, Vec2::ZERO)
+}
+/// Un oeil qui regarde quelque part : `vers`, de -1 à 1.
+pub fn regard(ui: &mut Ui, p: Vec2, c: Vec4, o: Oeil, n: f32, vers: Vec2) {
     let ouvert = match o {
         Oeil::Ferme => 0.17,
         // Elle cligne parfois.
@@ -317,9 +327,9 @@ pub fn oeil(ui: &mut Ui, p: Vec2, c: Vec4, o: Oeil, n: f32) {
         let blesse = matches!(o, Oeil::Blesse(_));
         ui.forme(&l, &papier(if blesse { teinte(0x6f716c) } else { c }));
         if o == Oeil::Ouvert {
-            let r = h * 0.98;
-            ui.forme(&[vec2(-1., -r), vec2(6.5, 0.), vec2(-1., r), vec2(-8.5, 0.)], &encre());
-            ui.forme(&[vec2(-13., -h * 0.5), vec2(-9., -h * 0.62), vec2(-10., -h * 0.2)], &os())
+            let (r, q) = (h * (0.98 - 0.2 * vers.length()), vec2(17., h * 0.22) * vers);
+            ui.forme(&[vec2(-1., -r), vec2(6.5, 0.), vec2(-1., r), vec2(-8.5, 0.)].map(|p| p + q), &encre());
+            ui.forme(&[vec2(-13., -h * 0.5), vec2(-9., -h * 0.62), vec2(-10., -h * 0.2)].map(|p| p + q), &os())
         }
         if let Oeil::Blesse(reste) = o {
             // Trois griffures, qui se referment avec le temps.
@@ -329,4 +339,98 @@ pub fn oeil(ui: &mut Ui, p: Vec2, c: Vec4, o: Oeil, n: f32) {
             }
         }
     })
+}
+
+/// Ce que l'affichage retient d'une image du combat à l'autre, et les chiffres du bilan.
+#[derive(Clone, Default)]
+pub struct Suivi {
+    perte: [f32; 2],
+    vie: [f32; 2],
+    combo: [i32; 2],
+    degats: [i32; 2],
+    /// Image où la série a changé, dernière où elle était en cours, et dernier coup reçu.
+    change: [i32; 2],
+    vue: [i32; 2],
+    touche: [i32; 2],
+    manche: i32,
+    debut: i32,
+    /// Sur tout le duel : dégâts donnés et plus longue série de chacun, images de combat.
+    pub donnes: [f32; 2],
+    pub meilleure: [i32; 2],
+    pub duree: i32,
+}
+impl Suivi {
+    pub fn nouveau() -> Self {
+        Suivi { perte: [1.; 2], vie: [1.; 2], change: [-999; 2], vue: [-999; 2], touche: [-999; 2], ..Default::default() }
+    }
+    /// À chaque image du combat.
+    pub fn tic(&mut self, d: &Duel, n: i32) {
+        if d.manche != self.manche {
+            self.manche = d.manche;
+            self.debut = n
+        }
+        self.duree += (d.phase == Phase::Combat) as i32;
+        for i in 0..2 {
+            let (c, v) = (&d.c[i], (d.c[i].vie / d.physique.vie) as f32);
+            if v < self.vie[i] - 1e-4 {
+                self.touche[i] = n;
+                self.donnes[1 - i] += (self.vie[i] - v) * d.physique.vie as f32
+            }
+            self.vie[i] = v;
+            if d.c[1 - i].combo == 0 {
+                self.perte[i] -= 0.012
+            }
+            self.perte[i] = self.perte[i].max(v);
+            if c.combo > 1 {
+                if c.combo != self.combo[i] {
+                    self.change[i] = n
+                }
+                self.combo[i] = c.combo;
+                self.degats[i] = c.degats_combo as i32;
+                self.meilleure[i] = self.meilleure[i].max(c.combo);
+                self.vue[i] = n
+            }
+        }
+    }
+    /// `n` : horloge du combat, en images, qui avance entre deux images aussi.
+    pub fn affiche(&self, d: &Duel, f: [&Fiche; 2], n: f32) -> Affiche {
+        let camp = |i: usize| Camp {
+            nom: f[i].nom.clone(),
+            couleur: f[i].couleur,
+            portrait: f[i].portrait,
+            vie: self.vie[i],
+            grise: self.vie[i],
+            perte: self.perte[i],
+            manches: d.c[i].manches,
+            combo: self.combo[i],
+            degats: self.degats[i],
+            serie_vue: n - self.vue[i] as f32,
+            serie_change: n - self.change[i] as f32,
+            touche: n - self.touche[i] as f32,
+            fin: f[i].bete == Bete::Murene,
+            ..Default::default()
+        };
+        let part = |i: usize| 3. * (d.c[i].jauge / d.physique.jauge) as f32;
+        Affiche {
+            c: [camp(0), camp(1)],
+            crocs: [part(0), part(1)],
+            voyages: vec![],
+            temps: (!d.entrainement).then_some((d.temps as f32 / 60.).ceil() as i32),
+            manches: d.physique.manches,
+            n,
+            entree: if self.manche <= 1 { ((n - self.debut as f32) / 24.).clamp(0., 1.) } else { 1. },
+        }
+    }
+    /// La note du duel, de S à D : la victoire, les coups évités, la plus longue série.
+    pub fn note(&self, i: usize, gagne: bool) -> &'static str {
+        let (a, b) = (self.donnes[i], self.donnes[1 - i]);
+        let p = if gagne { 35. } else { 0. } + 45. * a / (a + b).max(1.) + 2. * self.meilleure[i].min(10) as f32;
+        match p {
+            p if p >= 88. => "S",
+            p if p >= 74. => "A",
+            p if p >= 58. => "B",
+            p if p >= 40. => "C",
+            _ => "D",
+        }
+    }
 }

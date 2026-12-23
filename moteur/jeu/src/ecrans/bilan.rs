@@ -56,7 +56,7 @@ pub fn dessiner(ui: &mut Ui, b: &Bilan, ici: usize, t: f32, bouge: f32, manette:
             });
             ui.texte("NOTE", x, 540., &titre(56., OS))
         }
-        colonne(ui, &Colonne { mots: &MOTS, ici, t: t - 0.5, bouge, x, y: 756., taille: 84., c: ombre(c, 0.35) });
+        colonne(ui, &Colonne { mots: &MOTS, ici, t: t - 0.5, bouge, x, y: 756., taille: 84., c });
         ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(x, 1016. + d.y)), |ui| {
             touches(ui, 0., 0., 0., &[("Entrée", "A", "Valider")], manette, 0xb9b3a4, ENCRE)
         })

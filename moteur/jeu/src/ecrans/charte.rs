@@ -124,9 +124,13 @@ pub fn machoire(ui: &mut Ui, f: f32, c: Vec4) {
             let dents = |ui: &mut Ui, recul: f32, m: &Matiere| {
                 for i in -1..=n {
                     let x = g + w * (i as f32 + if bas { 1. } else { 0.5 });
-                    let long = 235. + 70. * hasard(i as u32 * 13 + bas as u32 * 5 + 3);
-                    let a = vec2(x, gencive - s * (recul + 30.));
-                    ui.forme(&croc(a, a + vec2(18. * s, s * long), w * 1.16, 0.05), m)
+                    // Une vraie denture : des canines, des petites, aucune pareille.
+                    let r = |k: u32| hasard((i + 2) as u32 * 13 + bas as u32 * 5 + k);
+                    let canine = r(3) > 0.62;
+                    let long = 150. + 90. * r(3) + if canine { 95. } else { 0. };
+                    let large = w * (0.84 + 0.3 * r(8) + if canine { 0.16 } else { 0. });
+                    let a = vec2(x + 34. * (r(5) - 0.5), gencive - s * (recul + 30.));
+                    ui.forme(&croc(a, a + vec2(60. * (r(9) - 0.5), s * (long + 30.)), large, 0.12 * (r(6) - 0.5)), m)
                 }
                 let (y0, y1) = (bord - s * 400., gencive - s * recul);
                 ui.forme(&[vec2(g - 40., y0), vec2(g + l + 40., y0), vec2(g + l + 40., y1), vec2(g - 40., y1)], m)
@@ -188,11 +192,11 @@ pub fn dent_portrait(ui: &mut Ui, f: &Fiche, x: f32, w: f32, long: f32, allume: 
     ];
     let l = dechire(&l, 1.8, 24., graine);
     ui.forme_large(&l, 9., &encre());
-    let c = ton(f.couleur, -0.3).lerp(teinte(0x57605c), 1. - allume);
+    let c = ton(f.couleur, -0.3).lerp(teinte(0x1f2b2c), 1. - allume);
     ui.forme(&l, &papier(c));
     let s = w * (1.16 + 0.12 * allume);
     let im = Matiere::image(f.portrait, [x - s / 2., long - s * 0.98 - w * 0.13, s, s]);
-    ui.forme(&l, &if allume > 0.5 { im } else { im.gravure(teinte(ENCRE), teinte(0xb9b3a4)) })
+    ui.forme(&l, &if allume > 0.5 { im } else { im.gravure(teinte(ENCRE), teinte(0x57605c)) })
 }
 
 /// Une note de 1 à 5, en coups de griffe.
@@ -291,14 +295,13 @@ pub fn colonne(ui: &mut Ui, l: &Colonne) {
     for (i, m) in l.mots.iter().enumerate() {
         let v = vient(l.t, 0.08 + 0.035 * i as f32, 0.25);
         let a = if i == l.ici { claque(l.bouge, 0., 0.14) } else { 0. };
-        let st = Style { couleur: if i == l.ici { teinte(OS) } else { teinte(0x8f8c82) }, alpha: v, ..titre(l.taille * (0.78 + 0.22 * a), 0) };
+        let st = Style { couleur: if i == l.ici { teinte(ENCRE) } else { teinte(0x8f8c82) }, alpha: v, ..titre(l.taille * (0.78 + 0.22 * a), 0) };
         let (x, y) = (l.x - 120. * (1. - v) + 34. * a, l.y + pas * i as f32);
         if i == l.ici {
             let large = ui.largeur(m, &st);
-            let fin = x + (large + 190.) * vient(l.bouge, 0., 0.16);
+            let fin = x + (large + 300.) * vient(l.bouge, 0., 0.16);
             let h = l.taille * 1.02;
-            ui.pinceau(vec2(x - 70., y + h * 0.40), vec2(fin, y + h * 0.33), h, l.c, 2. + i as f32 * 3.);
-            fendu(ui, m, x + 5., y + 6., &Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.035, ..st }, 3. + 26. * (1. - vient(l.bouge, 0., 0.16)), -0.12);
+            ui.pinceau(vec2(x - 70., y + h * 0.40), vec2(fin, y + h * 0.33), h * 1.12, l.c, 2. + i as f32 * 3.);
             fendu(ui, m, x, y, &st, 3. + 26. * (1. - vient(l.bouge, 0., 0.16)), -0.12)
         } else {
             ui.texte(m, x, y + l.taille * 0.08, &st)

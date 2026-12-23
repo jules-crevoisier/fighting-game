@@ -6,20 +6,26 @@
 
 mod atelier;
 mod barres;
+mod ecrans;
 mod entrees;
 mod mesures;
 
 use atelier::{Atelier, Avancee, Vue};
-use barres::Barres;
-use entrees::{Entrees, Menu};
+use barres::Suivi;
+use ecrans::betes::Bete;
+use ecrans::bilan::Bilan;
+use ecrans::charte::{ENCRE, Fiche, OS, VERMILLON};
+use ecrans::suite::{Lieu, NIVEAUX, Ordre, Reglage, Reglages, Suite};
+use ecrans::{annonces, langue};
+use entrees::Entrees;
 use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
 use moteur::rendu::{self, Peau, Prete, Rendu, Tenue};
-use moteur::scene::{Bruit, Image, Personnage, Scene};
+use moteur::scene::{Image, Personnage, Scene};
 use moteur::son::Son;
 use moteur::textures::Forme;
-use moteur::ui::{Police, Style, Ui, teinte};
-use moteur::{corps, ui};
+use moteur::corps;
+use moteur::ui::{Matiere, Police, Style, Ui, hexa_teinte, rect, teinte};
 use regles::{Commande, Etat, NomCoup, Ordinateur, Phase};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -42,33 +48,27 @@ struct Lu {
     modele: corps::Modele,
     images: [Prete; 3],
 }
-#[derive(Clone, Copy, PartialEq)]
-enum Ecran {
-    Combat,
-    Pause(usize),
-    Fin(usize),
-}
-/// Choix du menu : combattants, niveau, mode.
+/// Ce qui se joue : combattants, niveau, mode.
 #[derive(Clone, Copy)]
 struct Choix {
     qui: [usize; 2],
     niveau: usize,
     entrainement: bool,
 }
-const NIVEAUX: [(&str, f64); 3] = [("FACILE", 0.15), ("NORMAL", 0.5), ("DIFFICILE", 0.9)];
-
 struct Carte {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     vue: wgpu::TextureFormat,
     r: Rendu,
     nom: String,
+    /// Comment montrer une image : calée sur l'écran, ou sans l'attendre.
+    modes: [wgpu::PresentMode; 2],
 }
 struct Partie {
     scene: Scene,
     image: Image,
     ordi: Ordinateur,
-    barres: Barres,
+    suivi: Suivi,
 }
 /// Un coup seul, rejoué en boucle par l'atelier.
 struct Essai {
@@ -97,17 +97,17 @@ struct Jeu {
     essai: Option<Essai>,
     /// Les deux combattants posés sur la carte, et si le second porte son autre tenue.
     poses: Option<[usize; 2]>,
-    ecran: Ecran,
-    /// Ce que le menu montre, et ce qui se joue vraiment.
-    choix: Choix,
+    suite: Suite,
+    /// Ce qui se joue vraiment.
     joue: Choix,
+    /// Le bilan est prêt : il attend que la mâchoire se ferme.
+    fini: bool,
     /// Horloge du combat, en images : elle avance au rythme de l'écran.
     tau: f64,
     avant: Instant,
     /// Retard ou avance de l'horloge sur le temps réel, en secondes.
     ecart: f64,
     m: Mesures,
-    montrer_mesures: bool,
     erreur: Option<String>,
 }
 
@@ -128,6 +128,21 @@ fn main() {
             2
         };
         let choix = Choix { qui: [id(0), id(1)], niveau, entrainement: false };
+        let reglages = Reglages {
+            plein_ecran: options.plein_ecran,
+            synchro: options.synchro,
+            finesse: options.definition.clamp(0.5, 1.),
+            lissage: options.lissage,
+            ombres: options.ombres,
+            volume: options.volume,
+            niveau,
+            secousses: options.secousses,
+            eclairs: options.eclairs,
+            texte: options.texte.clamp(1., 1.3),
+            anglais: options.langue == "en",
+            mesures: options.mesures,
+        };
+        let suite = Suite::nouvelle(fiches(&d), choix.qui, reglages);
         let mut j = Jeu {
             veille: Veille::nouvelle(dossier.clone()),
             dossier,
@@ -145,14 +160,13 @@ fn main() {
             atelier: None,
             essai: None,
             poses: None,
-            ecran: Ecran::Combat,
-            choix,
+            suite,
             joue: choix,
+            fini: false,
             tau: 0.,
             avant: Instant::now(),
             ecart: 0.,
             m: Mesures::nouvelles(),
-            montrer_mesures: true,
             erreur: None,
         };
         let b = EventLoop::new().map_err(|e| e.to_string())?;
@@ -191,11 +205,9 @@ impl Carte {
                 let format = *c.formats.iter().find(|f| !f.is_srgb()).or(c.formats.first()).ok_or("écran illisible")?;
                 let vue = format.remove_srgb_suffix();
                 let t = f.inner_size();
-                let mode = if o.synchro {
-                    wgpu::PresentMode::Fifo
-                } else {
-                    [wgpu::PresentMode::Immediate, wgpu::PresentMode::Mailbox].into_iter().find(|m| c.present_modes.contains(m)).unwrap_or_default()
-                };
+                let libre = [wgpu::PresentMode::Immediate, wgpu::PresentMode::Mailbox].into_iter().find(|m| c.present_modes.contains(m)).unwrap_or_default();
+                let modes = [wgpu::PresentMode::Fifo, libre];
+                let mode = modes[!o.synchro as usize];
                 let mut config = surface.get_default_config(&a, t.width.max(1), t.height.max(1)).ok_or("écran non géré")?;
                 config.format = format;
                 config.present_mode = mode;
@@ -208,7 +220,7 @@ impl Carte {
                 let r = Rendu::nouveau(device, queue, vue, o.lissage, o.ombres, polices)?;
                 let nom = format!("{} ({:?})", i.name, i.backend);
                 log::info!("{nom}, {format:?}, {mode:?}, pilote {} {}", i.driver, i.driver_info);
-                Ok(Carte { surface, config, vue, r, nom })
+                Ok(Carte { surface, config, vue, r, nom, modes })
             };
             match essai() {
                 Ok(c) => return Ok(c),
@@ -264,21 +276,22 @@ impl Jeu {
                 self.erreur = Some(e)
             }
         }
+        self.suite.charge = self.prets.len() as f32 / self.d.fiches.len() as f32;
         if self.prets.len() == self.d.fiches.len() {
-            self.lecture = None;
-            self.commencer()
+            self.lecture = None
         }
     }
     fn commencer(&mut self) {
-        let c = self.choix;
+        let c = Choix { qui: self.suite.qui, niveau: self.suite.reglages.niveau, entrainement: self.suite.entrainement };
         self.joue = c;
         let double = c.qui[0] == c.qui[1];
         let mut scene = Scene::nouvelle(&self.d, c.qui.map(|i| self.prets[i].p.clone()), c.entrainement);
         scene.doubles = [false, double];
+        scene.secousses = self.suite.reglages.secousses;
         self.son.silence();
         let image = scene.image();
-        self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), barres: Barres::nouvelles() });
-        self.ecran = Ecran::Combat;
+        self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), suivi: Suivi::nouveau() });
+        self.fini = false;
         self.tau = 0.;
         self.e.oublier();
         self.avant = Instant::now()
@@ -307,10 +320,12 @@ impl Jeu {
     }
     fn recadrer(&mut self) {
         self.prise = None;
+        let synchro = self.suite.reglages.synchro;
         let (Some(c), Some(f)) = (&mut self.carte, &self.fenetre) else { return };
         let t = f.inner_size();
         if t.width > 0 && t.height > 0 {
             (c.config.width, c.config.height) = (t.width, t.height);
+            c.config.present_mode = c.modes[!synchro as usize];
             c.surface.configure(&c.r.device, &c.config)
         }
     }
@@ -359,68 +374,144 @@ impl Jeu {
         if ouvert {
             return self.image_atelier(prise, self.tau - avant, debut)
         }
+        self.suite.tic((self.tau - avant) as f32 / 60.);
+        self.obeir(el);
         let Some(c) = &mut self.carte else { return };
         let ecran = [c.config.width, c.config.height];
         let ui = self.ui.get_or_insert_with(|| c.r.ui.liste());
         ui.vider(ecran);
+        regler_ui(ui, &self.suite.reglages);
         let vue = prise.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(c.vue), ..Default::default() });
         if self.partie.is_some() {
             self.poser(self.joue.qui)
         }
         let Some(c) = &mut self.carte else { return };
         let ui = self.ui.as_mut().unwrap();
-        if let Some(p) = &mut self.partie {
+        let visible = self.suite.combat_visible();
+        if let Some(p) = &mut self.partie
+            && visible
+        {
             p.scene.aspect = ecran[0] as f32 / ecran[1] as f32;
-            if self.ecran != Ecran::Combat {
+            // Rien n'avance derrière un écran ; et après un arrêt (machine occupée), le combat reprend où il en était.
+            if !self.suite.en_combat() {
                 self.tau = p.scene.n() as f64
-            }
-            // Après un arrêt (fenêtre déplacée, machine occupée), le combat reprend où il en était.
-            if self.tau.ceil() - p.scene.n() as f64 > 5. {
+            } else if self.tau.ceil() - p.scene.n() as f64 > 5. {
                 self.tau = p.scene.n() as f64 + 1.
             }
             while (p.scene.n() as f64) < self.tau - 1e-6 {
                 let a = self.e.commande();
                 let b = if self.joue.entrainement { Commande::default() } else { p.ordi.jouer(&p.scene.duel) };
                 p.scene.tic([a, b]);
-                p.barres.tic(&p.scene.duel, p.scene.n());
+                p.suivi.tic(&p.scene.duel, p.scene.n());
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
             }
-            if self.ecran == Ecran::Combat && p.scene.duel.phase == Phase::Fini {
-                self.ecran = Ecran::Fin(0);
+            if !self.fini && p.scene.duel.phase == Phase::Fini {
+                self.fini = true;
+                self.suite.bilan = bilan(&p.suivi, &p.scene, &self.suite.fiches, self.joue.qui);
+                self.suite.passer(Lieu::Bilan);
                 self.e.oublier()
             }
             let k = (self.tau - p.scene.n() as f64 + 1.).clamp(1e-3, 1.) as f32;
             p.scene.composer(k, &mut p.image);
-            p.barres.dessiner(&p.scene, ui, p.scene.n() as f32 - 1. + k);
-            menu(ui, self.ecran, &self.choix, &self.d, p.scene.duel.gagnant);
-            if self.montrer_mesures {
-                self.m.dessiner(ui, &c.nom, c.r.carte_ms)
+            let e = self.suite.reglages.eclairs;
+            p.image.r.blanc *= e;
+            p.image.r.impact *= (e > 0.5) as i32 as f32;
+            for c in &mut p.image.r.corps {
+                c.blanc *= e
             }
-            if let Some(e) = &self.erreur {
-                erreur(ui, e)
-            }
+            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k);
+            self.suite.dessiner(ui);
+            pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             let (x, y) = (p.scene.personnage(0).clone(), p.scene.personnage(1).clone());
             let taille = ecran.map(|v| ((v as f32 * self.options.definition.clamp(0.4, 2.)) as u32).max(1));
             c.r.dessiner(&mut p.image, &self.d.scene.lumiere, [&x.corps, &y.corps], ui, &vue, [0, 0, ecran[0], ecran[1]], taille)
         } else {
-            attente(ui, self.prets.len() as f32 / self.d.fiches.len() as f32, self.erreur.as_deref());
+            self.suite.dessiner(ui);
+            pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             c.r.vide(ui, &vue, ecran)
         }
         c.r.queue.present(prise);
         self.m.calcul(debut.elapsed().as_secs_f64());
         // Le chargement ne compte pas dans les mesures.
-        if self.partie.is_none() {
+        if self.lecture.is_some() {
             self.recevoir();
             self.m = Mesures::nouvelles();
             self.avant = Instant::now()
         }
     }
 
+    /// Fait ce que les écrans demandent.
+    fn obeir(&mut self, el: &ActiveEventLoop) {
+        for n in std::mem::take(&mut self.suite.sons) {
+            self.son.menu(n)
+        }
+        for o in std::mem::take(&mut self.suite.ordres) {
+            match o {
+                Ordre::Commencer => self.commencer(),
+                Ordre::Reprendre => self.e.oublier(),
+                Ordre::Ranger => {
+                    if self.partie.take().is_some() {
+                        self.son.silence()
+                    }
+                }
+                Ordre::Regler(r) => self.regler(r),
+                Ordre::Quitter => el.exit(),
+            }
+        }
+    }
+    /// Applique un réglage tout de suite, et l'écrit dans `options.toml`.
+    fn regler(&mut self, quoi: Reglage) {
+        let r = self.suite.reglages;
+        let (nom, v): (&str, toml_edit::Value) = match quoi {
+            Reglage::PleinEcran => {
+                if let Some(f) = &self.fenetre {
+                    f.set_fullscreen(r.plein_ecran.then_some(Fullscreen::Borderless(None)))
+                }
+                ("plein_ecran", r.plein_ecran.into())
+            }
+            Reglage::Synchro => {
+                self.options.synchro = r.synchro;
+                self.recadrer();
+                ("synchro", r.synchro.into())
+            }
+            Reglage::Finesse => {
+                self.options.definition = r.finesse;
+                ("definition", rond(r.finesse))
+            }
+            Reglage::Bords => ("lissage", (r.lissage as i64).into()),
+            Reglage::Ombres => ("ombres", (r.ombres as i64).into()),
+            Reglage::Volume => {
+                self.son.volume(r.volume);
+                ("volume", rond(r.volume))
+            }
+            Reglage::Niveau => {
+                // Le combat en cours change aussi d'adversaire.
+                if let Some(p) = &mut self.partie {
+                    p.ordi = Ordinateur::nouveau(1, NIVEAUX[r.niveau].1)
+                }
+                ("niveau", NIVEAUX[r.niveau].1.into())
+            }
+            Reglage::Secousses => {
+                if let Some(p) = &mut self.partie {
+                    p.scene.secousses = r.secousses
+                }
+                ("secousses", rond(r.secousses))
+            }
+            Reglage::Eclairs => ("eclairs", rond(r.eclairs)),
+            Reglage::Texte => ("texte", rond(r.texte)),
+            Reglage::Langue => ("langue", if r.anglais { "en" } else { "fr" }.into()),
+            Reglage::Mesures => ("mesures", r.mesures.into()),
+        };
+        if let Err(e) = ecrire_option(&self.dossier.join("options.toml"), nom, v) {
+            log::warn!("options.toml : {e}")
+        }
+    }
+
     /// Un fichier vient d'être enregistré : le combat en cours prend les nouveaux réglages.
     fn recharger(&mut self, l: Vec<PathBuf>) {
-        if self.partie.is_none() || !l.iter().any(|f| f.extension().is_some_and(|e| e == "toml" || e == "glb")) {
+        if self.lecture.is_some() || self.prets.is_empty() || !l.iter().any(|f| f.extension().is_some_and(|e| e == "toml" || e == "glb")) {
             return;
         }
         let r = (|| {
@@ -444,6 +535,7 @@ impl Jeu {
             }
             self.options = o;
             self.d = d;
+            self.suite.fiches = fiches(&self.d);
             self.essai = None;
             Ok(())
         })();
@@ -460,7 +552,6 @@ impl Jeu {
     fn image_atelier(&mut self, prise: wgpu::SurfaceTexture, avance: f64, debut: Instant) {
         let mut a = self.atelier.take().unwrap();
         let f = self.fenetre.clone().unwrap();
-        self.ecran = Ecran::Combat;
         let etat = self.essai.as_ref().map_or(Avancee::default(), |e| {
             let c = &e.scene.duel.c;
             Avancee {
@@ -478,7 +569,9 @@ impl Jeu {
         let vue = prise.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(c.vue), ..Default::default() });
         let essai = a.vue == Vue::Essai;
         let sauter = std::mem::take(&mut a.sauter);
-        self.ui.get_or_insert_with(|| c.r.ui.liste()).vider([zone[2], zone[3]]);
+        let ui = self.ui.get_or_insert_with(|| c.r.ui.liste());
+        ui.vider([zone[2], zone[3]]);
+        regler_ui(ui, &self.suite.reglages);
         let qui = if essai { [a.qui, self.joue.qui[1]] } else { self.joue.qui };
         self.poser(qui);
         if essai {
@@ -496,7 +589,7 @@ impl Jeu {
                 let y = if a.immobile { Commande::default() } else { p.ordi.jouer(&p.scene.duel) };
                 p.scene.duel.entrainement = a.immobile;
                 p.scene.tic([x, y]);
-                p.barres.tic(&p.scene.duel, p.scene.n());
+                p.suivi.tic(&p.scene.duel, p.scene.n());
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
@@ -514,12 +607,13 @@ impl Jeu {
         let k = (tau - scene.n() as f64 + 1.).clamp(1e-3, 1.) as f32;
         scene.composer(k, image);
         if !essai {
-            self.partie.as_ref().unwrap().barres.dessiner(scene_de(&self.partie), ui, tau as f32)
+            let p = self.partie.as_ref().unwrap();
+            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32)
         }
         if let Some(e) = &self.erreur {
             erreur(ui, e)
         }
-        let scene = if essai { &self.essai.as_ref().unwrap().scene } else { scene_de(&self.partie) };
+        let scene = if essai { &self.essai.as_ref().unwrap().scene } else { &self.partie.as_ref().unwrap().scene };
         let (x, y) = (scene.personnage(0).clone(), scene.personnage(1).clone());
         let image = if essai { &mut self.essai.as_mut().unwrap().image } else { &mut self.partie.as_mut().unwrap().image };
         let taille = [zone[2], zone[3]].map(|v| ((v as f32 * self.options.definition.clamp(0.4, 2.)) as u32).max(1));
@@ -566,6 +660,11 @@ impl Jeu {
         }
     }
     fn basculer_atelier(&mut self, ouvrir: bool) {
+        // Depuis les menus, l'atelier ouvre un combat avec les combattants choisis.
+        if self.partie.is_none() {
+            self.commencer()
+        }
+        self.suite.montrer_combat();
         let (Some(a), Some(f)) = (&mut self.atelier, &self.fenetre) else { return };
         if ouvrir {
             if let Err(e) = a.ouvrir(&self.d, &self.options.decor) {
@@ -575,7 +674,6 @@ impl Jeu {
         }
         a.ouvert &= ouvrir;
         f.set_cursor_visible(ouvrir || f.fullscreen().is_none());
-        self.ecran = Ecran::Combat;
         if let Some(p) = &self.partie {
             self.tau = p.scene.n() as f64;
             if !ouvrir && p.scene.duel.phase == Phase::Fini {
@@ -589,149 +687,86 @@ impl Jeu {
         self.e.lacher()
     }
 
-    fn menus(&mut self, el: &ActiveEventLoop) {
+    fn menus(&mut self, _: &ActiveEventLoop) {
         let l = std::mem::take(&mut self.e.menus);
-        if self.atelier.as_ref().is_some_and(|a| a.ouvert) {
-            return;
-        }
-        if self.partie.is_none() {
-            if l.contains(&Menu::Retour) {
-                el.exit()
-            }
-            return;
-        }
-        for m in l {
-            let (rang, fin) = match self.ecran {
-                Ecran::Combat => {
-                    if m == Menu::Retour {
-                        self.choix = self.joue;
-                        self.ecran = Ecran::Pause(0);
-                        self.son.menu("retour")
-                    }
-                    continue;
-                }
-                Ecran::Pause(k) => (k, false),
-                Ecran::Fin(k) => (k, true),
-            };
-            let n = LIGNES.len();
-            let poser = |k: usize| if fin { Ecran::Fin(k) } else { Ecran::Pause(k) };
-            match m {
-                Menu::Haut | Menu::Bas => {
-                    self.ecran = poser((rang + if m == Menu::Bas { 1 } else { n - 1 }) % n);
-                    self.son.menu("bouge")
-                }
-                Menu::Gauche | Menu::Droite => {
-                    let d = |v: usize, n: usize| (v + if m == Menu::Droite { 1 } else { n - 1 }) % n;
-                    let c = &mut self.choix;
-                    match rang {
-                        1 | 2 => c.qui[rang - 1] = d(c.qui[rang - 1], self.d.fiches.len()),
-                        3 => {
-                            // Trois niveaux, puis l'entraînement.
-                            let k = d(if c.entrainement { 3 } else { c.niveau }, 4);
-                            c.entrainement = k == 3;
-                            if k < 3 {
-                                c.niveau = k
-                            }
-                        }
-                        _ => continue,
-                    }
-                    self.son.menu("bouge")
-                }
-                Menu::Retour if !fin => {
-                    self.ecran = Ecran::Combat;
-                    self.e.oublier()
-                }
-                Menu::Valide => match rang {
-                    0 if !fin => {
-                        self.ecran = Ecran::Combat;
-                        self.e.oublier()
-                    }
-                    0..=3 => {
-                        self.son.menu("valide");
-                        self.commencer();
-                        return;
-                    }
-                    _ => el.exit(),
-                },
-                _ => {}
+        self.suite.manette = self.e.manette;
+        if !self.atelier.as_ref().is_some_and(|a| a.ouvert) {
+            for m in l {
+                self.suite.touche(m)
             }
         }
     }
     fn plein_ecran(&mut self) {
-        if let Some(f) = &self.fenetre {
-            f.set_fullscreen(if f.fullscreen().is_some() { None } else { Some(Fullscreen::Borderless(None)) })
-        }
+        self.suite.reglages.plein_ecran ^= true;
+        self.regler(Reglage::PleinEcran)
     }
 }
-const LIGNES: [&str; 5] = ["", "TOI", "EN FACE", "ADVERSAIRE", "QUITTER"];
 
-fn menu(ui: &mut Ui, e: Ecran, c: &Choix, d: &Donnees, gagnant: Option<usize>) {
-    let (rang, fin) = match e {
-        Ecran::Combat => return,
-        Ecran::Pause(k) => (k, false),
-        Ecran::Fin(k) => (k, true),
+/// Ce que les écrans disent des combattants, dans l'ordre de la sélection.
+fn fiches(d: &Donnees) -> Vec<Fiche> {
+    let une = |(i, (_, f)): (usize, &(String, moteur::donnees::Fiche))| Fiche {
+        nom: f.nom.clone(),
+        surnom: f.affiche.surnom.clone(),
+        mot: f.mot.clone(),
+        couleur: hexa_teinte(&f.affiche.couleur).unwrap_or(teinte(OS)),
+        portrait: i,
+        bete: if f.affiche.bete == "dogue" { Bete::Dogue } else { Bete::Murene },
+        notes: f.affiche.notes,
     };
-    let ([l, h], u) = (ui.ecran, ui.u());
-    let nuit = teinte(0x0d0a1c).truncate().extend(0.62);
-    ui.aplat([-0.2 * l, 0., 0.62 * l, h], 0.3, nuit, nuit, 1.);
-    let x = 6. * u;
-    let titre = match (fin, gagnant) {
-        (false, _) => "PAUSE",
-        (true, Some(0)) => "VICTOIRE",
-        (true, _) => "DÉFAITE",
-    };
-    ui.texte(titre, x, 7. * u, &Style::nouveau(Police::Titre, 9. * u, 0xffd23c));
-    for (i, nom) in LIGNES.iter().enumerate() {
-        let y = (20. + 5. * i as f32) * u;
-        let ici = i == rang;
-        if ici {
-            let c = teinte(0xff5a3c);
-            ui.aplat([x - 1.5 * u, y - 1.3 * u, 40. * u, 4.4 * u], 0.3, c, c, 1.)
-        }
-        let st = Style { epais: 0., ..Style::nouveau(Police::Titre, 2.6 * u, 0xfff6e6) };
-        ui.texte(if i == 0 { if fin { "REVANCHE" } else { "REPRENDRE" } } else { nom }, x, y, &st);
-        let v = match i {
-            1 | 2 => {
-                let f = &d.fiches[c.qui[i - 1]].1;
-                if i == 2 && c.qui[0] == c.qui[1] { &f.double } else { &f.nom }
-            }
-            3 if c.entrainement => "IMMOBILE",
-            3 => NIVEAUX[c.niveau].0,
-            _ => continue,
-        };
-        ui.texte(&format!("«  {v}  »"), x + 15. * u, y, &st)
+    d.fiches.iter().enumerate().map(une).collect()
+}
+fn regler_ui(ui: &mut Ui, r: &Reglages) {
+    ui.gros = r.texte;
+    ui.langue = r.anglais.then_some(langue::anglais)
+}
+/// L'affichage du combat et ce que crie l'arbitre.
+fn combat(ui: &mut Ui, s: &Scene, suivi: &Suivi, f: [&Fiche; 2], n: f32) {
+    let d = &s.duel;
+    if d.plan <= 0 && !matches!(d.phase, Phase::Fini | Phase::Victoire) {
+        suivi.affiche(d, f, n).dessiner(ui)
     }
-    let aide = [
-        "Entrée : valider   ·   gauche et droite : changer   ·   changer un combattant relance le combat",
-        "Flèches ou ZQSD : bouger, sauter   ·   J léger   ·   K lourd   ·   L spécial   ·   Espace : dash",
-        "Artificière : L pose une charge, L la fait sauter, bas + L pour le grand spécial",
-        "F1 : atelier, pour changer le jeu   ·   F3 : mesures   ·   F11 : plein écran   ·   Échap : pause",
-    ];
-    let st = Style::nouveau(Police::Texte, 1.9 * u, 0xfff1d6);
-    for (i, t) in aide.iter().enumerate() {
-        ui.texte(t, x, h - (11.6 - 2.6 * i as f32) * u, &st)
+    if let Some(a) = &s.annonce {
+        annonces::dessiner(ui, &a.texte, (n - a.n as f32).max(0.) / 60., a.duree as f32 / 60., None)
     }
 }
-fn scene_de(p: &Option<Partie>) -> &Scene {
-    &p.as_ref().unwrap().scene
+fn bilan(s: &Suivi, scene: &Scene, f: &[Fiche], qui: [usize; 2]) -> Bilan {
+    let gagne = scene.duel.gagnant == Some(0);
+    let i = if gagne { 0 } else { 1 };
+    let chiffres = [("Dégâts", s.donnes[0] as i32), ("Meilleure série", s.meilleure[0]), ("Manches gagnées", scene.duel.c[0].manches), ("Secondes", s.duree / 60)];
+    Bilan { fiche: f[qui[i]].clone(), gagne, chiffres: chiffres.map(|(n, v)| (n.to_string(), v)).to_vec(), note: s.note(0, gagne).into() }
+}
+/// Les mesures et les erreurs, par-dessus tout le reste.
+fn pied(ui: &mut Ui, m: &mut Mesures, mesures: bool, carte: &str, ms: f32, e: Option<&str>) {
+    if mesures {
+        m.dessiner(ui, carte, ms)
+    }
+    if let Some(e) = e {
+        erreur(ui, e)
+    }
 }
 fn erreur(ui: &mut Ui, e: &str) {
-    let u = ui.u();
-    let rouge = teinte(0x8a1c2c);
-    ui.aplat([0., ui.ecran[1] - 9. * u, ui.ecran[0], 5. * u], 0., rouge, rouge, 1.);
-    let st = Style { epais: 0., ..Style::nouveau(Police::Texte, 2. * u, 0xffffff) };
-    for (i, l) in e.lines().take(1).chain(e.lines().skip(1).last()).enumerate() {
-        ui.texte(l, 2. * u, ui.ecran[1] - (8. - 2.1 * i as f32) * u, &st)
+    let k = ui.k();
+    let [l, h] = ui.ecran;
+    ui.forme(&rect(0., h - 150. * k, l, 96. * k), &Matiere::papier(teinte(VERMILLON), 0.1));
+    let st = Style { epais: 0., ..Style::nouveau(Police::Texte, 34. * k, ENCRE) };
+    for (i, t) in e.lines().take(1).chain(e.lines().skip(1).last()).enumerate() {
+        ui.texte(t, 40. * k, h - (138. - 40. * i as f32) * k, &st)
     }
 }
-fn attente(ui: &mut Ui, k: f32, erreur: Option<&str>) {
-    let ([l, h], u) = (ui.ecran, ui.u());
-    ui.texte("FANGSHIFT", l / 2., h * 0.36, &Style { cale: 0.5, ..Style::nouveau(Police::Titre, 12. * u, 0xfff6e6) });
-    let (a, b) = (teinte(0x3a2d63), teinte(0xffb52e));
-    ui.aplat([l / 2. - 20. * u, h * 0.6, 40. * u, 1.2 * u], 0.3, a, a, 1.);
-    ui.aplat([l / 2. - 20. * u, h * 0.6, 40. * u * k, 1.2 * u], 0.3, b, b, 1.);
-    let t = erreur.unwrap_or("Le premier lancement prépare les images, les suivants sont plus rapides.");
-    ui.texte(t, l / 2., h * 0.6 + 3. * u, &Style { cale: 0.5, epais: 0., ..Style::nouveau(ui::Police::Texte, 2. * u, 0xc9bfe6) })
+/// Un nombre à deux décimales, sans les restes du calcul.
+fn rond(v: f32) -> toml_edit::Value {
+    ((v as f64 * 100.).round() / 100.).into()
+}
+/// Change une seule ligne du fichier : les autres et leurs explications restent.
+fn ecrire_option(f: &Path, nom: &str, v: toml_edit::Value) -> Result<(), String> {
+    let t = std::fs::read_to_string(f).unwrap_or_default();
+    let mut d: toml_edit::DocumentMut = t.parse().map_err(|e| format!("{e}"))?;
+    let decor = d.get(nom).and_then(|i| i.as_value()).map(|v| v.decor().clone());
+    d[nom] = toml_edit::value(v);
+    if let (Some(k), Some(v)) = (decor, d[nom].as_value_mut()) {
+        *v.decor_mut() = k
+    }
+    std::fs::write(f, d.to_string()).map_err(|e| e.to_string())
 }
 
 impl ApplicationHandler for Jeu {
@@ -753,10 +788,14 @@ impl ApplicationHandler for Jeu {
         match r {
             Ok(c) => {
                 self.atelier = Some(Atelier::nouveau(self.fenetre.as_ref().unwrap(), &c.r.device, c.vue));
+                for (i, (id, _)) in self.d.fiches.iter().enumerate() {
+                    if let Err(e) = c.r.ui.portrait_lu(&c.r.queue, i, &self.dossier.join("portraits").join(format!("{id}.webp"))) {
+                        log::warn!("{e}")
+                    }
+                }
                 let comprime = c.r.comprime();
                 self.carte = Some(c);
-                self.lire(comprime);
-                self.son.faire(Bruit::Jouer { nom: "titre".into(), vol: 0.8, cote: 0., ton: 1., retard: 0., voie: None })
+                self.lire(comprime)
             }
             Err(e) => {
                 self.erreur = Some(e);
@@ -777,9 +816,8 @@ impl ApplicationHandler for Jeu {
             WindowEvent::Resized(_) => self.recadrer(),
             WindowEvent::Focused(false) => {
                 self.e.lacher();
-                if self.ecran == Ecran::Combat && self.partie.is_some() && !ouvert {
-                    self.choix = self.joue;
-                    self.ecran = Ecran::Pause(0)
+                if !ouvert {
+                    self.suite.pause()
                 }
             }
             WindowEvent::CursorEntered { .. } => {
@@ -791,8 +829,11 @@ impl ApplicationHandler for Jeu {
                 let PhysicalKey::Code(t) = event.physical_key else { return };
                 let bas = event.state == ElementState::Pressed;
                 match t {
-                    KeyCode::F1 if bas && !event.repeat && self.partie.is_some() => self.basculer_atelier(!ouvert),
-                    KeyCode::F3 if bas && !event.repeat => self.montrer_mesures = !self.montrer_mesures,
+                    KeyCode::F1 if bas && !event.repeat && self.suite.charge >= 1. => self.basculer_atelier(!ouvert),
+                    KeyCode::F3 if bas && !event.repeat => {
+                        self.suite.reglages.mesures ^= true;
+                        self.regler(Reglage::Mesures)
+                    }
                     KeyCode::F11 if bas && !event.repeat => self.plein_ecran(),
                     _ => self.e.touche(t, bas, event.repeat),
                 }

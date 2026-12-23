@@ -4,6 +4,8 @@
 mod barres;
 #[path = "../src/ecrans/mod.rs"]
 mod ecrans;
+#[path = "../src/entrees.rs"]
+mod entrees;
 
 use barres::*;
 use ecrans::charte;
@@ -15,6 +17,7 @@ fn affiche() -> Affiche {
         nom: nom.into(),
         couleur: teinte(c),
         portrait,
+        fin: portrait == 0,
         vie: 1.,
         grise: 1.,
         perte: 1.,
@@ -69,12 +72,12 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         let c = ecrans::choix::Choix { etape: 1, qui: [0, 1], choisi: [9., 99.], ..choix() };
         ecrans::choix::dessiner(&c, ui)
     })));
-    l.push(("titre", Box::new(|ui| ecrans::titre::dessiner(ui, 3., teinte(0x2fd9a8), false))));
+    l.push(("titre", Box::new(|ui| ecrans::titre::dessiner(ui, 3., teinte(0x2fd9a8), false, 1.))));
     l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, &fiches()[0], 0, 9., 9., false))));
     l.push(("duel", Box::new(|ui| { let f = fiches(); ecrans::duel::dessiner(ui, [&f[0], &f[1]], 1.2) })));
     l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, 1, 9., 9., teinte(0x2fd9a8), true) })));
-    for (n, m, t) in [("annonce-round", "ROUND 1", 0.5), ("annonce-combat", "COMBAT !", 0.3), ("annonce-ko", "K.O.", 0.6)] {
-        l.push((n, Box::new(move |ui| { affiche().dessiner(ui); ecrans::annonces::dessiner(ui, m, t, 9., teinte(0x2fd9a8)) })));
+    for (n, m, t) in [("annonce-round", "ROUND 1", 0.5), ("annonce-combat", "COMBAT !", 0.3), ("annonce-ko", "K.O.", 1.1)] {
+        l.push((n, Box::new(move |ui| { affiche().dessiner(ui); ecrans::annonces::dessiner(ui, m, t, 9., None) })));
     }
     l.push(("bilan", Box::new(|ui| {
         let b = ecrans::bilan::Bilan { fiche: fiches()[0].clone(), gagne: true, chiffres: [("Dégâts", 842), ("Meilleure série", 14), ("Crocs pris", 11), ("Secondes", 68)].map(|(a, b)| (a.to_string(), b)).to_vec(), note: "A".into() };

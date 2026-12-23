@@ -29,7 +29,7 @@ pub fn dessiner(ui: &mut Ui, f: [&Fiche; 2], t: f32) {
             betes::dessiner(ui, f[i].bete, bete, &papier(ombre(c, 0.9)), ton(c, 0.35), t, 0.8);
             ui.sous(Affine2::from_translation(vec2(s * 1500. * (1. - v) - s * 34. * lent, 0.)), |ui| {
                 // L'image des corps est rangée en deux étages de 1920 x 680, un par combattant.
-                let y = [-40., 440.][i];
+                let y = [-70., 512.][i];
                 let r = rect(0., y, 1920., 680.);
                 let corps = || Matiere::vue([0., y - 680. * i as f32, 1920., 1360.]);
                 ui.sous(Affine2::from_translation(vec2(-s * 24., 16.)), |ui| ui.forme(&r, &corps().silhouette(teinte(ENCRE))));

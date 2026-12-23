@@ -51,6 +51,11 @@ pub fn teinte(h: u32) -> Vec4 {
     let c = |d: u32| (h >> d & 255) as f32 / 255.;
     Vec4::new(c(16), c(8), c(0), 1.)
 }
+/// Une couleur écrite « #rrggbb ».
+pub fn hexa_teinte(s: &str) -> Option<Vec4> {
+    let h = s.strip_prefix('#').filter(|h| h.len() == 6)?;
+    u32::from_str_radix(h, 16).ok().map(teinte)
+}
 pub fn voile(c: Vec4, a: f32) -> Vec4 {
     c.truncate().extend(c.w * a)
 }
@@ -154,7 +159,7 @@ pub fn dechire(l: &[Vec2], ampleur: f32, pas: f32, graine: u32) -> Vec<Vec2> {
 }
 /// Un croc : racine de largeur `w` centrée en `a`, pointe en `b`, courbé de `courbe` (part de sa longueur).
 pub fn croc(a: Vec2, b: Vec2, w: f32, courbe: f32) -> Vec<Vec2> {
-    let (d, n) = (b - a, 9);
+    let (d, n) = (b - a, 14);
     let cote = d.perp().normalize_or_zero();
     let axe = |t: f32| a + d * t + cote * d.length() * courbe * (t * t - t) * 1.6;
     // Ventru près de la racine, puis il file en pointe.
@@ -196,6 +201,10 @@ pub struct Ui {
     pub alpha: f32,
     /// Coupure : seul se dessine ce qui est du côté de la flèche (point, direction), en pixels d'écran.
     pub coupe: Option<[Vec2; 2]>,
+    /// Taille du petit texte, choisie par le joueur : 1 par défaut.
+    pub gros: f32,
+    /// Traduit une phrase entière, quand le joueur a choisi une autre langue.
+    pub langue: Option<fn(&str) -> Option<String>>,
 }
 impl Ui {
     pub fn vider(&mut self, ecran: [u32; 2]) {
@@ -299,15 +308,25 @@ impl Ui {
         let l = &self.lettres.l;
         l.get(&(p, c)).or_else(|| l.get(&(p, c.to_uppercase().next()?))).copied()
     }
+    fn dire<'a>(&self, t: &'a str) -> std::borrow::Cow<'a, str> {
+        self.langue.and_then(|f| f(t)).map_or(t.into(), Into::into)
+    }
+    fn taille(&self, s: &Style) -> Style {
+        Style { taille: if s.police == Police::Texte { s.taille * self.gros } else { s.taille }, ..*s }
+    }
     pub fn largeur(&self, t: &str, s: &Style) -> f32 {
+        self.mesurer(&self.dire(t), &self.taille(s))
+    }
+    fn mesurer(&self, t: &str, s: &Style) -> f32 {
         let l: Vec<f32> = t.chars().filter_map(|c| self.lettre(s.police, c)).map(|l| l.avance + s.ecart).collect();
         (l.iter().sum::<f32>() - if l.is_empty() { 0. } else { s.ecart }) * s.taille
     }
     /// Écrit une ligne ; `y` : haut des capitales.
     pub fn texte(&mut self, t: &str, x: f32, y: f32, s: &Style) {
+        let (t, s) = (&*self.dire(t), &self.taille(s));
         let (_, _, corps, marge, _) = POLICES[s.police as usize];
         let pose = self.pose * Affine2::from_angle_translation(s.angle, vec2(x, y));
-        let mut plume = -self.largeur(t, s) * s.cale;
+        let mut plume = -self.mesurer(t, s) * s.cale;
         let haut = self.lettres.monte[s.police as usize];
         let m = Matiere { c: voile(s.couleur, 1.), t: s.contour, genre: 1., a: s.epais * corps / (2 * marge) as f32, b: s.alpha * self.alpha, ..Matiere::UN };
         for c in t.chars() {
@@ -611,13 +630,19 @@ impl Dessin {
             )
         }
     }
+    /// Pareil, depuis un fichier : le milieu de l'image si elle n'est pas carrée.
+    pub fn portrait_lu(&self, q: &Queue, n: usize, f: &Path) -> Result<(), String> {
+        let im = image::open(f).map_err(|e| format!("{} : {e}", f.display()))?;
+        self.portrait(q, n, &im.resize_to_fill(IMAGE, IMAGE, image::imageops::FilterType::CatmullRom).to_rgba8());
+        Ok(())
+    }
     /// La vue en volume que `Matiere::vue` posera.
     pub fn poser_vue(&mut self, d: &Device, v: TextureView) {
         self.vue = v;
         self.lien = Self::lier(d, &self.forme, &self.ecran, &self.atlas, &self.images, &self.vue, &self.filtre)
     }
     pub fn liste(&self) -> Ui {
-        Ui { s: Vec::with_capacity(8192), lettres: self.lettres.clone(), ecran: [1.; 2], pose: Affine2::IDENTITY, alpha: 1., coupe: None }
+        Ui { s: Vec::with_capacity(8192), lettres: self.lettres.clone(), ecran: [1.; 2], pose: Affine2::IDENTITY, alpha: 1., coupe: None, gros: 1., langue: None }
     }
     pub fn preparer(&mut self, d: &Device, q: &Queue, ui: &Ui, [w, h]: [u32; 2]) {
         let o: &[u8] = bytemuck::cast_slice(&ui.s);

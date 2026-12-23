@@ -4,11 +4,16 @@ use super::charte::*;
 use glam::{Affine2, Vec2, Vec4, vec2};
 use moteur::ui::{Style, Ui, teinte, voile};
 
-/// `t` : secondes depuis l'annonce. `c` : couleur de celui qu'elle fête.
-pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Vec4) {
+/// `t` : secondes depuis l'annonce. `c` : couleur de celui qu'elle fête, s'il y en a un.
+pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
     let p = page(ui);
     let ko = texte.starts_with("K.O") || texte == "MISE À MORT";
     let combat = texte.starts_with("COMBAT");
+    // Une demi-seconde d'image nue : on voit le coup qui finit avant de lire le mot.
+    let (t, duree) = if ko { (t - 0.5, duree - 0.5) } else { (t, duree) };
+    if t < 0. {
+        return;
+    }
     let k = part(t, duree - 0.16, 0.16);
     if k >= 1. {
         return;
@@ -19,18 +24,19 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Vec4) {
     }
     ui.sous(p, |ui| {
         let frappe = vient(t, 0., 0.11);
-        let taille = if ko { 470. } else if combat { 330. } else { 270. };
+        let taille = if ko { 330. } else if combat { 330. } else { 270. };
         let mut st = Style { cale: 0.5, epais: 0.03, ..titre(taille, OS) };
         st.taille *= (1500. / ui.largeur(texte, &st)).min(1.);
         let y = 400. - st.taille * 0.36;
         let secousse = (1. - t / 0.25).max(0.) * 12. * if ko { 2. } else { 1. };
-        let pose = Affine2::from_translation(vec2(960. + (t * 90.).sin() * secousse, 372. + (t * 77.).cos() * secousse)) * Affine2::from_scale_angle_translation(Vec2::splat(1.9 - 0.9 * frappe), -0.055, Vec2::ZERO);
+        let pose = Affine2::from_translation(vec2(960. + (t * 90.).sin() * secousse, if ko { 250. } else { 372. } + (t * 77.).cos() * secousse)) * Affine2::from_scale_angle_translation(Vec2::splat(1.9 - 0.9 * frappe), -0.055, Vec2::ZERO);
         // À la sortie, la fente s'ouvre et les deux moitiés s'en vont.
         let e = st.taille * 0.03 + 34. * (1. - vient(t, 0.08, 0.3)) + 1500. * k;
         ui.sous(pose, |ui| {
             let l = ui.largeur(texte, &st) / 2. + 260.;
             let passe = vient(t, 0.02, 0.2);
-            let bande = if ko { teinte(VERMILLON) } else { c };
+            // Encre pour les mots de l'arbitre : une couleur de combattant dirait que c'est son tour.
+            let bande = if ko { teinte(VERMILLON) } else { c.unwrap_or(teinte(ENCRE)) };
             ui.pinceau(vec2(-l, 22.), vec2(-l + 2. * l * passe, -12.), st.taille * 0.98, voile(bande, 1. - k), 21.);
             let noir = Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.045, ..st };
             fendu(ui, texte, 9., y - 400. + 13., &noir, e, -0.12);

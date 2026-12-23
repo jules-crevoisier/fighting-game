@@ -1,11 +1,11 @@
 //! L'entrée du jeu : le nom en pleine largeur, et le combattant debout dans la gueule de sa bête.
 
 use super::charte::*;
-use crate::barres::{Oeil, oeil};
+use crate::barres::{Oeil, regard};
 use glam::{Affine2, Vec2, Vec4, vec2};
 use moteur::ui::{Style, Ui, croc, dechire, rect, teinte};
 
-pub fn dessiner(ui: &mut Ui, t: f32, c: Vec4, manette: bool) {
+pub fn dessiner(ui: &mut Ui, t: f32, c: Vec4, manette: bool, charge: f32) {
     let (p, d) = (page(ui), debord(ui));
     ui.sous(p, |ui| {
         let [x, y, w, h] = toute(ui);
@@ -29,8 +29,11 @@ pub fn dessiner(ui: &mut Ui, t: f32, c: Vec4, manette: bool) {
             ui.forme(&dechire(&l, 5., 26., 12 + bas as u32), &encre())
         }
         for s in [-1., 1.] {
-            ui.sous(Affine2::from_translation(vec2(960. + s * 640., 92.)) * Affine2::from_scale(vec2(s * 2.6, 2.6)), |ui| {
-                oeil(ui, Vec2::ZERO, c, if t > 0.9 { Oeil::Ouvert } else { Oeil::Ferme }, t * 60. + 30.)
+            // Deux yeux d'une tête penchée, qui suivent le combattant.
+            let (x, y, k, a) = if s < 0. { (-655., 116., 2.9, 0.20) } else { (615., 78., 2.35, -0.05) };
+            let vers = vec2(-0.95 + 0.12 * (t * 0.9).sin(), 0.9);
+            ui.sous(Affine2::from_translation(vec2(960. + x, y)) * Affine2::from_angle(a) * Affine2::from_scale(vec2(s * k, k)), |ui| {
+                regard(ui, Vec2::ZERO, c, if t > 0.9 { Oeil::Ouvert } else { Oeil::Ferme }, t * 60. + 30., vers)
             })
         }
         let nom = Style { cale: 0.5, ..titre(590., OS) };
@@ -55,7 +58,15 @@ pub fn dessiner(ui: &mut Ui, t: f32, c: Vec4, manette: bool) {
         ui.sous(Affine2::from_translation(vec2(24., 16. + 60. * (1. - v))), |ui| ui.forme(&tout, &corps().silhouette(teinte(ENCRE)).alpha(v)));
         ui.sous(Affine2::from_translation(vec2(0., 60. * (1. - v))), |ui| ui.forme(&tout, &corps().alpha(v)));
         nom_(ui, 1.);
-        if t > 1.1 {
+        if charge < 1. {
+            // Les combattants arrivent : un os qui se remplit.
+            let q = [vec2(700., 958.), vec2(1220., 954.), vec2(1214., 990.), vec2(706., 992.)];
+            ui.forme(&dechire(&q, 2., 16., 9), &papier(teinte(0x343a3e)));
+            let w = 508. * charge;
+            if w > 8. {
+                ui.forme(&dechire(&[vec2(706., 962.), vec2(706. + w, 960.), vec2(700. + w, 985.), vec2(709., 987.)], 1.5, 14., 3), &os())
+            }
+        } else if t > 1.1 {
             let a = vient(t, 1.1, 0.25);
             let s = Style { cale: 0.5, ..titre(50., ENCRE) };
             let mots = if manette { "APPUIE SUR UN BOUTON" } else { "APPUIE SUR UNE TOUCHE" };

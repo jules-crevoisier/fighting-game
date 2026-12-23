@@ -1,0 +1,531 @@
+//! La suite des écrans : lequel est ouvert, ce que chaque touche y fait, et la mâchoire qui passe de l'un à l'autre.
+//! Rien ici ne connaît la fenêtre ni la carte : les ordres sortent par `ordres`, les sons par `sons`.
+
+use super::bilan::Bilan;
+use super::charte::*;
+use super::options::{Ligne, Valeur};
+use super::{bilan, choix, duel, menu, options, pause, titre};
+use crate::entrees::Menu;
+use moteur::ui::{Matiere, Ui, rect, teinte};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lieu {
+    Titre,
+    Menu,
+    Choix,
+    Duel,
+    Combat,
+    Pause,
+    Options,
+    Commandes,
+    Bilan,
+}
+/// Ce que les écrans demandent au jeu.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Ordre {
+    /// Un nouveau duel, avec les combattants et le niveau choisis.
+    Commencer,
+    /// Le combat reprend où il en était.
+    Reprendre,
+    /// Le combat est fini : plus rien à garder.
+    Ranger,
+    /// Un réglage vient de changer.
+    Regler(Reglage),
+    Quitter,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Reglage {
+    PleinEcran,
+    Synchro,
+    Finesse,
+    Bords,
+    Ombres,
+    Volume,
+    Niveau,
+    Secousses,
+    Eclairs,
+    Texte,
+    Langue,
+    Mesures,
+}
+/// Les réglages que les écrans montrent et changent.
+#[derive(Clone, Copy, Debug)]
+pub struct Reglages {
+    pub plein_ecran: bool,
+    pub synchro: bool,
+    pub finesse: f32,
+    pub lissage: u32,
+    pub ombres: u32,
+    pub volume: f32,
+    pub niveau: usize,
+    pub secousses: f32,
+    pub eclairs: f32,
+    /// Taille du petit texte, de 1 à 1,3.
+    pub texte: f32,
+    pub anglais: bool,
+    pub mesures: bool,
+}
+pub const NIVEAUX: [(&str, f64); 3] = [("FACILE", 0.15), ("NORMAL", 0.5), ("DIFFICILE", 0.9)];
+const ONGLETS: [&str; 3] = ["IMAGE", "SON", "JEU"];
+const PAGES: [&[Reglage]; 3] = [
+    &[Reglage::PleinEcran, Reglage::Synchro, Reglage::Finesse, Reglage::Bords, Reglage::Ombres],
+    &[Reglage::Volume],
+    &[Reglage::Niveau, Reglage::Secousses, Reglage::Eclairs, Reglage::Texte, Reglage::Langue, Reglage::Mesures],
+];
+const COMMANDES: [(&str, &str, &str); 7] = [
+    ("BOUGER", "← → ↓", "Stick"),
+    ("SAUTER", "↑", "A"),
+    ("LÉGER", "J", "X"),
+    ("LOURD", "K", "Y"),
+    ("SPÉCIAL", "L", "RB"),
+    ("DASH", "Espace", "LB"),
+    ("PAUSE", "Échap", "Start"),
+];
+
+// La mâchoire : elle se ferme, reste noire le temps de changer d'écran, puis s'ouvre.
+const FERME: f32 = 0.20;
+const NOIR: f32 = 0.08;
+const OUVRE: f32 = 0.30;
+
+pub struct Suite {
+    pub fiches: Vec<Fiche>,
+    pub lieu: Lieu,
+    /// D'où viennent les options et les commandes.
+    retour: Lieu,
+    /// Secondes depuis l'ouverture de l'écran, depuis le dernier déplacement, depuis le dernier changement d'onglet.
+    t: f32,
+    bouge: f32,
+    tourne: f32,
+    ici: usize,
+    /// Où l'on était dans le menu et dans la pause.
+    garde: [usize; 2],
+    onglet: usize,
+    /// La mâchoire en route : vers quel écran, et depuis combien de temps.
+    passage: Option<(Option<Lieu>, f32)>,
+    pub qui: [usize; 2],
+    pub entrainement: bool,
+    etape: usize,
+    vu: [f32; 2],
+    choisi: [f32; 2],
+    pub bilan: Bilan,
+    pub reglages: Reglages,
+    pub manette: bool,
+    /// Part des combattants déjà lus : l'entrée du jeu attend qu'ils soient tous là.
+    pub charge: f32,
+    pub sons: Vec<&'static str>,
+    pub ordres: Vec<Ordre>,
+}
+
+impl Suite {
+    pub fn nouvelle(fiches: Vec<Fiche>, qui: [usize; 2], reglages: Reglages) -> Self {
+        Suite {
+            fiches,
+            lieu: Lieu::Titre,
+            retour: Lieu::Menu,
+            t: 0.,
+            bouge: 9.,
+            tourne: 9.,
+            ici: 0,
+            garde: [0; 2],
+            onglet: 0,
+            passage: None,
+            qui,
+            entrainement: false,
+            etape: 0,
+            vu: [9.; 2],
+            choisi: [99.; 2],
+            bilan: Bilan::default(),
+            reglages,
+            manette: false,
+            charge: 0.,
+            sons: vec!["titre"],
+            ordres: vec![],
+        }
+    }
+    /// Le combat avance : aucun écran devant, et la mâchoire assez ouverte pour qu'on le voie.
+    pub fn en_combat(&self) -> bool {
+        self.lieu == Lieu::Combat && self.passage.is_none_or(|(vers, t)| vers.is_none() && t > FERME + NOIR + OUVRE * 0.5)
+    }
+    /// L'image du combat se voit : pendant le combat, et derrière la pause.
+    pub fn combat_visible(&self) -> bool {
+        matches!(self.lieu, Lieu::Combat | Lieu::Pause)
+    }
+
+    /// Ouvre un écran tout de suite.
+    pub fn ouvrir(&mut self, l: Lieu) {
+        match self.lieu {
+            Lieu::Menu => self.garde[0] = self.ici,
+            Lieu::Pause => self.garde[1] = self.ici,
+            _ => {}
+        }
+        let de_retour = matches!(self.lieu, Lieu::Options | Lieu::Commandes);
+        self.ici = match l {
+            Lieu::Menu => self.garde[0],
+            Lieu::Pause if de_retour => self.garde[1],
+            _ => 0,
+        };
+        self.lieu = l;
+        self.t = 0.;
+        self.bouge = 9.;
+        self.tourne = 0.;
+        match l {
+            Lieu::Choix => {
+                self.etape = 0;
+                self.vu = [0.; 2];
+                self.choisi = [99.; 2]
+            }
+            Lieu::Duel => self.sons.push("versus"),
+            Lieu::Combat => self.ordres.push(Ordre::Commencer),
+            _ => {}
+        }
+        if !self.combat_visible() && !(matches!(l, Lieu::Options | Lieu::Commandes) && self.retour == Lieu::Pause) {
+            self.ordres.push(Ordre::Ranger)
+        }
+    }
+    /// Passe à un autre écran derrière la mâchoire.
+    pub fn passer(&mut self, l: Lieu) {
+        if self.passage.is_none_or(|(vers, _)| vers.is_none()) {
+            self.passage = Some((Some(l), 0.));
+            self.sons.push("croc-ferme")
+        }
+    }
+    /// Revient au combat sans passage : l'atelier vient de s'ouvrir par-dessus.
+    pub fn montrer_combat(&mut self) {
+        self.lieu = Lieu::Combat;
+        self.passage = None;
+        self.ordres.clear()
+    }
+    /// Met le combat en pause : une touche, ou la fenêtre qui n'est plus devant.
+    pub fn pause(&mut self) {
+        if self.en_combat() {
+            self.garde[1] = 0;
+            self.ouvrir(Lieu::Pause);
+            self.sons.push("ouvre")
+        }
+    }
+    fn reprendre(&mut self) {
+        self.lieu = Lieu::Combat;
+        self.ordres.push(Ordre::Reprendre);
+        self.sons.push("ferme")
+    }
+
+    pub fn tic(&mut self, dt: f32) {
+        // Une image très longue (chargement, fenêtre déplacée) ne saute jamais une animation.
+        let dt = dt.min(0.05);
+        for t in [&mut self.t, &mut self.bouge, &mut self.tourne].into_iter().chain(&mut self.vu).chain(&mut self.choisi) {
+            *t += dt
+        }
+        if let Some((vers, t)) = &mut self.passage {
+            *t += dt;
+            if *t > FERME + NOIR * 0.5
+                && let Some(l) = vers.take()
+            {
+                self.ouvrir(l);
+                self.sons.push("croc-ouvre")
+            }
+        }
+        if let Some((None, t)) = self.passage
+            && t < FERME + NOIR
+        {
+            // L'écran neuf ne commence qu'à l'ouverture.
+            self.t = 0.;
+            self.vu = self.vu.map(|v| v.min(0.))
+        }
+        if self.passage.is_some_and(|(_, t)| t > FERME + NOIR + OUVRE) {
+            self.passage = None
+        }
+        if self.lieu == Lieu::Duel && self.t > duel::DUREE {
+            self.passer(Lieu::Combat)
+        }
+    }
+
+    fn bouger(&mut self, m: Menu, n: usize) -> bool {
+        let d = match m {
+            Menu::Haut => n - 1,
+            Menu::Bas => 1,
+            _ => return false,
+        };
+        if n > 1 {
+            self.ici = (self.ici + d) % n;
+            self.bouge = 0.;
+            self.sons.push("bouge")
+        }
+        true
+    }
+    /// Une touche de menu.
+    pub fn touche(&mut self, m: Menu) {
+        // Les crocs se ferment : le choix est fait.
+        if matches!(self.passage, Some((Some(_), _))) {
+            return;
+        }
+        match self.lieu {
+            Lieu::Titre => {
+                if m == Menu::Retour {
+                    self.ordres.push(Ordre::Quitter)
+                } else if self.charge >= 1. {
+                    self.sons.push("valide");
+                    self.passer(Lieu::Menu)
+                }
+            }
+            Lieu::Menu => {
+                if self.bouger(m, menu::MOTS.len()) {
+                    return;
+                }
+                match m {
+                    Menu::Valide => match self.ici {
+                        k @ (0 | 1) => {
+                            self.entrainement = k == 1;
+                            self.sons.push("valide");
+                            self.passer(Lieu::Choix)
+                        }
+                        2 | 3 => self.feuille(if self.ici == 2 { Lieu::Commandes } else { Lieu::Options }),
+                        _ => self.ordres.push(Ordre::Quitter),
+                    },
+                    Menu::Retour => {
+                        self.sons.push("retour");
+                        self.passer(Lieu::Titre)
+                    }
+                    _ => {}
+                }
+            }
+            Lieu::Choix => self.choix(m),
+            Lieu::Duel => {
+                if matches!(m, Menu::Valide | Menu::Retour) && self.t > 0.5 {
+                    self.passer(Lieu::Combat)
+                }
+            }
+            Lieu::Combat => {
+                if m == Menu::Retour {
+                    self.pause()
+                }
+            }
+            Lieu::Pause => {
+                if self.bouger(m, pause::MOTS.len()) {
+                    return;
+                }
+                match m {
+                    Menu::Retour => self.reprendre(),
+                    Menu::Valide => match self.ici {
+                        0 => self.reprendre(),
+                        2 | 3 => self.feuille(if self.ici == 2 { Lieu::Commandes } else { Lieu::Options }),
+                        k => {
+                            self.sons.push("valide");
+                            self.passer([Lieu::Combat, Lieu::Combat, Lieu::Combat, Lieu::Combat, Lieu::Choix, Lieu::Menu][k])
+                        }
+                    },
+                    _ => {}
+                }
+            }
+            Lieu::Options => self.options(m),
+            Lieu::Commandes => {
+                if matches!(m, Menu::Retour | Menu::Valide) {
+                    self.sons.push("ferme");
+                    self.ouvrir(self.retour)
+                }
+            }
+            Lieu::Bilan => {
+                if self.bouger(m, bilan::MOTS.len()) {
+                    return;
+                }
+                let k = match m {
+                    Menu::Valide => self.ici,
+                    Menu::Retour => 2,
+                    _ => return,
+                };
+                self.sons.push(if m == Menu::Valide { "valide" } else { "retour" });
+                self.passer([Lieu::Combat, Lieu::Choix, Lieu::Menu][k])
+            }
+        }
+    }
+    fn feuille(&mut self, l: Lieu) {
+        self.retour = self.lieu;
+        self.sons.push("ouvre");
+        self.ouvrir(l)
+    }
+    fn choix(&mut self, m: Menu) {
+        let n = self.fiches.len();
+        let e = self.etape;
+        match m {
+            Menu::Gauche | Menu::Droite => {
+                let d = |v: usize, n: usize| (v + if m == Menu::Droite { 1 } else { n - 1 }) % n;
+                if e < 2 {
+                    self.qui[e] = d(self.qui[e], n);
+                    self.vu[e] = 0.
+                } else {
+                    self.reglages.niveau = d(self.reglages.niveau, NIVEAUX.len());
+                    self.ordres.push(Ordre::Regler(Reglage::Niveau))
+                }
+                self.sons.push("bouge")
+            }
+            Menu::Valide => {
+                self.sons.push(if e < 2 { "choisi" } else { "valide" });
+                if e < 2 {
+                    self.choisi[e] = 0.
+                }
+                if e == 2 || (e == 1 && self.entrainement) {
+                    self.passer(Lieu::Duel)
+                } else {
+                    self.etape += 1
+                }
+            }
+            Menu::Retour => {
+                self.sons.push("retour");
+                if e == 0 {
+                    self.passer(Lieu::Menu)
+                } else {
+                    self.etape -= 1;
+                    self.choisi[e - 1] = 99.
+                }
+            }
+            _ => {}
+        }
+    }
+    fn options(&mut self, m: Menu) {
+        let page = PAGES[self.onglet];
+        if self.bouger(m, page.len()) {
+            return;
+        }
+        match m {
+            Menu::Retour => {
+                self.sons.push("ferme");
+                self.ouvrir(self.retour)
+            }
+            Menu::PageAvant | Menu::PageApres => {
+                let n = PAGES.len();
+                self.onglet = (self.onglet + if m == Menu::PageApres { 1 } else { n - 1 }) % n;
+                self.ici = 0;
+                self.tourne = 0.;
+                self.bouge = 0.;
+                self.sons.push("onglet")
+            }
+            Menu::Gauche | Menu::Droite | Menu::Valide => {
+                let plus = m != Menu::Gauche;
+                let quoi = page[self.ici];
+                let r = &mut self.reglages;
+                let part = |v: &mut f32, bas: f32| {
+                    let neuf = ((*v * 20.).round() / 20. + if plus { 0.05 } else { -0.05 }).clamp(bas, 1.);
+                    let change = (neuf - *v).abs() > 1e-3;
+                    *v = neuf;
+                    change
+                };
+                let cran = |v: &mut u32, l: &[u32]| {
+                    let i = l.iter().position(|x| x == v).unwrap_or(0);
+                    *v = l[(i + if plus { 1 } else { l.len() - 1 }) % l.len()];
+                    true
+                };
+                let change = match quoi {
+                    Reglage::Finesse | Reglage::Volume | Reglage::Secousses | Reglage::Eclairs if m == Menu::Valide => return,
+                    Reglage::PleinEcran => {
+                        r.plein_ecran ^= true;
+                        true
+                    }
+                    Reglage::Synchro => {
+                        r.synchro ^= true;
+                        true
+                    }
+                    Reglage::Mesures => {
+                        r.mesures ^= true;
+                        true
+                    }
+                    Reglage::Finesse => part(&mut r.finesse, 0.5),
+                    Reglage::Volume => part(&mut r.volume, 0.),
+                    Reglage::Secousses => part(&mut r.secousses, 0.),
+                    Reglage::Eclairs => part(&mut r.eclairs, 0.),
+                    Reglage::Texte => {
+                        let mut k = (r.texte * 100.).round() as u32;
+                        cran(&mut k, &[100, 115, 130]);
+                        r.texte = k as f32 / 100.;
+                        true
+                    }
+                    Reglage::Langue => {
+                        r.anglais ^= true;
+                        true
+                    }
+                    Reglage::Bords => cran(&mut r.lissage, &[1, 4]),
+                    Reglage::Ombres => cran(&mut r.ombres, &[1024, 2048, 4096]),
+                    Reglage::Niveau => {
+                        r.niveau = (r.niveau + if plus { 1 } else { NIVEAUX.len() - 1 }) % NIVEAUX.len();
+                        true
+                    }
+                };
+                self.bouge = 0.;
+                self.sons.push(match quoi {
+                    _ if !change => "refuse",
+                    Reglage::Finesse | Reglage::Volume | Reglage::Secousses | Reglage::Eclairs => "reglette",
+                    _ => "bouge",
+                });
+                if change {
+                    self.ordres.push(Ordre::Regler(quoi))
+                }
+            }
+            _ => {}
+        }
+    }
+    fn ligne(&self, r: Reglage) -> Ligne {
+        let o = &self.reglages;
+        let mot = |v: &str| Valeur::Mot(v.into());
+        let oui = |v: bool| mot(if v { "OUI" } else { "NON" });
+        const TARD: &str = " Pris en compte au prochain lancement.";
+        let (nom, aide, valeur) = match r {
+            Reglage::PleinEcran => ("PLEIN ÉCRAN", "Le jeu prend tout l’écran.".into(), oui(o.plein_ecran)),
+            Reglage::Synchro => ("SYNCHRO", "Images calées sur l’écran. Sans elle, la réponse est plus vive mais l’image peut se déchirer.".into(), oui(o.synchro)),
+            Reglage::Finesse => ("FINESSE", "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), Valeur::Part(o.finesse)),
+            Reglage::Bords => ("BORDS LISSÉS", format!("Contours nets, sans marches d’escalier.{TARD}"), mot(if o.lissage > 1 { "X 4" } else { "NON" })),
+            Reglage::Ombres => ("OMBRES", format!("Finesse des ombres.{TARD}"), mot(match o.ombres {
+                0..=1024 => "SIMPLES",
+                1025..=2048 => "FINES",
+                _ => "TRÈS FINES",
+            })),
+            Reglage::Volume => ("VOLUME", "Tous les sons du jeu.".into(), Valeur::Part(o.volume)),
+            Reglage::Niveau => ("NIVEAU", "La force de l’ordinateur.".into(), mot(NIVEAUX[o.niveau].0)),
+            Reglage::Secousses => ("SECOUSSES", "Les secousses de la caméra sur les gros coups.".into(), Valeur::Part(o.secousses)),
+            Reglage::Eclairs => ("ÉCLAIRS", "Les éclairs blancs sur les gros coups.".into(), Valeur::Part(o.eclairs)),
+            Reglage::Texte => ("PETIT TEXTE", "La taille des phrases comme celle-ci.".into(), mot(if o.texte > 1.2 { "TRÈS GRAND" } else if o.texte > 1.05 { "GRAND" } else { "NORMAL" })),
+            Reglage::Langue => ("LANGUE", "Tous les écrans changent tout de suite.".into(), mot(if o.anglais { "ENGLISH" } else { "FRANÇAIS" })),
+            Reglage::Mesures => ("MESURES", "La vitesse du jeu, écrite en bas de l’écran.".into(), oui(o.mesures)),
+        };
+        Ligne { nom: nom.into(), aide, valeur }
+    }
+
+    pub fn dessiner(&self, ui: &mut Ui) {
+        let (t, b, m) = (self.t, self.bouge, self.manette);
+        let f = &self.fiches[self.qui[0]];
+        if !self.combat_visible() {
+            let p = page(ui);
+            ui.sous(p, |ui| {
+                let [x, y, w, h] = toute(ui);
+                ui.forme(&rect(x, y, w, h), &Matiere::uni(teinte(ENCRE)))
+            })
+        }
+        match self.lieu {
+            Lieu::Titre => titre::dessiner(ui, t, f.couleur, m, self.charge),
+            Lieu::Menu => menu::dessiner(ui, f, self.ici, t, b, m),
+            Lieu::Choix => {
+                let c = choix::Choix {
+                    fiches: self.fiches.clone(),
+                    qui: self.qui,
+                    etape: self.etape,
+                    niveau: NIVEAUX[self.reglages.niveau].0.into(),
+                    t,
+                    bouge: self.vu,
+                    choisi: self.choisi,
+                    manette: m,
+                };
+                choix::dessiner(&c, ui)
+            }
+            Lieu::Duel => duel::dessiner(ui, self.qui.map(|i| &self.fiches[i]), t),
+            Lieu::Combat => {}
+            Lieu::Pause => pause::dessiner(ui, self.ici, t, b, f.couleur, m),
+            Lieu::Options => {
+                let l: Vec<_> = PAGES[self.onglet].iter().map(|r| self.ligne(*r)).collect();
+                options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, manette: m })
+            }
+            Lieu::Commandes => options::commandes(ui, f, &COMMANDES, t, m),
+            Lieu::Bilan => bilan::dessiner(ui, &self.bilan, self.ici, t, b, m),
+        }
+        if let Some((_, t)) = self.passage {
+            let k = if t < FERME { part(t, 0., FERME) } else { 1. - vient(t, FERME + NOIR, OUVRE) };
+            machoire(ui, k, f.couleur)
+        }
+    }
+}

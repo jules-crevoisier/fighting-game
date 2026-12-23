@@ -26,6 +26,8 @@ fn danser(s: i32, retard: f32) -> vec3f {
     let b = M.boucle; let t = V.mur_t.y * 30. + retard; let n = max(b.y - b.x, 1.);
     var p = pas_de_danse(s, b.x + modulo(t, n - 1.));
     let j = (V.mur_t.y - V.foule.x) * 30. - modulo(retard, 13.); let m = b.w - b.z - 1.;
+    let c = (V.mur_t.y - V.foule.z) * 30. - modulo(retard, 5.); let mc = M.danse.z - M.danse.y - 1.;
+    if c > 0. && c < mc { p = mix(p, pas_de_danse(s, M.danse.y + c), smoothstep(0., 4., c) * smoothstep(mc, mc - 10., c)); }
     if j > 0. && j < m { p = mix(p, pas_de_danse(s, b.z + j), smoothstep(0., 5., j) * smoothstep(m, m - 12., j)); }
     return p * M.danse.x;
 }
@@ -115,7 +117,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         let l = normalize(V.lampe.xyz - e.w);
         var r = reflet_du_sol(e, n, .004) * V.eau.z + eclat(n, v, l, .09, vec3f(.02)) / max(fr, .05) * PI * projecteur(e.w) * ombre_lampe(e.w, vec3f(0., 1., 0.));
         for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); r += eclat(n, v, a.l, .12, vec3f(.02)) / max(fr, .05) * PI * a.c; } }
-        let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25);
+        // Sombre sous les combattants, claire vers la porte : les jambes se détachent.
+        let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25) * mix(.40, 1., smoothstep(-1.5, -6., e.w.z));
         let a = fr + (1. - fr) * bu;
         return vec4f(brume((r * fr + corps * (1. - fr) * bu) / a, e.w), a * smoothstep(0., .006, fond));
     }
@@ -123,6 +126,17 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     if t.a < M.forces.w { discard; }
     let me = textureSample(mesures, fine, e.uv).rgb; let em = textureSample(emissions, fine, e.uv).rgb * M.emission.rgb;
     if role == 4u { return vec4f(brume(em, e.w), 1.); }
+    if role == 6u {
+        // Eau sous pression : des mèches qui filent, déchirées sur les bords et de plus en plus blanches en tombant.
+        let f = select(V.brume_h.y, V.brume_h.z, e.teinte.x > .5); if f <= .01 { discard; }
+        let u = e.uv; let t = V.mur_t.y; let large = select(9., 90., e.teinte.x > .5);
+        let me1 = br(vec2f(u.x * large, u.y * 2.2 - t * 3.4)); let me2 = br(vec2f(u.x * large * 2.7 + 9., u.y * 5. - t * 5.1));
+        let bord = smoothstep(0., .16, u.x) * smoothstep(1., .84, u.x); let m = me1 * .6 + me2 * .4;
+        let a = smoothstep(1. - .72 * min(f, 1.2), 1.15 - .45 * min(f, 1.2), m + .16 * bord) * mix(bord, 1., f32(e.teinte.x > .5)) * smoothstep(1., .72, u.y) * mix(.55, .9, me2);
+        if a <= .01 { discard; }
+        let jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .02;
+        return vec4f(brume(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour, e.w), a);
+    }
     let g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
     var n = relief_n(g, e.w, e.uv);
     var rug = clamp(me.g * M.forces.x, .05, 1.); let metal = me.b * M.forces.y; var albedo = t.rgb; var eau = 0.;

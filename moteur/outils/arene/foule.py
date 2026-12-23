@@ -51,6 +51,17 @@ class Mixte:
     BAS = ("Hips", "UpLeg", "Leg", "Foot", "Toe")
     def __init__(s, bas, haut): s.bas, s.haut, s.noms, s.fin = bas, haut, bas.noms, haut.fin
     def a(s, nom, quoi, t): return s.bas.a(nom, quoi, t % s.bas.fin) if any(k in nom for k in s.BAS) else s.haut.a(nom, quoi, t)
+class Penche:
+    """Le sursaut d'un gros coup : le buste plonge vers la dalle, reste, puis se redresse. Joué par-dessus le calme."""
+    fin = 1.5
+    def __init__(s, calme, angle): s.calme, s.noms, s.angle = calme, calme.noms, angle
+    def a(s, nom, quoi, t):
+        r = s.calme.a(nom, quoi, t % s.calme.fin)
+        if quoi != "rotation" or r is None or not nom.endswith(("Spine", "Spine1", "Neck")): return r
+        f = np.clip(t / 0.2, 0, 1) * np.clip((s.fin - t) / 0.7, 0, 1); f = f * f * (3 - 2 * f); d = np.radians(s.angle) * f * (-0.6 if nom.endswith("Neck") else 1) / 2
+        x, y, z, w = r / np.linalg.norm(r); c, q = np.cos(d), np.sin(d); return np.array([w * q + x * c, y * c + z * q, z * c - y * q, w * c - x * q])
+# les assis qui se lèvent d'un bond au K.O. : (mouvement)
+LEVES = {2: "a49", 9: "a298", 13: "a306", 15: "a49", 20: "a298", 21: "a306"}
 # n : (corps, posture, calme, joie, habits, miroir). « a32+a243 » : jambes de l'un, buste de l'autre.
 TOUS = {
     1: (1, "debout", "a243", "a49", None, 0), 2: (2, "assis", "a32", "a300", None, 0), 3: (3, "debout", "a252", "a306", None, 0), 4: (4, "assis", "a33+a252", "a354", None, 0),
@@ -66,18 +77,19 @@ def rhabiller(f, teinte):
     peau = np.clip((s - 0.22) * 8, 0, 1) * np.clip((r - g) * 12, 0, 1) * np.clip((g - b) * 14, 0, 1) * np.clip((M - 0.2) * 6, 0, 1); k = cv2.GaussianBlur(1 - peau, (0, 0), 2)[..., None]
     gris = (i @ np.array([.3, .59, .11], np.float32))[..., None] * 0.75 + 0.06; cv2.imwrite(f, ((i * (1 - k) + gris * np.array(teinte, np.float32) * k).clip(0, 1) * 255).astype(np.uint8)[..., ::-1])
 if __name__ == "__main__":
-    d = sys.argv[1] + "/foule"; os.makedirs(d + "/pret", exist_ok=True); M = {n: Mouvement(f"{d}/{n}.glb") for p in TOUS.values() for q in p[2:4] for n in q.split("+")}
+    d = sys.argv[1] + "/foule"; os.makedirs(d + "/pret", exist_ok=True); M = {n: Mouvement(f"{d}/{n}.glb") for p in TOUS.values() for q in p[2:4] for n in q.split("+")} 
     print({k: round(float(m.fin), 2) for k, m in M.items()})
     M2 = lambda q: M[q] if "+" not in q else Mixte(*(M[k] for k in q.split("+")))
     for n, (corps, pose, calme, joie, teinte, miroir) in TOUS.items():
         c = Corps(f"{d}/c{corps}.glb"); X = []; coupes = []
-        for mv, maxi in ((M2(calme), 5.0), (M2(joie), 4.0)):
-            k = int(min(mv.fin, maxi) * IPS); Y = boucle(np.stack([c.poser(mv, i / IPS) for i in range(k)])); coupes.append(len(Y)); X.append(Y)
+        for mv, maxi in ((M2(calme), 5.0), (Penche(M2(calme), 24 if pose == "assis" else 14), 1.5), (M[LEVES[n]] if n in LEVES else M2(joie), 4.0)):
+            k = int(min(mv.fin, maxi) * IPS); Y = np.stack([c.poser(mv, i / IPS) for i in range(k)]); Y = Y if isinstance(mv, Penche) else boucle(Y); coupes.append(len(Y)); X.append(Y)
         h = np.argsort(-(c.w * np.array([1.0 if c.j["nodes"][q].get("name", "").endswith("Hips") else 0 for q in c.sk["joints"]])[c.jo]).sum(1))[:150]  # sommets du bassin
         X = np.concatenate(X).astype(np.float32); b = X[0][h].mean(0); X[..., 0] -= b[0]; X[..., 2] -= b[2]
         # debout : semelles à 0 ; assis : dessous des cuisses à 0
         X[..., 1] -= np.percentile(X[0][:, 1], 0.2) if pose == "debout" else X[0][h][:, 1].min() + 0.03
         if miroir: X[..., 0] *= -1; c.f = c.f[:, ::-1]
+        if n in LEVES: j = sum(coupes[:2]); X[j:, :, 1] += X[0][h][:, 1].min() - np.percentile(X[j][:, 1], 0.2); X[j:, :, 2] -= 0.12  # debout sur la tête de la porte
         np.savez_compressed(f"{d}/pret/{n}.npz", x=X, f=c.f, uv=c.uv, coupes=coupes, assis=pose == "assis"); c.image(f"{d}/pret/{n}.png")
         if teinte: rhabiller(f"{d}/pret/{n}.png", teinte)
-        print(n, pose, len(c.V), coupes, X[0].min(0).round(2), X[0].max(0).round(2), "joie", X[coupes[0]:].max((0, 1)).round(2), flush=True)
+        print(n, pose, len(c.V), coupes, X[0].min(0).round(2), X[0].max(0).round(2), "joie", X[sum(coupes[:2]):].max((0, 1)).round(2), flush=True)

@@ -36,6 +36,7 @@ export type Leg = {
   knee?: V3           // direction du genou ; par défaut au-dessus des orteils
 }
 export type Pose = {
+  rel?: boolean       // corps renversé (roulade) : la tête est donnée par rapport au buste, les pieds et les genoux par rapport au bassin
   pelvis: { pos: V3, yaw: number, pitch: number, roll: number }
   chest: { twist: number, bend: number, lean: number }   // par rapport au bassin
   head: { yaw: number, pitch: number, roll: number }      // absolu (repère du personnage)
@@ -131,7 +132,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
   let q = D[hips].clone()
   ;['Spine', 'Spine1', 'Spine2'].forEach((n, k) => { q = q.clone().multiply(ypr(f.chest.twist * share[k], f.chest.bend * share[k], f.chest.lean * share[k])); set(n, q) })
   const chestQ = D[I('Spine2')].clone()
-  const headQ = ypr(f.head.yaw, f.head.pitch, f.head.roll)
+  const headQ = f.rel ? chestQ.clone().multiply(ypr(f.head.yaw, f.head.pitch, f.head.roll)) : ypr(f.head.yaw, f.head.pitch, f.head.roll)
   set('Neck', chestQ.clone().slerp(headQ, .45))
   set('Head', headQ)
 
@@ -302,14 +303,16 @@ export function solve(rig: Rig, f: FramePose): Solved {
     // pied (appui très fléchi, corps loin devant le pied), le talon décolle, comme sur un vrai corps.
     const foot0 = p0(Tb).clone().sub(p0(Ft)), shin0 = p0(Ft).clone().sub(p0(Lg))
     const rest = foot0.angleTo(shin0) / DEG
-    let heel = leg.heel, footQ = ypr(leg.yaw, heel, leg.roll ?? 0)
+    const piedQ = (h: number) => f.rel ? D[hips].clone().multiply(ypr(leg.yaw, h, leg.roll ?? 0)) : ypr(leg.yaw, h, leg.roll ?? 0)
+    const duBassin = (v: T.Vector3) => f.rel ? v.applyQuaternion(D[hips]) : v
+    let heel = leg.heel, footQ = piedQ(heel)
     for (let it = 0; it < 6; it++) {
       const fv = foot0.clone().applyQuaternion(footQ), a = ball.clone().sub(fv)
       if (hip.distanceTo(a) < 1e-4) break
-      const q = ik2(hip, a, t1, t2, new T.Vector3(0, .15, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)))
+      const q = ik2(hip, a, t1, t2, f.rel ? duBassin(new T.Vector3(0, .15, 1).applyQuaternion(rot(AY, leg.yaw))) : new T.Vector3(0, .15, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)))
       const over = fv.angleTo(q.end.clone().sub(q.mid)) / DEG - rest - 32
       if (over <= .2) break
-      heel += over * .85; footQ = ypr(leg.yaw, heel, leg.roll ?? 0)
+      heel += over * .85; footQ = piedQ(heel)
     }
     const ankle = ball.clone().sub(foot0.clone().applyQuaternion(footQ))
     if (R && leg.ball[1] > .04) {
@@ -320,7 +323,7 @@ export function solve(rig: Rig, f: FramePose): Solved {
       const w = Math.min(1, (leg.ball[1] - .04) / .2), sm = w * w * (3 - 2 * w)
       ankle.lerp(R.P[ri(Ft)].clone().sub(R.P[ri(U)]).multiplyScalar((t1 + t2) / rl).add(hip), sm)
     }
-    const kneeDir = leg.knee ? v3(leg.knee) : new T.Vector3(0, 0, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)).add(new T.Vector3(0, .15, 0))
+    const kneeDir = leg.knee ? duBassin(v3(leg.knee)) : f.rel ? duBassin(new T.Vector3(0, .15, 1).applyQuaternion(rot(AY, leg.yaw))) : new T.Vector3(0, 0, 1).applyQuaternion(rot(AY, leg.yaw * .7 + f.pelvis.yaw * .3)).add(new T.Vector3(0, .15, 0))
     const la0 = p0(Lg).clone().sub(p0(U)).normalize(), ln0 = new T.Vector3(0, 0, 1).cross(la0).normalize()
     const lRest = legRest(rig, side), pelvisI = D[hips].clone().invert()
     if (hip.distanceTo(ankle) > 1e-4) kneeDir.copy(anatomicPole(ankle.clone().sub(hip).normalize(), kneeDir, pole => {
@@ -369,4 +372,21 @@ export function rebase(rig: Rig, p: Pose, space: Space, which: 'L' | 'R' | 'LR' 
     return { ...a, space, hand: pt(a.hand), elbow: dir(a.elbow), palm: dir(a.palm), fwd: a.fwd && dir(a.fwd) }
   }
   return { ...p, armL: which.includes('L') ? conv(p.armL) : p.armL, armR: which.includes('R') ? conv(p.armR) : p.armR }
+}
+
+/** Réécrit une pose debout ou couchée dans le repère du corps (`rel`) : même posture, mais la tête suit le buste et
+ * les pieds le bassin. Sert aux clés de départ et d'arrivée d'un geste où le corps se renverse. */
+export function enCorps(p: Pose): Pose {
+  if (p.rel) return p
+  const hq = ypr(p.pelvis.yaw, p.pelvis.pitch, p.pelvis.roll)
+  let cq = hq.clone()
+  for (const k of [.22, .33, .45]) cq = cq.multiply(ypr(p.chest.twist * k, p.chest.bend * k, p.chest.lean * k))
+  const angles = (q: T.Quaternion) => { const e = new T.Euler().setFromQuaternion(q, 'YXZ'); return [e.y / DEG, e.x / DEG, e.z / DEG] }
+  const hi = hq.clone().invert()
+  const [hy, hp, hr] = angles(cq.clone().invert().multiply(ypr(p.head.yaw, p.head.pitch, p.head.roll)))
+  const jambe = (l: Leg): Leg => {
+    const [yaw, heel, roll] = angles(hi.clone().multiply(ypr(l.yaw, l.heel, l.roll ?? 0)))
+    return { ...l, yaw, heel, roll, ...(l.knee ? { knee: v3(l.knee).applyQuaternion(hi).toArray() as V3 } : {}) }
+  }
+  return { ...p, rel: true, head: { yaw: hy, pitch: hp, roll: hr }, legL: jambe(p.legL), legR: jambe(p.legR) }
 }

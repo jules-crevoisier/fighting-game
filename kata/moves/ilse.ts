@@ -525,6 +525,7 @@ const relevePousse: Pose = attach(vary(brut, {
   legL: { ...brut.legL, ball: [.13, 0, .42] },
   legR: { ball: [-.17, .07, -.12], yaw: -50, heel: 38 },
 }), 'chest')
+export const posesReleve = { accroupi: releveAccroupi, pousse: relevePousse }
 export const rise: Move = {
   name: 'rise', react: true, free: ['legL', 'legR'],
   keys: [

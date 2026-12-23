@@ -121,6 +121,7 @@ export function evaluate(m: Move, t: number): FramePose {
       else out[g] = unflatLeg(val)
     }
   }
+  if (K.some(k => k.pose.rel)) { if (!K.every(k => k.pose.rel)) throw new Error(`${m.name} : toutes les clés doivent être dans le même repère (rel)`); out.rel = true }
   return out as FramePose
 }
 

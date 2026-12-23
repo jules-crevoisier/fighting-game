@@ -282,3 +282,107 @@ const serie = serieDe(brut, garde, { poseAuSol: true, genoux: .7, accroupi: .72,
 export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash } = serie
 // --- K.-O. : voir projection.ts, avec son atterrissage et sa pose couchée.
 export const ko = chuteKo(garde, touchHaut, -.1, .3, { sol: chute[4], couche: coucheColosse, genou: { legL: { ball: [.24, 0, .5], yaw: -6, heel: 10, knee: [.5, .6, 1] }, legR: { ball: [-.34, 0, -.1], yaw: -56, heel: 60, knee: [-.9, .3, 1] } } })
+
+// --- Crochet du bras avant : un grand revers de bûcheron. Elle se dévisse, bras loin derrière, puis tout le
+// buste tourne d'un bloc autour du pied avant et le bras à l'équerre balaie à hauteur de tête d'un adversaire.
+const hookArme = attach(vary(brut, {
+  pelvis: { pos: [-.035, .87, -.04], yaw: -22, pitch: 4, roll: 0 },
+  chest: { twist: 14, bend: 9, lean: 4 },
+  head: { yaw: -2, pitch: 8, roll: 0 },
+  armL: { space: 'world', hand: [.52, 1.32, .12], elbow: [.9, -.2, -.5], palm: [-.3, -1, 0], clav: [0, -8], fingers: HAND.fist },
+  armR: { ...brut.armR, hand: [-.22, 1.26, .2] },
+  legL: { ...brut.legL, ball: [.2, .05, .4] },   // le pied avant se lève : pas d'approche
+}), 'chest')
+const hookMonde = vary(brut, {
+  pelvis: { pos: [-.03, .88, .0], yaw: -58, pitch: 5, roll: 0 },
+  chest: { twist: -12, bend: 11, lean: -4 },
+  head: { yaw: -20, pitch: 9, roll: 0 },
+  armL: { space: 'world', hand: [-.14, 1.48, .64], elbow: [.8, .05, .5], palm: [0, -1, 0], clav: [4, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.3, 1.2, .02], elbow: [-.7, -.7, -.4], palm: [.8, -.1, .6], clav: [2, -4], fingers: HAND.fist },
+  legL: { ...brut.legL, yaw: -40, heel: 20 },
+  legR: { ...brut.legR, heel: 0 },
+})
+const hookImpact = attach(hookMonde, 'chest', 'R')
+const hookTenue = vary(hookImpact, { pelvis: { pos: [-.034, .878, -.006], yaw: -60, pitch: 5, roll: 0 }, chest: { twist: -13.5, bend: 11, lean: -4 }, armL: { ...hookMonde.armL, hand: [-.155, 1.478, .63] } })
+const hookTraverse = vary(hookImpact, { pelvis: { pos: [-.04, .87, -.01], yaw: -64, pitch: 6, roll: 0 }, chest: { twist: -17, bend: 13, lean: -6 }, head: { yaw: -26, pitch: 9, roll: 0 }, armL: { ...hookMonde.armL, hand: [-.28, 1.45, .5] } })
+const hookMi = between(hookArme, hookImpact, { pelvis: .6, armL: 0 })
+const hookPas = vary(hookMi, { legL: { ...hookMi.legL, ball: hookImpact.legL.ball } })
+export const hook: Move = {
+  name: 'hook',
+  data: { startup: 13, active: 3, recovery: 26, limb: 'armL', power: true },
+  pivots: ['legL'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 7, pose: hookArme, label: 'élan', ease: 'sine', offBalance: true },
+    { f: 11, pose: hookPas, label: 'pas', ease: { armL: 'sine', pelvis: 'in', chest: 'in', head: 'in', armR: 'in', legL: 'in', legR: 'in' }, offBalance: true },
+    { f: 13, pose: hookImpact, label: 'impact', ease: { armL: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armR: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 16, pose: hookTenue, label: 'tenue', ease: 'out' },
+    { f: 21, pose: hookTraverse, label: 'traverse', ease: 'out' },
+    { f: 42, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
+// --- Coup de pied : un coup de botte de face, jambe arrière. Elle passe le poids sur la jambe avant, monte le
+// genou sur le côté (ses cuisses ne passent pas devant le ventre) et pousse le talon droit devant à hauteur de
+// ventre, buste en arrière. Lent, lourd, il repousse.
+const brasPied = (dx: number, dy: number, dz: number) => ({
+  armL: { ...brut.armL, hand: [.16 + dx, 1.3 + dy, .5 + dz] as [number, number, number] },
+  armR: { ...brut.armR, hand: [-.24 + dx, 1.24 + dy, .16 + dz] as [number, number, number] },
+})
+const kickCharge = attach(vary(brut, {
+  pelvis: { pos: [-.01, .88, .06], yaw: -34, pitch: 6, roll: 0 },
+  chest: { twist: -8, bend: 10, lean: 0 },
+  ...brasPied(.01, -.03, .08),
+  legR: { ...brut.legR, heel: 40 },
+}), 'chest')
+const kickArme = attach(vary(brut, {
+  pelvis: { pos: [.02, .91, .1], yaw: -20, pitch: -10, roll: 0 },
+  chest: { twist: 4, bend: 2, lean: 0 },
+  head: { yaw: -2, pitch: 6, roll: 0 },
+  ...brasPied(.03, .0, .08),
+  legL: { ...brut.legL, yaw: 0, heel: 0 },
+  legR: { ball: [-.4, .4, .4], yaw: -24, heel: 20, knee: [-1, .4, .8] },
+}), 'chest')
+const kickImpact = attach(vary(brut, {
+  pelvis: { pos: [.02, .91, .16], yaw: -12, pitch: -18, roll: 0 },
+  chest: { twist: 8, bend: 2, lean: 0 },
+  head: { yaw: 0, pitch: 12, roll: 0 },
+  armL: { ...brut.armL, hand: [.22, 1.3, .44] },
+  armR: { ...brut.armR, hand: [-.42, 1.1, .04] },
+  legL: { ...brut.legL, yaw: 10, heel: 0 },
+  legR: { ball: [-.2, .8, 1.0], yaw: -12, heel: -60, knee: [-.9, 1, .2] },
+}), 'chest')
+const kickTenue = vary(kickImpact, { pelvis: { pos: [.02, .91, .17], yaw: -11, pitch: -18.5, roll: 0 }, legR: { ...kickImpact.legR, ball: [-.2, .8, 1.004] } })
+const kickRepli = attach(vary(brut, {
+  pelvis: { pos: [.02, .91, .09], yaw: -22, pitch: -8, roll: 0 },
+  chest: { twist: 2, bend: 3, lean: 0 },
+  ...brasPied(.03, .0, .07),
+  legL: { ...brut.legL, yaw: 0, heel: 0 },
+  legR: { ball: [-.38, .3, .46], yaw: -22, heel: 10, knee: [-.9, .4, .8] },
+}), 'chest')
+const kickSurvol = attach(vary(brut, {
+  pelvis: { pos: [-.015, .9, .01], yaw: -34, pitch: 3, roll: 0 },
+  ...brasPied(.01, 0, .03),
+  legR: { ball: [-.3, .08, -.22], yaw: -50, heel: 20 },
+}), 'chest')
+const kickPose = attach(vary(brut, {
+  pelvis: { pos: [-.027, .9, -.015], yaw: -39, pitch: 3, roll: 0 },
+  ...brasPied(.003, 0, .01),
+  legR: { ball: [-.26, .04, -.4], yaw: -58, heel: 0 },
+}), 'chest')
+export const kick: Move = {
+  name: 'kick',
+  data: { startup: 16, active: 3, recovery: 24, limb: 'legR' },
+  pivots: ['legL'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 5, pose: kickCharge, label: 'charge', ease: 'sine', offBalance: true },
+    { f: 11, pose: kickArme, label: 'armé', ease: 'sine', offBalance: true },
+    { f: 16, pose: kickImpact, label: 'impact', ease: { legR: late(1.3), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legL: 'sine' }, offBalance: true },
+    { f: 19, pose: kickTenue, label: 'tenue', ease: 'out', offBalance: true },
+    { f: 28, pose: kickRepli, label: 'repli', ease: { legR: lead(1.4), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legL: 'sine' }, offBalance: true },
+    { f: 36, pose: kickSurvol, label: 'redescend', ease: 'sine', offBalance: true },
+    { f: 40, pose: kickPose, label: 'redescend', ease: 'linear', offBalance: true },
+    { f: 43, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}

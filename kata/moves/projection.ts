@@ -100,13 +100,13 @@ const koSol: Pose = bras({
   legR: { ball: [-.26, .22, .52], yaw: -24, heel: -30, knee: [-.45, .8, .2] },
 })
 /** `recul` éloigne le pied arrière et `haut` remonte le bassin quand les jambes lâchent (cuisses courtes). */
-export const ko = (garde: Pose, touche: Pose, recul = 0, haut = 0, fin: { sol?: Pose, couche?: Pose } = {}): Move => ({
+export const ko = (garde: Pose, touche: Pose, recul = 0, haut = 0, fin: { sol?: Pose, couche?: Pose, jambe?: number, genou?: Partial<Pose> } = {}): Move => ({
   name: 'ko', react: true, free: ['legL', 'legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
     { f: 2, pose: touche, label: 'touché', ease: 'out', shift: { armL: 1, armR: 1 } },
-    { f: 16, pose: koGenou(recul, haut), label: 'genou', ease: 'in', shift: { armL: 2, armR: 3, head: 1 } },
-    { f: 30, pose: fin.sol ?? koSol, label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'sine', legR: 'sine' }, shift: { armL: 2, armR: 3 } },
+    { f: 16, pose: fin.genou ? bras(vary(koGenou(recul, haut), fin.genou)) : koGenou(recul, haut), label: 'genou', ease: 'in', shift: { armL: 2, armR: 3, head: 1 } },
+    { f: 30, pose: fin.sol ?? koSol, label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'sine', legR: 'sine' }, shift: { armL: 2, armR: 3, ...(fin.jambe ? { legL: fin.jambe } : {}) } },
     { f: 44, pose: fin.couche ?? couche, label: 'couché', ease: 'out' },
   ],
 })

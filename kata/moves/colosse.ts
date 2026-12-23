@@ -278,9 +278,7 @@ export const launch: Move = { ...chuteBase, keys: chuteBase.keys.map((k, i) => (
 // --- Déplacements : la série commune (voir serie.ts). Corps lourd et épais : accroupi moins bas, jambes à peine
 // groupées en l'air, recul rapide sans quitter le sol, et sa propre pose couchée (bassin 5 cm plus haut).
 const coucheColosse = chute[6]
-const serie = serieDe(brut, garde, { poseAuSol: true, genoux: .3, accroupi: .72, groupe: .12, portee: .8, porteeAir: .78, releve: .74, tourBalai: -6, armeBalai: .06, couche: coucheColosse })
-export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, jumpPunch } = serie
-// Pas encore validés sur elle, donc pas exportés : rise, sweep, jumpKick, backdash (et le K.-O. ci-dessous).
-export const aRegler = () => ({ rise: serie.rise, sweep: serie.sweep, jumpKick: serie.jumpKick, backdash: serie.backdash, ko: koColosse })
+const serie = serieDe(brut, garde, { poseAuSol: true, genoux: .7, accroupi: .72, groupe: .12, portee: .8, leveBalai: .03, porteeAir: .72, ecart: 0, fente: -.06, releve: .74, tourBalai: 20, armeBalai: .28, couche: coucheColosse, genou: { legL: { ball: [.24, 0, .5], yaw: -6, heel: 10, knee: [.5, .6, 1] }, legR: { ball: [-.34, 0, -.1], yaw: -56, heel: 60, knee: [-.9, .3, 1] } } })
+export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash } = serie
 // --- K.-O. : voir projection.ts, avec son atterrissage et sa pose couchée.
-const koColosse = chuteKo(garde, touchHaut, .1, .14, { sol: chute[4], couche: coucheColosse })
+export const ko = chuteKo(garde, touchHaut, -.1, .3, { sol: chute[4], couche: coucheColosse, genou: { legL: { ball: [.24, 0, .5], yaw: -6, heel: 10, knee: [.5, .6, 1] }, legR: { ball: [-.34, 0, -.1], yaw: -56, heel: 60, knee: [-.9, .3, 1] } } })

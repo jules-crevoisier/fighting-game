@@ -385,9 +385,9 @@ def jets():
     k = 0
     for x, l, y in ((-2.8, 0.42, 1.85), (0.0, 0.65, 1.85), (2.8, 0.36, 1.85), (-1.4, 0.24, 1.85), (1.4, 0.30, 3.3), (-4.05, 0.22, 2.7), (4.05, 0.22, 2.2)):
         for v in (1.0, 1.45): nappe(f"jet_{k}", x, l * 0.6, l * 1.5, y, PORTE_Z + 0.02, v, 0); k += 1
-    for d in (0, 1):  # la brèche du dernier K.O., une par côté : le gros de l'eau par la déchirure, le reste par-dessus la tôle tombée
+    for d in (0, 1):  # la brèche du dernier K.O., une par côté : le gros de l'eau par la déchirure, le reste au ras de la dalle
         s = 2 * d - 1
-        for x, l0, l1, y, v, creux, p in ((2.0, 0.8, 1.0, 3.3, 1.5, 0.05, 0), (1.95, 0.7, 1.5, 2.6, 2.6, 0.1, 0), (1.9, 0.6, 2.0, 1.6, 3.8, 0.15, 0), (3.3, 1.9, 2.2, 2.80, 1.2, 0.62, -0.9), (2.3, 2.0, 4.0, 0.6, 5.0, 0.1, 0), (2.5, 2.6, 4.2, 0.4, 3.4, 0, 0)): nappe(f"jet_{k}", s * x, l0, l1, y, PORTE_Z - 0.08, v, creux, 0.05, 26, 22, (1, d), s * p); k += 1
+        for x, l0, l1, y, v, creux, p in ((2.05, 1.1, 1.4, 3.3, 1.5, 0.05, 0), (2.2, 1.2, 2.1, 2.5, 2.6, 0.12, 0), (2.3, 1.2, 2.8, 1.6, 3.8, 0.15, 0), (3.6, 0.5, 0.8, 1.2, 2.4, 0.2, 0), (2.4, 2.4, 4.2, 0.6, 5.0, 0.1, 0), (2.5, 2.8, 4.2, 0.4, 3.4, 0, 0)): nappe(f"jet_{k}", s * x, l0, l1, y, PORTE_Z - 0.08, v, creux, 0.05, 26, 22, (1, d), s * p); k += 1
     for v, y in ((1.8, 0.30), (3.0, 0.24)): nappe(f"jet_{k}", 0, 8.3, 8.5, y, PORTE_Z + 0.02, v, 1, 0.08, 40, 10); k += 1
 
 def adoucir(im, k_=1.0):
@@ -418,7 +418,7 @@ def foule():
         for _ in range(5): P.append((s * r.uniform(5.7, 7.6), QUAI, r.uniform(-8.3, -6.9), DEBOUT))
     h = QUAI / 14
     P += [(-4.95, QUAI - 4 * h + 0.29, -6.2 + 3.95 * .27, ASSIS), (-4.75, QUAI - 7 * h + 0.29, -6.2 + 6.95 * .27, ASSIS), (-4.98, QUAI - 9 * h + 0.29, -6.2 + 9.35 * .27, ASSIS)]
-    P += [(s * 4.8, QUAI + 0.2, -6.35, ASSIS) for s in (-1, 1)]
+    P += [(s * 4.6, QUAI + 0.27, -5.99, ASSIS) for s in (-1, 1)]
     avant = []; L = []
     for i, (x, y, z, G_) in enumerate(P):
         n = G_[(i - sum(p[3] is not ASSIS for p in P[:i])) % len(G_)] if G_ is ASSIS else r.choice([k for k in G_ if k not in avant]); avant = (avant + [n])[-4:]; q, m = G[n]; im = r.randrange(int(q["coupes"][0])); y -= q["x"][im][:, 1].max() if G_ is DEVANT else 0; cap = (math.degrees(math.atan2(-x * 0.9, 1.5 - z)) + r.uniform(-16, 16)) * (0.35 if G_ is ASSIS else 1); e = r.uniform(0.96, 1.05)

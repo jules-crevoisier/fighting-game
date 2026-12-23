@@ -255,15 +255,36 @@ fn empreinte(o: &[u8], f: Forme, max: u32) -> u64 {
     }
     h
 }
+/// Range le masque d'ombre peint dans la quatrième voie des mesures : 128 est neutre, 0 force l'ombre, 255 force le jour.
+pub fn masquer(im: &mut RgbaImage, masque: &[u8]) -> Result<(), String> {
+    if masque.is_empty() {
+        im.pixels_mut().for_each(|p| p.0[3] = 128);
+        return Ok(());
+    }
+    let mut m = image::load_from_memory(masque).map_err(|e| e.to_string())?.into_luma8();
+    if m.dimensions() != im.dimensions() {
+        m = image::imageops::resize(&m, im.width(), im.height(), image::imageops::FilterType::Triangle)
+    }
+    im.pixels_mut().zip(m.pixels()).for_each(|(p, m)| p.0[3] = m.0[0]);
+    Ok(())
+}
 /// Lit une image compressée (webp, png, jpeg) et la rend prête, depuis le cache si elle n'a pas changé.
-pub fn preparer(octets: &[u8], f: Forme, max: u32, cache: &Path) -> Result<Texture, String> {
-    let nom: PathBuf = cache.join(format!("{:016x}.tex", empreinte(octets, f, max)));
+/// `masque` : l'ombre peinte qui accompagne des mesures, vide s'il n'y en a pas.
+pub fn preparer(octets: &[u8], masque: &[u8], f: Forme, max: u32, cache: &Path) -> Result<Texture, String> {
+    let mut cle = empreinte(octets, f, max);
+    if f == Forme::Mesures {
+        cle ^= empreinte(masque, f, 1).rotate_left(17)
+    }
+    let nom: PathBuf = cache.join(format!("{cle:016x}.tex"));
     if let Some(t) = std::fs::read(&nom).ok().and_then(|b| relire(&b)) {
         return Ok(t);
     }
     let mut im = image::load_from_memory(octets).map_err(|e| e.to_string())?.into_rgba8();
     while im.width().max(im.height()) > max {
         im = reductions(&im, f == Forme::Couleur).swap_remove(1)
+    }
+    if f == Forme::Mesures {
+        masquer(&mut im, masque)?
     }
     if im.width() % 4 != 0 || im.height() % 4 != 0 {
         // Les blocs compressés font 4 points de côté.

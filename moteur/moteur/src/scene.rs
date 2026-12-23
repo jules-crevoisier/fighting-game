@@ -25,6 +25,10 @@ fn signe(x: f32) -> f32 {
 
 /// Images entre le K.O. et le moment où la porte lâche.
 pub const RUPTURE: f32 = 26.;
+/// Images entre le moment où la porte lâche et celui où la tôle s'abat dans l'eau.
+pub const FRACAS: f32 = 45.;
+/// La vague qui part de là : ses mètres par seconde.
+pub const VAGUE: f32 = 3.4;
 /// Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés.
 #[derive(Clone, Copy, Debug)]
 struct Allonge {
@@ -65,9 +69,9 @@ pub struct Personnage {
     fin_garde: f32,
     fin_ko: f32,
 }
-const OBLIGES: [&str; 24] = [
+const OBLIGES: [&str; 25] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
-    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre",
+    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
 fn geste_charge(g: GesteCharge) -> &'static str {
@@ -623,13 +627,47 @@ impl Scene {
             let (x, y) = (self.duel.c[self.perdant].x, self.duel.c[1 - self.perdant].x);
             // Contre un bord, elle lâche de l'autre côté : la bête du gagnant doit rester entière.
             let droite = if y.abs() > 1.5 { y < 0. } else { x > y };
-            self.chocs[3 + droite as usize] = n
+            self.chocs[3 + droite as usize] = n;
+            self.jouer("rupture".into(), 1., if droite { 0.5 } else { -0.5 }, 1., 0., None)
         }
         match n - self.chocs[3].max(self.chocs[4]) {
             a if a == RUPTURE => self.trauma = self.trauma.max(0.16),
-            a if a == RUPTURE + 26. => self.trauma = self.trauma.max(0.11),
+            a if a == RUPTURE + FRACAS => {
+                self.trauma = self.trauma.max(0.24);
+                let p = self.fracas();
+                for k in 0..5 {
+                    let x = Vec3::X * (k as f32 - 2.) * 0.45;
+                    self.gerbe_d_eau(p + x + Vec3::Z * (0.6 - 0.25 * (k as f32 - 2.).abs()), 40, 7.5, 0.55, k)
+                }
+            }
             _ => {}
         }
+        // La vague arrive aux jambes de celui qui est debout.
+        let i = 1 - self.perdant;
+        let p = Vec3::new(self.duel.c[i].x as f32, 0.15, 0.);
+        if (0. ..1. / 60.).contains(&self.vague(p)) {
+            for k in 0..2 {
+                self.gerbe_d_eau(p + Vec3::X * (k as f32 - 0.5) * 0.7, 16, 3.2, 0.2, 9 + k)
+            }
+        }
+    }
+    /// Où la tôle s'abat.
+    fn fracas(&self) -> Vec3 {
+        Vec3::new(if self.chocs[4] > self.chocs[3] { 2.1 } else { -2.1 }, 0.1, -3.6)
+    }
+    /// Secondes depuis que la vague est passée en `p` ; négatif tant qu'elle n'y est pas.
+    fn vague(&self, p: Vec3) -> f32 {
+        let cede = self.chocs[3].max(self.chocs[4]);
+        if cede < 0. { -1. } else { (self.n as f32 - cede - RUPTURE - FRACAS) / 60. - p.with_y(0.).distance(self.fracas().with_y(0.)) / VAGUE }
+    }
+    fn gerbe_d_eau(&mut self, p: Vec3, n: usize, force: f32, taille: f32, graine: u32) {
+        let e = [0xeef0e2, 0xb9c4b4, 0x7d9088, 0x2c3c3a].map(|c| crate::effets::srgb(c));
+        self.effet(Genre::gerbe(p, e.map(|c| c * 0.5), n, Vec3::Y, force, graine * 31 + 3, 0.7), 0, 90);
+        let mut b = Genre::bouffee(p, 6, taille, graine * 17 + 5, 44., 1.8);
+        if let Genre::Bouffee { encres, .. } = &mut b {
+            *encres = [e[0] * 0.7, e[1] * 0.6, e[2] * 0.5]
+        }
+        self.effet(b, 0, 90)
     }
     /// Le phare s'annonce avant de balayer la porte ; le SHIFT coupe tout au moment où l'image bascule.
     fn lieu_entendu(&mut self) {
@@ -1057,8 +1095,8 @@ impl Scene {
                 }
             }
             Etat::Ko => b("ko", p.fin_ko, 2),
+            Etat::Esquive => b("esquive", t.min(24.), 2),
             // Gestes empruntés, en attendant ceux de Kata.
-            Etat::Esquive => b("crouch_in", (t * 0.8).min(6.), 2),
             Etat::Prise => b("guard", decalage(13), 2),
             Etat::Tient => b("cross", (t * 0.6).min(18.), 3),
             Etat::Tenu | Etat::Echappe => b("hit_haut", 5., 2),
@@ -1546,6 +1584,7 @@ impl Scene {
         let gros_plan = self.duel.physique.gros_plan as f32;
         let ap0 = gros_plan - self.duel.plan as f32;
         let mut r = Reglage { barres: if plan { 0. } else { 1. }, ..Default::default() };
+        let vague = (self.fracas(), self.vague(Vec3::X * self.duel.c[self.perdant].x as f32));
         for i in 0..2 {
             let c = self.duel.c[i];
             let p = self.a[i].p.clone();
@@ -1597,6 +1636,11 @@ impl Scene {
             }
             let y = if d.sol || !d.envol { d.y } else { d.y.max(0.) };
             a.pose.caler(x, y, face, angle);
+            // La vague de la porte rompue pousse le corps du perdant d'une main, puis le berce.
+            if i == self.perdant && vague.1 > 0. {
+                let (o, u) = (Vec3::new(x, 0., 0.) - vague.0, vague.1);
+                a.pose.racine.p += o.with_y(0.).normalize_or_zero() * (0.17 * (1. - (-u * 2.6).exp()) + 0.035 * (u * 3.6).sin() * (-u * 0.7).exp()) + Vec3::Y * 0.04 * (u * 4.4).sin() * (-u * 0.9).exp()
+            }
             let (corps, os) = (&p.corps, &p.corps.r);
             let t = c.t as f32;
             // Double saut : un tour complet, groupé. Course en l'air et coups aériens : le corps entier plonge ou se cambre.

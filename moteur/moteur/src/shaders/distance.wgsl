@@ -48,9 +48,12 @@ fn encre(p: vec2i) -> vec2f {
     let m = textureLoad(masque, q, 0); let a = textureLoad(a0, q, 0); let b = textureLoad(b0, q, 0);
     let d = min(sqrt(vec4f(loin(q, a.xy), loin(q, a.zw), loin(q, b.xy), loin(q, b.zw))) * S.metres, vec4f(4.));
     let s = select(d, -d, m > vec4f(.5));
-    // Au milieu du passage, les deux corps se fondent en une masse qui gonfle.
-    let k = S.forme.xy; let bosse = 4. * k * (1. - k);
-    return mix(s.xy, s.zw, k) - bosse * .10;
+    // Entre l'homme et la bête, aucune forme ne se casse : l'un rentre dans son encre pendant que l'autre en sort entier,
+    // et une peau les relie. Mêler les deux distances les mettait en morceaux dès qu'ils étaient loin l'un de l'autre.
+    let k = S.forme.xy; let h = 1. - smoothstep(vec2f(0.), vec2f(.8), k);
+    let homme = s.xy + .62 * k * k; let bete = s.zw + .50 * h * h; let lien = .02 + .8 * k * (1. - k);
+    let u = clamp(.5 + .5 * (homme - bete) / lien, vec2f(0.), vec2f(1.));
+    return select(select(mix(homme, bete, u) - lien * u * (1. - u), s.zw, k > vec2f(.999)), s.xy, k < vec2f(.001));
 }
 @compute @workgroup_size(8, 8) fn couler(@builtin(global_invocation_id) id: vec3u) {
     let t = vec2i(textureDimensions(a0)); let p = vec2i(id.xy);

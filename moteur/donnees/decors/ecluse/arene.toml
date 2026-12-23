@@ -184,19 +184,19 @@ duree = 0.57
 [[round.3.reactions]]
 noeud = "reac_porte_0"
 quand = "portegauche"
-duree = 2.00
+duree = 4.00
 [[round.3.reactions]]
 noeud = "reac_porte_1"
 quand = "portegauche"
-duree = 2.00
+duree = 4.00
 [[round.3.reactions]]
 noeud = "reac_porte_4"
 quand = "portedroite"
-duree = 2.00
+duree = 4.00
 [[round.3.reactions]]
 noeud = "reac_porte_5"
 quand = "portedroite"
-duree = 2.00
+duree = 4.00
 [foule.1]
 calme = [0, 138]
 choc = [138, 183]

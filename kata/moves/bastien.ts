@@ -1119,3 +1119,48 @@ export const ordre: Move = {
     { f: 12, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
+
+// --- Percée (14/4/22) : la charge. Il se tasse sur la jambe arrière, gant avant en bouclier devant le visage,
+// puis entre d'un grand pas lourd et enfonce le gant arrière dans le ventre, épaule derrière, dos rond.
+const PP: V3 = [.2, 0, .62]
+const pcArme = attach(vary(brut, {
+  pelvis: { pos: [-.04, .76, -.08], yaw: -64, pitch: 12, roll: -2 },
+  chest: { twist: -14, bend: 22, lean: 0 },
+  head: { yaw: -20, pitch: 14, roll: 0 },
+  armR: { space: 'world', hand: [-.34, .92, -.26], elbow: [-.6, -.3, -.8], palm: [.9, -.3, .2], clav: [-2, -6], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.16, 1.26, .4], elbow: [.6, -.8, -.1], palm: [-.9, -.1, -.3], clav: [5, 4], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 20 },
+  legR: { ...brut.legR, yaw: -70, heel: 0 },
+}), 'chest')
+const pcMonde = extend(vary(brut, {
+  pelvis: { pos: [0, .76, .2], yaw: 6, pitch: 20, roll: 0 },
+  chest: { twist: 24, bend: 26, lean: 0 },
+  head: { yaw: 22, pitch: -6, roll: 0 },
+  armR: { space: 'world', hand: [.02, 1.02, 1.1], elbow: [-.6, -.7, 0], palm: [.2, -1, 0], clav: [4, 10], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.34, 1.1, .3], elbow: [.7, -.6, -.4], palm: [-.9, -.2, -.2], clav: [0, -4], fingers: HAND.fist },
+  legL: { ...brut.legL, ball: PP },
+  legR: { ...brut.legR, yaw: -10, heel: 62 },
+}), 'R', .99)
+const pcImpact = attach(pcMonde, 'chest', 'L')
+const pcDepasse = vary(pcImpact, { pelvis: { pos: [.01, .75, .25], yaw: 7, pitch: 21, roll: 0 }, chest: { twist: 23, bend: 28, lean: 0 }, head: { yaw: 26, pitch: -5, roll: 0 } })
+const pcTenue = attach(vary(pcImpact, { pelvis: { pos: [.004, .755, .225], yaw: 6, pitch: 20.5, roll: 0 } }), 'chest', 'R')
+const pcRetour = attach(vary(brut, { pelvis: { pos: [-.02, .81, .1], yaw: -28, pitch: 9, roll: 0 }, chest: { twist: -2, bend: 18, lean: 0 }, legL: { ...brut.legL, ball: [.2, .05, .52], heel: 10 } }), 'chest')
+export const percee: Move = {
+  name: 'percee',
+  data: { startup: 14, active: 4, recovery: 22, limb: 'armR', power: true, range: .8, straight: true },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 3, a: 12 }, { nom: 'cri', de: 12, a: 24 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 5, pose: pcArme, label: 'se tasse', ease: 'out' },
+    { f: 8, pose: vary(pcArme, { pelvis: { pos: [-.045, .75, -.09], yaw: -66, pitch: 13, roll: -2 } }), label: 'tassé', ease: 'sine' },
+    { f: 10, pose: vary(between(pcArme, pcImpact, { pelvis: .3, armR: 0, chest: .18, armL: .3 }), { legL: { ...brut.legL, ball: [.2, .05, .48], heel: 12 } }), label: 'le pied part', ease: 'in', offBalance: true },
+    { f: 12, pose: vary(between(pcArme, pcImpact, { pelvis: .66, armR: 0, chest: .5, armL: .65 }), { legL: { ...brut.legL, ball: PP } }), label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'in', legR: 'linear' } },
+    { f: 14, pose: pcImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
+    { f: 16, pose: pcDepasse, label: 'dépasse', ease: 'out' },
+    { f: 22, pose: pcTenue, label: 'tenue', ease: 'sine', offBalance: true },
+    { f: 24, pose: vary(pcTenue, { legL: { ...pcTenue.legL, ball: [PP[0], .03, PP[2]] } }), label: 'décolle', ease: 'sine', offBalance: true },
+    { f: 31, pose: pcRetour, label: 'ramène le pied', ease: 'sine', offBalance: true },
+    { f: 37, pose: attach(vary(brut, { legL: { ...brut.legL, ball: [.2, .025, .38] } }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
+    { f: 40, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

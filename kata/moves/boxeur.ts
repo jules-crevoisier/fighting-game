@@ -4,7 +4,7 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
-import { projection } from './projection.ts'
+import { couche, projection } from './projection.ts'
 import { dashDe } from './elan.ts'
 
 const brut: Pose = {
@@ -360,5 +360,412 @@ export const win: Move = {
     { f: 62, pose: winRegard, label: 'regard', ease: 'sine' },
     { f: 86, pose: winRegard2, label: 'respire', ease: 'sine' },
     { f: 110, pose: winRegard, label: 'regard', ease: 'sine' },
+  ],
+}
+
+// --- Marche (16 images, boucle) : petits pas de boxe sur la pointe des pieds, garde haute qui ne bouge pas.
+// Le pied avant part, le corps passe dessus, le pied arrière rattrape ; les pieds ne se croisent jamais.
+// Sur place : le jeu déplace à `travel` m/s, les pieds posés reculent à cette vitesse.
+const VM = 1.8, PM = VM / 60 * 4
+const pasL = (z: number, y = 0, heel = 8) => ({ ...brut.legL, ball: [.12, y, z] as [number, number, number], heel })
+const pasR = (z: number, y = 0, heel = 30) => ({ ...brut.legR, ball: [-.17, y, z] as [number, number, number], heel })
+const marche = (y: number, legL: Pose['legL'], legR: Pose['legR'], bend = 10) => attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.02, y, 0], pitch: 5 }, chest: { twist: -6, bend, lean: 0 }, legL, legR }), 'chest')
+const jambesM = { legL: 'linear', legR: 'linear', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } as const
+const m0 = marche(.93, pasL(.3 - PM, 0, 24), pasR(-.3 + PM, 0, 26), 10)
+const m1 = marche(.915, pasL(.3, .06, 12), pasR(-.3, 0, 34), 10.5)
+const m2 = marche(.895, pasL(.3 + PM, 0, 6), pasR(-.3 - PM, 0, 44), 12)
+const m3 = marche(.915, pasL(.3, 0, 12), pasR(-.3, .05, 38), 10.5)
+export const walk: Move = {
+  name: 'walk', loop: true, travel: VM,
+  keys: [
+    { f: 0, pose: m0, label: 'pieds rapprochés' },
+    { f: 4, pose: m1, label: 'pied avant en l\'air', ease: jambesM },
+    { f: 8, pose: m2, label: 'pied avant posé', ease: jambesM },
+    { f: 12, pose: m3, label: 'pied arrière en l\'air', ease: jambesM },
+    { f: 16, pose: m0, label: 'pieds rapprochés', ease: jambesM },
+  ],
+}
+export const back: Move = {
+  name: 'back', loop: true, travel: -VM,
+  keys: [
+    { f: 0, pose: m0, label: 'pieds rapprochés' },
+    { f: 4, pose: m3, label: 'pied arrière en l\'air', ease: jambesM },
+    { f: 8, pose: m2, label: 'pied arrière posé', ease: jambesM },
+    { f: 12, pose: m1, label: 'pied avant en l\'air', ease: jambesM },
+    { f: 16, pose: m0, label: 'pieds rapprochés', ease: jambesM },
+  ],
+}
+
+// --- Garde haute : la coquille du boxeur. Les deux gants collés aux tempes, coudes serrés devant le foie,
+// menton dans la poitrine, dos rond. Deux clips : la tenue en boucle et le choc encaissé sur les gants.
+const coquille = attach(vary(brut, {
+  pelvis: { pos: [-.03, .9, -.04], yaw: -38, pitch: 6, roll: 0 },
+  chest: { twist: -3, bend: 16, lean: 0 },
+  head: { yaw: -2, pitch: 14, roll: 0 },
+  armL: { space: 'world', hand: [.07, 1.53, .3], elbow: [.35, -1, -.1], palm: [-.9, 0, -.3], clav: [6, 6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.1, 1.52, .22], elbow: [-.3, -1, -.2], palm: [.9, 0, .3], clav: [6, 4], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 22 },
+}), 'chest')
+const coquille2 = vary(coquille, { pelvis: { pos: [-.03, .892, -.042], yaw: -38, pitch: 6.5, roll: 0 }, chest: { twist: -3, bend: 17.5, lean: 0 } })
+export const guard: Move = {
+  name: 'guard', loop: true,
+  keys: [
+    { f: 0, pose: coquille, label: 'garde haute' },
+    { f: 15, pose: coquille2, label: 'respire', ease: 'sine' },
+    { f: 30, pose: coquille, label: 'garde haute', ease: 'sine' },
+  ],
+}
+const coquilleChoc = attach(vary(brut, {
+  pelvis: { pos: [-.04, .88, -.09], yaw: -40, pitch: 3, roll: 0 },
+  chest: { twist: -6, bend: 13, lean: 0 },
+  head: { yaw: -2, pitch: 17, roll: 0 },
+  armL: { space: 'world', hand: [.065, 1.5, .22], elbow: [.35, -1, -.1], palm: [-.9, 0, -.3], clav: [6, 2], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.105, 1.49, .14], elbow: [-.3, -1, -.2], palm: [.9, 0, .3], clav: [6, 0], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 12 },
+}), 'chest')
+export const block: Move = {
+  name: 'block', react: true,
+  keys: [
+    { f: 0, pose: coquille, label: 'garde haute' },
+    { f: 3, pose: coquilleChoc, label: 'choc', ease: 'out', shift: { chest: 1, pelvis: 1 } },
+    { f: 13, pose: coquille, label: 'garde haute', ease: 'inOut' },
+  ],
+}
+
+// --- Saut (37 images) : appel bas sur les deux pieds, montée gants hauts, sommet genoux groupés, descente
+// jambes vers le sol, réception amortie. Le bassin reste à hauteur constante en l'air : le jeu donne la hauteur.
+const sautAppel = attach(vary(brut, {
+  pelvis: { pos: [-.02, .77, 0], yaw: -42, pitch: 12, roll: 0 },
+  chest: { twist: -6, bend: 18, lean: 0 },
+  head: { yaw: -2, pitch: -2, roll: 0 },
+  armL: { ...brut.armL, hand: [.11, 1.22, .36] },
+  armR: { ...brut.armR, hand: [-.15, 1.14, .15] },
+  legR: { ...brut.legR, heel: 40 },
+}), 'chest')
+const sautMonte = attach(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -42, pitch: 0, roll: 0 },
+  chest: { twist: -6, bend: 4, lean: 0 },
+  head: { yaw: -2, pitch: 12, roll: 0 },
+  armL: { ...brut.armL, hand: [.1, 1.46, .36] },
+  armR: { ...brut.armR, hand: [-.13, 1.4, .16] },
+  legL: { ball: [.12, .08, .24], yaw: -10, heel: 50 },
+  legR: { ball: [-.17, .1, -.28], yaw: -55, heel: 60 },
+}), 'chest')
+const sautSommet = attach(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -42, pitch: 8, roll: 0 },
+  chest: { twist: -6, bend: 13, lean: 0 },
+  head: { yaw: -2, pitch: 5, roll: 0 },
+  armL: { ...brut.armL, hand: [.1, 1.4, .4] },
+  armR: { ...brut.armR, hand: [-.14, 1.34, .18] },
+  legL: { ball: [.12, .42, .3], yaw: -10, heel: 20, knee: [.2, .5, 1] },
+  legR: { ball: [-.17, .4, -.12], yaw: -45, heel: 40, knee: [-.4, .4, 1] },
+}), 'chest')
+const sautDescend = attach(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -42, pitch: 4, roll: 0 },
+  chest: { twist: -6, bend: 9, lean: 0 },
+  head: { yaw: -2, pitch: 3, roll: 0 },
+  armL: { ...brut.armL, hand: [.11, 1.44, .38] },
+  armR: { ...brut.armR, hand: [-.15, 1.4, .15] },
+  legL: { ball: [.12, .1, .34], yaw: -10, heel: 30 },
+  legR: { ball: [-.17, .08, -.32], yaw: -55, heel: 44 },
+}), 'chest')
+const sautRecep = attach(vary(brut, {
+  pelvis: { pos: [-.02, .81, 0], yaw: -42, pitch: 10, roll: 0 },
+  chest: { twist: -6, bend: 16, lean: 0 },
+  head: { yaw: -2, pitch: 0, roll: 0 },
+  armL: { ...brut.armL, hand: [.11, 1.28, .36] },
+  armR: { ...brut.armR, hand: [-.15, 1.2, .15] },
+  legR: { ...brut.legR, heel: 36 },
+}), 'chest')
+export const jump: Move = {
+  name: 'jump', air: [5, 29],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 4, pose: sautAppel, label: 'appel', ease: 'out' },
+    { f: 9, pose: sautMonte, label: 'montée', ease: 'out', shift: { armL: 1, armR: 2 }, offBalance: true },
+    { f: 17, pose: sautSommet, label: 'sommet', ease: 'sine', offBalance: true },
+    { f: 26, pose: sautDescend, label: 'descente', ease: 'sine', offBalance: true },
+    { f: 30, pose: sautRecep, label: 'réception', ease: 'in' },
+    { f: 36, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}
+
+// --- Accroupi : il plie les genoux et descend droit, gants toujours hauts, dos rond, sur la pointe du pied arrière.
+// Quatre clips : l'entrée, la tenue en boucle, la garde basse en boucle et le retour debout.
+const accroupi = attach(vary(brut, {
+  pelvis: { pos: [-.03, .6, -.06], yaw: -40, pitch: 8, roll: 0 },
+  chest: { twist: -5, bend: 16, lean: 0 },
+  head: { yaw: -2, pitch: 2, roll: 0 },
+  armL: { space: 'world', hand: [.1, 1.12, .34], elbow: [.5, -.9, -.2], palm: [-.9, -.1, -.3], clav: [3, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.13, 1.07, .15], elbow: [-.35, -1, -.35], palm: [.8, -.1, .6], clav: [4, 2], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 },
+  legR: { ...brut.legR, heel: 52 },
+}), 'chest')
+const accroupi2 = vary(accroupi, { pelvis: { pos: [-.03, .592, -.062], yaw: -40, pitch: 8.5, roll: 0 }, chest: { twist: -5, bend: 17.5, lean: 0 } })
+export const crouchIn: Move = {
+  name: 'crouch_in', react: true,
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 6, pose: accroupi, label: 'accroupi', ease: 'out', shift: { armL: 1, armR: 1 } },
+  ],
+}
+export const crouch: Move = {
+  name: 'crouch', loop: true,
+  keys: [
+    { f: 0, pose: accroupi, label: 'accroupi' },
+    { f: 16, pose: accroupi2, label: 'respire', ease: 'sine' },
+    { f: 32, pose: accroupi, label: 'accroupi', ease: 'sine' },
+  ],
+}
+export const crouchOut: Move = {
+  name: 'crouch_out', react: true,
+  keys: [
+    { f: 0, pose: accroupi, label: 'accroupi' },
+    { f: 7, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+// Garde basse : le gant avant descend couvrir le genou et le tibia, le gant arrière reste collé au menton.
+const coquilleBasse = attach(vary(brut, {
+  pelvis: { pos: [-.035, .6, -.07], yaw: -40, pitch: 8, roll: 0 },
+  chest: { twist: -4, bend: 18, lean: 0 },
+  head: { yaw: -2, pitch: 4, roll: 0 },
+  armL: { space: 'world', hand: [.11, .72, .4], elbow: [.6, -.3, -.4], palm: [-.9, 0, -.3], clav: [0, 6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.12, 1.12, .18], elbow: [-.4, -1, -.2], palm: [.9, 0, .3], clav: [5, 4], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 },
+  legR: { ...brut.legR, heel: 52 },
+}), 'chest')
+const coquilleBasse2 = vary(coquilleBasse, { pelvis: { pos: [-.035, .593, -.072], yaw: -40, pitch: 8.5, roll: 0 }, chest: { twist: -4, bend: 19.4, lean: 0 } })
+export const lowGuard: Move = {
+  name: 'low_guard', loop: true,
+  keys: [
+    { f: 0, pose: coquilleBasse, label: 'garde basse' },
+    { f: 15, pose: coquilleBasse2, label: 'respire', ease: 'sine' },
+    { f: 30, pose: coquilleBasse, label: 'garde basse', ease: 'sine' },
+  ],
+}
+const coquilleBasseChoc = attach(vary(brut, {
+  pelvis: { pos: [-.045, .585, -.11], yaw: -40, pitch: 5, roll: 0 },
+  chest: { twist: -6, bend: 22, lean: 0 },
+  head: { yaw: -2, pitch: 13, roll: 0 },
+  armL: { space: 'world', hand: [.1, .74, .32], elbow: [.6, -.3, -.4], palm: [-.9, 0, -.3], clav: [0, 8], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.11, 1.09, .12], elbow: [-.4, -1, -.2], palm: [.9, 0, .3], clav: [6, 4], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 },
+  legR: { ...brut.legR, heel: 42 },
+}), 'chest')
+export const blockLow: Move = {
+  name: 'block_low', react: true,
+  keys: [
+    { f: 0, pose: coquilleBasse, label: 'garde basse' },
+    { f: 3, pose: coquilleBasseChoc, label: 'choc', ease: 'out', shift: { chest: 1, pelvis: 1 } },
+    { f: 13, pose: coquilleBasse, label: 'garde basse', ease: 'inOut' },
+  ],
+}
+// Touché accroupi : la tête part en arrière, le buste se redresse d'un coup, les gants s'ouvrent.
+const touchBas = attach(vary(brut, {
+  pelvis: { pos: [-.045, .62, -.13], yaw: -46, pitch: -4, roll: 0 },
+  chest: { twist: -11, bend: -6, lean: 3 },
+  head: { yaw: -18, pitch: -20, roll: 6 },
+  armL: { space: 'world', hand: [.26, 1.02, .3], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [0, -4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.32, 1.0, -.08], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [0, -6], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 0 },
+  legR: { ...brut.legR, heel: 40 },
+}), 'chest')
+const touchBas2 = vary(touchBas, { pelvis: { pos: [-.045, .615, -.142], yaw: -47, pitch: -5, roll: 0 }, chest: { twist: -12, bend: -7.5, lean: 3 }, head: { yaw: -20, pitch: -23, roll: 7 } })
+export const hitLow: Move = {
+  name: 'hit_low', react: true,
+  keys: [
+    { f: 0, pose: accroupi, label: 'accroupi' },
+    { f: 2, pose: touchBas, label: 'touché', ease: 'out', shift: { armL: 1, armR: 1 } },
+    { f: 8, pose: touchBas2, label: 'encaisse', ease: 'out' },
+    { f: 28, pose: accroupi, label: 'accroupi', ease: 'inOut', shift: { head: -2 } },
+  ],
+}
+
+// --- Se relever (26 images) depuis la fin de la projection : il se redresse assis d'un coup de reins, ramène
+// les pieds sous lui, bascule le poids dessus et repousse le sol, gants déjà remontés.
+const releveAssis: Pose = attach({
+  pelvis: { pos: [-.04, .27, -.04], yaw: -30, pitch: -30, roll: 0 },
+  chest: { twist: 0, bend: 26, lean: 0 },
+  head: { yaw: -10, pitch: 6, roll: 0 },
+  armL: { space: 'world', hand: [.36, .5, .3], elbow: [.7, -.3, -.4], palm: [-.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.42, .6, .2], elbow: [-.7, -.3, -.4], palm: [.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+  legL: { ball: [.22, 0, .66], yaw: 10, heel: 0, knee: [.7, 1, .3] },
+  legR: { ball: [-.36, 0, .6], yaw: -36, heel: 0, knee: [-1.7, 1, .3] },
+}, 'chest')
+const releveAccroupi: Pose = attach({
+  pelvis: { pos: [-.03, .61, .18], yaw: -38, pitch: 5, roll: 0 },
+  chest: { twist: -4, bend: 8, lean: 0 },
+  head: { yaw: -4, pitch: -2, roll: 0 },
+  armL: { space: 'world', hand: [.16, .92, .6], elbow: [.6, -.6, -.3], palm: [-.9, -.1, -.3], clav: [0, 2], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.26, .86, .38], elbow: [-.7, -.5, -.3], palm: [.7, -.4, .4], clav: [0, 0], fingers: HAND.fist },
+  legL: { ball: [.15, 0, .52], yaw: -4, heel: 0, knee: [.3, .4, 1] },
+  legR: { ball: [-.3, 0, .12], yaw: -52, heel: 46, knee: [-1.4, .3, .5] },
+}, 'chest')
+const relevePousse: Pose = attach(vary(brut, {
+  pelvis: { pos: [-.02, .8, .06], yaw: -42, pitch: 12, roll: 0 },
+  chest: { twist: -6, bend: 16, lean: 0 },
+  armL: { ...brut.armL, hand: [.11, 1.26, .46] },
+  armR: { ...brut.armR, hand: [-.15, 1.2, .24] },
+  legL: { ...brut.legL, ball: [.13, 0, .42] },
+  legR: { ball: [-.17, .07, -.12], yaw: -50, heel: 38 },
+}), 'chest')
+export const rise: Move = {
+  name: 'rise', react: true, free: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: couche, label: 'couché' },
+    { f: 8, pose: releveAssis, label: 'assis', ease: 'inOut', shift: { armL: 1, armR: 2 } },
+    { f: 15, pose: releveAccroupi, label: 'accroupi', ease: 'sine', shift: { chest: -2, legR: 1 } },
+    { f: 21, pose: relevePousse, label: 'pousse', ease: 'sine', offBalance: true },
+    { f: 26, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}
+
+// --- Balayage (accroupi) : il s'assoit sur la jambe arrière, tourne la hanche et fauche au ras du sol avec la
+// jambe avant tendue, buste en arrière pour faire contrepoids. Part de l'accroupi et y revient.
+const balaiArme = attach(vary(brut, {
+  pelvis: { pos: [-.04, .58, -.12], yaw: -36, pitch: 6, roll: 0 },
+  chest: { twist: -9, bend: 18, lean: 0 },
+  head: { yaw: -2, pitch: 2, roll: 0 },
+  armL: { space: 'world', hand: [.1, 1.1, .28], elbow: [.5, -.9, -.2], palm: [-.9, -.1, -.3], clav: [3, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.15, 1.04, .08], elbow: [-.35, -1, -.35], palm: [.8, -.1, .6], clav: [4, 2], fingers: HAND.fist },
+  legL: { ball: [.12, .08, .34], yaw: -10, heel: 10, knee: [.4, .4, 1] },
+  legR: { ...brut.legR, heel: 56 },
+}), 'chest')
+const balaiImpact = attach(vary(brut, {
+  pelvis: { pos: [-.04, .54, -.08], yaw: -60, pitch: -4, roll: 14 },
+  chest: { twist: 6, bend: 12, lean: -8 },
+  head: { yaw: -8, pitch: 4, roll: 0 },
+  armL: { space: 'world', hand: [.16, 1.02, .1], elbow: [.6, -.6, -.4], palm: [-.9, -.1, -.3], clav: [0, 0], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.24, 1.0, -.1], elbow: [-.6, -.8, -.2], palm: [.8, -.1, .6], clav: [3, -2], fingers: HAND.fist },
+  legL: { ball: [.07, .1, .9], yaw: -40, heel: -10, roll: 50, knee: [-.4, .6, .6] },
+  legR: { ...brut.legR, yaw: -78, heel: 52 },
+}), 'chest')
+const balaiTenue = vary(balaiImpact, { pelvis: { pos: [-.04, .54, -.075], yaw: -61, pitch: -4, roll: 14 }, legL: { ...balaiImpact.legL, ball: [.06, .1, .905] } })
+const balaiRetour = attach(vary(brut, {
+  pelvis: { pos: [-.035, .58, -.09], yaw: -46, pitch: 4, roll: 4 },
+  chest: { twist: -4, bend: 16, lean: -2 },
+  head: { yaw: -2, pitch: 2, roll: 0 },
+  armL: { space: 'world', hand: [.1, 1.1, .28], elbow: [.5, -.9, -.2], palm: [-.9, -.1, -.3], clav: [3, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.15, 1.05, .1], elbow: [-.35, -1, -.35], palm: [.8, -.1, .6], clav: [4, 2], fingers: HAND.fist },
+  legL: { ball: [.12, .1, .42], yaw: -14, heel: 10, knee: [.3, .5, 1] },
+  legR: { ...brut.legR, yaw: -60, heel: 54 },
+}), 'chest')
+export const sweep: Move = {
+  name: 'sweep',
+  data: { startup: 9, active: 3, recovery: 15, limb: 'legL' },
+  pivots: ['legR'],
+  keys: [
+    { f: 0, pose: accroupi, label: 'accroupi' },
+    { f: 4, pose: balaiArme, label: 'armé', ease: 'sine', offBalance: true },
+    { f: 9, pose: balaiImpact, label: 'impact', ease: { legL: late(1.3), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' }, offBalance: true },
+    { f: 12, pose: balaiTenue, label: 'tenue', ease: 'out', offBalance: true },
+    { f: 19, pose: balaiRetour, label: 'repli', ease: 'sine', offBalance: true },
+    { f: 24, pose: vary(accroupi, { legL: { ...brut.legL, ball: [.12, .04, .34], heel: 0 } }), label: 'pose le pied', ease: 'linear', offBalance: true },
+    { f: 27, pose: accroupi, label: 'accroupi', ease: 'out' },
+  ],
+}
+
+// --- Coup de pied sauté : au sommet il groupe le genou avant puis détend la jambe vers l'avant et le bas, talon
+// en premier, buste en arrière. Part de la pose « sommet » du saut et y revient. Entièrement en l'air.
+const sauteArme = attach(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -40, pitch: -2, roll: 0 },
+  chest: { twist: -5, bend: 11, lean: 0 },
+  head: { yaw: -2, pitch: 6, roll: 0 },
+  armL: { ...brut.armL, hand: [.12, 1.4, .34] },
+  armR: { ...brut.armR, hand: [-.15, 1.34, .14] },
+  legL: { ball: [.12, .5, .26], yaw: -10, heel: 10, knee: [.2, .7, 1] },
+  legR: { ball: [-.17, .42, -.16], yaw: -45, heel: 40, knee: [-.4, .3, 1] },
+}), 'chest')
+const sauteImpact = attach(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -36, pitch: -16, roll: 0 },
+  chest: { twist: 2, bend: 9, lean: 0 },
+  head: { yaw: -2, pitch: 12, roll: 0 },
+  armL: { ...brut.armL, hand: [.16, 1.36, .2] },
+  armR: { ...brut.armR, hand: [-.22, 1.24, -.08] },
+  legL: { ball: [.09, .38, .9], yaw: -8, heel: -34, knee: [.1, 1, .3] },
+  legR: { ball: [-.17, .5, -.1], yaw: -45, heel: 50, knee: [-.5, .3, 1] },
+}), 'chest')
+const sauteTenue = vary(sauteImpact, { legL: { ...sauteImpact.legL, ball: [.09, .375, .904] } })
+export const jumpKick: Move = {
+  name: 'jump_kick', air: true,
+  data: { startup: 6, active: 4, recovery: 9, limb: 'legL' },
+  keys: [
+    { f: 0, pose: sautSommet, label: 'sommet' },
+    { f: 3, pose: sauteArme, label: 'armé', ease: 'sine' },
+    { f: 6, pose: sauteImpact, label: 'impact', ease: { legL: late(1.3), pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' } },
+    { f: 10, pose: sauteTenue, label: 'tenue', ease: 'out' },
+    { f: 19, pose: sautSommet, label: 'sommet', ease: 'inOut' },
+  ],
+}
+
+// --- Coup de poing sauté : au sommet il arme le poing arrière haut derrière l'oreille et l'abat vers l'avant et
+// le bas, épaule engagée, jambes groupées. Part de la pose « sommet » du saut et y revient.
+const poingSauteArme = attach(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -50, pitch: 3, roll: 0 },
+  chest: { twist: -12, bend: 6, lean: 0 },
+  head: { yaw: -6, pitch: 6, roll: 0 },
+  armL: { ...brut.armL, hand: [.13, 1.34, .32] },
+  armR: { space: 'world', hand: [-.28, 1.64, -.1], elbow: [-.8, .2, -.6], palm: [.6, -.2, .8], clav: [8, -8], fingers: HAND.fist },
+  legL: { ball: [.12, .44, .28], yaw: -10, heel: 20, knee: [.2, .5, 1] },
+  legR: { ball: [-.17, .36, -.16], yaw: -45, heel: 40, knee: [-.4, .4, 1] },
+}), 'chest')
+const poingSauteMonde = extend(vary(brut, {
+  pelvis: { pos: [-.02, .93, 0], yaw: -16, pitch: 15, roll: 0 },
+  chest: { twist: 24, bend: 20, lean: 0 },
+  head: { yaw: -2, pitch: 14, roll: 0 },
+  armL: { ...brut.armL, hand: [.2, 1.22, .12] },
+  armR: { space: 'world', hand: [.02, 1.04, .9], elbow: [-.7, .5, -.4], palm: [0, -1, .2], clav: [-2, 14], fingers: HAND.fist },
+  legL: { ball: [.12, .34, .28], yaw: -10, heel: 20, knee: [.2, .5, 1] },
+  legR: { ball: [-.17, .44, -.2], yaw: -42, heel: 50, knee: [-.4, .3, 1] },
+}), 'R', .95)
+const poingSauteImpact = attach(poingSauteMonde, 'chest', ['armL'])
+const poingSauteTenue = vary(poingSauteImpact, { pelvis: { pos: [-.02, .93, 0], yaw: -14, pitch: 16, roll: 0 }, chest: { twist: 25, bend: 21, lean: 0 } })
+export const jumpPunch: Move = {
+  name: 'jump_punch', air: true,
+  data: { startup: 5, active: 4, recovery: 10, limb: 'armR' },
+  keys: [
+    { f: 0, pose: sautSommet, label: 'sommet' },
+    { f: 2, pose: poingSauteArme, label: 'armé', ease: { armL: 'in', armR: 'sine', pelvis: 'sine', chest: 'sine', head: 'sine', legL: 'sine', legR: 'sine' } },
+    { f: 5, pose: poingSauteImpact, label: 'impact', ease: { pelvis: 'sine', chest: 'sine', head: 'sine', armR: late(1.5), armL: 'linear', legL: 'sine', legR: 'sine' } },
+    { f: 9, pose: poingSauteTenue, label: 'tenue', ease: 'out' },
+    { f: 19, pose: sautSommet, label: 'sommet', ease: 'inOut' },
+  ],
+}
+
+// --- Recul rapide (16 images) : il se ramasse sur la jambe avant, se jette en arrière au ras du sol, gants
+// toujours hauts, et se reçoit sur le pied arrière. Sur place : le jeu déplace.
+const reculPousse = attach(vary(brut, {
+  pelvis: { pos: [-.02, .82, .05], yaw: -42, pitch: 11, roll: 0 },
+  chest: { twist: -6, bend: 20, lean: 0 },
+  head: { yaw: -2, pitch: 3, roll: 0 },
+  armL: { ...brut.armL, hand: [.11, 1.32, .4] },
+  armR: { ...brut.armR, hand: [-.15, 1.26, .2] },
+  legL: { ...brut.legL, heel: 26 },
+}), 'chest')
+const reculVol = attach(vary(brut, {
+  pelvis: { pos: [-.04, .83, -.15], yaw: -48, pitch: -10, roll: 0 },
+  chest: { twist: -10, bend: 20, lean: 0 },
+  head: { yaw: -2, pitch: 10, roll: 0 },
+  armL: { ...brut.armL, hand: [.14, 1.34, .28] },
+  armR: { ...brut.armR, hand: [-.19, 1.26, .04] },
+  legL: { ball: [.12, .16, .46], yaw: -8, heel: -14, knee: [.2, .3, 1] },
+  legR: { ball: [-.17, .14, -.56], yaw: -45, heel: 30 },
+}), 'chest')
+const reculRecep = attach(vary(brut, {
+  pelvis: { pos: [-.045, .79, -.13], yaw: -44, pitch: 8, roll: 0 },
+  chest: { twist: -6, bend: 20, lean: 0 },
+  head: { yaw: -2, pitch: 3, roll: 0 },
+  armL: { ...brut.armL, hand: [.1, 1.3, .3] },
+  armR: { ...brut.armR, hand: [-.15, 1.24, .1] },
+  legR: { ...brut.legR, heel: 18 },
+}), 'chest')
+export const backdash: Move = {
+  name: 'backdash', air: [4, 10],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: reculPousse, label: 'poussée', ease: 'out' },
+    { f: 7, pose: reculVol, label: 'élan', ease: 'sine', offBalance: true },
+    { f: 11, pose: reculRecep, label: 'réception', ease: 'sine', offBalance: true },
+    { f: 16, pose: garde, label: 'garde', ease: 'out' },
   ],
 }

@@ -7,6 +7,13 @@ corps = 0.33
 matiere = "gant"
 poids = "normal"
 
+# Ce que les écrans disent de lui.
+[affiche]
+couleur = "#ffc043"            # sa couleur partout dans les écrans
+bete = "dogue"                # murene ou dogue
+surnom = "LE DOGUE"
+notes = [5, 2, 3]                # force, vitesse, allonge, de 1 à 5
+
 [couleurs]
 gerbe = ["#fffbe8", "#ffc64a", "#ff3a2e", "#4a0720"]
 lame = ["#ff7a1e", "#ffd23c"]

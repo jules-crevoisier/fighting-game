@@ -8,6 +8,13 @@ corps = 0.33                   # demi-largeur du corps, en mètres
 matiere = "poing"              # ce qui frappe à l'oreille : poing, gant, glace, metal
 poids = "normal"               # poids des pas : vif, normal, lourd
 
+# Ce que les écrans disent de lui.
+[affiche]
+couleur = "#2fd9a8"            # sa couleur partout dans les écrans
+bete = "murene"                # murene ou dogue
+surnom = "LA MURÈNE"
+notes = [3, 4, 5]                # force, vitesse, allonge, de 1 à 5
+
 [couleurs]
 gerbe = ["#fffbe8", "#ffc64a", "#ff3a2e", "#4a0720"]   # étincelles et ondes : coeur, vif, plein, bord
 lame = ["#ff7a1e", "#ffd23c"]                          # éclat du coup : bord, milieu

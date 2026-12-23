@@ -32,6 +32,8 @@ pub enum Role {
     Foule = 5,
     /// Eau qui jaillit de la porte.
     Jet = 6,
+    /// Posé devant les murs : cache les bêtes, ne les reçoit pas.
+    Barque = 7,
 }
 #[derive(Clone)]
 pub struct Matiere {
@@ -220,6 +222,7 @@ impl Arene {
                 "ciel" => Role::Ciel,
                 "foule" => Role::Foule,
                 "jet" => Role::Jet,
+                "barque" => Role::Barque,
                 _ => role,
             };
             let x: serde_json::Value = n.extras().as_ref().and_then(|x| serde_json::from_str(x.get()).ok()).unwrap_or_default();

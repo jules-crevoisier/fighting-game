@@ -70,7 +70,8 @@ fn ombre_lampe(w: vec3f, n: vec3f) -> f32 {
     return s / 8.;
 }
 // Qui reçoit la bête : tout le fond, puis les murs de côté jusqu'à l'aplomb des combattants, pour qu'elle reste entière au bord du terrain.
-fn recoit(w: vec3f, role: u32) -> bool { return w.z < -4.2 || (role == 0u && abs(w.x) > 4.2 && w.z < 1.); }
+// La barque (7), posée devant le mur, cache la bête au lieu de la recevoir à moitié.
+fn recoit(w: vec3f, role: u32) -> bool { return role != 7u && (w.z < -4.2 || (role == 0u && abs(w.x) > 4.2 && w.z < 1.)); }
 // Là où le rayon de la lampe qui passe par w touche le mur : l'encre se pose aussi sur ce qui est devant lui.
 // Quand le phare passe, les ombres fuient à l'opposé du faisceau et s'étirent : leurs pieds tiennent, leur tête part.
 fn au_mur(w: vec3f) -> vec3f {
@@ -244,7 +245,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let l = normalize(V.lampe.xyz - e.w); var jour = projecteur(e.w);
     // Le regard va au centre de la porte : la lampe y brûle, les côtés s'éteignent.
     if role == 1u { jour *= 1. + .55 * exp(-e.w.x * e.w.x / 9. - pow(e.w.y - 1.7, 2.) / 3.5); }
-    else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)) * select(1., .25 + .75 * max(smoothstep(-1.5, 2., e.w.z), smoothstep(2.6, 3., e.w.y)), role == 0u); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
+    else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)) * select(1., .25 + .75 * max(smoothstep(-1.5, 2., e.w.z), smoothstep(2.6, 3., e.w.y)), role == 0u || role == 7u); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
     var encre_mur = 1.;
     if recoit(e.w, role) {
         // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.

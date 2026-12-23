@@ -1,5 +1,5 @@
-//! Tient la cadence toute seule : quand la carte graphique n'a plus le temps, le combat est dessiné un peu moins fin ;
-//! dès qu'elle respire, il retrouve sa finesse. Les écrans et les textes gardent toujours la définition de l'écran.
+//! Tient la cadence toute seule : quand la carte graphique n'a plus le temps, le combat et les corps des menus sont dessinés un peu moins fins ;
+//! dès qu'elle respire, ils retrouvent leur finesse. Les textes gardent toujours la définition de l'écran.
 
 /// Parts de la définition demandée, de la plus fine à la plus légère.
 const CRANS: [f32; 5] = [1., 0.85, 0.72, 0.6, 0.5];
@@ -26,7 +26,7 @@ impl Finesse {
     pub fn part(&self) -> f32 {
         CRANS[self.cran]
     }
-    /// Une image de combat vient d'être montrée. `carte` : temps de la carte en ms, 0 si elle ne sait pas le dire ; `dt` et `periode` en ms.
+    /// Une image vient d'être montrée. `carte` : temps de la carte en ms, 0 si elle ne sait pas le dire ; `dt` et `periode` en ms.
     pub fn image(&mut self, carte: f32, dt: f32, periode: f32) {
         // Un arrêt (fenêtre déplacée, chargement) ne dit rien de la carte.
         if dt > 1500. {

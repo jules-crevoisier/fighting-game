@@ -116,6 +116,8 @@ struct Jeu {
     /// Retard ou avance de l'horloge sur le temps réel, en secondes.
     ecart: f64,
     finesse: Finesse,
+    /// La même pour les corps des menus, qui ne pèsent pas autant qu'un combat.
+    finesse_loge: Finesse,
     /// Durée de la dernière image et période de l'écran, en millisecondes.
     dt: f32,
     periode: f32,
@@ -182,6 +184,7 @@ fn main() {
             avant: Instant::now(),
             ecart: 0.,
             finesse: Finesse::nouvelle(),
+            finesse_loge: Finesse::nouvelle(),
             dt: 0.,
             periode: 16.7,
             m: Mesures::nouvelles(),
@@ -480,7 +483,13 @@ impl Jeu {
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             if let Some(l) = &mut self.loge {
-                let h = (ecran[1] as f32).min(ecran[0] as f32 * 9. / 16.) as u32;
+                let h = (ecran[1] as f32).min(ecran[0] as f32 * 9. / 16.);
+                // La carte n'est chronométrée qu'en combat : ici, seule une image manquée se voit.
+                if self.options.automatique && self.lecture.is_none() {
+                    self.finesse_loge.image(0., self.dt, self.periode)
+                }
+                let part = self.options.definition.clamp(0.4, 1.) * if self.options.automatique { self.finesse_loge.part() } else { 1. };
+                let h = (h * part) as u32;
                 l.dessiner(&mut c.r, &self.d, self.suite.lieu, self.suite.choix_menu(), (self.tau - avant) as f32 / 60., h.max(16))
             }
             c.r.vide(ui, &vue, ecran)

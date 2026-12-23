@@ -235,12 +235,12 @@ export class Combattant {
   visee(m:Membre){return this.lieu(m.fin).sub(this.lieu(m.haut)).normalize()}
   /** Tend un membre qui frappe : le coude ou le genou s'ouvre jusqu'à `angle`, dans la direction `dir`, et le buste pousse l'épaule derrière le coup.
    *  À appeler juste après poserPret, avant de placer le combattant. k : part du mouvement, de 0 à 1. */
-  tendre(m:Membre,dir:T.Vector3,angle:number,k:number,buste=1){
+  tendre(m:Membre,dir:T.Vector3,angle:number,k:number,buste=1,penche=0){
     if(k<=0)return
     const Y=new T.Vector3(0,1,0),X=new T.Vector3(1,0,0),r=(axe:T.Vector3,d:number)=>new T.Quaternion().setFromAxisAngle(axe,d*Math.PI/180*k*buste)
     if(m.haut.endsWith('Arm')&&buste){
       // L'épaule qui frappe part vers l'avant ; la tête, elle, continue de regarder la cible.
-      const s=m.haut.startsWith('Right')?1:-1;for(const n of ['Spine','Spine1','Spine2']){this.tourner(n,r(Y,s*7));this.tourner(n,r(X,3))}
+      const s=m.haut.startsWith('Right')?1:-1;for(const n of ['Spine','Spine1','Spine2']){this.tourner(n,r(Y,s*7));this.tourner(n,r(X,3+penche/3))}
       this.tourner(m.haut.replace('Arm','Shoulder'),r(Y,s*16));this.tourner('Neck',r(Y,-s*10));this.tourner('Head',r(Y,-s*9))
     }
     const A=this.lieu(m.haut),B=this.lieu(m.milieu),C=this.lieu(m.fin),u=B.clone().sub(A).normalize(),w=C.clone().sub(B).normalize(),plie=u.angleTo(w),but=Math.min(plie,Math.PI-angle*Math.PI/180),axe=u.clone().cross(w)

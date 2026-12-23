@@ -28,9 +28,9 @@ const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
 /** Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés. */
-type Allonge={m:Membre,dir:T.Vector3,angle:number,buste:number}
+type Allonge={m:Membre,dir:T.Vector3,angle:number,buste:number,/** Degrés de buste en plus, pour frapper plus bas que soi. */penche?:number}
 const OUVERTURE:Record<NomCoup,number>={jab:175,cross:176,hook:140,kick:174,uppercut:168,sweep:174,super:174,airPunch:174,airKick:174}
-type Vue={id:Id,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
+type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
 
 const page=(window as any).page as {fichiers:Record<string,string>,persos:Id[],test?:boolean}
 T.DefaultLoadingManager.setURLModifier(u=>page.fichiers[u]??u)
@@ -63,7 +63,8 @@ export async function demarrer(){
         // Double paume : l'autre main accompagne si elle est au même endroit à l'impact.
         const a=membre(c==='Left'?'Right':'Left',j);if(!j&&o.lieu(a.fin).distanceTo(o.lieu(m.fin))<.35){l[0].buste=.3;l.push({m:a,dir:o.visee(a),angle:OUVERTURE[n],buste:0})}
         return [n,l]})) as Record<NomCoup,Allonge[]>
-      return {id,allonges,R,vue,finKo,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
+      const base=Object.fromEntries(Object.entries(allonges).map(([n,l])=>[n,l[0].dir.clone()])) as Record<NomCoup,T.Vector3>
+      return {id,allonges,base,R,vue,finKo,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
     })());return p
   }
   const vues=[] as unknown as [Vue,Vue],recents=new Map<string,Vue>()
@@ -76,7 +77,16 @@ export async function demarrer(){
   const caler=(o:Combattant,x:number,y:number,face:number,angle=80)=>{const s=o.root,b=s.position.y;s.position.set(x,b+y,0);s.rotation.set(0,face*angle*rad,0);s.scale.x=face<0?-1:1;s.updateMatrixWorld(true)}
 
   /** Pose un coup, membre tendu à la force k. */
-  const poserCoup=(v:Vue,n:NomCoup,im:number,sol:boolean,k=1)=>{v.o.poserPret(n,im,sol);for(const a of v.allonges[n])v.o.tendre(a.m,a.dir,a.angle,k,a.buste)}
+  const poserCoup=(v:Vue,n:NomCoup,im:number,sol:boolean,k=1)=>{v.o.poserPret(n,im,sol);for(const a of v.allonges[n])v.o.tendre(a.m,a.dir,a.angle,k,a.buste,a.penche)}
+
+  /** Un grand face à une petite vise plus bas : le poing arrive au visage, pas au-dessus de la tête. */
+  const viser=(v:Vue,b:Vue)=>{
+    b.o.poserPret('garde',0);const cible=b.o.lieu('Head').y-.01
+    for(const n of ['jab','cross','hook'] as const){
+      const a=v.allonges[n][0],bas=v.base[n];a.dir.copy(bas);a.penche=0
+      for(let i=0;i<4;i++){poserCoup(v,n,v.R[n].C,true);const e=v.o.lieu(v.vue[n].os).y-cible;if(e<.015&&!i)break;if(!i)a.penche=Math.min(9,e*30);else{a.dir.y-=e/v.o.lieu(a.m.fin).distanceTo(v.o.lieu(a.m.haut));a.dir.normalize()}}
+    }
+  }
 
   // ── Portée de chaque coup : distance à laquelle le poing entre un peu dans le corps touché ──
   const mesurer=(v:Vue,b:Vue)=>{
@@ -93,7 +103,7 @@ export async function demarrer(){
   const installer=async(a:Id,b:Id)=>{
     const [x,y]=await Promise.all([prendre(a,'A'),prendre(b,a===b?'B':'A')]);for(const v of vues)v.o.root.removeFromParent()
     vues[0]=x;vues[1]=y;for(const v of vues){v.cle='';v.o.root.visible=true;W.add(v.o.root)}
-    portees=[mesurer(x,y),mesurer(y,x)]
+    viser(x,y);viser(y,x);portees=[mesurer(x,y),mesurer(y,x)]
     // Quatre combattants en mémoire au plus : les plus anciens rendent la leur.
     for(const [k,v] of [[a+'A',x],[b+(a===b?'B':'A'),y]] as const){recents.delete(k);recents.set(k,v)}
     for(const [k,v] of recents){if(recents.size<=4)break;recents.delete(k);prets.delete(k);v.o.liberer()}

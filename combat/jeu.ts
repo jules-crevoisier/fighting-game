@@ -4,9 +4,9 @@ import * as T from 'three'
 import {Scene} from '../perso/scene'
 import {reglages} from '../perso/rendu'
 import {Combattant,clip,eclair} from './peint'
-import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,BRAISE,LEGER,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
+import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,LEGER,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
 import {SAUT,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type NomCoup} from './duel'
-import {PERSOS,type Id} from './persos'
+import {PERSOS,FEU,type Id} from './persos'
 import {Son} from './son'
 import {Ecran} from './ecran'
 
@@ -25,7 +25,7 @@ const VUE:Record<NomCoup,Montre>={
   airKick:{os:'RightToeBase',pivot:'RightUpLeg',angle:-.4,taille:1.2,lames:FRANCHE,attente:2},
 }
 const GESTES=['garde','walk','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS)]
-const LAME:[string,string]=['#ff7a1e','#ffd23c'],ARC:[string,string,string]=['#fff3dc','#ff5a48','#2a0a30'],GARDEE:[string,string]=['#4a8cff','#d8f2ff']
+const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
 type Vue={id:Id,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
@@ -53,8 +53,8 @@ export async function demarrer(){
         const m=/^(arm|leg)([LR])$/.exec(u.limb??'');if(m){const c=m[2]==='L'?'Left':'Right',v=vue[n];v.os=c+(m[1]==='arm'?'HandMiddle1':'ToeBase');v.pivot=c+(m[1]==='arm'?'Arm':'UpLeg')}
       }
       // Coup de pied de face : la jambe se détend tout droit, sa traînée est courte.
-      if(id==='boxeur'&&vue.kick.trace)vue.kick.trace=[80,vue.kick.trace[1],vue.kick.trace[2]]
-      const finKo=Math.round((await clip('ko',`/${id}/clips/`)).duration*60)
+      if(vue.kick.os.startsWith('Right')&&vue.kick.trace)vue.kick.trace=[80,vue.kick.trace[1],vue.kick.trace[2]]
+      o.aura.a.value.set(PERSOS[id].encre.aura[0]);o.aura.b.value.set(PERSOS[id].encre.aura[1]);const finKo=Math.round((await clip('ko',`/${id}/clips/`)).duration*60)
       return {id,R,vue,finKo,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
     })());return p
   }
@@ -158,13 +158,13 @@ export async function demarrer(){
   /** Traduit ce qui vient d'arriver en éclats, traînées, poussière et sons. */
   const reagir=()=>{
     for(const f of duel.faits){
-      const m=duel.c[f.par],a=duel.c[1-f.par],g=++graine
+      const m=duel.c[f.par],a=duel.c[1-f.par],g=++graine,N=PERSOS[vues[f.par].id].encre
       if(f.type==='reception')poses[f.par]=n
       if(f.type==='elan'){debuts[f.par]=n;son.souffle(COUPS[f.coup].fort,.0)}
       else if(f.type==='dash'||f.type==='bond'){suivre(new Biseau(V(m.x-(f.type==='dash'?.5:-.5)*m.face,0,.2),m.face*(f.type==='dash'?1:-1),1.5,g,18),2);son.pas(.5)}
       else if(f.type==='reception'){suivre(new Bouffee(V(m.x,0,.15),4,.18,g,22,1));son.pas(.6)}
       else if(f.type==='chute'){suivre(new Bouffee(V(m.x,0,.2),9,.34,g,34,1.5));suivre(new Biseau(V(m.x-.5*m.face,0,.25),1,1.7,g,22));trauma=Math.max(trauma,.03);son.chute()}
-      else if(f.type==='gros plan'){suivre(new Onde(BRAISE,.3,1.9,24,V(0,1,.0001),8,.12),0,30);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.1),9,.3,g,34,1.6));son.charge()}
+      else if(f.type==='gros plan'){suivre(new Onde(N.gerbe,.3,1.9,24,V(0,1,.0001),8,.12),0,30);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.1),9,.3,g,34,1.6));son.charge()}
       else if(f.type==='combat'){ecran.annonce('COMBAT !',32);son.cloche()}
       else if(f.type==='manche'){ecran.annonce('MANCHE '+duel.manche,70);coupe=true;choc=null}
       else if(f.type==='temps')ecran.annonce('TEMPS ÉCOULÉ',110)
@@ -173,16 +173,18 @@ export async function demarrer(){
         const k=COUPS[f.coup],v=vues[f.par],u=v.vue[f.coup],at=f.bloque?1:u.attente;debuts[1-f.par]=n
         // Pose exacte de l'impact : c'est elle qui donne le point touché et la traînée.
         v.o.poserPret(f.coup,v.R[f.coup].C,!k.air);caler(v.o,m.x,m.y,m.face,82);const p=v.o.lieu(u.os),o=v.o.lieu(u.pivot),ang=m.face>0?u.angle:Math.PI-u.angle,sens=V(Math.cos(ang),Math.sin(ang))
-        if(f.coup==='super')p.y=Math.max(p.y,1.0);p.addScaledVector(sens,.10);p.z+=.15
+        if(f.coup==='super')p.y=Math.max(p.y,1.0);// Un grand face à une petite : l'éclat reste à hauteur du corps touché.
+        else if(f.coup!=='uppercut'&&a.y<=0)p.y=Math.min(p.y,vues[1-f.par].o.lieu('Head').y+.04)
+        p.addScaledVector(sens,.10);p.z+=.15
         if(f.bloque){const e=new Fourche(.55+k.fort*.35,ang,LEGERE,8,...GARDEE);e.o.position.copy(p);suivre(e,at,20);suivre(new Gerbe(LEGER,5,p,sens,2,g,.35),at,40);son.garde(k.fort)}
         else{
-          const e=new Fourche(u.taille,ang,u.lames,k.fort>=1?14:k.fort>.5?11:9,...LAME);e.o.position.copy(p);suivre(e,at,24);suivre(new Gerbe(BRAISE,Math.round(5+k.fort*22),p,sens,2+k.fort*2.4,g*17+5,.35),at,60)
+          const e=new Fourche(u.taille,ang,u.lames,k.fort>=1?14:k.fort>.5?11:9,...N.lame);e.o.position.copy(p);suivre(e,at,24);suivre(new Gerbe(N.gerbe,Math.round(5+k.fort*22),p,sens,2+k.fort*2.4,g*17+5,.35),at,60)
           if(k.fort>.5)suivre(new Biseau(V(m.x-.75*m.face,0,.25),m.face,1.7,g,20))
           if(k.fort>=1)suivre(new Bouffee(V(a.x,0,.15),6,.26,g,30),at)
           son.coup(k.fort)
         }
-        if(u.trace){const [ouv,axe0,part]=u.trace,axe=axe0.clone().normalize();if(m.face<0)axe.set(axe.x,-axe.y,-axe.z);const b=v.o.lieu(u.os).sub(o),ch=Array.from({length:15},(_,i)=>b.clone().applyAxisAngle(axe,-ouv*rad*(1-i/14)).add(o));suivre(new Croissant(ch,o,part,k.gel-2,8,g,...ARC),0,k.gel+14)}
-        if(f.coup==='super'&&!f.bloque){const e=new Fourche(2.8,m.face>0?.05:Math.PI-.05,GRANDE,12,...LAME);e.o.position.set(p.x,1.1,.05);suivre(e,k.gel,24);suivre(new Gerbe(BRAISE,110,p.clone().setY(1.1),V(m.face,.1),7,g,1),k.gel,70);suivre(new Bouffee(V(p.x+.5*m.face,0,.2),12,.42,g,46,2.6),k.gel+1);suivre(new Bouffee(V(p.x+1.9*m.face,0,.1),10,.46,g+1,46,2.2),k.gel+4)}
+        if(u.trace){const [ouv,axe0,part]=u.trace,axe=axe0.clone().normalize();if(m.face<0)axe.set(axe.x,-axe.y,-axe.z);const b=v.o.lieu(u.os).sub(o),ch=Array.from({length:15},(_,i)=>b.clone().applyAxisAngle(axe,-ouv*rad*(1-i/14)).add(o));suivre(new Croissant(ch,o,part,k.gel-2,8,g,...N.arc),0,k.gel+14)}
+        if(f.coup==='super'&&!f.bloque){const e=new Fourche(2.8,m.face>0?.05:Math.PI-.05,GRANDE,12,...N.lame);e.o.position.set(p.x,1.1,.05);suivre(e,k.gel,24);suivre(new Gerbe(N.gerbe,110,p.clone().setY(1.1),V(m.face,.1),7,g,1),k.gel,70);suivre(new Bouffee(V(p.x+.5*m.face,0,.2),12,.42,g,46,2.6),k.gel+1);suivre(new Bouffee(V(p.x+1.9*m.face,0,.1),10,.46,g+1,46,2.2),k.gel+4)}
         choc={n,p,fort:f.bloque?k.fort*.3:k.fort,par:f.par,bloque:f.bloque,coup:f.coup,attente:at}
         if(f.ko){ecran.annonce('K.O.',110);son.ko()}
       }
@@ -208,8 +210,8 @@ export async function demarrer(){
     // ── Lumière et encres d'impact ──
     const age=choc?n-choc.n:999,ae=choc?age-choc.attente:-1,gros=!!choc&&choc.fort>=1&&gel>0
     if(choc){const f=choc.fort;eclair.force.value=Math.max(ae>=0?Math.exp(-ae/5)*(.9+f*1.1)*(choc.bloque?.4:1):0,plan?1.1+.3*Math.sin(n*.7):0);eclair.lieu.value.copy(choc.p).add(V(.05,0,.3))}else eclair.force.value=plan?1.1+.3*Math.sin(n*.7):0
-    if(plan)eclair.lieu.value.set(duel.c[q].x+.5*duel.c[q].face,1.05,.55);eclair.teinte.value.set(choc?.bloque&&!plan?'#6ab4ff':'#ff8a3c')
-    for(const i of [0,1] as const){const o=vues[i].o,v=choc&&choc.par!==i;o.u.electro.value=gros?choc!.fort>1?v?1:.55:v&&age<9?1:0:0;o.u.blanc.value=v&&!choc!.bloque&&age===choc!.attente&&choc!.fort>.5?.28:0;o.u.flash.value.set('#fff3cf')}
+    if(plan)eclair.lieu.value.set(duel.c[q].x+.5*duel.c[q].face,1.05,.55);const N=PERSOS[vues[plan?q:choc?.par??0].id].encre;eclair.teinte.value.set(choc?.bloque&&!plan?'#6ab4ff':N.lueur);sortie.u.encreA.value.set(N.impact)
+    for(const i of [0,1] as const){const o=vues[i].o,v=choc&&choc.par!==i;o.u.electro.value=gros?choc!.fort>1?v?1:.55:v&&age<9?1:0:0;o.u.blanc.value=v&&!choc!.bloque&&age===choc!.attente&&choc!.fort>.5?.28:0;o.u.flash.value.set('#fff3cf');N.corps.forEach((c,k)=>o.u[(['e0','e1','e2','e3'] as const)[k]].value.set(c))}
     const finGel=choc?n-choc.n-duel.gelTotal:0
     voile.u.k.value=choc&&choc.fort>=1?(choc.fort>1?.62:.40)*(gros?1:Math.exp(-Math.max(0,finGel)/6)):0;voile.u.plein.value=plan?1:0;{const z=PERSOS[vues[plan?q:choc?.par??0].id].voile;voile.u.c.value.set(z[0]);voile.u.d.value.set(z[1])}voile.u.g.value=Math.floor(n/3)%5
     // ── Caméra ──
@@ -235,7 +237,7 @@ export async function demarrer(){
   const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();ecran.jouer(duel,VIE,JAUGE)}
 
   // Tout est dessiné une fois avant de commencer : pas d'à-coup au premier impact.
-  {const p=V(0,1,0);for(const e of [new Fourche(1,0,GRANDE,9,...LAME),new Gerbe(BRAISE,4,p,V(1,0),2,1),new Bouffee(p,3,.2,1),new Biseau(p,1,1,1,20),new Onde(BRAISE,.3,1,20,V(0,1,.0001),1,.12),new Croissant([p,V(1,1),V(1,2)],p,.4,5,8,1,...ARC)])suivre(e,0,3);for(const v of vues)v.o.flammes(1,0);n=1;peindre(1);for(const f of fx)jeter(f.o);fx.length=0}
+  {const p=V(0,1,0);for(const e of [new Fourche(1,0,GRANDE,9,...FEU.lame),new Gerbe(FEU.gerbe,4,p,V(1,0),2,1),new Bouffee(p,3,.2,1),new Biseau(p,1,1,1,20),new Onde(FEU.gerbe,.3,1,20,V(0,1,.0001),1,.12),new Croissant([p,V(1,1),V(1,2)],p,.4,5,8,1,...FEU.arc)])suivre(e,0,3);for(const v of vues)v.o.flammes(1,0);n=1;peindre(1);for(const f of fx)jeter(f.o);fx.length=0}
   ecran.pret()
   let avant=performance.now(),reste=0,lents=0,mesures=0
   const image=(t:number)=>{

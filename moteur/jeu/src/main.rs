@@ -16,7 +16,7 @@ use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
 use moteur::rendu::{self, Peau, Prete, Rendu, Tenue};
 use moteur::scene::{Bruit, Image, Personnage, Scene};
-use moteur::son::Son;
+use moteur::son::{Moment, Son, Volumes};
 use moteur::textures::Forme;
 use moteur::ui::{Police, Style, Ui, teinte};
 use moteur::{corps, ui};
@@ -118,7 +118,7 @@ fn main() {
         let dossier = dossier.ok_or("Le dossier « donnees » doit rester à côté du jeu. Extrais tout le contenu du fichier zip avant de le lancer.")?;
         let options = Donnees::options(&dossier)?;
         let d = Donnees::charger(&dossier, &options.decor)?;
-        let son = Son::nouveau(&dossier.join("sons"), options.volume);
+        let son = Son::nouveau(&dossier, &options.decor, volumes(&options));
         let id = |i: usize| d.fiches.iter().position(|(n, _)| *n == options.combattants[i]).unwrap_or(i.min(d.fiches.len() - 1));
         let niveau = if options.niveau < 0.33 {
             0
@@ -359,6 +359,12 @@ impl Jeu {
         if ouvert {
             return self.image_atelier(prise, self.tau - avant, debut)
         }
+        self.son.moment(match self.ecran {
+            _ if self.partie.is_none() => Moment::Menu,
+            Ecran::Combat => Moment::Combat,
+            Ecran::Pause(_) => Moment::Pause,
+            Ecran::Fin(_) => Moment::Resultat,
+        });
         let Some(c) = &mut self.carte else { return };
         let ecran = [c.config.width, c.config.height];
         let ui = self.ui.get_or_insert_with(|| c.r.ui.liste());
@@ -386,6 +392,7 @@ impl Jeu {
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
+                self.son.suivre(&p.scene.duel)
             }
             if self.ecran == Ecran::Combat && p.scene.duel.phase == Phase::Fini {
                 self.ecran = Ecran::Fin(0);
@@ -425,7 +432,8 @@ impl Jeu {
         }
         let r = (|| {
             let o = Donnees::options(&self.dossier)?;
-            self.son.volume(o.volume);
+            self.son.volumes(volumes(&o));
+            self.son.relire(&o.decor);
             let d = Donnees::charger(&self.dossier, &o.decor)?;
             if d.fiches.len() != self.prets.len() {
                 return Err("un combattant a été ajouté ou retiré : relance le jeu pour le voir".to_string());
@@ -500,6 +508,7 @@ impl Jeu {
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
+                self.son.suivre(&p.scene.duel)
             }
         }
         let (scene, image, tau) = match &mut self.essai {
@@ -815,6 +824,9 @@ impl ApplicationHandler for Jeu {
     }
 }
 
+fn volumes(o: &Options) -> Volumes {
+    Volumes { general: o.volume, musique: o.musique, effets: o.effets, ambiance: o.ambiance }
+}
 /// Garde les avertissements dans `journal.txt`, à côté du jeu.
 fn journal(dossier: Option<&Path>) {
     struct J(std::sync::Mutex<Option<std::fs::File>>, Instant);

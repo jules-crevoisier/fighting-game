@@ -820,6 +820,7 @@ impl Scene {
         match self.a[i].p.fiche.matiere {
             Matiere::Poing => "poing",
             Matiere::Gant => "gant",
+            Matiere::Toile => "toile",
             Matiere::Glace => "glace",
             Matiere::Metal => "metal",
         }

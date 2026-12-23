@@ -67,6 +67,8 @@ pub struct GrosPlan {
 pub enum Matiere {
     Poing,
     Gant,
+    /// Gros gants de docker, en toile mouillée.
+    Toile,
     Glace,
     Metal,
 }
@@ -238,6 +240,9 @@ pub struct Options {
     pub definition: f32,
     pub ombres: u32,
     pub volume: f32,
+    pub musique: f32,
+    pub effets: f32,
+    pub ambiance: f32,
     pub combattants: [String; 2],
     pub niveau: f64,
     pub decor: String,
@@ -250,7 +255,10 @@ impl Default for Options {
             lissage: 4,
             definition: 1.,
             ombres: 2048,
-            volume: 0.62,
+            volume: 0.8,
+            musique: 1.,
+            effets: 1.,
+            ambiance: 1.,
             combattants: ["bagarreuse".into(), "boxeur".into()],
             niveau: 0.5,
             decor: "rue".into(),

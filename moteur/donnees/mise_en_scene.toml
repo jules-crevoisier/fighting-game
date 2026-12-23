@@ -103,7 +103,7 @@ attente = 2
 trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
 
 [eclats.percee]
-geste = "super"
+geste = "percee"
 ouverture = 175
 angle = 0.03
 taille = 0.5

@@ -242,6 +242,11 @@ export function check(rig: Rig, bk: Baked): Report {
     const fold = worst(F.slice(span[0], span[1] + 1), f => -f.reach[data!.limb])
     const f = F[span[0] + fold.at], ang = angleBetween(f.P[A].clone().sub(f.P[B]), f.P[C].clone().sub(f.P[B]))
     add('tendu', `${arm ? 'Bras' : 'Jambe'} qui frappe tendu${arm ? '' : 'e'} de l'impact à la traverse`, -fold.v * 100, +((st - .004) * 100).toFixed(2), '% extension', -fold.v >= st - .004, span[0] + fold.at, `${arm ? 'coude' : 'genou'} à ${ang.toFixed(0)}°`)
+    // Le jeu se regarde de profil : un membre tendu en 3D mais coudé vers la caméra se lit encore plié. L'angle se mesure
+    // donc aussi dans l'image de profil (plan hauteur-profondeur), sur la 1re image active.
+    const g = F[span[0]], p2 = (i: number) => new T.Vector3(0, g.P[i].y, g.P[i].z)
+    const prof = angleBetween(p2(A).sub(p2(B)), p2(C).sub(p2(B)))
+    add('tendu-profil', `${arm ? 'Bras' : 'Jambe'} qui frappe droit${arm ? '' : 'e'} vu${arm ? '' : 'e'} de profil à l'impact`, prof, 160, '° dans l\'image', prof >= 160, span[0])
   }
   // 5 bis. Anatomie : chaque articulation reste dans l'amplitude d'un corps humain (voir anatomy.ts)
   const NOM: Record<string, string> = { 'colonne': 'Colonne', 'nuque': 'Nuque', 'clavicule': 'Ceinture scapulaire', 'épaule': 'Épaule', 'coude': 'Coude', 'avant-bras': 'Avant-bras', 'poignet': 'Poignet', 'hanche': 'Hanche', 'genou': 'Genou', 'cheville': 'Cheville', 'orteils': 'Orteils' }
@@ -333,7 +338,8 @@ export function check(rig: Rig, bk: Baked): Report {
   // 9. Rythme de jeu de combat
   if (data && contact != null) {
     const end = I(data.limb.startsWith('arm') ? limbSide + 'HandMiddle1' : limbSide + 'ToeBase')
-    const hipsZ = (f: Solved) => f.P[end].z - F[0].P[0].z
+    // un coup montant (extension chiffrée) se juge à la hauteur du poing, un coup droit à son avancée
+    const hipsZ = (f: Solved) => typeof data.straight === 'number' ? f.P[end].y : f.P[end].z - F[0].P[0].z
     // Coup droit : après les images actives le corps traverse la cible et pousse le poing devant lui ; l'extension
     // maximale se juge donc jusqu'à la fin des images actives, la suite est de l'accompagnement.
     const reachMax = worst(st ? F.slice(0, contact + data.active) : F, f => hipsZ(f))

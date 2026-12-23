@@ -54,7 +54,7 @@ pub enum Ordre {
     /// Présence de la musique et du lieu : 1 en plein échange, moins quand on se tourne autour.
     Fond(f32),
     /// Un court vide dans la musique et le lieu, juste avant un gros coup : dans combien de temps, et combien de temps.
-    Creux(f32, f32),
+    Creux(f32, f32, f32),
     /// Le monde s'arrête pour cette durée, en secondes, puis reprend où il en était.
     Couper(f32),
     Echo(Box<Salle>),
@@ -180,7 +180,12 @@ impl Salle {
 // ── Le dernier étage ───────────────────────────────────────────────────────
 const AVANCE: usize = 96;
 /// Limiteur : il voit les crêtes 2 ms avant qu'elles passent, et se baisse en douceur. Rien ne dépasse -1,5 dB : la carte son arrondit parfois plus haut entre deux points.
+/// Demi-longueur de la courbe qui retrouve ce que la carte son jouera entre deux échantillons.
+const DEMI: usize = 6;
 struct Limiteur {
+    /// Les 12 derniers échantillons, et la courbe aux trois quarts intermédiaires.
+    vus: [[f32; 2]; DEMI * 2],
+    entre: [[f32; DEMI * 2]; 3],
     retard: [[f32; 2]; AVANCE],
     /// Plus petit gain des 2 dernières millisecondes : file des candidats, de plus en plus grands.
     file: [(u32, f32); AVANCE + 1],
@@ -191,15 +196,38 @@ struct Limiteur {
     lache: f32,
     n: u32,
 }
-const PLAFOND: f32 = 0.84;
+/// Crête réelle de -1 dB, entre les échantillons compris : la carte son n'a jamais à écrêter.
+const PLAFOND: f32 = 0.88;
 impl Limiteur {
     fn neuf() -> Self {
-        Limiteur { retard: [[0.; 2]; AVANCE], file: [(0, 1.); AVANCE + 1], tete: 0, long: 0, gains: [1.; AVANCE], somme: AVANCE as f64, lache: 1., n: 0 }
+        // Sinus cardinal adouci, calculé une fois pour les quarts 1, 2 et 3.
+        let entre = std::array::from_fn(|q| {
+            let c: [f32; DEMI * 2] = std::array::from_fn(|i| {
+                let x = i as f32 - (DEMI as f32 - 1.) - (q + 1) as f32 / 4.;
+                let p = std::f32::consts::PI * x;
+                p.sin() / p * (0.5 + 0.5 * (p / DEMI as f32).cos())
+            });
+            let t: f32 = c.iter().sum();
+            c.map(|v| v / t)
+        });
+        Limiteur { vus: [[0.; 2]; DEMI * 2], entre, retard: [[0.; 2]; AVANCE], file: [(0, 1.); AVANCE + 1], tete: 0, long: 0, gains: [1.; AVANCE], somme: AVANCE as f64, lache: 1., n: 0 }
     }
     fn image(&mut self, x: [f32; 2]) -> [f32; 2] {
         const F: usize = AVANCE + 1;
         let k = self.n as usize % AVANCE;
-        let voulu = (PLAFOND / x[0].abs().max(x[1].abs()).max(1e-9)).min(1.);
+        self.vus.copy_within(1.., 0);
+        self.vus[DEMI * 2 - 1] = x;
+        let x = self.vus[DEMI - 1];
+        let mut crete = x[0].abs().max(x[1].abs()).max(1e-9);
+        for c in &self.entre {
+            let mut o = [0f32; 2];
+            for (v, k) in self.vus.iter().zip(c) {
+                o[0] += v[0] * k;
+                o[1] += v[1] * k
+            }
+            crete = crete.max(o[0].abs()).max(o[1].abs())
+        }
+        let voulu = (PLAFOND / crete).min(1.);
         while self.long > 0 && self.file[(self.tete + self.long - 1) % F].1 >= voulu {
             self.long -= 1
         }
@@ -238,6 +266,7 @@ pub struct Melange {
     fond_cible: f32,
     /// Images de son avant le début et la fin du vide.
     creux: [i64; 2],
+    fond_du_creux: f32,
     vide: f32,
     filtre: [[f32; 2]; 2],
     /// Images de son avant la fin de la coupure, et le gain du monde.
@@ -276,6 +305,7 @@ impl Melange {
             fond: 1.,
             fond_cible: 1.,
             creux: [0; 2],
+            fond_du_creux: 1.,
             vide: 1.,
             filtre: [[0.; 2]; 2],
             coupe: 0,
@@ -318,7 +348,7 @@ impl Melange {
                 Ordre::Rembobiner(g) => self.pos[g] = 0.,
                 Ordre::Voile(v) => self.voile_cible = v,
                 Ordre::Fond(v) => self.fond_cible = v,
-                Ordre::Creux(a, d) => self.creux = [(a as f64 * self.sr) as i64, ((a + d) as f64 * self.sr) as i64],
+                Ordre::Creux(a, d, g) => (self.creux, self.fond_du_creux) = ([(a as f64 * self.sr) as i64, ((a + d) as f64 * self.sr) as i64], g),
                 Ordre::Couper(d) => self.coupe = (d as f64 * self.sr) as i64,
                 Ordre::Echo(s) => match &self.salle {
                     // Libérer ici ferait attendre la carte son : la seconde salle est oubliée, elle ne sert jamais.
@@ -417,7 +447,7 @@ impl Melange {
             }
             self.fond += (self.fond_cible - self.fond) * if self.fond_cible > self.fond { present } else { absent };
             self.creux = self.creux.map(|c| (c - 1).max(0));
-            let v = if self.creux[0] == 0 && self.creux[1] > 0 { 0.16 } else { 1. };
+            let v = if self.creux[0] == 0 && self.creux[1] > 0 { self.fond_du_creux } else { 1. };
             self.vide += (v - self.vide) * serre;
             let mut o = [0f32; 2];
             let mut envoi = 0.;
@@ -525,8 +555,18 @@ mod essais {
         let (mut tx, mut m) = monter(Mixage { pousse: 18., ..PLAT });
         let _ = tx.push(note((0..9000).map(|i| [if i / 37 % 2 == 0 { 30000 } else { -30000 }; 2]).collect(), Bus::Impact));
         let o = tirer(&mut m, 9000);
+        // Une onde carrée dépasse ses échantillons : ils restent plus bas pour que la crête réelle tienne sous le plafond.
         assert!(o.iter().all(|v| v.abs() <= PLAFOND + 1e-3));
-        assert!(o.iter().any(|v| v.abs() > PLAFOND * 0.95))
+        assert!(o.iter().any(|v| v.abs() > PLAFOND * 0.7))
+    }
+    /// Une note au quart de la cadence, prise entre ses crêtes : ses échantillons mentent de 3 dB, pas le limiteur.
+    #[test]
+    fn crete_entre_les_echantillons() {
+        let (mut tx, mut m) = monter(Mixage { pousse: 12., ..PLAT });
+        let _ = tx.push(note((0..9000).map(|i| [if i % 4 < 2 { 20000 } else { -20000 }; 2]).collect(), Bus::Impact));
+        let o = tirer(&mut m, 9000);
+        let haut = o[2000..8000].iter().fold(0f32, |m, v| m.max(v.abs()));
+        assert!((haut * std::f32::consts::SQRT_2 - PLAFOND).abs() < 0.03, "{haut}")
     }
     /// Le SHIFT : silence complet, puis le son reprend là où il s'était arrêté.
     #[test]
@@ -573,7 +613,7 @@ mod essais {
         let _ = tx.push(Ordre::Boucle { place: 0, groupe: 0, bus: Bus::Musique, son: vec![[6000; 2]; 4800].into() });
         let _ = tx.push(Ordre::Gain { place: 0, gain: 1., temps: 0., mesure: 0 });
         let avant = tirer(&mut m, 4800)[4000];
-        let _ = tx.push(Ordre::Creux(0.05, 0.075));
+        let _ = tx.push(Ordre::Creux(0.05, 0.075, 0.16));
         let o = tirer(&mut m, 9600);
         assert!((o[2000] - avant).abs() < 0.01 && o[5800] < avant * 0.25 && (o[9000] - avant).abs() < 0.01, "{} {} {}", o[2000], o[5800], o[9000])
     }

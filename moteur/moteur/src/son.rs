@@ -45,11 +45,13 @@ struct Match {
     cris: f32,
     silence: f32,
     calme: f32,
+    /// Musique et lieu au début d'un échange, avant que les coups n'aient chauffé la salle.
+    froid: f32,
     creux: f32,
 }
 impl Default for Match {
     fn default() -> Self {
-        Match { danger: 0.28, public: 1., cris: 0.55, silence: 0.2, calme: 0.5, creux: 0.075 }
+        Match { danger: 0.28, public: 1., cris: 0.55, silence: 0.2, calme: 0.5, froid: 0.7, creux: 0.075 }
     }
 }
 /// Ce qu'on entend d'un décor quand personne ne se bat : `[lieu]`, ou le `son.toml` du décor.
@@ -68,6 +70,8 @@ struct Reglages {
     echo: ParBus,
     baisse: ParBus,
     compagnons: HashMap<String, Vec<(String, f32, f32)>>,
+    /// Volume des coups, gardes et souffles selon leur force : les petits font la place des grands.
+    forces: HashMap<String, f32>,
     #[serde(rename = "match")]
     partie: Match,
     lieu: Lieu,
@@ -82,7 +86,7 @@ struct Gorges {
 }
 impl Default for Reglages {
     fn default() -> Self {
-        Reglages { pousse: 4., volumes: ParBus::tout(0.8), echo: ParBus::tout(0.), baisse: ParBus::tout(0.), compagnons: HashMap::new(), partie: Match::default(), lieu: Lieu::default(), voix: HashMap::new() }
+        Reglages { pousse: 4., volumes: ParBus::tout(0.8), echo: ParBus::tout(0.), baisse: ParBus::tout(0.), compagnons: HashMap::new(), forces: HashMap::new(), partie: Match::default(), lieu: Lieu::default(), voix: HashMap::new() }
     }
 }
 /// Un fichier abîmé ne coupe pas le son : le journal dit pourquoi, et le reste joue.
@@ -439,7 +443,9 @@ impl Son {
             Bruit::Taire(i) => self.envoyer(Ordre::Taire(i)),
             Bruit::Jouer { nom, .. } if nom == "shift" => self.shift(),
             Bruit::Jouer { nom, vol, cote, ton, retard, voie } => {
-                self.note(&nom, vol, cote, ton, retard, voie);
+                let f = if ["coup-", "garde-", "souffle-"].iter().any(|t| nom.starts_with(t)) { nom.rsplit_once('-').map(|(_, f)| f) } else { None };
+                let k = f.and_then(|f| self.r.forces.get(f)).copied().unwrap_or(1.);
+                self.note(&nom, vol * k, cote, ton, retard, voie);
                 self.autour(&nom, cote, retard)
             }
         }
@@ -454,7 +460,7 @@ impl Son {
         let passe = if nom.starts_with("charge-") { 0.70 } else if nom.starts_with("souffle-") && nom.ends_with("-special") { 0.222 } else if nom.starts_with("souffle-") && nom.ends_with("-lourd") { 0.162 } else { 0. };
         let c = self.r.partie.creux;
         if passe > 0. && c > 0. {
-            self.envoyer(Ordre::Creux((retard + passe - c).max(0.), c))
+            self.envoyer(Ordre::Creux((retard + passe - c).max(0.), c, 0.16))
         }
         let force = nom.strip_prefix("coup-").and_then(|n| n.rsplit_once('-')).map(|(_, f)| f);
         if let Some(f) = force {
@@ -515,6 +521,8 @@ impl Son {
             }
             // La porte s'arrache au dernier K.O. : le gond saute à 26 images, l'eau suit.
             "rupture" => {
+                // Le public se tait quand la tôle bascule : elle s'abat à l'image 71.
+                self.envoyer(Ordre::Creux(retard + 71. / 60. - 0.15, 0.15, 0.40));
                 self.note("trombe", 1., cote * 0.6, 1., retard + 0.45, None)
             }
             // La phrase de fin répond au coup de gong.
@@ -664,6 +672,18 @@ impl Son {
         self.gueule[i] = 0.;
         self.grogner(i, "sortie", 0.7, 0.2, (avant - cri).max(0.), cote)
     }
+    /// Ce coup-là peut tuer : musique et public se retirent jusqu'à l'impact, et s'effacent presque avant le tout dernier.
+    /// Un coup léger part en 4 images : le vide dure ce que son élan permet.
+    fn retenir(&mut self, d: &Duel, par: usize, degats: f64, avant: f32) {
+        let (p, a, b) = (&d.physique, &d.c[par], &d.c[1 - par]);
+        let serie = p.degats_mini.max(1. - p.degressif * a.combo as f64);
+        if avant <= 0. || d.phase != Phase::Combat || (a.x - b.x).abs() > 2.5 || degats * serie < b.vie {
+            return;
+        }
+        let dernier = a.manches + 1 >= p.manches;
+        let (dure, fond) = if dernier { (0.30, 0.04) } else { (0.15, 0.40) };
+        self.envoyer(Ordre::Creux((avant - dure).max(0.), dure.min(avant), fond))
+    }
     fn souffrir(&mut self, d: &Duel, i: usize, fort: bool, ko: bool, cote: f32) {
         if ko {
             return self.dire(i, "ko", true, 1., 9., 0.05, cote);
@@ -680,6 +700,7 @@ impl Son {
                 // L'effort sort juste avant l'impact, comme l'air du corps.
                 Fait::Elan { par, coup } => {
                     let k = &d.camps[par].coups[coup];
+                    self.retenir(d, par, k.degats, (k.debut - d.c[par].t) as f32 / 60.);
                     let avant = ((k.debut - d.c[par].t) as f32 / 60. - 0.06).max(0.);
                     let (g, fort, chance) = if coup == NomCoup::Super {
                         ("grand-coup", true, 1.)
@@ -703,6 +724,7 @@ impl Son {
                     self.souffrir(d, i, fort, ko, cote[i])
                 }
                 Fait::Ordre { par, avant, .. } => {
+                    self.retenir(d, par, 80., avant as f32 / 60.);
                     self.sortir(par, avant as f32 / 60., cote[par]);
                     self.echange = self.temps
                 }
@@ -822,7 +844,10 @@ impl Son {
         }
         // On se tourne autour : la musique et le port reculent. Un coup part : tout revient.
         let calme = d.phase == Phase::Combat && self.temps - self.echange > 0.45;
-        self.presence(if calme { self.r.partie.calme } else { 1. });
+        let (froid, c) = (self.r.partie.froid, (self.chaleur * 1.3).min(1.));
+        // Par vingtièmes : inutile d'en parler à la carte son à chaque image.
+        let chaud = ((froid + (1. - froid) * c) * 20.).round() / 20.;
+        self.presence(if calme { self.r.partie.calme * chaud } else { chaud });
         if let Some([a, b]) = self.lieu.corne
             && self.temps > self.corne
             && d.phase == Phase::Combat

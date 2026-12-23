@@ -1,12 +1,12 @@
 # Mixage du jeu. Relu dès qu'il est enregistré. Volumes : 1 = tel que fabriqué. Décibels : 6 = deux fois.
-pousse = 3.8            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
+pousse = 1.5            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
 
 [volumes]
-impact = 1.15
-mouvement = 0.5 
-bete = 0.36             # les bêtes et les cris des combattants
-ambiance = 0.5 
-musique = 0.45
+impact = 1.6
+mouvement = 0.4
+bete = 0.28             # les bêtes et les cris des combattants
+ambiance = 0.35
+musique = 0.35
 interface = 0.8
 
 [echo]                  # part de chaque famille envoyée dans l'écho du lieu
@@ -25,6 +25,11 @@ ambiance = 8.0
 musique = 8.0
 interface = 0.0
 
+# Coups, gardes et passages d'air selon leur force : les petits font la place des grands
+[forces]
+leger = 0.4
+moyen = 0.6
+
 # Couches jouées avec un impact selon sa force : [son, volume, chance de 0 à 1]
 [compagnons]
 leger = [["poumons", 0.30, 0.25]]
@@ -36,7 +41,8 @@ super = [["os", 1.0, 1.0], ["mouille", 0.90, 1.0], ["poumons", 0.80, 1.0]]
 [match]
 danger = 0.28           # part de vie sous laquelle les cordes et la corne entrent dans la musique
 public = 1.0            # ardeur du public : 0 muet, 1 normal, 2 en furie
-calme = 0.4             # musique et lieu quand personne ne frappe : 0.5 = 6 dB plus bas
+calme = 0.25            # musique et lieu quand personne ne frappe : 0.5 = 6 dB plus bas
+froid = 0.45            # musique et lieu avant que les coups aient chauffé la salle, 1 : toujours pleins
 creux = 0.075           # vide juste avant un gros coup, en secondes ; 0 : aucun
 cris = 0.42             # cris des combattants, à côté de leurs bêtes
 silence = 0.2           # durée du silence du SHIFT, en secondes

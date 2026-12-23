@@ -10,6 +10,7 @@ import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
 import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
+import { echappeeDe, subiDe } from './saisie.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 
 const brut: Pose = {
@@ -924,3 +925,92 @@ export const airSmash: Move = {
     { f: 30, pose: sommet, label: 'sommet', ease: 'sine' },
   ],
 }
+
+// --- Prise. Avec des gants il n'agrippe rien : il croche. Le gant avant passe derrière la nuque, le gant arrière
+// bloque l'épaule, il ramène la tête de l'adversaire contre sa poitrine en se tassant, puis le repousse des deux
+// gants de tout son poids et le couche. `prise` est la tentative (5 images, 3 actives, puis le raté) ;
+// `prise_tient` suit dès que les gants se ferment (34 images, l'adversaire à 0,72 m).
+type V3 = [number, number, number]
+const pGants = (g: V3, d: V3): Partial<Pose> => ({
+  armL: { space: 'world', hand: g, elbow: [.7, -.6, -.3], palm: [-.8, -.5, .2], clav: [1, 2], fingers: HAND.fist },
+  armR: { space: 'world', hand: d, elbow: [-.7, -.6, -.3], palm: [.8, -.5, .2], clav: [1, 0], fingers: HAND.fist },
+})
+const pElan = attach(vary(brut, {
+  pelvis: { pos: [-.02, .84, -.01], yaw: -46, pitch: 8, roll: 0 }, chest: { twist: -4, bend: 15, lean: 0 },
+  ...pGants([.3, 1.34, .56], [-.36, 1.26, .22]),
+}), 'chest')
+const pSaisie = attach(vary(brut, {
+  pelvis: { pos: [-.01, .82, .1], yaw: -26, pitch: 11, roll: 0 }, chest: { twist: 8, bend: 18, lean: 0 },
+  head: { yaw: 6, pitch: 8, roll: 0 },
+  ...pGants([.12, 1.42, .76], [-.2, 1.34, .58]),
+  legR: { ...brut.legR, heel: 30 },
+}), 'chest')
+const pRate = attach(vary(brut, {
+  pelvis: { pos: [0, .78, .15], yaw: -22, pitch: 18, roll: 0 }, chest: { twist: 10, bend: 24, lean: 0 },
+  head: { yaw: 6, pitch: 0, roll: 0 },
+  ...pGants([.08, 1.12, .62], [-.14, 1.1, .5]),
+  legR: { ...brut.legR, heel: 38 },
+}), 'chest')
+const pRevient = attach(vary(brut, {
+  pelvis: { pos: [-.02, .84, .04], yaw: -42, pitch: 9, roll: 0 }, chest: { twist: -2, bend: 17, lean: 0 },
+  ...pGants([.2, 1.12, .46], [-.22, 1.1, .2]),
+  legR: { ...brut.legR, heel: 20 },
+}), 'chest')
+export const prise: Move = {
+  name: 'prise', pivots: ['legR'],
+  visage: [{ nom: 'effort', de: 3, a: 14 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: pElan, label: 'ouvre', ease: 'out' },
+    { f: 5, pose: pSaisie, label: 'saisie', ease: 'sine' },
+    { f: 8, pose: pSaisie, label: 'tenue' },
+    { f: 14, pose: pRate, label: 'raté', ease: 'sine' },
+    { f: 22, pose: pRevient, label: 'se reprend', ease: 'sine' },
+    { f: 32, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+const ptTire = attach(vary(brut, {
+  pelvis: { pos: [-.02, .8, .04], yaw: -40, pitch: 12, roll: 0 }, chest: { twist: -2, bend: 22, lean: 0 },
+  head: { yaw: 0, pitch: 10, roll: 0 },
+  ...pGants([.1, 1.26, .58], [-.26, 1.24, .42]),
+  legR: { ...brut.legR, heel: 18 },
+}), 'chest')
+const ptTasse = attach(vary(brut, {
+  pelvis: { pos: [-.03, .75, -.01], yaw: -52, pitch: 13, roll: 0 }, chest: { twist: -9, bend: 25, lean: 0 },
+  head: { yaw: -6, pitch: 12, roll: 0 },
+  ...pGants([.1, 1.16, .52], [-.28, 1.14, .34]),
+  legR: { ...brut.legR, heel: 6 },
+}), 'chest')
+const ptPousse = attach(vary(brut, {
+  pelvis: { pos: [0, .78, .2], yaw: -22, pitch: 16, roll: 0 }, chest: { twist: 10, bend: 19, lean: 0 },
+  head: { yaw: 8, pitch: 2, roll: 0 },
+  ...pGants([.16, 1.18, .84], [-.18, 1.16, .74]),
+  legR: { ...brut.legR, yaw: -36, heel: 52 },
+}), 'chest')
+const ptSuit = attach(vary(brut, {
+  pelvis: { pos: [.005, .77, .23], yaw: -20, pitch: 18, roll: 0 }, chest: { twist: 11, bend: 21, lean: 0 },
+  head: { yaw: 8, pitch: 0, roll: 0 },
+  ...pGants([.17, 1.14, .88], [-.17, 1.12, .78]),
+  legR: { ...brut.legR, yaw: -36, heel: 56 },
+}), 'chest')
+const ptRedresse = attach(vary(brut, {
+  pelvis: { pos: [-.01, .83, .06], yaw: -40, pitch: 9, roll: 0 }, chest: { twist: 0, bend: 16, lean: 0 },
+  ...pGants([.2, 1.14, .5], [-.22, 1.12, .22]),
+  legR: { ...brut.legR, yaw: -48, heel: 22 },
+}), 'chest')
+export const priseTient: Move = {
+  name: 'prise_tient', pivots: ['legR'],
+  visage: [{ nom: 'effort', de: 0, a: 12 }, { nom: 'cri', de: 12, a: 22 }],
+  keys: [
+    { f: 0, pose: pSaisie, label: 'saisie' },
+    { f: 5, pose: ptTire, label: 'tire', ease: 'out' },
+    { f: 9, pose: ptTasse, label: 'se tasse', ease: 'sine' },
+    { f: 14, pose: ptPousse, label: 'jette', ease: 'sine' },
+    { f: 18, pose: ptSuit, label: 'accompagne', ease: 'out' },
+    { f: 22, pose: ptSuit, label: 'tenue' },
+    { f: 28, pose: ptRedresse, label: 'se redresse', ease: 'sine' },
+    { f: 34, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+export const priseSubi = subiDe(brut, tHaut, { mains: [[.25, 1.22, .34], [-.36, 1.18, .22]], debat: 2, plie: 22, vrille: -2 })
+export const echappee = echappeeDe(brut)

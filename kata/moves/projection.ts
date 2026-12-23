@@ -99,6 +99,8 @@ const koSol: Pose = bras({
   legL: { ball: [.2, .3, .7], yaw: 20, heel: -40, knee: [.4, 1, .1] },
   legR: { ball: [-.26, .22, .52], yaw: -24, heel: -30, knee: [-.45, .8, .2] },
 })
+/** Poses de la chute sur place, pour les prises subies. */
+export const posesKo = { genou: koGenou, sol: koSol }
 /** `recul` éloigne le pied arrière et `haut` remonte le bassin quand les jambes lâchent (cuisses courtes). */
 export const ko = (garde: Pose, touche: Pose, recul = 0, haut = 0, fin: { sol?: Pose, couche?: Pose, jambe?: number, genou?: Partial<Pose> } = {}): Move => ({
   name: 'ko', react: true, free: ['legL', 'legR'],

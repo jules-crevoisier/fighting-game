@@ -107,6 +107,8 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let fil = normalize((V.vue * vec4f(0., 1., 0., 0.)).xyz - n * dot((V.vue * vec4f(0., 1., 0., 0.)).xyz, n) + 1e-5);
     // Ombre : l'air de la nuit, plus la lumière orange renvoyée par le mur et la dalle.
     var amb = panorama(nw, 1.) * 1.15 + V.ciel.rgb * .4 + V.lampe_c.rgb * V.lampe.w * .0011 * (.6 + .4 * abs(nw.z)) * vec3f(1., .8, .6);
+    // Le satin renvoie sa propre teinte de pli en pli : son ombre reste colorée.
+    if genre == 4u { amb = amb * 1.6 + vec3f(.15); }
     amb *= creux * pied;
     var c = mat * amb * mix(vec3f(1.), vec3f(1.18, .95, .82), peau);
     // Lampe de chantier.
@@ -117,7 +119,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let nl = mix(dot(n, l), dot(g, l), .25); let jour = valeurs(nl, m) * smoothstep(.25, .75, po) * mix(.75, 1., creux);
     // Sous la peau, le sang rougit la limite de l'ombre.
     let sang = peau * smoothstep(.34, .0, abs(nl - .04)) * po;
-    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.20, .25, peau);
+    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.21 * (1. - .38 * smoothstep(.35, .8, lu)), .25, peau);
     // Tout plafonne sans changer de teinte : un jaune en pleine lampe reste jaune, le dessin du visage reste lisible.
     { let k = max(c.r, max(c.g, c.b)); let h = mix(.30, .42, peau); if k > h { c *= (h + (1. - exp((h - k) / .32)) * .32) / k; } }
     c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .45)) * max(f0, vec3f(.045)) * e0 * brillant(n, v, l, fil, m) * m.force * po * creux;
@@ -218,7 +220,7 @@ struct Trait { @builtin(position) pos: vec4f, @location(0) d: vec3f, @location(1
 // Trait plein autour de la silhouette, affiné à l'intérieur.
 @fragment fn encrer(t: Trait) -> @location(0) vec4f {
     let uv = t.q.xy / t.q.w * .5 + .5;
-    if libre(uv, t.d.z + .16) < .5 && libre(uv - t.d.xy * V.traits.y * .55, t.d.z + .02) > .5 { discard; }
+    if libre(uv, t.d.z + .16) < .5 && libre(uv - t.d.xy * V.traits.y * .55, t.d.z - .012) > .5 { discard; }
     return vec4f(.012, .006, .016, 1.);
 }
 

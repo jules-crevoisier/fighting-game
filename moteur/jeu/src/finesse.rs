@@ -13,13 +13,15 @@ pub struct Finesse {
     temps: Vec<f32>,
     /// Secondes de calme, et ce qu'il en faut avant de remonter : doublé à chaque remontée ratée.
     calme: f32,
+    /// Secondes regardées depuis le dernier jugement.
+    vu: f32,
     attente: f32,
     /// Secondes depuis la dernière remontée.
     montee: f32,
 }
 impl Finesse {
     pub fn nouvelle() -> Self {
-        Finesse { cran: 0, temps: Vec::with_capacity(FENETRE), calme: 0., attente: 5., montee: f32::MAX }
+        Finesse { cran: 0, temps: Vec::with_capacity(FENETRE), calme: 0., vu: 0., attente: 5., montee: f32::MAX }
     }
     pub fn part(&self) -> f32 {
         CRANS[self.cran]
@@ -27,17 +29,20 @@ impl Finesse {
     /// Une image de combat vient d'être montrée. `carte` : temps de la carte en ms, 0 si elle ne sait pas le dire ; `dt` et `periode` en ms.
     pub fn image(&mut self, carte: f32, dt: f32, periode: f32) {
         // Un arrêt (fenêtre déplacée, chargement) ne dit rien de la carte.
-        if dt > 250. {
+        if dt > 1500. {
+            self.vu = 0.;
             return self.temps.clear();
         }
         self.montee += dt / 1000.;
         self.temps.push(if carte > 0. { carte } else { dt });
-        if self.temps.len() < FENETRE {
+        self.vu += dt / 1000.;
+        // Une carte à la peine montre peu d'images : on n'attend pas dix secondes pour la soulager.
+        if self.temps.len() < FENETRE && (self.vu < 1.5 || self.temps.len() < 5) {
             return;
         }
         self.temps.sort_by(f32::total_cmp);
-        let milieu = self.temps[FENETRE / 2];
-        let duree = dt * FENETRE as f32 / 1000.;
+        let milieu = self.temps[self.temps.len() / 2];
+        let duree = std::mem::take(&mut self.vu);
         self.temps.clear();
         let cible = periode.max(PLUS_COURTE);
         // Sans mesure de la carte, seule une image manquée se voit : le temps saute alors d'une période entière.
@@ -73,9 +78,11 @@ mod essais {
     /// Une carte qui met `plein` ms à la définition entière, dont un quart ne dépend pas de la finesse. Rend le nombre de changements.
     fn jouer(f: &mut Finesse, plein: f32, secondes: f32, dit: bool) -> usize {
         let (p, mut n, mut avant) = (1000. / 60., 0, f.part());
-        for _ in 0..(secondes * 60.) as usize {
+        let mut t = 0.;
+        while t < secondes * 1000. {
             let c = plein * (0.25 + 0.75 * f.part() * f.part());
             let dt = (c / p).ceil().max(1.) * p;
+            t += dt;
             f.image(if dit { c } else { 0. }, dt, p);
             if f.part() != avant { n += 1; avant = f.part() }
         }
@@ -94,6 +101,12 @@ mod essais {
             jouer(&mut f, 24., 5., dit);
             assert!(24. * (0.25 + 0.75 * f.part() * f.part()) < 1000. / 60., "{dit} {}", f.part());
         }
+    }
+    #[test]
+    fn une_carte_a_la_peine_est_soulagee_vite() {
+        let mut f = Finesse::nouvelle();
+        jouer(&mut f, 300., 10., true);
+        assert_eq!(f.part(), CRANS[4])
     }
     #[test]
     fn elle_remonte_quand_la_charge_retombe() {

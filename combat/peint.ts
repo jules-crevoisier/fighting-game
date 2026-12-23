@@ -78,8 +78,7 @@ void main(){
 const vTrait=`
 #include <common>
 #include <skinning_pars_vertex>
-attribute vec3 lisse;uniform float contour,interieur;varying float vE;
-${PROF}
+attribute vec3 lisse;uniform float contour;uniform vec4 ecran;varying vec3 vD;varying vec4 vQ;
 void main(){
   vec3 objectNormal=lisse;
   #include <skinbase_vertex>
@@ -89,8 +88,17 @@ void main(){
   #include <skinning_vertex>
   #include <project_vertex>
   vec3 n=-normalize(transformedNormal);float z=-mvPosition.z,u=z/projectionMatrix[1][1]*2.,e=contour*clamp(pow(1.6/u,.3),.85,1.5);
-  vec4 q=projectionMatrix*mvPosition;vec2 d=normalize(n.xy+1e-5),uv=q.xy/q.w*.5+.5+d*e*1.3*vec2(ecran.y*ecran.z,1.);
-  vE=libre(uv,z+.16);e*=mix(interieur*.55,1.,vE)*(1.-.3*n.y);mvPosition.xyz+=n*max(e*u,0.);mvPosition.z-=.002+.0016*u;gl_Position=projectionMatrix*mvPosition;
+  e*=1.-.3*n.y;
+  vD=vec3(n.xy/max(length(n.xy),1e-4)*e*vec2(ecran.y*ecran.z,1.),z);mvPosition.xyz+=n*max(e*u,0.);mvPosition.z-=.002+.0016*u;vQ=gl_Position=projectionMatrix*mvPosition;
+}`
+/** Trait plein autour de la silhouette, affiné à l'intérieur. La profondeur se lit ici et jamais par sommet : Direct3D y est fragile. */
+const fTrait=`uniform mat4 projectionMatrix;uniform float interieur;varying vec3 vD;varying vec4 vQ;
+${PROF}
+void main(){
+  vec2 uv=vQ.xy/vQ.w*.5+.5;
+  if(libre(uv,vD.z+.16)<.5&&libre(uv-vD.xy*interieur*.55,vD.z+.02)>.5)discard;
+  gl_FragColor=vec4(.012,.006,.016,1.);
+  #include <colorspace_fragment>
 }`
 const vAura=`
 #include <common>
@@ -103,7 +111,7 @@ void main(){
   #include <defaultnormal_vertex>
   #include <begin_vertex>
   #include <skinning_vertex>
-  vec4 w=modelMatrix*vec4(transformed,1.);vec3 n=normalize(transpose(mat3(viewMatrix))*-transformedNormal);
+  vec4 w=modelMatrix*vec4(transformed,1.);vec3 n=inverseTransformDirection(-transformedNormal,viewMatrix);
   float f=.5+.5*sin(w.y*17.-temps*.9+w.x*23.)*sin(w.x*31.+temps*.6+w.z*19.);
   w.xyz+=n*gros*(.35+f*.55)+vec3(0.,1.,0.)*gros*(.3+f*f*3.4)*smoothstep(-.2,.9,n.y);vW=w.xyz;vN=n;gl_Position=projectionMatrix*viewMatrix*w;gl_Position.z+=.010*gl_Position.w;
 }`
@@ -122,6 +130,9 @@ const nom=(o:T.Object3D)=>o.name.replace(/^mixamorig:?/,'')
 const SUITE:Record<string,string>={LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',LeftFoot:'LeftToeBase',LeftShoulder:'LeftArm'}
 for(const k of Object.keys(SUITE))SUITE[k.replace('Left','Right')]=SUITE[k].replace('Left','Right')
 for(const s of ['Left','Right'])for(const d of ['Thumb','Index','Middle','Ring','Pinky'])for(const i of [1,2])SUITE[`${s}Hand${d}${i}`]=`${s}Hand${d}${i+1}`
+/** Os d'un bras ou d'une jambe. */
+export type Membre={haut:string,milieu:string,fin:string}
+export const membre=(cote:'Left'|'Right',jambe:boolean):Membre=>jambe?{haut:cote+'UpLeg',milieu:cote+'Leg',fin:cote+'Foot'}:{haut:cote+'Arm',milieu:cote+'ForeArm',fin:cote+'Hand'}
 const clips=new Map<string,Promise<T.AnimationClip>>()
 /** dossier : là où sont les gestes de ce combattant. userData garde les repères de Kata (contact, keys). */
 export const clip=(n:string,dossier='/clips/')=>{const u=dossier+n+'.glb';let k=clips.get(u);if(!k)clips.set(u,k=L.loadAsync(u).then(g=>{prets.set(u,g.animations[0]);return g.animations[0]}));return k}
@@ -135,13 +146,16 @@ export class Combattant {
   aura={gros:N(.03),temps:N(0),vie:N(0),a:C('#ff8420'),b:C('#ff2436')};private auras:T.Mesh[]=[]
   private dossier='/clips/';private souples:Souple[]=[];private libre=false;private mix!:T.AnimationMixer;private src?:Source;private align=new Map<string,T.Quaternion>();private ordre:T.Object3D[]=[];private repos=new Map<T.Object3D,[T.Vector3,T.Quaternion]>();private hanche=1
   /** source : le rig pour lequel les clips ont été faits, si ce n'est pas celui-ci. */
-  static async charger(url:string,o:{carte?:string,source?:string,clips?:string}={}){
+  static async charger(url:string,o:{carte?:string,source?:string,clips?:string,/** Côté maximal de la carte de relief, en pixels. */relief?:number}={}){
     const p=new Combattant();p.dossier=o.clips??p.dossier;const g=await L.loadAsync(url),liste:T.SkinnedMesh[]=[]
     g.scene.traverse(x=>{if((x as T.Bone).isBone)p.os.set(nom(x),x as T.Bone);if((x as T.SkinnedMesh).isSkinnedMesh)liste.push(x as T.SkinnedMesh);p.repos.set(x,[x.position.clone(),x.quaternion.clone()]);p.ordre.push(x)})
     for(const m of liste){
       const s=m.material as T.MeshStandardMaterial,carte=o.carte?await new T.TextureLoader().loadAsync(o.carte):s.map!,G=m.geometry
       if(o.carte){carte.flipY=false;carte.colorSpace=T.SRGBColorSpace}carte.anisotropy=8
-      const relief=s.normalMap??new T.DataTexture(new Uint8Array([128,128,255,255]),1,1);relief.needsUpdate=true
+      const relief=s.normalMap??new T.DataTexture(new Uint8Array([128,128,255,255]),1,1)
+      const im=relief.image as {width:number,height:number}&CanvasImageSource,cote=Math.max(im.width,im.height)
+      if(o.relief&&cote>o.relief){const c=document.createElement('canvas'),e=o.relief/cote;c.width=Math.round(im.width*e);c.height=Math.round(im.height*e);const x=c.getContext('2d')!;x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);relief.image=c}
+      relief.needsUpdate=true
       if(!G.getAttribute('normal'))G.computeVertexNormals()
       // Normales lissées à travers les coutures de texture, pour un contour sans trou.
       const P=G.getAttribute('position'),Q=G.getAttribute('normal'),som=new Map<string,number[]>(),cle=(i:number)=>`${Math.round(P.getX(i)*2e4)},${Math.round(P.getY(i)*2e4)},${Math.round(P.getZ(i)*2e4)}`
@@ -151,7 +165,7 @@ export class Combattant {
       m.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,lights:true,side:T.DoubleSide,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),carte:{value:carte},relief:{value:relief},prof,ecran,...reglages,lieu:eclair.lieu,teinte:eclair.teinte,forceE:eclair.force,sens:N(1),...p.u}})
       m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.layers.enable(COUCHE);p.mailles.push(m)
       const coque=(mt:T.Material)=>{const t=new T.SkinnedMesh(G,mt);t.bind(m.skeleton,m.bindMatrix);t.frustumCulled=false;m.parent!.add(t);return t}
-      coque(new T.ShaderMaterial({vertexShader:vTrait,fragmentShader:`void main(){gl_FragColor=vec4(.012,.006,.016,1.);\n#include <colorspace_fragment>\n}`,side:T.BackSide,uniforms:{contour:reglages.contour,interieur:reglages.interieur,prof,ecran}}))
+      coque(new T.ShaderMaterial({vertexShader:vTrait,fragmentShader:fTrait,side:T.BackSide,uniforms:{contour:reglages.contour,interieur:reglages.interieur,prof,ecran}}))
       p.auras.push(coque(new T.ShaderMaterial({vertexShader:vAura,fragmentShader:fAura,side:T.BackSide,uniforms:p.aura,transparent:true})))
     }
     p.auras.forEach(a=>{a.visible=false;a.renderOrder=12})
@@ -216,6 +230,24 @@ export class Combattant {
     this.placer(prets.get(this.dossier+geste+'.glb')!,image);if(!sol)return
     const k=this.dossier+geste+Math.round(image*2),b=sols.get(k);if(b===undefined){this.poserAuSol();sols.set(k,this.root.position.y)}else{this.root.position.y=b;this.root.updateMatrixWorld(true)}
   }
+  private tourner(n:string,q:T.Quaternion){const b=this.os.get(n);if(!b)return;const p=b.parent!.getWorldQuaternion(new T.Quaternion());b.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p));b.updateMatrixWorld(true)}
+  /** Direction épaule vers main, ou hanche vers pied, dans la pose courante. */
+  visee(m:Membre){return this.lieu(m.fin).sub(this.lieu(m.haut)).normalize()}
+  /** Tend un membre qui frappe : le coude ou le genou s'ouvre jusqu'à `angle`, dans la direction `dir`, et le buste pousse l'épaule derrière le coup.
+   *  À appeler juste après poserPret, avant de placer le combattant. k : part du mouvement, de 0 à 1. */
+  tendre(m:Membre,dir:T.Vector3,angle:number,k:number,buste=1){
+    if(k<=0)return
+    const Y=new T.Vector3(0,1,0),X=new T.Vector3(1,0,0),r=(axe:T.Vector3,d:number)=>new T.Quaternion().setFromAxisAngle(axe,d*Math.PI/180*k*buste)
+    if(m.haut.endsWith('Arm')&&buste){
+      // L'épaule qui frappe part vers l'avant ; la tête, elle, continue de regarder la cible.
+      const s=m.haut.startsWith('Right')?1:-1;for(const n of ['Spine','Spine1','Spine2']){this.tourner(n,r(Y,s*7));this.tourner(n,r(X,3))}
+      this.tourner(m.haut.replace('Arm','Shoulder'),r(Y,s*16));this.tourner('Neck',r(Y,-s*10));this.tourner('Head',r(Y,-s*9))
+    }
+    const A=this.lieu(m.haut),B=this.lieu(m.milieu),C=this.lieu(m.fin),u=B.clone().sub(A).normalize(),w=C.clone().sub(B).normalize(),plie=u.angleTo(w),but=Math.min(plie,Math.PI-angle*Math.PI/180),axe=u.clone().cross(w)
+    const vers=C.clone().sub(A).normalize().lerp(dir,k).normalize()
+    if(axe.lengthSq()>1e-6&&plie>but)this.tourner(m.milieu,new T.Quaternion().setFromAxisAngle(axe.normalize(),(but-plie)*k))
+    this.tourner(m.haut,new T.Quaternion().setFromUnitVectors(this.lieu(m.fin).sub(this.lieu(m.haut)).normalize(),vers))
+  }
   private placer(c:T.AnimationClip,image:number){
     const m=this.src?.mix??this.mix;m.stopAllAction();const a=m.clipAction(c);a.play();a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1);m.setTime(Math.min(c.duration-.001,Math.max(0,image/60)))
     this.root.position.set(0,0,0);this.root.rotation.set(0,0,0);this.root.scale.set(1,1,1)
@@ -238,6 +270,8 @@ export class Combattant {
     }
     this.libre=true
   }
+  /** Rend toute la mémoire de la carte graphique. Le combattant ne peut plus servir ensuite. */
+  liberer(){this.root.removeFromParent();this.mix.stopAllAction();this.root.traverse(x=>{const m=x as T.SkinnedMesh;m.geometry?.dispose();m.skeleton?.dispose();const k=m.material as T.ShaderMaterial|undefined;for(const c of ['carte','relief'])(k?.uniforms?.[c]?.value as T.Texture|undefined)?.dispose();k?.dispose()})}
   flammes(v:number,t:number,g=.035){this.aura.vie.value=v;this.aura.temps.value=t;this.aura.gros.value=g;for(const a of this.auras)a.visible=v>.01}
   /** Hauteur au repos, en mètres. */
   taille(){return Math.max(...this.mailles.map(m=>this.echelle(m)))*1.74}

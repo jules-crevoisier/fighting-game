@@ -27,6 +27,7 @@ const STYLE=`
 #menu h1{margin:0;font-weight:400;font-size:clamp(38px,8.5vmin,92px);line-height:.95}#menu p{margin:0;font:500 clamp(14px,2.2vmin,19px)/1.45 system-ui,sans-serif;max-width:32em;color:#e9dff2}
 #menu .choix{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}#menu button{font:400 clamp(18px,3.2vmin,28px)/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.55em .95em;min-height:48px;cursor:pointer;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}#menu button.deux{background:#fff1d6}#menu button:hover,#menu button:focus-visible{background:#fff;outline:none}#menu button:active{transform:translateY(2px)}
 #menu .qui{display:flex;align-items:center;gap:10px;font-size:clamp(15px,2.4vmin,20px)}#menu .qui span{width:4.2em;color:#e9dff2}#menu .qui button{font-size:clamp(15px,2.5vmin,22px);background:#3a2d63;color:#fff1d6}#menu .qui button[aria-pressed=true]{background:#8fe9e0;color:#150c26}#menu button:disabled{opacity:.45;cursor:default}
+#panne{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#0d0a1cee;font:500 18px/1.4 system-ui,sans-serif;text-align:center;padding:24px}#panne button{font:400 22px/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.6em 1em;cursor:pointer}
 #menu table{border-collapse:collapse;font:500 clamp(13px,2vmin,17px)/1.3 system-ui,sans-serif}#menu td{padding:3px 16px 3px 0;color:#e9dff2}#menu td:first-child{color:#ffd23c;white-space:nowrap}
 #charge{height:8px;width:min(340px,60vw);background:#2a2048}#charge i{display:block;height:100%;width:8%;background:#ffc23c;transition:width .3s}
 #tactile{position:fixed;inset:0;display:none;pointer-events:none}@media (pointer:coarse){#tactile.la{display:block}.jauge{bottom:auto;top:calc(env(safe-area-inset-top) + 11.5*var(--u));height:calc(1.2*var(--u));width:20%}.jauge span{bottom:auto;top:130%}#menu table{display:none}}
@@ -63,6 +64,8 @@ export class Ecran {
   commencer(m:string){this.$('#menu').hidden=true;(document.activeElement as HTMLElement)?.blur();this.$('#hud').classList.add('la');this.$('#tactile').classList.add('la');this.perte=[1,1];this.$('#temps').style.visibility=m==='combat'?'':'hidden'}
   pause(p:boolean){if(p)this.menu('PAUSE','Le combat attend.',true);else{this.$('#menu').hidden=true;this.$('#tactile').classList.add('la')}}
   fin(gagne:boolean){this.menu(gagne?'VICTOIRE':'DÉFAITE',gagne?'La ruelle est à toi. Une autre ?':'Perdu cette fois. On remet ça ?',false)}
+  /** La carte graphique a décroché. */
+  panne(oui:boolean){document.querySelector('#panne')?.remove();if(!oui)return;document.body.insertAdjacentHTML('beforeend',`<div id="panne"><p>La carte graphique a décroché. Le jeu se relance en plus léger.</p><button>Recharger la page</button></div>`);this.$('#panne button').addEventListener('click',()=>location.reload())}
   annonce(t:string,duree:number){const e=this.$('#annonce');e.textContent=t;e.classList.remove('la');void e.offsetWidth;e.classList.add('la');this.annonceFin=duree}
   /** Une image du combat. */
   jouer(d:Duel,vie:number,jauge:number){

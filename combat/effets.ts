@@ -15,7 +15,8 @@ vec4 encre(float v){float a=min(fwidth(v),.08)+1e-4;vec3 c=mix(c3,c2*1.25,smooth
 const FIN=`
 #include <colorspace_fragment>
 }`
-const plan=new T.PlaneGeometry(2,2)
+/** Carré commun à tous les effets : ne jamais le libérer avec l'un d'eux. */
+export const plan=new T.PlaneGeometry(2,2)
 const V=`varying vec2 u;void main(){u=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
 const mat=(f:string,u:Record<string,T.IUniform>,o:Partial<T.ShaderMaterialParameters>={})=>new T.ShaderMaterial({vertexShader:V,fragmentShader:f,uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,...o})
 
@@ -178,6 +179,8 @@ void main(){vec2 p=(u-centre)*vec2(as,1.);vec3 c=vec3(0.);
   c=min(c,1.);gl_FragColor=vec4(mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c)),1.);}`,this.u)
     this.q=new T.Mesh(new T.PlaneGeometry(2,2),this.fin);this.q.frustumCulled=false;this.s.add(this.q)
   }
+  /** Change de taille sans rien recompiler. */
+  tailler(w:number,h:number){this.a.setSize(w,h);this.b.setSize(w>>2,h>>2);this.c.setSize(w>>2,h>>2);this.u.as.value=w/h}
   private passe(m:T.ShaderMaterial,c:T.WebGLRenderTarget|null){this.q.material=m;this.r.setRenderTarget(c);this.r.render(this.s,this.k)}
   dessiner(s:T.Scene,k:T.PerspectiveCamera){
     const r=this.r;r.setRenderTarget(this.a);r.clear();r.render(s,k);this.lum.uniforms.img.value=this.a.texture;this.passe(this.lum,this.b)

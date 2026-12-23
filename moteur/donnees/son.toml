@@ -1,11 +1,11 @@
 # Mixage du jeu. Relu dès qu'il est enregistré. Volumes : 1 = tel que fabriqué. Décibels : 6 = deux fois.
-pousse = 4.5            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
+pousse = 3.8            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
 
 [volumes]
 impact = 1.15
 mouvement = 0.5 
-bete = 0.45             # les bêtes et les cris des combattants
-ambiance = 0.65
+bete = 0.36             # les bêtes et les cris des combattants
+ambiance = 0.5 
 musique = 0.45
 interface = 0.8
 

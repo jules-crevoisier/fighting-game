@@ -1,7 +1,6 @@
 //! La suite des écrans : lequel est ouvert, ce que chaque touche y fait, et la mâchoire qui passe de l'un à l'autre.
 //! Rien ici ne connaît la fenêtre ni la carte : les ordres sortent par `ordres`, les sons par `sons`.
 
-use super::betes::Vie;
 use super::bilan::Bilan;
 use super::charte::*;
 use super::options::{Ligne, Valeur};
@@ -567,9 +566,6 @@ impl Suite {
     pub fn dessiner(&self, ui: &mut Ui) {
         let (t, b, m) = (self.t, self.bouge, self.manette);
         let f = &self.fiches[self.qui[0]];
-        // La bête suit la ligne choisie, et referme la gueule quand on valide.
-        let ferme = self.passage.map_or(1., |p| if p.vers.is_some() { 1. - vient(p.t, 0., 0.09) } else { 1. });
-        let vie = Vie { t: self.heure, gueule: (0.55 + 0.16 * (self.heure * 1.1).sin()) * ferme, vers: glam::vec2(-0.9, self.regard) };
         if !self.combat_visible() {
             let p = page(ui);
             ui.sous(p, |ui| {
@@ -578,8 +574,8 @@ impl Suite {
             })
         }
         match self.lieu {
-            Lieu::Titre => titre::dessiner(ui, t, f.couleur, m, self.charge),
-            Lieu::Menu => menu::dessiner(ui, [f, &self.fiches[self.qui[1]]], self.ici, t, b, vie, m),
+            Lieu::Titre => titre::dessiner(ui, self.qui.map(|i| self.fiches[i].couleur), t, m, self.charge),
+            Lieu::Menu => menu::dessiner(ui, [f, &self.fiches[self.qui[1]]], self.ici, t, b, self.heure, m),
             Lieu::Choix => {
                 let c = choix::Choix {
                     fiches: self.fiches.clone(),
@@ -598,15 +594,15 @@ impl Suite {
             Lieu::Pause => pause::dessiner(ui, self.mots_pause(), self.ici, t, b, f.couleur, m),
             Lieu::Options => {
                 let l: Vec<_> = PAGES[self.onglet].iter().map(|r| self.ligne(*r)).collect();
-                options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, vie, manette: m })
+                options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, heure: self.heure, manette: m })
             }
-            Lieu::Commandes => commandes::dessiner(ui, f, &commandes::Commandes { page: self.onglet, ici: self.ici, t, bouge: b, tourne: self.tourne, vie, manette: m }),
+            Lieu::Commandes => commandes::dessiner(ui, f, &commandes::Commandes { page: self.onglet, ici: self.ici, t, bouge: b, tourne: self.tourne, heure: self.heure, manette: m }),
             Lieu::Bilan => bilan::dessiner(ui, &self.bilan, self.ici, t, b, m),
         }
         if let Some(p) = self.passage {
             let ([a, _, o], t) = (p.temps(), p.t);
             if p.grand {
-                machoire(ui, if t < a { part(t, 0., a) } else { 1. - vient(t, p.noir(), o) }, p.c)
+                portes(ui, if t < a { part(t, 0., a) } else { 1. - vient(t, p.noir(), o) }, p.c)
             } else {
                 balai(ui, (t / a).min(1.) + ((t - p.noir()) / o).clamp(0., 1.))
             }

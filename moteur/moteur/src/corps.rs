@@ -46,6 +46,8 @@ pub struct Reperes {
     pub bras: [[usize; 5]; 2],
     /// Gauche, droite : cuisse, tibia, pied, pointe.
     pub jambe: [[usize; 4]; 2],
+    /// Les deux yeux, si le modèle en a qui tournent.
+    pub yeux: [Option<usize>; 2],
 }
 impl Reperes {
     fn lire(s: &Squelette) -> Result<Self, String> {
@@ -62,6 +64,7 @@ impl Reperes {
             tete: o("Head")?,
             bras: [bras("Left")?, bras("Right")?],
             jambe: [jambe("Left")?, jambe("Right")?],
+            yeux: ["Oeil_G", "Oeil_D"].map(|n| s.os(n)),
         })
     }
     pub fn membre(&self, droite: bool, jambe: bool) -> Membre {
@@ -336,6 +339,15 @@ impl Pose {
     }
     pub fn plier(&mut self, c: &Corps, i: usize, axe: Vec3, a: f32) {
         self.tourner(c, i, Quat::from_axis_angle(axe, a))
+    }
+    /// Tourne les yeux vers un point de la rue, sans jamais faire sortir l'iris des paupières.
+    pub fn regarder(&mut self, c: &Corps, but: Vec3) {
+        const LOIN: f32 = 0.42;
+        for i in c.r.yeux.into_iter().flatten() {
+            let devant = self.racine.sens(self.g[i].0 * (Quat::from_mat3a(&c.s.inverse[i].matrix3) * Vec3::Z));
+            let (axe, angle) = Quat::from_rotation_arc(devant.normalize(), (but - self.lieu(i)).normalize_or(devant)).to_axis_angle();
+            self.tourner(c, i, Quat::from_axis_angle(axe, angle.min(LOIN)))
+        }
     }
     /// Direction épaule vers main, ou hanche vers pied.
     pub fn visee(&self, m: &Membre) -> Vec3 {

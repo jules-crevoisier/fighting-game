@@ -469,6 +469,8 @@ pub struct Options {
     pub synchro: bool,
     pub lissage: u32,
     pub definition: f32,
+    /// Baisse la définition du combat quand la carte graphique ne suit plus, et la remonte dès qu'elle suit.
+    pub automatique: bool,
     pub ombres: u32,
     pub volume: f32,
     pub musique: f32,
@@ -492,6 +494,7 @@ impl Default for Options {
             synchro: true,
             lissage: 4,
             definition: 1.,
+            automatique: true,
             ombres: 2048,
             volume: 0.8,
             musique: 1.,

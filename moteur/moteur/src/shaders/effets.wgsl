@@ -85,11 +85,16 @@ fn chair_vive(q: vec2f, v: f32, c: vec3f) -> vec3f {
     
     // Vers le mur, la nuque se déchire en longs fils.
     let nuque = select(-1., .40 * smoothstep(-1.46, -.92, u.x) - abs(u.y) - .42 * br(vec2f(u.x * 2.5 + g, u.y * 15.)) * (1. - smoothstep(-1.15, -.80, u.x)), u.x < -.72);
-    let chair = max(max(h.x, b.x), nuque) - ronge; let dent = max(h.y, b.y) - ronge * .6;
+    let bout = smoothstep(.80, 1., u.x) * .10; let chair = max(max(h.x, b.x), nuque) - ronge - bout; let dent = max(h.y, b.y) - ronge * .6;
     let w = min(fwidth(chair), .02) + 1e-4; let z = min(fwidth(dent), .02) + 1e-4;
-    var o4 = vec4f(chair_vive(u + g, chair + .012 * (grain - .5), e[0].rgb), smoothstep(-w, w, chair));
-    let d = smoothstep(-z, z, dent) * (1. - o4.a);
-    o4 = vec4f(mix(o4.rgb, mix(vec3f(.012, .014, .018), mix(vec3f(.888, .807, .651), vec3f(.52, .44, .31), step(.70, grain + p_ombre(h.y, b.y))), smoothstep(.007 - z, .007 + z, dent)), d), max(o4.a, d));
+    // Des mâchoires de lumière : la couleur de la bête en traits couchés, un coeur sombre, un bord blanc brûlant et sa lueur autour.
+    let vif = e[0].rgb; let trait_ = br(vec2f(u.x * 5. + g, u.y * 17.)) * .6 + br(vec2f(u.x * 11., u.y * 34. + g)) * .4;
+    var lum = mix(vif * vif * .16, vif * .72, smoothstep(.50, .58, trait_)); lum = mix(lum, vif * .95, smoothstep(.05, .015, chair) * .5);
+    lum = mix(lum, vec3f(1.3, 1.25, 1.15), exp(-max(chair, 0.) / .007));
+    let halo = exp(min(chair, 0.) / .016) * .6 * (1. - smoothstep(.45, .85, t)) * smoothstep(1., .82, max(abs(p.u.x), abs(p.u.y)));
+    var o4 = vec4f(mix(vif * 1.3, lum, smoothstep(-w, w, chair)), max(smoothstep(-w, w, chair), halo));
+    let d = smoothstep(-z, z, dent) * (1. - smoothstep(-w, w, chair));
+    o4 = vec4f(mix(o4.rgb, mix(vif * .9, mix(vec3f(1.02, .98, .90), vif * .55 + .12, step(.70, grain + p_ombre(h.y, b.y))), smoothstep(.007 - z, .007 + z, dent)), d), max(o4.a, d));
     // Les entailles : cinq griffures effilées en deux arcs, dans la couleur de la bête.
     let k = smoothstep(.28, .40, t) * (1. - smoothstep(.62, 1., t)); let n = (u.x + .55) * 4.; let f = (fract(n) - .5) / 4.;
     let l = (abs(u.y) - .20 + .10 * u.x * u.x) / (.13 + .07 * h1(floor(n) + g + sign(u.y)));

@@ -5,6 +5,7 @@ struct Ecran { taille: vec2f, k: f32, vide: f32 }
 @group(0) @binding(2) var images: texture_2d_array<f32>;
 @group(0) @binding(3) var vue: texture_2d<f32>;
 @group(0) @binding(4) var lineaire: sampler;
+@group(0) @binding(5) var lieu: texture_2d<f32>;
 struct Point {
     @builtin(position) pos: vec4f,
     @location(0) uv: vec2f,
@@ -112,6 +113,27 @@ fn poils(uv: vec2f, graine: f32, long_: f32) -> f32 {
             o *= mix(1., .66, smoothstep(.7, .73, p.uv.y + .16 * (bruit(q * vec2f(.02, .1)) - .5)));
             c = vec4f(o, c.a);
         }
+        case 9: {
+            // Le lieu, hors du point : les lampes deviennent des disques, comme dans un objectif ouvert.
+            let t = vec2f(textureDimensions(lieu)); let r = p.m.y * vec2f(t.y / t.x, 1.); 
+            var s = vec3f(0.); var n = 0.;
+            for (var i = 0; i < 64; i++) {
+                let a = f32(i) * 2.399963; let o = vec2f(cos(a), sin(a)) * r * sqrt((f32(i) + .5) / 64.);
+                let v = textureSampleLevel(lieu, lineaire, p.uv + o, 0.).rgb; let w = .15 + 4. * pow(max(v.r, max(v.g, v.b)), 3.);
+                s += v * w; n += w;
+            }
+            s /= n;
+            if p.m.z > .5 {
+                // Le jade et le rouge des bêtes tranchent sur le bleu du lieu : c'est à cela qu'on les reconnaît.
+                let v = textureSampleLevel(lieu, lineaire, p.uv, 0.).rgb;
+                s = mix(s, v, smoothstep(.05, .25, max(v.r, v.g) - v.b));
+            }
+            let g = dot(s, vec3f(.3, .59, .11));
+            s = mix(s, p.t.rgb * (g * 1.7), p.t.a) * p.c.rgb;
+            c = vec4f(s + (alea(p.pos.xy + 7.) - .5) * .02, p.c.a);
+        }
+        case 10: { let d = clamp(1. - length(p.uv - .5) * 2., 0., 1.); c.a = clamp(c.a * d * d * (3. - 2. * d) + (alea(p.pos.xy) - .5) * .008, 0., 1.); }
+        case 11: { let d = clamp(1. - select(p.uv.x, p.uv.y, p.m.z > .5), 0., 1.); c.a = clamp(c.a * d * d * (3. - 2. * d) + (alea(p.pos.xy) - .5) * .008, 0., 1.); }
         default: {}
     }
     c.a *= ici;

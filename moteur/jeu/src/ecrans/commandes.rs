@@ -1,11 +1,11 @@
 //! Les commandes, par paliers : trois touches pour un premier match, ce qui défend, ce qui ruse, puis le corps.
 //! Le prix d'un ordre se voit en crocs.
 
-use super::betes::{Bete, Vie};
+use super::betes::Bete;
 use super::charte::*;
-use super::options::{feuille_os, onglets};
+use super::options::{feuille_nuit, onglets};
 use glam::{Affine2, Vec2, vec2};
-use moteur::ui::{Style, Ui, dechire, teinte, voile};
+use moteur::ui::{Matiere, Style, Ui, rect, teinte, voile};
 
 pub const PAGES: [&str; 4] = ["MORDRE", "TENIR", "RUSER", "LE CORPS"];
 /// Ce qu'il faut retenir de chaque page.
@@ -92,7 +92,7 @@ pub struct Commandes {
     pub t: f32,
     pub bouge: f32,
     pub tourne: f32,
-    pub vie: Vie,
+    pub heure: f32,
     pub manette: bool,
 }
 
@@ -100,9 +100,9 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
     let (p, d) = (page(ui), debord(ui));
     let l = gestes(f, o.page);
     ui.sous(p, |ui| {
-        let glisse = feuille_os(ui, f, o.t, o.vie, "COMMANDES");
+        let glisse = feuille_nuit(ui, o.t, o.heure, "COMMANDES");
         ui.sous(Affine2::from_translation(vec2(glisse - d.x, 0.)), |ui| {
-            ui.sous(Affine2::from_translation(vec2(-538., 128.)), |ui| onglets(ui, 630., &PAGES, o.page, o.tourne));
+            ui.sous(Affine2::from_translation(vec2(-520., 128.)), |ui| onglets(ui, 630., &PAGES, o.page, o.tourne, f.couleur));
             // Peu de gestes : chacun a la place de dire ce qu'il fait. Beaucoup : la phrase du geste choisi va en bas.
             let large = l.len() < 6;
             let (haut, place) = (378., 540.);
@@ -114,38 +114,37 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Commandes) {
                 let ici = i == o.ici;
                 if ici {
                     let e = vient(o.bouge, 0., 0.12);
-                    let q = [vec2(50., y - 17.), vec2(50. + 1180. * e, y - 21.), vec2(50. + 1170. * e, y + pas - 15.), vec2(56., y + pas - 13.)];
-                    ui.forme(&dechire(&q, 2.4, 18., 200), &encre())
+                    lame(ui, [-600., y - 19., 600. + 1230. * e, pas - 2.], f.couleur)
                 } else if i + 1 < l.len() && i + 1 != o.ici {
-                    ui.pinceau(vec2(92., y + pas - 14.), vec2(1220., y + pas - 16.), 3., voile(teinte(ENCRE), 0.3), i as f32)
+                    ui.forme(&rect(110., y + pas - 16., 1110., 2.), &Matiere::uni(voile(teinte(OS), 0.16)))
                 }
-                let c = if ici { OS } else { ENCRE };
+                let c = if ici { NOIR } else { PALE };
                 // Le nom et sa phrase, centrés ensemble dans la ligne.
                 let y = if large { y + (pas - 30. - 74. * gros) / 2. } else { y };
-                ui.texte(g.nom, 92. - 40. * (1. - v), y - 1., &Style { alpha: v, ecart: 0.02, ..titre(42. * gros, c) });
+                ui.texte(g.nom, 110. - 40. * (1. - v), y - 1., &Style { alpha: v, ecart: 0.02, ..titre(42. * gros, c) });
                 if large {
                     // Cinq lignes serrées : le petit texte agrandi n'y grandit qu'un peu.
                     let corps = if l.len() > 4 { 36. * (1.1 / ui.gros).min(1.) } else { 36. };
-                    let st = tenir(ui, g.mot, mot(corps, if ici { OS } else { ENCRE }), 1105.);
-                    ui.texte(g.mot, 92., y + 50. * gros, &Style { alpha: v, ..st })
+                    let st = tenir(ui, g.mot, mot(corps, c), 1105.);
+                    ui.texte(g.mot, 110., y + 50. * gros, &Style { alpha: v, ..st })
                 }
-                ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(gros), 0., vec2(620., y + 4.)), |ui| combinaison(ui, 0., 0., if o.manette { g.manette } else { g.clavier }, c, if ici { ENCRE } else { OS }));
+                ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(gros), 0., vec2(620., y + 4.)), |ui| combinaison(ui, 0., 0., if o.manette { g.manette } else { g.clavier }, c, if ici { OS } else { NOIR }));
                 for k in 0..g.cout {
                     // Le même croc que la jauge du combat. Sous le curseur, il se détache.
                     let part = if ici { 5. * vient(o.bouge, 0.04 * k as f32, 0.16) } else { 0. };
                     let a = vec2(1180. - 50. * k as f32, y - 9. + part);
                     let b = a + vec2(-4., 58.);
                     ui.forme(&moteur::ui::croc(a - vec2(0., 4.), b + vec2(0., 7.), 43., 0.12), &encre());
-                    ui.forme(&moteur::ui::croc(a, b, 33., 0.12), &papier(f.couleur))
+                    ui.forme(&moteur::ui::croc(a, b, 33., 0.12), &if ici { encre() } else { papier(f.couleur) })
                 }
             }
             let phrase = if large { REGLES[o.page] } else { l.get(o.ici).map_or("", |g| g.mot) };
             let depuis = if large { o.tourne } else { o.bouge };
-            let st = tenir(ui, phrase, mot(38., ENCRE), 1130.);
-            ui.texte(phrase, 92., 942., &Style { alpha: vient(depuis, 0., 0.2), ..st });
+            let st = tenir(ui, phrase, mot(38., OS), 1130.);
+            ui.texte(phrase, 110., 942., &Style { alpha: vient(depuis, 0., 0.2), ..st });
             let pied = [("↑ ↓", "↑ ↓", "Choisir"), ("← →", "← →", "Page"), ("Échap", "B", "Retour")];
-            ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(92., 1010.)), |ui| {
-                touches(ui, 0., 0., 0., &pied, o.manette, ENCRE, OS);
+            ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(110., 1010.)), |ui| {
+                touches(ui, 0., 0., 0., &pied, o.manette, PALE, NOIR);
             })
         })
     })

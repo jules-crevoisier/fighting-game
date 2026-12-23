@@ -134,6 +134,10 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
         peau = smoothstep(.08, .22, brut.r - brut.b) * smoothstep(.10, .26, lu) * smoothstep(.16, .30, brut.g);
         m.rug = mix(.85, .5, peau); m.force = mix(.10, .5, peau); m.bord = mix(.06, .13, peau); m.mi = mix(.5, .62, peau); m.velours = mix(.45, .25, peau); m.miroir = mix(.0, .06, peau);
     } else { m.rug = clamp(mix(m.rug, me.g, .6), .06, 1.); }
+    // Une étoffe blanche ne doit jamais éclairer plus que le visage : elle descend d'un ton, et des plis larges y portent une ombre bleue.
+    let blanche = smoothstep(.30, .52, lu) * smoothstep(.30, .12, max(brut.r, max(brut.g, brut.b)) - min(brut.r, min(brut.g, brut.b))) * (1. - peau) * f32(genre != 2u && genre != 7u && genre != 1u);
+    let faux_pli = blanche * smoothstep(.47, .60, br(e.uv * 46.) * .65 + br(e.uv * 97. + 5.) * .35);
+    brut *= mix(vec3f(1.), mix(vec3f(.70, .71, .75), vec3f(.30, .36, .56), faux_pli), blanche);
     // L'occlusion peinte creuse les plis, davantage dans l'ombre.
     let creux = mix(1., me.r, .85); let doux = mix(1., me.r, .35); let pied = mix(.45, 1., smoothstep(0., .9, e.w.y));
     let metal = select(me.b, 1., genre == 7u) * f32(genre != 8u);
@@ -162,7 +166,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     // Tout plafonne sans changer de teinte : un jaune en pleine lampe reste jaune, le dessin du visage reste lisible.
     { let k = max(c.r, max(c.g, c.b)); let h = mix(.30, .38, peau); if k > h { c *= (h + (1. - exp((h - k) / .32)) * .32) / k; } }
     c *= 1. - .16 * max(tete, 0.);
-    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .75)) * max(f0, vec3f(.045)) * e0 * min(brillant(n, v, l, fil, m), select(1e3, 1.5, genre == 6u)) * m.force * po * creux;
+    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .75)) * max(f0, vec3f(.045)) * e0 * min(brillant(n, v, l, fil, m), select(select(1e3, 1.5, genre == 6u), .10, genre == 1u)) * m.force * po * creux;
     // Lampes d'appoint : contre-jour froid, lampions.
     for (var i = 0u; i < 4u; i++) {
         if V.lampes[i * 2u + 1u].w <= 0. { continue; }
@@ -232,7 +236,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     if V.shift.w > 0. {
         let lui = abs(V.shift.w - 1. - C.autre.w) < .25; let w = dot(c, vec3f(.3, .6, .1)); let encre = vec3f(.0033, .0052, .0080);
         let seuil = select(.075, .028, lui); let a = fwidth(w) * .7 + 1e-4;
-        c = mix(encre, select(vec3f(.888, .806, .665), V.shift.rgb, lui), smoothstep(seuil - a, seuil + a, w));
+        c = mix(encre, select(vec3f(.939, .905, .838), V.shift.rgb, lui), smoothstep(seuil - a, seuil + a, w));
         return vec4f(c, 1.);
     }
     // La bête a pris le corps : l'encre coule dessus, et son bord brûle de la couleur du combattant.
@@ -242,7 +246,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
         c = mix(c, vec3f(.003, .005, .008) + C.bord.rgb * (pow(ras, 1.8) * .9 + .012 * net(.55, dot(n, l), .04) + .10 * net(.97, max(dot(n, h), 0.), .01)), smoothstep(-.02, .02, s));
         c += C.bord.rgb * 2.2 * smoothstep(.05, .0, abs(s)) * step(C.autre.z, .99);
     }
-    c = mix(c, vec3f(1., .896, .624), C.etat.y);
+    c = mix(c, vec3f(.939, .905, .838), C.etat.y);
     return vec4f(c, 1.);
 }
 

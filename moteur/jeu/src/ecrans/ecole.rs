@@ -2,7 +2,7 @@
 
 use super::charte::*;
 use glam::{Affine2, Vec2, vec2};
-use moteur::ui::{Matiere, Style, Ui, croc, dechire, teinte, voile};
+use moteur::ui::{Matiere, Style, Ui, croc, teinte, voile};
 use regles::{Bouton, Commande, Duel, Ecole, LECONS, Phase, Progres};
 
 /// Une leçon apprise reste affichée ce temps-là, en images, avant la suivante.
@@ -57,6 +57,10 @@ impl Cours {
     /// À chaque image, juste après le combat. Rend le son à jouer.
     pub fn avancer(&mut self, d: &Duel) -> Option<&'static str> {
         self.vieillir();
+        // La leçon attend que l'arbitre ait fini de crier.
+        if d.phase != Phase::Combat {
+            self.t = -30
+        }
         if self.apprise.is_some() {
             if self.bien > APPRISE {
                 self.apprise = None;
@@ -106,13 +110,13 @@ impl Cours {
         let p = haut(ui);
         ui.sous(p * Affine2::from_translation(vec2(-1500. * (1. - entre) + 1900. * sort, 172.)), |ui| {
             const L: f32 = 560.;
-            let bord = [vec2(-L, 6.), vec2(L, -4.), vec2(L - 12., 86.), vec2(-L + 9., 92.)];
-            ui.forme(&dechire(&bord.map(|v| v + vec2(4., 6.)), 5., 17., 41), &papier(f.couleur));
-            ui.forme(&dechire(&bord, 4., 17., 34), &encre());
+            let bord = [vec2(-L, 6.), vec2(L, 6.), vec2(L - 18., 92.), vec2(-L, 92.)];
+            ui.forme(&bord, &Matiere::uni(voile(teinte(NOIR), 0.92)));
+            ui.forme(&[vec2(-L, 6.), vec2(-L + 8., 6.), vec2(-L + 8., 92.), vec2(-L, 92.)], &Matiere::uni(f.couleur));
             let nom = l.nom.replace('\'', "’");
             let consigne = l.consigne.replace('\'', "’");
             let st = titre(44., OS);
-            fendu(ui, &nom, -L + 40., 9., &Style { couleur: f.couleur, ..st }, 1.5, -0.12);
+            ui.texte(&nom, -L + 40., 12., &Style { couleur: f.couleur, ..st });
             // Le rang de la leçon, discret, après son nom.
             let x = -L + 58. + ui.largeur(&nom, &st);
             ui.texte(&format!("{} / {}", self.apprise.unwrap_or(self.rang()) + 1, LECONS.len()), x, 19., &Style { alpha: 0.6, ..mot(26., OS) });
@@ -136,8 +140,8 @@ impl Cours {
             ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(1.1), 0., vec2(x, 14.)), |ui| combinaison(ui, 0., 0., &noms(l.touches, l.vers * sens, manette)));
             // Sous la bande : ce que fait la touche de démonstration, ou que c'est le jeu qui joue.
             let quoi = if self.regarde { "Je joue" } else { "Regarder" };
-            let bas = [vec2(-L + 24., 88.), vec2(-L + 250., 86.), vec2(-L + 236., 130.), vec2(-L + 32., 127.)];
-            ui.forme(&dechire(&bas, 3., 15., 52), &encre());
+            let bas = [vec2(-L, 92.), vec2(-L + 250., 92.), vec2(-L + 240., 134.), vec2(-L, 134.)];
+            ui.forme(&bas, &Matiere::uni(voile(teinte(NOIR), 0.92)));
             ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.8), 0., vec2(-L + 42., 99.)), |ui| {
                 touches(ui, 0., 0., 0., &[("Tab", "Select", quoi)], manette, OS, ENCRE);
             })

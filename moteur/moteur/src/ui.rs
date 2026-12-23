@@ -21,8 +21,11 @@ struct Sommet {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Police {
+    /// La police à crocs : le nom du jeu, rien d'autre.
     Titre,
     Texte,
+    /// Grasse et penchée : noms, choix, chiffres.
+    Gras,
 }
 #[derive(Clone, Copy)]
 struct Lettre {
@@ -37,10 +40,14 @@ struct Lettre {
 /// Les lettres rangées dans une image : chaque point dit à quelle distance il est du bord, la lettre reste nette à toute taille.
 pub struct Lettres {
     l: HashMap<(Police, char), Lettre>,
-    monte: [f32; 2],
+    monte: [f32; 3],
 }
 /// Par police : fichier, hauteur dans l'atlas, marge autour de la lettre, finesse du tracé avant mesure.
-const POLICES: [(Police, &str, f32, i32, i32); 2] = [(Police::Titre, "Croc.ttf", 156., 22, 4), (Police::Texte, "BarlowCondensed-SemiBold.ttf", 72., 12, 4)];
+const POLICES: [(Police, &str, f32, i32, i32); 3] = [
+    (Police::Titre, "Croc.ttf", 156., 22, 4),
+    (Police::Texte, "BarlowCondensed-SemiBold.ttf", 72., 12, 4),
+    (Police::Gras, "BarlowCondensed-ExtraBoldItalic.ttf", 110., 16, 4),
+];
 const ATLAS: u32 = 2048;
 /// Côté et nombre des images carrées : huit combattants, trois visages chacun.
 pub const IMAGE: u32 = 512;
@@ -113,6 +120,23 @@ impl Matiere {
     /// La vue en volume rendue par le moteur, étalée sur `cadre`.
     pub fn vue(cadre: [f32; 4]) -> Self {
         Matiere { genre: 4., cadre, ..Self::UN }
+    }
+    /// Le lieu derrière les corps, étalé sur `cadre` : `flou` en part de la hauteur, `jour` de 0 (nuit) à 1, `lave` : une couleur jetée dessus.
+    /// `net` : les bêtes de lumière restent nettes, seul ce qui les entoure se floute.
+    pub fn lieu(cadre: [f32; 4], net: bool, flou: f32, jour: f32, lave: Vec4) -> Self {
+        Matiere { c: Vec4::new(jour, jour, jour, 1.), t: lave, genre: 9., a: flou, b: net as i32 as f32, cadre, ..Self::UN }
+    }
+    /// Une nappe de lumière ou d'ombre, pleine au milieu de `cadre`, éteinte à son bord.
+    pub fn halo(c: Vec4, cadre: [f32; 4]) -> Self {
+        Matiere { c, genre: 10., cadre, ..Self::UN }
+    }
+    /// Une couleur pleine à gauche de `cadre`, éteinte à droite.
+    pub fn fondu(c: Vec4, cadre: [f32; 4]) -> Self {
+        Matiere { c, genre: 11., cadre, ..Self::UN }
+    }
+    /// Pareil, pleine en haut de `cadre`, éteinte en bas.
+    pub fn fondu_bas(c: Vec4, cadre: [f32; 4]) -> Self {
+        Matiere { b: 1., ..Self::fondu(c, cadre) }
     }
     /// Ne garde d'une image que sa silhouette, dans cette couleur.
     pub fn silhouette(self, c: Vec4) -> Self {
@@ -388,6 +412,7 @@ pub struct Dessin {
     atlas: TextureView,
     images: Texture,
     vue: TextureView,
+    lieu: TextureView,
     filtre: Sampler,
     lettres: Arc<Lettres>,
 }
@@ -492,10 +517,10 @@ fn tracer(police: &fontdue::Font, k: usize, c: char) -> Option<Trace> {
 impl Dessin {
     pub fn nouveau(d: &Device, q: &Queue, sortie: TextureFormat, polices: &Path) -> Result<Self, String> {
         let signes = |p: Police| -> Vec<char> {
-            (' '..='~').chain("ÀÂÇÈÉÊËÎÏÔÙÛŒàâçèéêëîïôùûœ«»’·…°×–←↑→↓".chars()).filter(|c| p == Police::Texte || !c.is_lowercase()).collect()
+            (' '..='~').chain("ÀÂÇÈÉÊËÎÏÔÙÛŒàâçèéêëîïôùûœ«»’·…°×–←↑→↓".chars()).filter(|c| p != Police::Titre || !c.is_lowercase()).collect()
         };
         let mut traces = vec![];
-        let mut monte = [0.; 2];
+        let mut monte = [0.; 3];
         for (k, (p, f, corps, _, _)) in POLICES.into_iter().enumerate() {
             let o = std::fs::read(polices.join(f)).map_err(|e| format!("polices/{f} : {e}"))?;
             let police = fontdue::Font::from_bytes(o, fontdue::FontSettings { scale: corps * 4., ..Default::default() }).map_err(|e| format!("polices/{f} : {e}"))?;
@@ -566,6 +591,7 @@ impl Dessin {
                 entree(2, peinte(TextureViewDimension::D2Array)),
                 entree(3, peinte(TextureViewDimension::D2)),
                 entree(4, BindingType::Sampler(SamplerBindingType::Filtering)),
+                entree(5, peinte(TextureViewDimension::D2)),
             ],
         });
         let plan = d.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&forme)], immediate_size: 0 });
@@ -603,10 +629,10 @@ impl Dessin {
             ..Default::default()
         });
         let atlas = texture.create_view(&Default::default());
-        let lien = Self::lier(d, &forme, &ecran, &atlas, &images, &vue, &filtre);
-        Ok(Dessin { pipe, forme, lien, ecran, sommets, n: 0, atlas, images, vue, filtre, lettres: Arc::new(Lettres { l, monte }) })
+        let lien = Self::lier(d, &forme, &ecran, &atlas, &images, [&vue, &vue], &filtre);
+        Ok(Dessin { lieu: vue.clone(), pipe, forme, lien, ecran, sommets, n: 0, atlas, images, vue, filtre, lettres: Arc::new(Lettres { l, monte }) })
     }
-    fn lier(d: &Device, f: &BindGroupLayout, e: &Buffer, a: &TextureView, i: &Texture, v: &TextureView, s: &Sampler) -> BindGroup {
+    fn lier(d: &Device, f: &BindGroupLayout, e: &Buffer, a: &TextureView, i: &Texture, [v, l]: [&TextureView; 2], s: &Sampler) -> BindGroup {
         let i = i.create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::D2Array), ..Default::default() });
         d.create_bind_group(&BindGroupDescriptor {
             label: None,
@@ -617,6 +643,7 @@ impl Dessin {
                 BindGroupEntry { binding: 2, resource: BindingResource::TextureView(&i) },
                 BindGroupEntry { binding: 3, resource: BindingResource::TextureView(v) },
                 BindGroupEntry { binding: 4, resource: BindingResource::Sampler(s) },
+                BindGroupEntry { binding: 5, resource: BindingResource::TextureView(l) },
             ],
         })
     }
@@ -654,7 +681,15 @@ impl Dessin {
     /// La vue en volume que `Matiere::vue` posera.
     pub fn poser_vue(&mut self, d: &Device, v: TextureView) {
         self.vue = v;
-        self.lien = Self::lier(d, &self.forme, &self.ecran, &self.atlas, &self.images, &self.vue, &self.filtre)
+        self.relier(d)
+    }
+    /// Le lieu que `Matiere::lieu` posera.
+    pub fn poser_lieu(&mut self, d: &Device, v: TextureView) {
+        self.lieu = v;
+        self.relier(d)
+    }
+    fn relier(&mut self, d: &Device) {
+        self.lien = Self::lier(d, &self.forme, &self.ecran, &self.atlas, &self.images, [&self.vue, &self.lieu], &self.filtre)
     }
     pub fn liste(&self) -> Ui {
         Ui { s: Vec::with_capacity(8192), lettres: self.lettres.clone(), ecran: [1.; 2], pose: Affine2::IDENTITY, alpha: 1., coupe: None, gros: 1., langue: None }

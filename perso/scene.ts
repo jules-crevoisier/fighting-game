@@ -167,7 +167,7 @@ export class Scene {
   }
   private plan(c:HTMLCanvasElement,l:number,h:number,z:number,y=0,x=0,assombrir=1){
     const t=tex(c),k=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:t},flou:this.flou,k:{value:assombrir}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`uniform sampler2D t;uniform float flou,k;varying vec2 u;void main(){vec2 p=vec2(pow(2.,flou))/vec2(textureSize(t,0));vec4 c=vec4(0.);for(int i=0;i<4;i++)c+=texture2D(t,u+p*vec2(i<2?-.5:.5,(i&1)==0?-.5:.5),flou);c*=.25;
+      fragmentShader:`uniform sampler2D t;uniform float flou,k;varying vec2 u;void main(){vec4 c;if(flou<=0.)c=texture2D(t,u);else{vec2 p=vec2(pow(2.,flou))/vec2(textureSize(t,0));c=vec4(0.);for(int i=0;i<4;i++)c+=texture2D(t,u+p*vec2(i<2?-.5:.5,(i&1)==0?-.5:.5),flou);c*=.25;}
   // Étalonnage : le soir tombe, les bleus s'enfoncent, les lampes gardent leur chaleur.
   float y=dot(c.rgb,vec3(.3,.6,.1));c.rgb=mix(vec3(y),c.rgb,1.28)*mix(vec3(.40,.50,.74),vec3(1.12,1.0,.9),smoothstep(.12,.50,y))*k;gl_FragColor=vec4(max(c.rgb,0.),c.a);
 #include <colorspace_fragment>
@@ -200,7 +200,7 @@ void main(){
   c=mix(c,m*vec3(.72,.82,1.02)+vec3(.01,.02,.04)*e,mix(fr*.4,.86,e));c+=vec3(.30,.17,.09)*pow(max(0.,1.-abs(W.z+3.6)/2.4),2.)*.30;
   // Les lampes posent deux flaques chaudes sur les dalles.
   c*=1.+vec3(.55,.30,.10)*(exp(-dot((W.xz-vec2(-1.9,-2.2))*vec2(.6,.55),(W.xz-vec2(-1.9,-2.2))*vec2(.6,.55)))+exp(-dot((W.xz-vec2(3.3,-2.2))*vec2(.6,.55),(W.xz-vec2(3.3,-2.2))*vec2(.6,.55))));
-  float s=0.;for(int i=0;i<12;i++){float a=float(i)*2.4,d=sqrt((float(i)+.5)/12.)*.011;s+=carte(vec2(cos(a),sin(a))*d);}s/=12.;
+  float s=0.;for(int i=0;i<4;i++){float a=float(i)*2.4+.5,d=sqrt((float(i)+.5)/4.)*.009;s+=carte(vec2(cos(a),sin(a))*d);}s*=.25;
   c*=mix(mix(vec3(.30,.27,.44),vec3(.5,.48,.62),e),vec3(1.),s);
   float ct=1.;for(int i=0;i<8;i++){vec2 d=(W.xz-pieds[i].xz)*vec2(1.,1.5);ct*=1.-.62*exp(-dot(d,d)/.013)*clamp(1.-pieds[i].y*5.,0.,1.);}c*=mix(vec3(.24,.2,.36),vec3(1.),ct);
   c*=mix(.62,1.,smoothstep(4.2,1.2,W.z));

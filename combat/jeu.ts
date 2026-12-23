@@ -5,7 +5,7 @@ import {Scene} from '../perso/scene'
 import {reglages} from '../perso/rendu'
 import {Combattant,clip,eclair,membre,type Membre} from './peint'
 import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,plan,LEGER,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
-import {SAUT,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type NomCoup,type Style} from './duel'
+import {SAUT,RELEVE,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type NomCoup,type Style} from './duel'
 import {PERSOS,FEU,type Montre,type Id} from './persos'
 import {Son} from './son'
 import {Ecran} from './ecran'
@@ -114,15 +114,24 @@ export async function demarrer(){
 
   // ── Commandes ──
   const touches=new Set<string>(),CLAVIER:Record<string,Bouton>={ArrowLeft:'gauche',KeyA:'gauche',KeyQ:'gauche',ArrowRight:'droite',KeyD:'droite',ArrowUp:'haut',KeyW:'haut',KeyZ:'haut',ArrowDown:'bas',KeyS:'bas',KeyJ:'leger',KeyK:'lourd',KeyL:'special',Space:'dash',ShiftLeft:'dash'}
-  addEventListener('keydown',e=>{if(e.code==='Escape'){pause=!pause;ecran.pause(pause);return}if(CLAVIER[e.code]){e.preventDefault();touches.add(e.code)}son.reveiller()});addEventListener('keyup',e=>touches.delete(e.code));addEventListener('blur',()=>touches.clear())
+  addEventListener('keydown',e=>{if(e.code==='Escape'){pause=!pause;ecran.pause(pause);return}if(CLAVIER[e.code]){e.preventDefault();if(!e.repeat)appuyer(CLAVIER[e.code]);touches.add(e.code)}son.reveiller()});addEventListener('keyup',e=>touches.delete(e.code));addEventListener('blur',()=>touches.clear())
+  // Chaque appui compte, même plus court qu'une image ou répété très vite : il attend ici son tour.
+  const appuis=new Map<Bouton,number>(),appuyer=(b:Bouton)=>{if(lance&&!pause)appuis.set(b,Math.min(2,(appuis.get(b)??0)+1))};let tenu=rien()
+  ecran.surTouche=appuyer
   const lire=():Commande=>{
-    const c=rien();for(const t of touches)c[CLAVIER[t]]=true;for(const b of ecran.touches)c[b]=true
+    const c=manettes();for(const t of touches)c[CLAVIER[t]]=true;for(const b of ecran.touches)c[b]=true
+    // Déjà enfoncé à l'image d'avant : on relâche une image pour que le nouvel appui se voie.
+    for(const [b,k] of appuis){if(tenu[b])c[b]=false;else{c[b]=true;k>1?appuis.set(b,k-1):appuis.delete(b)}}
+    return tenu=c
+  }
+  const manettes=():Commande=>{
+    const c=rien()
     for(const g of navigator.getGamepads?.()??[]){if(!g)continue;const b=(i:number)=>!!g.buttons[i]?.pressed,[x=0,y=0]=g.axes;if(x<-.45||b(14))c.gauche=true;if(x>.45||b(15))c.droite=true;if(y<-.6||b(12)||b(0))c.haut=true;if(y>.5||b(13))c.bas=true;if(b(2))c.leger=true;if(b(3)||b(1))c.lourd=true;if(b(5)||b(7))c.special=true;if(b(4)||b(6))c.dash=true}
     return c
   }
   const styles=()=>vues.map(v=>PERSOS[v.id].style??{}) as [Style,Style]
   let duel=new Duel(portees,false,styles()),ordi=new Ordinateur(1),pause=false,n=0,mode:'combat'|'entrainement'='combat',lance=false
-  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',80)}
+  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54)}
   // Le menu peut changer les combattants : on attend qu'ils soient là avant de commencer.
   let attente:Promise<void>=Promise.resolve()
   ecran.surChoix=(a,b)=>{ecran.occupe(true);attente=attente.then(async()=>{await installer(a,b);lance=false;duel=new Duel(portees,false,styles());choc=null;coupe=true;for(const f of fx)jeter(f.o);fx.length=0;ecran.occupe(false)})}
@@ -178,8 +187,8 @@ export async function demarrer(){
         if(c.ecrase===2)return b('launch',27-6*Math.sin(Math.PI*Math.min(1,Math.max(0,(.087-c.vy)/.174))),2,false,c.y,'envol')
         const leve=gel>0&&t===0&&c.recu==='uppercut'?.16*lisse(0,6,duel.gelTotal-gel):0
         const v=c.vy,im=gel>0&&t===0?(c.envols>1?9:4+2*lisse(0,4,duel.gelTotal-gel)):v>.05?mix(12,5,Math.min(1,(v-.05)/.08)):v>-.06?mix(17,12,(v+.06)/.11):Math.min(26,mix(17,26,Math.min(1,(-v-.06)/.08)));return b('launch',im,2,false,c.y+leve,'envol')}
-      case 'couche':return b('launch',Math.min(52,27+t),0,false,0)
-      case 'releve':return b('rise',Math.min(26,t),2)
+      case 'couche':return b('launch',Math.min(52,27+t*1.25),0,false,0)
+      case 'releve':return b('rise',Math.min(26,t*26/RELEVE),2)
       case 'ko':if(gel>0&&t===0&&dernier[i]!=='envol')return b(COUPS[c.recu!].reaction==='ventre'?'hit_ventre':'hit_haut',5,0)
         return duel.phase==='ko'||duel.phase==='victoire'||duel.phase==='fini'?dernier[i]==='envol'||dernier[i]==='couche'?b('launch',Math.min(52,27+t),0,false,0):b('ko',Math.min(vues[i].finKo,t),2):b('ko',vues[i].finKo)
       case 'victoire':return b('win',t<110?t:40+(t-40)%70,12)
@@ -200,7 +209,7 @@ export async function demarrer(){
       else if(f.type==='marteau'){const F=PERSOS[vues[1-f.par].id].encre;suivre(new Onde(F.gerbe,.3,2.6,26,V(0,1,.0001),9,.12),0,34);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.25),14,.5,g,44,2.4));suivre(new Gerbe(F.gerbe,60,V(m.x,.1,.1),V(-.2*m.face,1),5,g,1));suivre(new Biseau(V(m.x+.8*m.face,0,.25),-m.face,2.4,g,24));trauma=Math.max(trauma,.07);son.chute()}
       else if(f.type==='gros plan'){suivre(new Onde(N.gerbe,.3,1.9,24,V(0,1,.0001),8,.12),0,30);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.1),9,.3,g,34,1.6));son.charge()}
       else if(f.type==='combat'){ecran.annonce('COMBAT !',32);son.cloche()}
-      else if(f.type==='manche'){ecran.annonce('MANCHE '+duel.manche,70);coupe=true;choc=null}
+      else if(f.type==='manche'){ecran.annonce('MANCHE '+duel.manche,44);coupe=true;choc=null}
       else if(f.type==='temps')ecran.annonce('TEMPS ÉCOULÉ',110)
       else if(f.type==='fin')ecran.fin(f.par===0)
       else if(f.type==='impact'){
@@ -238,7 +247,7 @@ export async function demarrer(){
       caler(v.o,x,p.sol||p.clip!=='launch'?p.y:Math.max(0,p.y),c.face,ang)
       if(c.etat==='touche'){const k=duel.coups[1-i][c.recu!],f=Math.exp(-Math.max(0,c.t-1)/9)*(k.reaction==='ventre'?.25:.55+k.fort*.6),s=-c.face;if(k.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(v.o,o,Z,a*f*s);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(v.o,o,Z,a*f*s);plier(v.o,'Head',Y,(c.recu==='cross'?-.5:c.recu==='hook'?.75:.2)*f*s)}}
       if(plan&&i===q){plier(v.o,'Neck',Y,-.12*c.face);plier(v.o,'Head',Y,-.24*c.face)}
-      v.o.secouer(pasFaits?(gel>0?1/240:plan?1/90:pasFaits/60):1/240);v.o.root.visible=!plan||i===q
+      v.o.secouer(pasFaits?(gel>0?1/240:plan?1/90:pasFaits/60):1/240);v.o.root.visible=!plan||i===q;v.o.finesse(plan||cam.h<2.2)
       const s=c.etat==='coup'&&c.coup==='super'&&!(c.touche&&c.t>COUPS.super.debut)?plan?1:lisse(4,CHARGE,c.t):0;v.o.flammes(s,n,plan?.016:.03)
     }
     // ── Lumière et encres d'impact ──
@@ -267,13 +276,14 @@ export async function demarrer(){
     sortie.dessiner(W,K)
   }
   /** Taille de l'image dessinée, plafonnée : au-delà, la mémoire de la carte part en fumée pour un gain invisible. */
-  const PIXELS=telephone?1.1e6:2.3e6
-  const ajuster=()=>{const e=Math.min(devicePixelRatio||1,telephone?1.25:1.5,Math.sqrt(PIXELS/Math.max(1,innerWidth*innerHeight)))*qualite;w=Math.max(2,Math.round(innerWidth*e));h=Math.max(2,Math.round(innerHeight*e));r.setSize(w,h,false);sortie.tailler(w,h)}
-  let qualite=1;ajuster();let minuteur=0;addEventListener('resize',()=>{clearTimeout(minuteur);minuteur=window.setTimeout(ajuster,150)})
+  /** Du plus beau au plus léger : pixels, lissage des bords, carte d'ombre. */
+  const NIVEAUX=[[2.07e6,4,2048],[1.45e6,4,2048],[.95e6,2,1024],[.62e6,0,1024]] as const
+  const ajuster=()=>{const e=Math.min(devicePixelRatio||1,telephone?1.25:1.5,Math.sqrt(NIVEAUX[niveau][0]/Math.max(1,innerWidth*innerHeight)));w=Math.max(2,Math.round(innerWidth*e));h=Math.max(2,Math.round(innerHeight*e));r.setSize(w,h,false);sortie.tailler(w,h,NIVEAUX[niveau][1]);const o=sc.lumiere.shadow,c=NIVEAUX[niveau][2];if(o.mapSize.x!==c){o.mapSize.set(c,c);o.map?.dispose();o.map=null}}
+  let niveau=telephone?2:0;ajuster();let minuteur=0;addEventListener('resize',()=>{clearTimeout(minuteur);minuteur=window.setTimeout(ajuster,150)})
   // La carte graphique peut décrocher (mémoire pleine, pilote relancé) : on met en pause, on allège, et on repart.
   let perdu=false
   r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();perdu=true;ecran.panne(true)})
-  r.domElement.addEventListener('webglcontextrestored',()=>{perdu=false;qualite=Math.max(.5,qualite-.25);setTimeout(()=>{ajuster();ecran.panne(false)},50)})
+  r.domElement.addEventListener('webglcontextrestored',()=>{perdu=false;niveau=Math.min(3,niveau+1);setTimeout(()=>{ajuster();ecran.panne(false)},50)})
   const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();ecran.jouer(duel,VIE,JAUGE)}
 
   // Tout est dessiné une fois avant de commencer : pas d'à-coup au premier impact.
@@ -281,13 +291,20 @@ export async function demarrer(){
     // Gardés sans être montrés : tant qu'un exemplaire de chaque effet existe, la carte graphique ne recompile rien pendant le combat.
     for(const f of fx)f.o.removeFromParent();fx.length=0}
   ecran.pret()
-  let avant=performance.now(),reste=0,lents=0,mesures=0
+  // Banc d'essai : on dessine pour de bon quelques images et on descend jusqu'à tenir 60 images par seconde, avec de la marge.
+  const gl=r.getContext() as WebGL2RenderingContext,un=new Uint8Array(4),attendreCarte=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,un)
+  const chrono=()=>{peindre(1);attendreCarte();const t=performance.now();for(let i=0;i<4;i++)peindre(1);attendreCarte();return (performance.now()-t)/4}
+  let cout=0;if(!page.test)for(;;){cout=chrono();if(cout<10||niveau===3)break;niveau++;ajuster();await attendre()}
+  const info=gl.getExtension('WEBGL_debug_renderer_info'),puce=String(info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)),logiciel=/swiftshader|llvmpipe|basic render|software/i.test(puce)
+  const etatCarte=(ips?:number)=>ecran.carte(`${puce.replace(/^ANGLE \((.*)\)$/,'$1').replace(/ Direct3D.*$/,'').replace(/\(0x[^)]*\)/g,'').trim()} · ${ips?ips+' images par seconde':cout.toFixed(1)+' ms par image'} · dessin ${['complet','allégé','léger','minimal'][niveau]}`,logiciel);etatCarte()
+  let avant=performance.now(),reste=0,lents=0,mesures=0,debutMesure=avant
   const image=(t:number)=>{
     requestAnimationFrame(image);if(perdu){avant=t;return}const dt=Math.min(100,t-avant);avant=t
     // Sur une machine trop lente, l'image baisse de définition plutôt que de ralentir le combat.
-    if(lance&&!pause){mesures++;if(dt>21)lents++;if(mesures>=90){if(lents>45&&qualite>.5){qualite-=.15;ajuster()}mesures=lents=0}}
+    if(lance&&!pause&&dt<100){if(!mesures)debutMesure=t-dt;mesures++;if(dt>21)lents++;if(mesures>=90){if(lents>40&&niveau<3){niveau++;ajuster()}etatCarte(Math.round(mesures*1000/(t-debutMesure)));mesures=lents=0}}else mesures=lents=0
     if(!lance){n++;peindre(1);return}if(pause)return
-    reste+=dt*60/1000;let k=0;while(reste>=1&&k<6){reste--;k++;tic(lire(),mode==='entrainement'?rien():ordi.jouer(duel))}if(reste>6)reste=0;if(k)peindre(k)
+    // Un écran à 60, 120 ou 30 images par seconde n'est jamais tout à fait régulier : on arrondit, sinon le combat saute ou répète une image.
+    let f=dt*.06;for(const m of [.5,1,2,3])if(Math.abs(f-m)<m*.12)f=m;reste+=f;let k=0;while(reste>=1&&k<6){reste--;k++;tic(lire(),mode==='entrainement'?rien():ordi.jouer(duel))}if(reste>6)reste=0;if(k)peindre(k)
   }
   if(page.test)Object.assign(window,{essai:{nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,infos:()=>r.info.memory,compter:()=>n},pret:true});else requestAnimationFrame(image)
 }

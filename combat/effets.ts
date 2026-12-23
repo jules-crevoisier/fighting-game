@@ -160,7 +160,7 @@ export class Sortie {
   private a:T.WebGLRenderTarget;private b:T.WebGLRenderTarget;private c:T.WebGLRenderTarget;private s=new T.Scene();private k=new T.OrthographicCamera(-1,1,1,-1,0,1);private q:T.Mesh
   u={img:{value:null as T.Texture|null},lu:{value:null as T.Texture|null},centre:{value:new T.Vector2(.5,.5)},lignes:N(0),graine:N(0),impact:N(0),blanc:N(0),flou:N(0),prof,ecran,as:N(1),P:{value:new T.Matrix4()},encreA:C('#ff2338')};private lum:T.ShaderMaterial;private flou:T.ShaderMaterial;private fin:T.ShaderMaterial
   constructor(private r:T.WebGLRenderer,w:number,h:number){
-    const o={type:T.HalfFloatType};this.a=new T.WebGLRenderTarget(w,h,{...o,samples:4});this.b=new T.WebGLRenderTarget(w>>2,h>>2,o);this.c=new T.WebGLRenderTarget(w>>2,h>>2,o);this.u.as.value=w/h
+    const o={type:T.UnsignedInt101111Type,format:T.RGBFormat} as const;this.a=new T.WebGLRenderTarget(w,h,{...o,samples:4});this.b=new T.WebGLRenderTarget(w>>2,h>>2,o);this.c=new T.WebGLRenderTarget(w>>2,h>>2,o);this.u.as.value=w/h
     const v=`varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,m=(f:string,u:Record<string,T.IUniform>)=>new T.ShaderMaterial({vertexShader:v,fragmentShader:f,uniforms:u,depthTest:false,depthWrite:false})
     this.lum=m(`uniform sampler2D img;varying vec2 u;void main(){vec3 c=vec3(0.);vec2 p=1./vec2(textureSize(img,0));for(int i=0;i<4;i++)c+=min(texture2D(img,u+p*vec2(i<2?-1.:1.,(i&1)==0?-1.:1.)).rgb,3.);c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.95,1.6,l),1.);}`,{img:N(0) as T.IUniform})
     this.flou=m(`uniform sampler2D img;uniform vec2 d;varying vec2 u;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-10;i<=10;i++){float k=exp(-float(i*i)/36.);c+=texture2D(img,u+d*float(i)).rgb*k;w+=k;}gl_FragColor=vec4(c/w,1.);}`,{img:N(0) as T.IUniform,d:{value:new T.Vector2()}})
@@ -180,7 +180,7 @@ void main(){vec2 p=(u-centre)*vec2(as,1.);vec3 c=vec3(0.);
     this.q=new T.Mesh(new T.PlaneGeometry(2,2),this.fin);this.q.frustumCulled=false;this.s.add(this.q)
   }
   /** Change de taille sans rien recompiler. */
-  tailler(w:number,h:number){this.a.setSize(w,h);this.b.setSize(w>>2,h>>2);this.c.setSize(w>>2,h>>2);this.u.as.value=w/h}
+  tailler(w:number,h:number,lissage=4){if(this.a.samples!==lissage){this.a.dispose();this.a.samples=lissage}this.a.setSize(w,h);this.b.setSize(w>>2,h>>2);this.c.setSize(w>>2,h>>2);this.u.as.value=w/h}
   private passe(m:T.ShaderMaterial,c:T.WebGLRenderTarget|null){this.q.material=m;this.r.setRenderTarget(c);this.r.render(this.s,this.k)}
   dessiner(s:T.Scene,k:T.PerspectiveCamera){
     const r=this.r;r.setRenderTarget(this.a);r.clear();r.render(s,k);this.lum.uniforms.img.value=this.a.texture;this.passe(this.lum,this.b)

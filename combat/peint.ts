@@ -2,6 +2,7 @@
 // ombre portée, lumière de bord, contour d'encre. Sert aux modèles Meshy allégés.
 // Accepte un rig Kata (clips joués tels quels) ou un autre rig Mixamo (gestes transposés).
 import * as T from 'three'
+import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {PROF,COUCHE,prof,ecran,reglages,profondeur} from '../perso/rendu'
 
@@ -169,6 +170,7 @@ export class Combattant {
       p.auras.push(coque(new T.ShaderMaterial({vertexShader:vAura,fragmentShader:fAura,side:T.BackSide,uniforms:p.aura,transparent:true})))
     }
     p.auras.forEach(a=>{a.visible=false;a.renderOrder=12})
+    await MeshoptSimplifier.ready;for(const m of p.mailles)p.alleger(m)
     // Tout ce qui pend de la tête sans être un os du corps devient souple.
     const tete=p.os.get('Head')!,souple=(x:T.Object3D,n:number)=>{for(const f of x.children)if((f as T.Bone).isBone&&(/^Queue/.test(nom(f))||!/^mixamorig/.test(f.name))){const s=f.children.find(c=>(c as T.Bone).isBone);p.souples.push({os:f as T.Bone,repos:f.quaternion.clone(),axe:s?s.position.clone():new T.Vector3(0,.12,0),p:new T.Vector3(),v:new T.Vector3(),raideur:Math.max(45,190/(1+n*.7)),frein:Math.max(5,10-n*1.3),max:.45+.12*n});souple(f,n+1)}}
     souple(tete,0)
@@ -176,6 +178,19 @@ export class Combattant {
     d.frustumCulled=false;d.renderOrder=-1e6;d.onBeforeRender=(r,s,k)=>{if(derniere===r.info.render.frame)return;profondeur(r,s as T.Scene,k);derniere=r.info.render.frame};p.root.add(d)
     p.root.add(g.scene);p.mix=new T.AnimationMixer(g.scene);if(o.source)await p.transposer(o.source);return p
   }
+  private etages:{G:T.BufferGeometry,plein:number,moyen:number,bas:number}[]=[]
+  /** Range à la suite, dans le même index, trois finesses du corps : pleine, moyenne, basse. Les ombres et la profondeur prennent toujours la basse. */
+  private alleger(m:T.SkinnedMesh){
+    const G=m.geometry,n=G.getAttribute('position').count,I=new Uint32Array(G.index!.array),lire=(a:string,k:number)=>{const b=G.getAttribute(a),r=new Float32Array(n*k);for(let i=0;i<n;i++)for(let j=0;j<k;j++)r[i*k+j]=b.getComponent(i,j);return r},P=lire('position',3),U=lire('uv',2),Q=lire('lisse',3),A=new Float32Array(n*5)
+    for(let i=0;i<n;i++){A.set([U[i*2],U[i*2+1],Q[i*3],Q[i*3+1],Q[i*3+2]],i*5)}
+    const reduire=(k:number,e:number)=>MeshoptSimplifier.simplifyWithAttributes(I,P,3,A,5,[1.5,1.5,.25,.25,.25],null,Math.floor(I.length*k/3)*3,e)[0],moyen=reduire(.45,.02),bas=MeshoptSimplifier.simplify(I,P,3,Math.floor(I.length*.14/3)*3,.02)[0]
+    const t=new Uint32Array(I.length+moyen.length+bas.length);t.set(I);t.set(moyen,I.length);t.set(bas,I.length+moyen.length);G.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(t):t,1))
+    const E={G,plein:I.length,moyen:moyen.length,bas:bas.length};this.etages.push(E);G.setDrawRange(0,E.plein)
+    let s=0,c=0;const bas0=()=>{s=G.drawRange.start;c=G.drawRange.count;G.setDrawRange(E.plein+E.moyen,E.bas)},rendre=()=>G.setDrawRange(s,c)
+    m.onBeforeShadow=bas0;m.onAfterShadow=rendre;m.onBeforeRender=(_r,sc)=>{if((sc as T.Scene).overrideMaterial)bas0()};m.onAfterRender=(_r,sc)=>{if((sc as T.Scene).overrideMaterial)rendre()}
+  }
+  /** Finesse du corps : pleine pour les gros plans, moyenne en combat. */
+  finesse(pleine:boolean){for(const e of this.etages)pleine?e.G.setDrawRange(0,e.plein):e.G.setDrawRange(e.plein,e.moyen)}
   /** La mâchoire doit suivre la tête d'un bloc : si le menton suit un peu le cou, il se décale dès que la tête tourne. */
   private machoire(m:T.SkinnedMesh){
     this.root.updateMatrixWorld(true);const G=m.geometry,J=G.getAttribute('skinIndex'),W=G.getAttribute('skinWeight'),os=m.skeleton.bones,h=os.findIndex(b=>nom(b)==='Head'),n=os.findIndex(b=>nom(b)==='Neck'),e=this.echelle(m),c=m.worldToLocal(os[h].getWorldPosition(new T.Vector3())),v=new T.Vector3()
@@ -199,7 +214,7 @@ export class Combattant {
   etirements(seuil=.035):[number,number,string][]{
     const os=(m:T.SkinnedMesh,i:number)=>{const J=m.geometry.getAttribute('skinIndex'),W=m.geometry.getAttribute('skinWeight');let b=0;for(let k=1;k<4;k++)if(W.getComponent(i,k)>W.getComponent(i,b))b=k;return nom(m.skeleton.bones[J.getComponent(i,b)])}
     this.aretes??=this.mailles.map(m=>{const G=m.geometry,P=G.getAttribute('position'),I=G.index!,e=this.taille()/(this.echelle(m)*1.74),vu=new Set<number>(),a:number[]=[],l:number[]=[]
-      for(let i=0;i<I.count;i+=3)for(const [x,y] of [[0,1],[1,2],[2,0]]){const u=I.getX(i+x),v=I.getX(i+y),c=Math.min(u,v)*P.count+Math.max(u,v);if(vu.has(c))continue;vu.add(c);a.push(u,v);l.push(Math.hypot(P.getX(u)-P.getX(v),P.getY(u)-P.getY(v),P.getZ(u)-P.getZ(v))*e)}
+      for(let i=0,fin=this.etages.find(e=>e.G===G)?.plein??I.count;i<fin;i+=3)for(const [x,y] of [[0,1],[1,2],[2,0]]){const u=I.getX(i+x),v=I.getX(i+y),c=Math.min(u,v)*P.count+Math.max(u,v);if(vu.has(c))continue;vu.add(c);a.push(u,v);l.push(Math.hypot(P.getX(u)-P.getX(v),P.getY(u)-P.getY(v),P.getZ(u)-P.getZ(v))*e)}
       return {a:new Uint32Array(a),l:new Float32Array(l),p:new Float32Array(P.count*3),o:Array.from({length:P.count},(_,i)=>os(m,i))}})
     const r:[number,number,string][]=[],v=new T.Vector3()
     this.mailles.forEach((m,k)=>{const {a,l,p,o}=this.aretes![k];m.skeleton.update();for(let i=0;i<p.length/3;i++){m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);p.set([v.x,v.y,v.z],i*3)}
@@ -259,7 +274,7 @@ export class Combattant {
     }
     this.root.updateMatrixWorld(true)
   }
-  private poserAuSol(){let bas=9;const v=new T.Vector3();for(const m of this.mailles){m.skeleton.update();const p=m.geometry.getAttribute('position');for(let i=0;i<p.count;i+=7){m.getVertexPosition(i,v);bas=Math.min(bas,v.applyMatrix4(m.matrixWorld).y)}}this.root.position.y-=bas;this.root.updateMatrixWorld(true)}
+  private poserAuSol(){let bas=9;const v=new T.Vector3();for(const m of this.mailles){m.skeleton.update();const p=m.geometry.getAttribute('position');for(let i=0;i<p.count;i+=15){m.getVertexPosition(i,v);bas=Math.min(bas,v.applyMatrix4(m.matrixWorld).y)}}this.root.position.y-=bas;this.root.updateMatrixWorld(true)}
   secouer(dt:number){
     const but=new T.Vector3(),q=new T.Quaternion(),l=new T.Vector3(),n=new T.Vector3();if(!dt)this.libre=false
     for(const s of this.souples){

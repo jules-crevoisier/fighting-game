@@ -24,19 +24,19 @@ export type Table=Record<NomCoup,Coup>
 /** Ce qui change d'un combattant à l'autre dans les règles. */
 export type Style={coups?:{[n in NomCoup]?:Partial<Coup>},/** Vitesse de marche, 1 pour la bagarreuse. */allure?:number}
 export const COUPS:Record<NomCoup,Coup>={
-  jab:{debut:5,actif:3,retour:11,degats:40,gel:8,etourdi:17,bloque:11,recul:.22,avance:.22,pas:3,reaction:'haut',hauteur:'milieu',suite:['jab','cross','hook','kick','sweep','uppercut','super'],fort:.2},
-  cross:{debut:9,actif:3,retour:17,degats:60,gel:9,etourdi:21,bloque:14,recul:.28,avance:.50,pas:3,reaction:'haut',hauteur:'milieu',suite:['hook','kick','sweep','uppercut','super'],fort:.35},
-  hook:{debut:12,actif:3,retour:22,degats:85,gel:12,etourdi:25,bloque:17,recul:.38,avance:.55,pas:4,reaction:'haut',hauteur:'milieu',suite:['kick','uppercut','super'],fort:.6},
-  kick:{debut:15,actif:3,retour:26,degats:100,gel:13,etourdi:34,bloque:18,recul:1.0,avance:.45,pas:8,reaction:'ventre',hauteur:'milieu',suite:['dash','super'],fort:.85},
-  uppercut:{debut:13,actif:3,retour:28,degats:110,gel:14,etourdi:0,bloque:18,recul:.3,avance:.75,pas:4,reaction:'envol',hauteur:'milieu',suite:['saut','super'],fort:1},
-  sweep:{debut:9,actif:3,retour:20,degats:70,gel:10,etourdi:0,bloque:14,recul:.3,avance:.20,pas:4,reaction:'fauche',hauteur:'bas',suite:['super'],fort:.6},
-  super:{debut:27,actif:4,retour:30,degats:320,gel:30,etourdi:0,bloque:26,recul:3.4,avance:1.3,pas:6,reaction:'envol',hauteur:'milieu',suite:[],fort:2},
-  airPunch:{debut:5,actif:6,retour:8,degats:55,gel:9,etourdi:20,bloque:12,recul:.25,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:['airKick'],fort:.4,air:true},
-  airKick:{debut:7,actif:7,retour:10,degats:85,gel:11,etourdi:24,bloque:15,recul:.45,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:[],fort:.6,air:true},
+  jab:{debut:4,actif:3,retour:9,degats:40,gel:5,etourdi:17,bloque:11,recul:.22,avance:.22,pas:3,reaction:'haut',hauteur:'milieu',suite:['jab','cross','hook','kick','sweep','uppercut','super'],fort:.2},
+  cross:{debut:7,actif:3,retour:13,degats:60,gel:6,etourdi:21,bloque:14,recul:.28,avance:.50,pas:3,reaction:'haut',hauteur:'milieu',suite:['hook','kick','sweep','uppercut','super'],fort:.35},
+  hook:{debut:10,actif:3,retour:16,degats:85,gel:8,etourdi:25,bloque:17,recul:.38,avance:.55,pas:4,reaction:'haut',hauteur:'milieu',suite:['kick','uppercut','super'],fort:.6},
+  kick:{debut:12,actif:3,retour:19,degats:100,gel:8,etourdi:34,bloque:18,recul:1.0,avance:.45,pas:8,reaction:'ventre',hauteur:'milieu',suite:['dash','super'],fort:.85},
+  uppercut:{debut:10,actif:3,retour:22,degats:110,gel:10,etourdi:0,bloque:18,recul:.3,avance:.75,pas:4,reaction:'envol',hauteur:'milieu',suite:['saut','super'],fort:1},
+  sweep:{debut:8,actif:3,retour:15,degats:70,gel:7,etourdi:0,bloque:14,recul:.3,avance:.20,pas:4,reaction:'fauche',hauteur:'bas',suite:['super'],fort:.6},
+  super:{debut:20,actif:4,retour:24,degats:320,gel:16,etourdi:0,bloque:26,recul:3.4,avance:1.3,pas:6,reaction:'envol',hauteur:'milieu',suite:[],fort:2},
+  airPunch:{debut:4,actif:6,retour:8,degats:55,gel:5,etourdi:20,bloque:12,recul:.25,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:['airKick'],fort:.4,air:true},
+  airKick:{debut:6,actif:7,retour:10,degats:85,gel:7,etourdi:24,bloque:15,recul:.45,avance:0,pas:1,reaction:'haut',hauteur:'haut',suite:[],fort:.6,air:true},
 }
-export const VIE=1000,JAUGE=100,MUR=4.7,LARGEUR=.62,GROS_PLAN=54,CHARGE=12,MANCHES=2,DUREE=60*60
-export const SAUT=6.9/60
-const MARCHE=2.3/60,ARRIERE=1.75/60,PESANTEUR=24/3600,APPEL=4,DASH=15,ARRIERE_BOND=16,RELEVE=26,COUCHE=16,ENVOLS=5,TAMPON=8
+export const VIE=1000,JAUGE=100,MUR=4.7,LARGEUR=.62,GROS_PLAN=30,CHARGE=8,MANCHES=2,DUREE=60*60
+export const SAUT=6.9/60,/** Images pour se relever. */RELEVE=20
+const MARCHE=2.7/60,ARRIERE=2.1/60,PESANTEUR=24/3600,APPEL=3,DASH=14,ARRIERE_BOND=15,COUCHE=20,ENVOLS=5,TAMPON=14
 
 export type Etat='libre'|'accroupi'|'appel'|'saut'|'dash'|'bond'|'coup'|'touche'|'bloque'|'envol'|'couche'|'releve'|'ko'|'victoire'
 export type Combattante={
@@ -66,23 +66,26 @@ export class Duel {
   /** Arrêt sur image en cours, et sa durée totale. */ gel=0;gelTotal=0
   /** Gros plan du coup spécial : images restantes, et qui le joue. */ plan=0;auteur:0|1=0
   temps=DUREE;manche=1;phase:'annonce'|'combat'|'ko'|'victoire'|'fini'='annonce';age=0;gagnant:0|1|null=null;n=0
+  /** Horloge des touches : elle s'arrête avec l'image, une touche tapée pendant l'arrêt n'est donc jamais perdue. */ private h=0
   faits:Fait[]=[]
   private avant:[Commande,Commande]=[rien(),rien()]
   private tampon:[Partial<Record<Bouton,number>>,Partial<Record<Bouton,number>>]=[{},{}]
+  /** Direction tenue au moment de l'appui : bas + lourd reste un uppercut même si bas est relâché aussitôt. */
+  private sens:[Partial<Record<Bouton,Commande>>,Partial<Record<Bouton,Commande>>]=[{},{}]
   private tape:[{sens:number,n:number},{sens:number,n:number}]=[{sens:0,n:-99},{sens:0,n:-99}]
   /** portees : pour chacun, distance entre les deux corps à laquelle chaque coup touche juste. Mesurée sur les gestes. */
   constructor(public portees:[Record<NomCoup,number>,Record<NomCoup,number>],public entrainement=false,private styles:[Style,Style]=[{},{}]){this.coups=[adapter(styles[0]),adapter(styles[1])]}
 
   pas(cmd:[Commande,Commande]){
-    this.faits=[];this.n++
+    this.faits=[];this.n++;if(this.plan<=0&&this.gel<=0)this.h++
     for(const i of [0,1] as const)this.lire(i,cmd[i])
     if(this.plan>0){this.plan--;this.retenir(cmd);return}
     if(this.gel>0){this.gel--;this.retenir(cmd);return}
     this.age++
-    if(this.phase==='annonce'){if(this.age>=(this.manche===1?110:80)){this.phase='combat';this.age=0;this.faits.push({type:'combat',par:0})}}
+    if(this.phase==='annonce'){if(this.age>=(this.manche===1?60:50)){this.phase='combat';this.age=0;this.faits.push({type:'combat',par:0})}}
     else if(this.phase==='combat'&&!this.entrainement&&--this.temps<=0)this.finir(this.c[0].vie===this.c[1].vie?null:this.c[0].vie>this.c[1].vie?0:1,true)
-    else if(this.phase==='ko'&&this.age>130){const g=this.gagnant;if(g!==null){this.poser(this.c[g],'victoire');this.c[g].manches++}this.phase='victoire';this.age=0}
-    else if(this.phase==='victoire'&&this.age>(this.gagnant===null?60:150)){if(this.c.some(c=>c.manches>=MANCHES)){this.phase='fini';this.age=0;this.faits.push({type:'fin',par:this.gagnant??0})}else this.relancer()}
+    else if(this.phase==='ko'&&this.age>95){const g=this.gagnant;if(g!==null){this.poser(this.c[g],'victoire');this.c[g].manches++}this.phase='victoire';this.age=0}
+    else if(this.phase==='victoire'&&this.age>(this.gagnant===null?60:110)){if(this.c.some(c=>c.manches>=MANCHES)){this.phase='fini';this.age=0;this.faits.push({type:'fin',par:this.gagnant??0})}else this.relancer()}
     const actif=this.phase==='combat'
     for(const i of [0,1] as const)this.bouger(i,actif?cmd[i]:rien(),actif)
     this.separer()
@@ -92,10 +95,10 @@ export class Duel {
   private retenir(cmd:[Commande,Commande]){this.avant=[{...cmd[0]},{...cmd[1]}]}
   /** Une touche enfoncée un peu trop tôt compte quand même : elle est gardée quelques images. */
   private lire(i:0|1,c:Commande){
-    for(const b of BOUTONS)if(c[b]&&!this.avant[i][b])this.tampon[i][b]=this.n
-    for(const [b,s] of [['gauche',-1],['droite',1]] as const)if(c[b]&&!this.avant[i][b]){const t=this.tape[i];if(t.sens===s&&this.n-t.n<13){this.tampon[i].dash=this.n;t.sens=0}else this.tape[i]={sens:s,n:this.n}}
+    for(const b of BOUTONS)if(c[b]&&!this.avant[i][b]){this.tampon[i][b]=this.h;this.sens[i][b]={...c}}
+    for(const [b,s] of [['gauche',-1],['droite',1]] as const)if(c[b]&&!this.avant[i][b]){const t=this.tape[i];if(t.sens===s&&this.n-t.n<13){this.tampon[i].dash=this.h;t.sens=0}else this.tape[i]={sens:s,n:this.n}}
   }
-  private demande(i:0|1,b:Bouton,prendre=true){const n=this.tampon[i][b],ok=n!==undefined&&this.n-n<=TAMPON;if(ok&&prendre)delete this.tampon[i][b];return ok}
+  private demande(i:0|1,b:Bouton,prendre=true){const n=this.tampon[i][b],ok=n!==undefined&&this.h-n<=TAMPON;if(ok&&prendre)delete this.tampon[i][b];return ok}
   private poser(c:Combattante,e:Etat){c.etat=e;c.t=0;if(e!=='coup')c.coup=null;c.marche=0}
   private relancer(){
     this.manche++;this.phase='annonce';this.age=0;this.temps=DUREE;this.gagnant=null
@@ -107,13 +110,15 @@ export class Duel {
   private choisir(i:0|1,c:Commande,apres:NomCoup|null):NomCoup|null{
     const m=this.c[i],air=m.y>0
     if(!air&&m.jauge>=JAUGE&&this.demande(i,'special',false))return 'super'
-    if(this.demande(i,'leger',false))return air?'airPunch':c.bas?'sweep':apres==='jab'?'cross':apres==='cross'?'hook':'jab'
-    if(this.demande(i,'lourd',false))return air?'airKick':c.bas?'uppercut':(m.face>0?c.droite:c.gauche)&&apres!=='hook'&&!apres?'hook':'kick'
+    const la=(b:'leger'|'lourd')=>this.sens[i][b]??c
+    if(this.demande(i,'leger',false))return air?'airPunch':la('leger').bas?'sweep':apres==='jab'?'cross':apres==='cross'?'hook':'jab'
+    if(this.demande(i,'lourd',false))return air?'airKick':la('lourd').bas?'uppercut':(m.face>0?la('lourd').droite:la('lourd').gauche)&&apres!=='hook'&&!apres?'hook':'kick'
     return null
   }
-  private lancer(i:0|1,n:NomCoup){
+  /** suite : enchaîné depuis un autre coup, l'élan est déjà en partie pris. */
+  private lancer(i:0|1,n:NomCoup,suite=false){
     const m=this.c[i];for(const b of ['leger','lourd','special'] as const)delete this.tampon[i][b]
-    this.poser(m,'coup');m.coup=n;m.touche=false;if(m.y<=0)this.regarder(i)
+    this.poser(m,'coup');m.coup=n;m.touche=false;if(suite){const k=this.coups[i][n];m.t=Math.max(0,Math.min(Math.floor(k.debut*.35),k.debut-k.pas-1))}if(m.y<=0)this.regarder(i)
     if(n==='super')m.jauge=0;this.faits.push({type:'elan',par:i,coup:n})
   }
   private regarder(i:0|1){const m=this.c[i],a=this.c[1-i];if(Math.abs(a.x-m.x)>.02)m.face=a.x>m.x?1:-1}
@@ -137,7 +142,7 @@ export class Duel {
         const al=this.styles[i].allure??1,v=m.garde?0:avant&&!arriere?MARCHE*al:arriere&&!avant?-ARRIERE*al:0,s=Math.sign(v);if(s!==m.marche){m.marche=s;m.t=0;m.pas=0}m.pas+=Math.abs(v);m.x+=v*m.face;break}
       case 'appel':if(m.t>=APPEL){this.poser(m,'saut');m.vx*=3.1/60;m.vy=SAUT;m.y=.001}break
       case 'saut':{const k=this.choisir(i,c,null);if(k&&this.coups[i][k].air){this.lancer(i,k);this.tomber(i)}else this.tomber(i);break}
-      case 'dash':m.x+=m.face*1.25*(lisse(3,11,m.t)-lisse(3,11,m.t-1));if(m.t>=6){const k=this.choisir(i,c,null);if(k){this.lancer(i,k);break}}if(m.t>=DASH)this.poser(m,'libre');break
+      case 'dash':m.x+=m.face*1.25*(lisse(3,11,m.t)-lisse(3,11,m.t-1));if(m.t>=4){const k=this.choisir(i,c,null);/* Demandé trop loin, le coup attend que l'élan ait couvert la distance. */if(k&&(m.t>=9||Math.abs(a.x-m.x)<this.portees[i][k]+this.coups[i][k].avance+.1)){this.lancer(i,k);break}}if(m.t>=DASH)this.poser(m,'libre');break
       case 'bond':m.x-=m.face*1.05*(lisse(2,11,m.t)-lisse(2,11,m.t-1));if(m.t>=ARRIERE_BOND)this.poser(m,'libre');break
       case 'coup':{
         const n=m.coup!,k=this.coups[i][n]
@@ -147,14 +152,14 @@ export class Duel {
         const p=m.t-(k.debut-k.pas);if(k.avance&&p>=1&&p<=k.pas){const d=(a.x-m.x)*m.face-this.portees[i][n],r=k.pas-p+1;m.x+=m.face*Math.min(k.avance/k.pas*1.6,Math.max(0,d>k.avance+.6?k.avance*.8/k.pas:d/r))}
         // Une fois le coup porté, il peut être coupé par le suivant.
         if(m.touche&&m.t>k.debut){
-          const s=this.choisir(i,c,n);if(s&&k.suite.includes(s)){this.lancer(i,s);break}
+          const s=this.choisir(i,c,n);if(s&&k.suite.includes(s)){this.lancer(i,s,true);break}
           if(k.suite.includes('dash')&&this.demande(i,'dash')){this.poser(m,'dash');this.faits.push({type:'dash',par:i});break}
           if(k.suite.includes('saut')&&c.haut&&a.etat==='envol'){this.sauter(i,c);break}
         }
         if(m.t>=k.debut+k.actif+k.retour)this.poser(m,'libre');break}
       case 'touche':case 'bloque':if(m.y>0)this.tomber(i);if(--m.reste<=0&&m.y<=0){this.poser(m,'libre');a.combo=0;a.degatsCombo=0}break
       case 'envol':{m.vy-=PESANTEUR;m.y+=m.vy;m.x+=m.vx;if(m.y<=0&&m.vy<0&&m.ecrase===1){m.y=0;m.ecrase=2;m.vy=.087;m.vx=Math.sign(m.vx)*.048;this.faits.push({type:'marteau',par:i})}else if(m.y<=0&&m.vy<0){m.y=0;m.vx=0;m.ecrase=0;this.poser(m,m.vie<=0?'ko':'couche');this.faits.push({type:'chute',par:i})}break}
-      case 'couche':if(m.t>=COUCHE+14){this.poser(m,'releve');a.combo=0;a.degatsCombo=0;this.faits.push({type:'releve',par:i})}break
+      case 'couche':if(m.t>=COUCHE){this.poser(m,'releve');a.combo=0;a.degatsCombo=0;this.faits.push({type:'releve',par:i})}break
       case 'releve':if(m.t>=RELEVE){this.poser(m,'libre');m.envols=0}break
       default:
     }
@@ -194,8 +199,8 @@ export class Duel {
       a.envols=a.etat==='envol'?a.envols+1:1;this.poser(a,'envol');a.recul=0
       const s=n==='super';a.vy=s?.075:n==='uppercut'?.128:k.reaction==='fauche'?.045:n==='kick'?.085:.095-.008*a.envols;a.vx=m.face*(s?.098:n==='uppercut'?.020:k.reaction==='fauche'?.018:n==='kick'?.052:.026);a.y=Math.max(a.y,.02);a.ecrase=0
       if(k.marteau){a.ecrase=1;a.y=Math.max(a.y,.35);a.vy=-a.y/4;a.vx=m.face*.09}
-    }else{this.poser(a,'touche');a.reste=k.etourdi;a.recul=m.face*k.recul}
-    if(ko){this.gel=this.gelTotal=Math.max(this.gel,22);if(a.etat==='touche'){this.poser(a,'ko');a.recul=m.face*Math.max(.3,k.recul*.6)}this.finir(i)}
+    }else{this.poser(a,'touche');a.reste=Math.max(9,k.etourdi-Math.max(0,m.combo-4)*2);a.recul=m.face*k.recul}
+    if(ko){this.gel=this.gelTotal=Math.max(this.gel,18);if(a.etat==='touche'){this.poser(a,'ko');a.recul=m.face*Math.max(.3,k.recul*.6)}this.finir(i)}
     this.faits.push({type:'impact',par:i,coup:n,bloque:false,ko})
   }
 }
@@ -214,7 +219,7 @@ export class Ordinateur {
     if(this.suite.length){const [x,n]=this.suite[0];Object.assign(c,x);if(d.gel===0&&d.plan===0)this.suite[0]=[x,n-1];if(n<=1)this.suite.shift();return c}
     if(m.etat==='touche'||m.etat==='envol'||m.etat==='couche'||m.etat==='releve'){this.repos=4+this.hasard()*20*(1-N);return c}
     // Enchaîne quand son coup a touché.
-    if(m.etat==='coup'&&m.touche){if(d.gel>0&&this.hasard()<.08+.22*N){if(m.jauge>=JAUGE&&this.hasard()<.4)c.special=true;else if(this.hasard()<.6)c.leger=true;else{c.lourd=true;c.bas=this.hasard()<.5}}return c}
+    if(m.etat==='coup'&&m.touche){if(d.gel>0&&this.hasard()<.12+.36*N){if(m.jauge>=JAUGE&&this.hasard()<.4)c.special=true;else if(this.hasard()<.6)c.leger=true;else{c.lourd=true;c.bas=this.hasard()<.5}}return c}
     if(m.etat!=='libre'&&m.etat!=='accroupi')return c
     if(--this.repos>0){if(dist>1.7)c[av]=true;else if(this.repos%50>34)c[ar]=true;return c}
     const h=this.hasard();this.repos=10+this.hasard()*55*(1.15-N)

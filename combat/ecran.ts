@@ -28,6 +28,7 @@ const STYLE=`
 #menu .choix{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}#menu button{font:400 clamp(18px,3.2vmin,28px)/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.55em .95em;min-height:48px;cursor:pointer;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}#menu button.deux{background:#fff1d6}#menu button:hover,#menu button:focus-visible{background:#fff;outline:none}#menu button:active{transform:translateY(2px)}
 #menu .qui{display:flex;align-items:center;gap:10px;font-size:clamp(15px,2.4vmin,20px)}#menu .qui span{width:4.2em;color:#e9dff2}#menu .qui button{font-size:clamp(15px,2.5vmin,22px);background:#3a2d63;color:#fff1d6}#menu .qui button[aria-pressed=true]{background:#8fe9e0;color:#150c26}#menu button:disabled{opacity:.45;cursor:default}
 #panne{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#0d0a1cee;font:500 18px/1.4 system-ui,sans-serif;text-align:center;padding:24px}#panne button{font:400 22px/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.6em 1em;cursor:pointer}
+#menu #carte{font-size:12px;opacity:.75;margin:10px 0 0}#menu #carte b{color:#ffd23c}
 #menu table{border-collapse:collapse;font:500 clamp(13px,2vmin,17px)/1.3 system-ui,sans-serif}#menu td{padding:3px 16px 3px 0;color:#e9dff2}#menu td:first-child{color:#ffd23c;white-space:nowrap}
 #charge{height:8px;width:min(340px,60vw);background:#2a2048}#charge i{display:block;height:100%;width:8%;background:#ffc23c;transition:width .3s}
 #tactile{position:fixed;inset:0;display:none;pointer-events:none}@media (pointer:coarse){#tactile.la{display:block}.jauge{bottom:auto;top:calc(env(safe-area-inset-top) + 11.5*var(--u));height:calc(1.2*var(--u));width:20%}.jauge span{bottom:auto;top:130%}#menu table{display:none}}
@@ -38,7 +39,8 @@ const STYLE=`
 export class Ecran {
   /** Boutons tenus sur l'écran tactile. */ touches=new Set<Bouton>()
   surLancer:(m:'combat'|'entrainement',niveau:number)=>void=()=>{};surPause:()=>void=()=>{};surChoix:(moi:Id,lui:Id)=>void=()=>{}
-  private liste=(window as any).page.persos as Id[];private choix:[Id,Id]=[this.liste[0],this.liste[1]??this.liste[0]]
+  /** Un bouton tactile vient d'être touché. */ surTouche:(b:Bouton)=>void=()=>{}
+  private infos='';private logiciel=false;private liste=(window as any).page.persos as Id[];private choix:[Id,Id]=[this.liste[0],this.liste[1]??this.liste[0]]
   private perte=[1,1];private vu=[-1,-1];private serie=[0,0];private cache=[0,0];private annonceFin=0;private $=(s:string)=>document.querySelector(s) as HTMLElement
   constructor(){
     document.head.insertAdjacentHTML('beforeend',`<style>${STYLE}</style>`)
@@ -57,13 +59,16 @@ export class Ecran {
   private menu(t:string,mot:string,reprendre:boolean){
     const m=this.$('#menu');m.hidden=false;this.$('#tactile').classList.remove('la')
     m.innerHTML=`<h1>${t}</h1><p>${mot}</p>${reprendre||this.liste.length<2?'':['Toi','En face'].map((n,i)=>`<div class="qui"><span>${n}</span>${this.liste.map(p=>`<button data-i="${i}" data-p="${p}" aria-pressed="${this.choix[i]===p}">${PERSOS[p].nom}</button>`).join('')}</div>`).join('')}<div class="choix">${reprendre?'<button data-r>Reprendre</button>':''}<button data-n=".15"${reprendre?' class="deux"':''}>Facile</button><button data-n=".5"${reprendre?' class="deux"':''}>Normal</button><button data-n=".9"${reprendre?' class="deux"':''}>Difficile</button><button class="deux" data-e>S'entraîner</button></div>
-<table><tr><td>Flèches ou ZQSD</td><td>se déplacer, sauter, s'accroupir</td></tr><tr><td>Reculer</td><td>bloquer les coups</td></tr><tr><td>J</td><td>coup léger, trois fois pour enchaîner</td></tr><tr><td>K</td><td>coup lourd</td></tr><tr><td>Bas + J, bas + K</td><td>balayage, uppercut</td></tr><tr><td>L</td><td>coup spécial, quand la jauge est pleine</td></tr><tr><td>Espace</td><td>bond</td></tr><tr><td>À essayer</td><td>J J J, K, Espace, bas + K, L</td></tr></table>`
+<table><tr><td>Flèches ou ZQSD</td><td>se déplacer, sauter, s'accroupir</td></tr><tr><td>Reculer</td><td>bloquer les coups</td></tr><tr><td>J</td><td>coup léger, trois fois pour enchaîner</td></tr><tr><td>K</td><td>coup lourd</td></tr><tr><td>Bas + J, bas + K</td><td>balayage, uppercut</td></tr><tr><td>L</td><td>coup spécial, quand la jauge est pleine</td></tr><tr><td>Espace</td><td>bond</td></tr><tr><td>À essayer</td><td>J J J, K, Espace, bas + K, L</td></tr></table><p id="carte">${this.texteCarte()}</p>`
     m.querySelectorAll<HTMLElement>('.qui button').forEach(b=>b.addEventListener('click',()=>{const i=Number(b.dataset.i),p=b.dataset.p as Id;if(this.choix[i]===p)return;this.choix[i]=p;this.menu(this.titre(),mot,false);(m.querySelector(`[data-i="${i}"][data-p="${p}"]`) as HTMLElement).focus({preventScroll:true});this.surChoix(...this.choix)}))
     m.querySelectorAll<HTMLElement>('.choix button').forEach(b=>b.addEventListener('click',()=>{if('r' in b.dataset)this.surPause();else this.surLancer('e' in b.dataset?'entrainement':'combat',Number(b.dataset.n??0))}));(m.querySelector('.choix button') as HTMLElement).focus({preventScroll:true})
   }
   commencer(m:string){this.$('#menu').hidden=true;(document.activeElement as HTMLElement)?.blur();this.$('#hud').classList.add('la');this.$('#tactile').classList.add('la');this.perte=[1,1];this.$('#temps').style.visibility=m==='combat'?'':'hidden'}
   pause(p:boolean){if(p)this.menu('PAUSE','Le combat attend.',true);else{this.$('#menu').hidden=true;this.$('#tactile').classList.add('la')}}
   fin(gagne:boolean){this.menu(gagne?'VICTOIRE':'DÉFAITE',gagne?'La ruelle est à toi. Une autre ?':'Perdu cette fois. On remet ça ?',false)}
+  /** Carte graphique utilisée et vitesse mesurée, en bas du menu. */
+  carte(t:string,logiciel:boolean){this.infos=t;this.logiciel=logiciel;const e=document.querySelector('#carte');if(e)e.innerHTML=this.texteCarte()}
+  private texteCarte(){return (this.logiciel?'<b>Le navigateur dessine sans ta carte graphique. Active « accélération matérielle » dans ses réglages, puis relance-le.</b><br>':'')+this.infos.replace(/[<&]/g,'')}
   /** La carte graphique a décroché. */
   panne(oui:boolean){document.querySelector('#panne')?.remove();if(!oui)return;document.body.insertAdjacentHTML('beforeend',`<div id="panne"><p>La carte graphique a décroché. Le jeu se relance en plus léger.</p><button>Recharger la page</button></div>`);this.$('#panne button').addEventListener('click',()=>location.reload())}
   annonce(t:string,duree:number){const e=this.$('#annonce');e.textContent=t;e.classList.remove('la');void e.offsetWidth;e.classList.add('la');this.annonceFin=duree}
@@ -84,7 +89,7 @@ export class Ecran {
     const croix=this.$('#croix'),p=croix.firstElementChild as HTMLElement,D:Bouton[]=['gauche','droite','haut','bas'];let id=-1
     const lacher=()=>{id=-1;p.style.transform='';for(const d of D)this.touches.delete(d)},viser=(e:PointerEvent)=>{const r=croix.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l};p.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`;for(const [d,o] of [['gauche',x<-.32],['droite',x>.32],['haut',y<-.55],['bas',y>.45]] as [Bouton,boolean][])o?this.touches.add(d):this.touches.delete(d)}
     croix.addEventListener('pointerdown',e=>{id=e.pointerId;croix.setPointerCapture(id);viser(e)});croix.addEventListener('pointermove',e=>{if(e.pointerId===id)viser(e)});for(const t of ['pointerup','pointercancel'])croix.addEventListener(t,lacher)
-    document.querySelectorAll<HTMLElement>('.rond').forEach(b=>{const n=b.dataset.b as Bouton;b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);b.classList.add('on');this.touches.add(n)});for(const t of ['pointerup','pointercancel'])b.addEventListener(t,()=>{b.classList.remove('on');this.touches.delete(n)})})
+    document.querySelectorAll<HTMLElement>('.rond').forEach(b=>{const n=b.dataset.b as Bouton;b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);b.classList.add('on');this.touches.add(n);this.surTouche(n)});for(const t of ['pointerup','pointercancel'])b.addEventListener(t,()=>{b.classList.remove('on');this.touches.delete(n)})})
     this.$('#stop').addEventListener('click',()=>this.surPause())
   }
 }

@@ -7,7 +7,7 @@ use crate::corps::{MORPHS, Corps, Geste, Membre, Pose, Repere, Tissus, mix};
 use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids, Secousse};
 use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger, srgb};
 use glam::{Quat, Vec3, Vec4, vec2};
-use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, EtatOmbre, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, NomOrdre, Phase, Portees, Reaction, Table};
+use regles::{COUPS, DEMI_TOUR, Camp, Combattant, Commande, Duel, Etat, EtatOmbre, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, NomOrdre, Phase, Portees, Reaction, Table};
 use std::sync::Arc;
 
 fn lisse(a: f32, b: f32, x: f32) -> f32 {
@@ -72,9 +72,10 @@ pub struct Personnage {
 }
 /// Images d'attente coupées au début d'une entrée.
 const ATTENTE: i32 = 26;
-const OBLIGES: [&str; 26] = [
+const OBLIGES: [&str; 30] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
     "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive", "intro",
+    "prise", "prise_tient", "prise_subi", "echappee",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
 fn geste_charge(g: GesteCharge) -> &'static str {
@@ -1160,12 +1161,12 @@ impl Scene {
             }
             Etat::Couche => Demande { sol: false, y: 0., ..b("launch", (27. + t * 1.25).min(52.), 0) },
             Etat::Releve => b("rise", (t * 26. / self.duel.physique.releve as f32).min(26.), 2),
-            Etat::Ko if fige && self.dernier[i] != Etat::Envol => {
+            Etat::Ko if fige && !matches!(self.dernier[i], Etat::Envol | Etat::Tenu) => {
                 let ventre = c.recu.is_some_and(|r| self.duel.camps[1 - i].coups[r].reaction == Reaction::Ventre);
                 b(if ventre { "hit_ventre" } else { "hit_haut" }, 5., 0)
             }
             Etat::Ko if matches!(self.duel.phase, Phase::Ko | Phase::Victoire | Phase::Fini) => {
-                if matches!(self.dernier[i], Etat::Envol | Etat::Couche) {
+                if matches!(self.dernier[i], Etat::Envol | Etat::Couche | Etat::Tenu) {
                     Demande { sol: false, y: 0., ..b("launch", (27. + t).min(52.), 0) }
                 } else {
                     b("ko", t.min(p.fin_ko), 2)
@@ -1173,10 +1174,11 @@ impl Scene {
             }
             Etat::Ko => b("ko", p.fin_ko, 2),
             Etat::Esquive => b("esquive", t.min(24.), 2),
+            Etat::Prise => b("prise", t.min(32.), 2),
+            Etat::Tient => b("prise_tient", t.min(34.), 2),
+            Etat::Tenu => b("prise_subi", t.min(34.), 2),
+            Etat::Echappe => b("echappee", t.min(18.), 2),
             // Gestes empruntés, en attendant ceux de Kata.
-            Etat::Prise => b("guard", decalage(13), 2),
-            Etat::Tient => b("cross", (t * 0.6).min(18.), 3),
-            Etat::Tenu | Etat::Echappe => b("hit_haut", 5., 2),
             Etat::Rupture => b("block", 6., 2),
             Etat::Permute => Demande { sol: y <= 0., ..b("dash", 8., 0) },
             Etat::Victoire => b("win", if c.t < 110 { t } else { (40 + (c.t - 40) % 70) as f32 }, 12),
@@ -1699,6 +1701,13 @@ impl Scene {
             } else {
                 80.
             };
+            // Prise vers l'arrière : ils tournent d'un demi-tour l'un autour de l'autre, celui qui est tenu passe devant.
+            let tour = match c.etat {
+                Etat::Tient if c.dos => lisse(0., DEMI_TOUR as f32, c.t as f32),
+                Etat::Tenu if self.duel.c[1 - i].dos => lisse(0., DEMI_TOUR as f32, c.t as f32),
+                _ => 0.,
+            } * std::f32::consts::PI;
+            let angle = angle + if c.etat == Etat::Tenu { 100. } else { -80. } * tour.sin();
             let mut x = c.x as f32;
             // Pendant l'arrêt, le corps touché vibre et glisse un peu sous le coup.
             if let Some(h) = &self.choc
@@ -1713,6 +1722,9 @@ impl Scene {
             }
             let y = if d.sol || !d.envol { d.y } else { d.y.max(0.) };
             a.pose.caler(x, y, face, angle);
+            if c.etat == Etat::Tenu {
+                a.pose.racine.p.z += 0.72 * tour.sin()
+            }
             // La vague de la porte rompue pousse le corps du perdant d'une main, puis le berce.
             if i == self.perdant && vague.1 > 0. {
                 let (o, u) = (Vec3::new(x, 0., 0.) - vague.0, vague.1);

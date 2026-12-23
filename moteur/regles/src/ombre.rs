@@ -75,6 +75,9 @@ const ATTENTE: i32 = 2;
 /// Images pour se coucher en embuscade.
 const COUCHER: i32 = 18;
 
+/// Images du demi-tour d'une prise vers l'arrière.
+pub const DEMI_TOUR: i32 = 14;
+
 impl Duel {
     // ---- Les crocs ----
 
@@ -313,9 +316,21 @@ impl Duel {
                 self.echapper(i)
             }
             Etat::Tient => {
-                let cible = if m.dos { -1.15 } else { 1.25 };
-                let u = crate::lisse(p.echappee as f64, p.prise_duree as f64 - 4., m.t as f64);
-                let ecart = 0.72 + (cible - 0.72) * u;
+                // Tiré au corps à corps ; vers l'arrière, les deux tournent d'abord d'un demi-tour ; puis il est jeté.
+                let jete = crate::lisse(p.echappee as f64, p.prise_duree as f64 - 4., m.t as f64);
+                let pres = (self.c[j].x - m.x).abs();
+                let ecart = if m.dos && m.t <= DEMI_TOUR {
+                    if m.t == DEMI_TOUR / 2 {
+                        self.c[i].face = -m.face;
+                        self.c[j].face = m.face
+                    }
+                    0.72 * (std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, m.t as f64)).cos().abs()
+                } else if m.t < 6 {
+                    pres + (0.72 - pres) * 0.4
+                } else {
+                    0.72 + 0.53 * jete
+                };
+                let m = self.c[i];
                 let x = m.x + m.face * ecart;
                 self.c[j].x = x.clamp(-p.mur, p.mur);
                 // Contre le bord, c'est celui qui tient qui cède la place.

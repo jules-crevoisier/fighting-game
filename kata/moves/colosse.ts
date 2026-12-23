@@ -4,6 +4,7 @@
 // traversent tout, et elle encaisse en bougeant à peine.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
+import { courseDe } from './course.ts'
 import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { dashDe } from './elan.ts'
@@ -379,3 +380,6 @@ export const kick: Move = {
     { f: 43, pose: garde, label: 'garde', ease: 'out' },
   ],
 }
+
+// Course de combat (boucle de 16 images) : voir course.ts.
+export const run = courseDe(brut, { lever: .12, appui: 6, ecart: .9, penche: 9, buste: 6, recul: -.04 })

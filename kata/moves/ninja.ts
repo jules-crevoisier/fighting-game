@@ -3,6 +3,7 @@
 // reste ramassée et presque immobile, puis part d'un coup. Ses coups sont des piques courtes, sans élan visible.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
+import { courseDe } from './course.ts'
 import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { ko as chuteKo, projection } from './projection.ts'
@@ -350,3 +351,6 @@ export const kick: Move = {
     { f: 35, pose: garde, label: 'garde', ease: 'out' },
   ],
 }
+
+// Course de combat (boucle de 16 images) : voir course.ts.
+export const run = courseDe(brut, { lever: .15 })

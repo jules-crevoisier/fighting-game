@@ -3,6 +3,7 @@
 // courts, droits et reviennent tout de suite en garde.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
+import { courseDe } from './course.ts'
 import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
@@ -364,9 +365,9 @@ const pasR = (z: number, y = 0, heel = 30) => ({ ...brut.legR, ball: [-.17, y, z
 const marche = (y: number, legL: Pose['legL'], legR: Pose['legR'], bend = 10) => attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.02, y, 0], pitch: 5 }, chest: { twist: -6, bend, lean: 0 }, legL, legR }), 'chest')
 const jambesM = { legL: 'linear', legR: 'linear', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } as const
 const m0 = marche(.93, pasL(.3 - PM, 0, 24), pasR(-.3 + PM, 0, 26), 10)
-const m1 = marche(.915, pasL(.3, .06, 12), pasR(-.3, 0, 34), 10.5)
-const m2 = marche(.895, pasL(.3 + PM, 0, 6), pasR(-.3 - PM, 0, 44), 12)
-const m3 = marche(.915, pasL(.3, 0, 12), pasR(-.3, .05, 38), 10.5)
+const m1 = marche(.945, pasL(.3, .09, 12), pasR(-.3, 0, 34), 10.5)
+const m2 = marche(.885, pasL(.3 + PM, 0, 6), pasR(-.3 - PM, 0, 44), 12)
+const m3 = marche(.945, pasL(.3, 0, 16), pasR(-.3, .08, 38), 10.5)
 export const walk: Move = {
   name: 'walk', loop: true, travel: VM,
   keys: [
@@ -764,3 +765,6 @@ export const backdash: Move = {
 
 // --- K.-O. : voir projection.ts. La chute commence par la pose « touché en haut ».
 export const ko = chuteKo(garde, touchHaut)
+
+// Course de combat (boucle de 16 images) : voir course.ts.
+export const run = courseDe(brut, { ecart: .85 })

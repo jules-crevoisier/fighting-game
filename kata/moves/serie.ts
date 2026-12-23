@@ -47,9 +47,9 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   const marche = (dy: number, legL: Pose['legL'], legR: Pose['legR'], db = 0) => pose({ pelvis: pv(0, dy, -bz, 0, brut.pelvis.pitch + 1), chest: ch(0, brut.chest.bend + db), legL, legR })
   const jm = { legL: 'linear', legR: 'linear', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } as const
   const m0 = marche(0, pL(zm - PM, 0, hl0 + 18), pR(-zm + PM, 0, Math.max(hr0 - 4, 14)))
-  const m1 = marche(-.015, pL(zm, .06, hl0 + 5), pR(-zm, 0, hr0 + 6), .5)
-  const m2 = marche(-.035, pL(zm + PM, 0, hl0), pR(-zm - PM, 0, hr0 + 16), 2)
-  const m3 = marche(-.015, pL(zm, 0, hl0 + 5), pR(-zm, .05, hr0 + 10), .5)
+  const m1 = marche(.012, pL(zm, .09, hl0 + 5), pR(-zm, 0, hr0 + 6), .5)
+  const m2 = marche(-.045, pL(zm + PM, 0, hl0), pR(-zm - PM, 0, hr0 + 16), 2)
+  const m3 = marche(.012, pL(zm, 0, hl0 + 9), pR(-zm, .08, hr0 + 10), .5)
   const pas = (noms: [Pose, string][]): Move['keys'] => [{ f: 0, pose: m0, label: 'pieds rapprochés' }, ...noms.map(([q, label], i) => ({ f: 4 * (i + 1), pose: q, label, ease: jm })), { f: 16, pose: m0, label: 'pieds rapprochés', ease: jm }]
   const walk: Move = { name: 'walk', loop: true, travel: VM, keys: pas([[m1, 'pied avant en l\'air'], [m2, 'pied avant posé'], [m3, 'pied arrière en l\'air']]) }
   const back: Move = { name: 'back', loop: true, travel: -VM, keys: pas([[m3, 'pied arrière en l\'air'], [m2, 'pied arrière posé'], [m1, 'pied avant en l\'air']]) }

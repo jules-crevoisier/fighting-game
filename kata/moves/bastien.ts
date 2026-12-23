@@ -111,3 +111,39 @@ export const win: Move = {
     { f: 172, pose: vMenton, label: 'menton levé', ease: 'sine' },
   ],
 }
+
+// --- Entrée : il est déjà là, peignoir sur l'épaule, menton levé. Il laisse glisser le peignoir derrière lui d'un
+// revers de bras, roule la nuque, ramène le pied et monte ses gants l'un après l'autre : le bloc se ferme.
+const eJette = debout({
+  pelvis: { pos: [-.02, .89, .04], yaw: -82, pitch: 0, roll: -3 }, chest: { twist: -18, bend: -1, lean: -6 }, head: { yaw: -46, pitch: 2, roll: 0 },
+  armL: gantG(.97, .5, .02),
+  armR: { space: 'world', hand: [.08, 1.1, -.5], elbow: [.2, -.3, -1], palm: [.8, 0, .4], clav: [-6, 0], fingers: HAND.relaxed },
+})
+const eNuque = debout({
+  pelvis: { pos: [-.02, .875, .06], yaw: -72, pitch: 2, roll: 0 }, chest: { twist: -6, bend: 4, lean: 3 }, head: { yaw: -30, pitch: 14, roll: -12 },
+  armL: gantG(.95, .48, .04),
+  armR: { space: 'world', hand: [-.22, .95, -.2], elbow: [-.3, -.5, -1], palm: [.6, -.2, .6], clav: [0, -3], fingers: HAND.fist },
+})
+const eNuque2 = vary(eNuque, { head: { yaw: -16, pitch: 6, roll: 10 }, pelvis: { pos: [-.02, .87, .07], yaw: -72, pitch: 2, roll: 0 } })
+const eGauche = attach(vary(brut, {
+  pelvis: { pos: [-.02, .87, .02], yaw: -58, pitch: 5, roll: 0 }, chest: { twist: -8, bend: 10, lean: 0 }, head: { yaw: 0, pitch: 10, roll: 0 },
+  armR: { space: 'world', hand: [-.24, 1.0, .0], elbow: [-.5, -.8, -.5], palm: [.8, -.2, .4], clav: [0, -2], fingers: HAND.fist },
+  legL: PG(.44, .04, -20, 8),
+}), 'chest')
+const eBloc = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.02, .825, 0] }, chest: { twist: -8, bend: 15.5, lean: 0 } }), 'chest')
+export const intro: Move = {
+  name: 'intro', pose: true, pivots: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: vMenton, label: 'attend' },
+    { f: 30, pose: vMenton2, label: 'respire', ease: 'sine' },
+    { f: 44, pose: vRetombe, label: 'prend le peignoir', ease: 'sine' },
+    { f: 58, pose: eJette, label: 'le laisse tomber', ease: 'inOut', shift: { head: 2 } },
+    { f: 78, pose: eNuque, label: 'roule la nuque', ease: 'sine', shift: { head: 3 } },
+    { f: 96, pose: eNuque2, label: 'nuque', ease: 'sine' },
+    { f: 99, pose: vary(eNuque2, { legL: PG(.5, .03, -36, 0), pelvis: { pos: [-.02, .865, .07], yaw: -70, pitch: 2, roll: 0 } }), label: 'décolle', offBalance: true, ease: 'sine' },
+    { f: 106, pose: eGauche, label: 'ramène le pied, gant avant', offBalance: true, ease: 'sine' },
+    { f: 112, pose: attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.02, .86, .01] }, legL: { ...brut.legL, ball: [.2, .025, .38] }, armR: { space: 'world', hand: [-.22, 1.1, .1], elbow: [-.5, -.8, -.5], palm: [.8, -.2, .4], clav: [0, -2], fingers: HAND.fist } }), 'chest'), label: 'pose le pied', offBalance: true, ease: 'sine' },
+    { f: 122, pose: eBloc, label: 'le bloc se ferme', ease: 'sine', shift: { head: 2 } },
+    { f: 140, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

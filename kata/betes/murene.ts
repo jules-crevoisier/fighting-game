@@ -75,9 +75,10 @@ export const rentrer = geste('rentrer', 20, [{ f: 0, nom: 'guet', v: guetA }, { 
 // Victoire : pendant qu'Ilse renoue son ciré sans regarder le perdant, la murène se love derrière elle, le cou
 // en arche au-dessus de sa tête, la gueule presque close tournée vers le vaincu. Elle, elle le regarde.
 const love: Pose = { c: [...recule(.3), [-1.6, 2.6], [-2.0, 4.6], [-.6, 6.0], [1.0, 5.9]], gueule: 34, onde: .8 }
-const veille: Pose = { c: [...recule(.6), [-1.1, 2.4], [-1.3, 4.5], [.3, 5.3], [1.9, 4.3]], gueule: 6, onde: .6 }
-const veille2: Pose = { c: [...recule(.6), [-1.1, 2.4], [-1.35, 4.6], [.25, 5.45], [1.85, 4.5]], gueule: 12, onde: .6 }
+// elle se déroule et passe une arche par-dessus Ilse, la tête posée bas devant elle, tournée vers le vaincu : elle est à elle
+const veille: Pose = { c: [[-6.2, .1], [-4.2, .2], [-2.6, .5], [-1.9, 1.8], [-1.7, 3.6], [-.4, 4.9], [1.3, 4.5], [2.0, 3.0], [1.7, 1.7], [2.5, 1.2], [3.7, 1.6]], gueule: 8, onde: .4 }
+const veille2: Pose = { c: [[-6.2, .1], [-4.2, .2], [-2.6, .5], [-1.9, 1.8], [-1.7, 3.7], [-.4, 5.0], [1.3, 4.6], [2.0, 3.1], [1.7, 1.8], [2.5, 1.35], [3.7, 1.85]], gueule: 16, onde: .4 }
 export const victoire = geste('victoire', 150, [
-  { f: 0, nom: 'guet', v: guetA }, { f: 30, nom: 'se hausse', v: love, e: 'io' }, { f: 62, nom: 'se love', v: veille, e: 'io' },
+  { f: 0, nom: 'guet', v: guetA }, { f: 26, nom: 'se hausse', v: love, e: 'io' }, { f: 48, nom: 'se déroule', v: { c: [[-6.2, .1], [-4.2, .2], [-2.8, .6], [-2.6, 2.0], [-2.8, 3.8], [-2.0, 5.4], [-.4, 6.0], [1.0, 5.4], [1.6, 4.2], [1.9, 3.2], [2.6, 2.6]], gueule: 20, onde: .5 }, e: 'lin' }, { f: 72, nom: 'se love', v: veille, e: 'sec' },
   { f: 106, nom: 'veille', v: veille2, e: 'io' }, { f: 149, nom: 'se love', v: veille, e: 'io' },
 ])

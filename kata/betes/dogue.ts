@@ -11,8 +11,8 @@ const dir = (o: P2, ang: number, len: number): P2 => [o[0] + Math.cos(ang * Math
 function corps(p: Pose, souffle = 0): Image {
   const e = p.epais ?? 1, c: P2 = [p.c[0], p.c[1] + souffle * .04], milieu = mixP(p.h, c, .5)
   const garrot: P2 = [c[0] - .05, c[1] + .38], nuque = mixP(garrot, p.t, .55)
-  const avant = (pied: P2, dx: number, k: number): Chaine => { const ep: P2 = [c[0] + dx, c[1] - .25], co = genou(ep, [pied[0], pied[1] + .16], .72, .7, -1); return { nom: 'patte_avant', pts: [ep, co, [pied[0], pied[1] + .16], [pied[0] + .2, pied[1] + .1]], r: [.42 * k * e, .26 * k * e, .19 * k, .17 * k] } }
-  const arriere = (pied: P2, dx: number, k: number): Chaine => { const ha: P2 = [p.h[0] + dx, p.h[1] - .1], jarret: P2 = [pied[0] - .22, pied[1] + .52], gr = genou(ha, jarret, .7, .62, 1); return { nom: 'patte_arriere', pts: [ha, gr, jarret, [pied[0], pied[1] + .13], [pied[0] + .18, pied[1] + .1]], r: [.34 * k * e, .2 * k * e, .12 * k, .12 * k, .12 * k] } }
+  const avant = (pied: P2, dx: number, k: number): Chaine => { const ep: P2 = [c[0] + dx, c[1] - .25], co0 = genou(ep, [pied[0], pied[1] + .16], .72, .7, -1), co: P2 = [co0[0], Math.max(co0[1], .2)]; return { nom: 'patte_avant', pts: [ep, co, [pied[0], pied[1] + .16], [pied[0] + .2, pied[1] + .1]], r: [.42 * k * e, .26 * k * e, .19 * k, .17 * k] } }
+  const arriere = (pied: P2, dx: number, k: number): Chaine => { const ha: P2 = [p.h[0] + dx, p.h[1] - .1], jarret: P2 = [pied[0] - .22, pied[1] + .52], gr0 = genou(ha, jarret, .7, .62, 1), gr: P2 = [gr0[0], Math.max(gr0[1], .2)]; return { nom: 'patte_arriere', pts: [ha, gr, jarret, [pied[0], pied[1] + .13], [pied[0] + .18, pied[1] + .1]], r: [.34 * k * e, .2 * k * e, .12 * k, .12 * k, .12 * k] } }
   const chaines: Chaine[] = [
     { nom: 'tronc', pts: [p.h, milieu, c, garrot], r: [.36 * e, .5 * e, (.84 + souffle * .03) * e, .62 * e] },
     { nom: 'cou', pts: [garrot, nuque, p.t], r: [.62 * e, .6 * e, .54 * e] },
@@ -39,7 +39,7 @@ const charge1: Pose = { h: [-2.0, 1.25], c: [-.5, 1.15], t: [.55, 1.0], ang: -22
 const charge2: Pose = { h: [-.3, 1.4], c: [1.1, 1.15], t: [2.15, .95], ang: -24, gueule: 20, pa: [1.2, 0], pb: [1.6, 0], qa: [-.2, .5], qb: [.2, .65], queue: 190 }
 const charge3: Pose = { h: [.9, 1.25], c: [2.35, 1.2], t: [3.4, 1.1], ang: -18, gueule: 30, pa: [2.9, .2], pb: [3.3, .4], qa: [.6, 0], qb: [1.0, 0], queue: 185 }
 const freine: Pose = { h: [1.0, 1.2], c: [2.4, 1.45], t: [3.3, 1.95], ang: 2, gueule: 12, pa: [3.1, 0], pb: [3.5, 0], qa: [.7, 0], qb: [1.1, 0], queue: 120 }
-const couche: Pose = { h: [-3.1, .5], c: [-1.7, .66], t: [-.5, 1.0], ang: -2, gueule: 4, pa: [.7, 0], pb: [-.6, 0], qa: [-2.6, 0], qb: [-2.4, 0], queue: 175 }
+const couche: Pose = { h: [-3.1, .5], c: [-1.7, .66], t: [-.5, 1.0], ang: -2, gueule: 4, pa: [.7, 0], pb: [-.6, 0], epais: .7, qa: [-2.6, 0], qb: [-2.4, 0], queue: 175 }
 const couche2: Pose = { ...couche, c: [-1.7, .7], t: [-.47, 1.08], ang: 2, gueule: 10 }
 const bondit: Pose = { h: [-1.9, 1.3], c: [-.4, 2.0], t: [.75, 2.6], ang: 22, gueule: 72, pa: [.4, 1.3], pb: [.8, 1.5], qa: [-2.7, 0], qb: [-2.4, 0], queue: 200 }
 const touche: Pose = { h: [-3.5, 1.3], c: [-2.2, 1.75], t: [-1.5, 2.6], ang: 48, gueule: 46, pa: [-1.7, .35], pb: [-1.3, .5], qa: [-3.6, 0], qb: [-3.2, 0], queue: 100, epais: .92 }   // la tête part en l'air, il recule sur l'arrière

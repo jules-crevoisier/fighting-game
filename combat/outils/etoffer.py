@@ -49,10 +49,10 @@ def part(*prefixes):
 
 # Épaississement le long de chaque membre, de l'articulation du haut (0) à celle du bas (1).
 MEMBRES = [
-    ('UpLeg', 'Leg', [0, .2, .45, .75, 1], [1.24, 1.46, 1.50, 1.46, 1.34], .55),
-    ('Leg', 'Foot', [0, .25, .5, .8, 1], [1.34, 1.46, 1.42, 1.24, 1.12], .8),
-    ('Arm', 'ForeArm', [0, .25, .5, .8, 1], [1.32, 1.46, 1.46, 1.38, 1.32], .8),
-    ('ForeArm', 'Hand', [0, .3, .6, 1], [1.32, 1.46, 1.32, 1.07], 1),
+    ('UpLeg', 'Leg', [0, .2, .45, .75, 1], [1.08, 1.18, 1.26, 1.28, 1.24], .55),
+    ('Leg', 'Foot', [0, .25, .5, .8, 1], [1.24, 1.34, 1.32, 1.20, 1.12], .8),
+    ('Arm', 'ForeArm', [0, .25, .5, .8, 1], [1.24, 1.34, 1.34, 1.28, 1.24], .8),
+    ('ForeArm', 'Hand', [0, .3, .6, 1], [1.24, 1.34, 1.24, 1.06], 1),
 ]
 D = np.zeros_like(V)
 for cote, sens in (('Left', 1), ('Right', -1)):
@@ -64,6 +64,10 @@ for cote, sens in (('Left', 1), ('Right', -1)):
         # La face interne grossit moins : les cuisses et les bras ne se rentrent pas dedans.
         interne = np.clip(-np.sign(a[0]) * r[:, 0] / (np.linalg.norm(r, axis=1) + 1e-9), 0, 1)
         k = (np.interp(x / np.linalg.norm(b - a), t, e) - 1) * (1 - (1 - dedans) * interne)
+        if haut == 'UpLeg':
+            # Hanche pliée, l'arrière de la cuisse descend en boule et l'avant se creuse contre le ventre : on déplace le volume.
+            avant, h = r[:, 2] / (np.linalg.norm(r, axis=1) + 1e-9), x / np.linalg.norm(b - a)
+            k += np.where(avant < 0, np.interp(h, [0, .3, .65, .9], [.30, .30, .14, 0]), np.interp(h, [0, .2, .5], [.20, .16, 0])) * avant
         D += (part(cote + haut, cote + haut + 'Twist') * k)[:, None] * r
 
 # Tronc : plus large et plus profond, la taille reste marquée.

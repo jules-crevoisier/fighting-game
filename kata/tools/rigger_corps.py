@@ -370,10 +370,33 @@ def sur_chaine(masque, os_):
         if s_ + 1 < len(qc) and u > .5: Wt[i, qc[s_]] = 1.5 - u; Wt[i, qc[s_ + 1]] = u - .5        # fondu autour de chaque articulation
         elif s_ > 0 and u < .5: Wt[i, qc[s_]] = .5 + u; Wt[i, qc[s_ - 1]] = .5 - u
         else: Wt[i, qc[s_]] = 1
+# Un bras ne tire que ce qui l'entoure : gant ou avant-bras collés au ventre dans la pose livrée ne doivent rien prendre au tronc.
+def loin_de(a_, b_, R_):
+    L_ = b_ - a_; u = np.clip(((Pw - a_) @ L_) / (L_ @ L_), 0, 1); d_ = np.linalg.norm(Pw - (a_ + u[:, None] * L_), axis=1)
+    return ramp(d_, R_, R_ * 1.35)
+RB = C.get('portee_bras', 0)
+if RB:
+    for S in ('Left', 'Right'):
+        bout = J[S + 'Hand'] + (J[S + 'Hand'] - J[S + 'ForeArm']) / np.linalg.norm(J[S + 'Hand'] - J[S + 'ForeArm']) * C.get('poing_long', .1) * 1.6
+        for cols, f_ in (([k for k, nm in enumerate(names) if nm.startswith(PRE + S + 'Arm')], loin_de(J[S + 'Arm'], J[S + 'ForeArm'], RB)),
+                         ([k for k, nm in enumerate(names) if nm.startswith(PRE + S + 'ForeArm') or nm.startswith(PRE + S + 'Hand')], loin_de(J[S + 'ForeArm'], bout, RB))):
+            pris = Wt[:, cols].sum(1) * f_; Wt[:, cols] *= (1 - f_)[:, None]
+            reste = Wt.sum(1); vide = reste < 1e-4; Wt[vide, col('Spine2')] = 1; Wt /= Wt.sum(1, keepdims=True)
+# Chaque os reste chez lui : la tête et le cou ne descendent pas dans le tronc, une jambe ne prend rien de l'autre côté,
+# pied et orteils ne montent pas au-dessus du mollet. Ce qui est retiré se répartit sur les os restants du sommet.
+def retire(cols, f_):
+    global Wt
+    Wt[:, cols] *= (1 - f_)[:, None]; vide = Wt.sum(1) < 1e-4; Wt[vide, col('Hips')] = 1; Wt /= Wt.sum(1, keepdims=True)
+if PARTIES:
+    retire([k for k, nm in enumerate(names) if nm in (PRE + 'Head', PRE + 'Neck')], ramp(J['Neck'][2] - Pw[:, 2], .06, .14))
+    for S, sg in (('Left', 1), ('Right', -1)):
+        retire([k for k, nm in enumerate(names) if nm.startswith(PRE + S) and any(x in nm for x in ('Leg', 'Foot', 'Toe'))], ramp(-sg * Pw[:, 0], .0, .08))
+        retire([k for k, nm in enumerate(names) if nm.startswith(PRE + S) and any(x in nm for x in ('Foot', 'Toe'))], ramp(Pw[:, 2], J[S + 'Foot'][2] + .12, J[S + 'Foot'][2] + .25))
+        retire([k for k, nm in enumerate(names) if nm.startswith(PRE + S + 'Leg')], ramp(Pw[:, 2], J[S + 'Leg'][2] + .15, J[S + 'Leg'][2] + .3))
 # La cuisse ne tire ni la taille ni l'autre côté du corps : au-dessus de l'articulation de la hanche son poids revient au bassin.
 for S, sg in (('Left', 1), ('Right', -1)):
     cu = [k for k, nm in enumerate(names) if nm.startswith(PRE + S + 'UpLeg')]; zh = J[S + 'UpLeg'][2]
-    f_ = np.maximum(ramp(Pw[:, 2], zh + .06, zh + .16), ramp(-sg * Pw[:, 0], .0, .05))
+    f_ = np.maximum(ramp(Pw[:, 2], zh + .06, zh + .16), ramp(-sg * Pw[:, 0], .0, .08))
     pris = Wt[:, cu].sum(1) * f_; Wt[:, cu] *= (1 - f_)[:, None]; Wt[:, col('Hips')] += pris
 if PARTIES:
     hc, nk = col('Head'), col('Neck')
@@ -393,6 +416,11 @@ if PARTIES:
         for _ in range(C.get('lissage_tissu', 24)):
             som = np.zeros_like(Wt); np.add.at(som, ar[:, 0], Wt[ar[:, 1]]); np.add.at(som, ar[:, 1], Wt[ar[:, 0]])
             m_ = tis & (deg > 0); Wt[m_] = .5 * Wt[m_] + .5 * som[m_] / deg[m_][:, None]
+    if tis.any() and PARTIES.get('tissu_bloc'):      # étoffe nouée qui tient en bloc (nœud et ceinture) : tout suit cet os, les chaînes reprennent ensuite ce qui pend
+        Wt[tis] = 0; Wt[tis, col(PARTIES['tissu_bloc'])] = 1
+    if tis.any() and PARTIES.get('col'):      # col : l'arrière suit un peu le cou pour accompagner la tête qui se penche
+        c_ = PARTIES['col']; f_ = (ramp(Pw[:, 2], c_['z'], c_['z'] + .05) * ramp(Pw[:, 1], 0, .04) * c_.get('cou', .25) * tis)[:, None]
+        Wt = Wt * (1 - f_); Wt[:, nk] += f_[:, 0]
     # Tête, cheveux : entièrement sur la tête ; sous le menton seulement, fondu vers le poids du cou voisin.
     z0, z1 = PARTIES.get('cou', [0, 0])
     for nm in PARTIES.get('tete', []):

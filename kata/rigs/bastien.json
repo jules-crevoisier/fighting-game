@@ -184,7 +184,11 @@
   "matieres_amples": [
    "satin_corps"
   ],
-  "tissu_sans_bras": true
+  "tissu_sans_bras": true,
+  "col": {
+   "z": 1.6,
+   "cou": 0.25
+  }
  },
  "chaines": {
   "Pan_G": {
@@ -224,5 +228,6 @@
    ]
   }
  },
- "voxel": 0.012
+ "voxel": 0.012,
+ "portee_bras": 0.17
 }

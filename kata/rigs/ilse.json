@@ -308,7 +308,8 @@
   "tissu": [
    "Cire"
   ],
-  "tissu_repli": "Hips"
+  "tissu_repli": "Hips",
+  "tissu_bloc": "Hips"
  },
  "chaines": {
   "Manche_G": {

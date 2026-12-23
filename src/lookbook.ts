@@ -2,13 +2,13 @@ import * as T from 'three'
 import type {GpuRelease} from './gpu-release'
 import {SelfShadow} from './self-shadow'
 import {Performer} from './performer'
-import kiba from '../assets/portraits/kiba.webp'
+import drisse from '../assets/persos/portraits/drisse.webp'
+import drisse1 from '../assets/persos/portraits/drisse1.webp'
+import drisse2 from '../assets/persos/portraits/drisse2.webp'
+import drisse3 from '../assets/persos/portraits/drisse3.webp'
 import smog from '../assets/portraits/smog.webp'
 import echo from '../assets/portraits/echo.webp'
 import oni from '../assets/portraits/oni.webp'
-import kiba1 from '../assets/portraits/kiba1.webp'
-import kiba2 from '../assets/portraits/kiba2.webp'
-import kiba3 from '../assets/portraits/kiba3.webp'
 import smog1 from '../assets/portraits/smog1.webp'
 import smog2 from '../assets/portraits/smog2.webp'
 import smog3 from '../assets/portraits/smog3.webp'
@@ -65,7 +65,7 @@ export function wear(f:Performer,t:number,attitude=1){
   u.motion.value.set(t,.12)
   f.express(t,pref.reduced)
 }
-export const portraits=[[kiba,kiba1,kiba2,kiba3],[smog,smog1,smog2,smog3],[echo,echo1,echo2,echo3],[oni,oni1,oni2,oni3]]
+export const portraits=[[drisse,drisse1,drisse2,drisse3],[smog,smog1,smog2,smog3],[echo,echo1,echo2,echo3],[oni,oni1,oni2,oni3]]
 export type Framing={x:number,y:number,height:number,angle:number,tilt?:number,attitude?:number,turn?:number,pan?:number,style?:'display'|'win'|'cover'}
 export class Lookbook {
   private scene=new T.Scene()
@@ -221,6 +221,19 @@ export class Lookbook {
       hero.duelPose(motion(state,t),t,.18)
       hero.express(t,pref.reduced,state)
       if(t>=this.until)this.action='idle'
+    }
+    if(hero.peint){
+      const state=this.source.fighters[0],salue=elapsed<1.38
+      if(!deliberate){
+        const win=f.style==='win'||salue
+        state.action=win?'win':'idle';state.duration=0
+        state.age=pref.reduced?60:win?(salue?elapsed:t-this.start)*60:t*60
+      }
+      hero.jouer(state,t)
+      hero.express(t,pref.reduced,state,f.style==='win'||salue?'result':'fight')
+      // Les gestes sont écrits de profil : présenter le combattant de trois quarts.
+      hero.root.scale.x=hero.lead
+      hero.root.rotation.y-=deliberate?.35:.72
     }
     if(this.reveal!==2)this.reveal=pref.reduced?0:Math.max(0,this.reveal-Math.min(dt,.034)*5.76)
     hero.mat.uniforms.printIn.value=this.reveal

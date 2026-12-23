@@ -27,7 +27,7 @@ export function profile(c:Career,hero:number,tab:number,archive=hero){
       <div class="row">${face(hero,p.heroes[hero].skin)}<div><span class="micro ink">Niveau ${r.level}</span><div class="row"><h2>${clean(p.name)}</h2>${ib('edit','edit','Modifier le pseudo')}</div></div></div>
       <div class="spread"><h3>Progression</h3><span>${r.current} / ${r.next} XP</span></div>${bar(r.current,r.next)}
       <div class="figures">${figure(p.matches,'Duels')+figure(p.wins,'Victoires')+figure(p.matches?Math.round(p.wins/p.matches*100)+' %':'–','Réussite')}</div>
-      <div class="figures">${figure(p.bestStreak,'Série max.')+figure(s.maxCombo,'Combo max.')+figure(p.arcadeWins,'Tours libérées')}</div>
+      <div class="figures">${figure(p.bestStreak,'Série max.')+figure(s.maxCombo,'Combo max.')+figure(p.arcadeWins,'Étés gagnés')}</div>
     </article>
     <div class="ranks">
       <div class="rank-line micro"><span>Combattant</span><span>Maîtrise</span><span>Duels</span><span>Victoires</span></div>
@@ -39,7 +39,7 @@ export function profile(c:Career,hero:number,tab:number,archive=hero){
     </div>
     </div>`
   return `${nav('Carrière',btn('transfer',icon('shuffle')+'Transférer','action','Transférer le profil')+btn('missions',icon('missions')+'Missions','action '+alert(c))+ib('settings','settings','Réglages'))}
-    ${tab===2?'<div class="archive-turn" data-orbit="actor"></div>':''}<section class="ledger${tab===2?' albums':''}"><div class="spread">${options('career',['Bilan','Historique','La Tour'],tab)}${tab===2?'':cash(p.coins)}</div>${tab===2?tower(c,archive):tab?log(c):facts}
+    ${tab===2?'<div class="archive-turn" data-orbit="actor"></div>':''}<section class="ledger${tab===2?' albums':''}"><div class="spread">${options('career',['Bilan','Historique','Le port'],tab)}${tab===2?'':cash(p.coins)}</div>${tab===2?tower(c,archive):tab?log(c):facts}
       <div class="save-state">${c.saved?(c.limited?'Espace limité, certains replays ne sont plus disponibles.':'Profil enregistré sur cet appareil'):'Stockage indisponible. Les progrès seront perdus en fermant le jeu.'}</div>
     </section>`
 }
@@ -66,7 +66,7 @@ export function missions(c:Career,tab:number){
     <section class="ledger">
       <div class="spread">${options('goals',choices,tab)}<span class="tagline quiet">${details}</span></div>
       <div class="objectives list-scroll ${tab?'all':''}" tabindex="0">${goals.map(goal).join('')}</div>
-      <p class="save-state">${goals.filter(g=>g.claimed).length} / ${goals.length} récompenses obtenues &nbsp; · &nbsp; Le dojo et les replays ne comptent pas.</p>
+      <p class="save-state">${goals.filter(g=>g.claimed).length} / ${goals.length} récompenses obtenues &nbsp; · &nbsp; Le hangar et les replays ne comptent pas.</p>
     </section>`
 }
 // L'archive conserve les dénouements sur tous les formats de combat.
@@ -96,10 +96,10 @@ function tower(c:Career,index:number){
   return `<article class="archive enter" style="--tone:${accent(index,me.heroes[index].skin)}">
     <div class="archive-list">${portrait}</div>
     <div class="dispatch">
-      <div class="spread"><div class="tagline ink">${read(index)?'Épilogue':'Avant le premier relais'}</div><span class="micro quiet">${total} / 4 récits</span></div>
+      <div class="spread"><div class="tagline ink">${read(index)?'Épilogue':'Avant le premier combat'}</div><span class="micro quiet">${total} / 4 récits</span></div>
       <h2>${f.title}</h2><p>${read(index)?endings[index]:f.lore}</p>
       <div class="archive-grid">
-        <div class="spread"><b class="micro ink">Lancer le parcours</b><span class="micro">3 relais</span></div>
+        <div class="spread"><b class="micro ink">Lancer le parcours</b><span class="micro">3 combats</span></div>
         ${entries}
       </div>
     </div>

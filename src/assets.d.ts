@@ -10,3 +10,4 @@ declare module '*.sleeve' { const data:Uint8Array;export default data }
 declare module '*.drape' { const data:Uint8Array;export default data }
 declare module '*.sculpt' { const data:Uint8Array;export default data }
 declare module '*.glb' { const data:Uint8Array;export default data }
+declare module '*.png' { const uri:string;export default uri }

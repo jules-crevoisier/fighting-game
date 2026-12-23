@@ -1,0 +1,29 @@
+{
+ "nom":"BERNIQUE","taille":1.62,"jet":"ciré",
+ "encres":[
+  {"nom":"encre","jour":"#1b2b33","ombre":"#0f1a22","repere":[[10,10,10]]},
+  {"nom":"peau","jour":"#f0b294","ombre":"#bd5f5c","repere":[[225,180,160],[200,150,130],[190,130,110],[215,150,140]]},
+  {"nom":"ciré","jour":"#2f7d5c","ombre":"#17484c","repere":[[80,145,65],[50,100,45]]},
+  {"nom":"foulard","jour":"#e8472f","ombre":"#9c2440","repere":[[225,10,20],[170,5,10]]},
+  {"nom":"cheveux","jour":"#eeeade","ombre":"#8fa0b2","repere":[[70,30,20],[110,60,40]]},
+  {"nom":"pull","jour":"#f0dfb8","ombre":"#b98a86","repere":[[240,170,15],[200,130,0]]},
+  {"nom":"botte","jour":"#f08a2c","ombre":"#a8413a","repere":[[25,110,170],[10,80,130]]},
+  {"nom":"semelle","jour":"#1b2b33","ombre":"#0f1a22","repere":[[35,50,80]]},
+  {"nom":"rayure","jour":"#d5674f","ombre":"#8a3450"},
+  {"nom":"gant","jour":"#f08a2c","ombre":"#a8413a"},
+  {"nom":"revers","jour":"#f2efe4","ombre":"#93abb6"}
+ ],
+ "tenues":[{},{"ciré":["#1f5f8b","#17375e"],"foulard":["#f5b81c","#cf6f16"],"rayure":["#1f5f8b","#17375e"]},{"ciré":["#7a3b57","#3a2140"],"foulard":["#f2efe4","#93abb6"],"rayure":["#7a3b57","#3a2140"]},{"ciré":["#f5b81c","#cf6f16"],"foulard":["#1f6f78","#114450"],"rayure":["#1f6f78","#114450"]}],
+ "regles":[
+  {"boite":{"x":[0,0.085],"y":[1.27,1.476],"z":[0.05,0.3]},"de":["encre","cheveux","semelle","pull"],"vers":"peau"},
+  {"boite":{"x":[0,0.065],"y":[1.33,1.385],"z":[0.05,0.3]},"vers":"peau"},
+  {"boite":{"y":[0,0.045]},"vers":"semelle"},
+  {"boite":{"y":[0.06,0.3]},"de":["semelle","encre"],"vers":"botte"},
+  {"boite":{"y":[0.35,1.0]},"de":["encre","semelle","peau","botte"],"vers":"ciré"},
+  {"boite":{"x":[0.3,0.74]},"de":["peau","encre","cheveux"],"vers":"pull"}
+ ],
+ "motifs":[
+  {"sur":"pull","axe":"x","boite":{"x":[0.33,0.7]},"debut":0.02,"pas":0.085,"trait":0.036,"vers":"rayure"}
+ ],
+ "visage":{"encre":"peau","cadre":[-0.12,1.265,0.12,1.541],"zmin":0.035,"uv":[0,0,0.348,0.4],"boule":[0,1.40,-0.02,0.6]}
+}

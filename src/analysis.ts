@@ -25,13 +25,13 @@ export function analysis(final:Final,g:Setup,point:number,online:boolean){
     return pair?btn('point:'+i,front,'review-mask '+(focus===i?'focus':''),'Conseil pour '+title,`aria-pressed="${focus===i}"`):`<div class="review-mask">${front}</div>`
   }).join('')
   const film=final.film&&!online?btn('film',icon('play')+'Revoir','action','Revoir le duel'):''
-  const launch=tip&&!online?btn('practice',icon('dojo')+'Essayer au dojo','primary'):''
+  const launch=tip&&!online?btn('practice',icon('dojo')+'Essayer au hangar','primary'):''
   const hue=accent(hero.id,final.skins[focus])
   const action=tip?`<h3>${clean(tip.fact)}</h3><p>${clean(tip.tip)}</p>
-    <div class="lesson-cue">${icon(tip.trial?'challenge':'dojo')}<span><small>${tip.trial?'Épreuve du masque':'Exercice '+(tip.lesson+1)}</small><b>${clean(tip.label)}</b></span></div>`:
+    <div class="lesson-cue">${icon(tip.trial?'challenge':'dojo')}<span><small>${tip.trial?'Épreuve':'Exercice '+(tip.lesson+1)}</small><b>${clean(tip.label)}</b></span></div>`:
     `<h3>Observe le duel</h3><p>Compare la portée des coups et repère la première ouverture après chaque blocage.</p>`
   return `<div class="veil"><article class="window review-window" role="dialog" aria-modal="true" aria-label="Analyse du duel">
-    <header class="spread"><h2>Analyse du duel</h2>${pair?'<small>Touche ton masque pour voir ton conseil</small>':''}${ib('back','close','Bilan du duel')}</header>
+    <header class="spread"><h2>Analyse du duel</h2>${pair?'<small>Touche ton portrait pour voir ton conseil</small>':''}${ib('back','close','Bilan du duel')}</header>
     <section class="review-pair"><div><div class="review-masks">${profiles}</div><ul class="review-bars">${summary}</ul></div>
       <section class="advice" style="--dye:${hue}">
         <div class="tip-hero">${face(hero.id,final.skins[focus])}<span>${pair?'J'+(focus+1)+' · ':''}${cast[hero.id].name}<b>Conseil</b></span></div>

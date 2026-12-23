@@ -91,7 +91,7 @@ export class Photo {
       </header>
       <div class="photo-settings-left">${left}</div>
       <nav class="photo-nav">
-        ${tool('focus','zoom','Cadrer le masque',p.portrait)}
+        ${tool('focus','zoom','Cadrer le visage',p.portrait)}
         ${tool('zoom:1','plus','Rapprocher')}
         ${tool('zoom:-1','minus','Éloigner')}
         ${tool('pan','pan','Déplacer le cadre',p.horizontal)}

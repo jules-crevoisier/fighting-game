@@ -26,7 +26,7 @@ export function gameModes(hero:number){
   const entry=(id:string,image:string,title:string,details:string)=>btn(id,icon(image)+`<span><b>${title}</b><small>${details}</small></span>`+icon('next'),'lane')
   return `${nav('Jouer',ib('moves','info','Commandes'))}${dragzone}${confetti(hero)}
   <nav class="modes enter">
-    ${entry('arcade','campaign','Arcade','Trois adversaires pour libérer la Tour')}
+    ${entry('arcade','campaign','Arcade','Trois adversaires jusqu’au bal du port')}
     ${entry('duel','fight','Duel rapide','Choisis un rival et une arène')}
     ${entry('local','local','Face-à-face','À deux sur le même écran')}
     ${entry('lan','lan','Duel Wi-Fi',hasLan()?'Crée ou rejoins un salon privé':'Deux écrans sur le même réseau')}
@@ -39,7 +39,7 @@ export function gallery(c:Career,hero:number,skin:number,tab:number){
   }
   const moving=tab===1
   const story=`<p>${h.lore}</p><div class="aptitudes">${h.stats.map((n,i)=>stat(n,['Impact','Vitesse','Défense'][i],i)).join('')}</div>
-    <button data-cmd="toDojo" class="mastery" aria-label="Épreuves du Dojo"><span class="spread"><b>Maîtrise ${m.level}</b><span>${m.current} / ${m.next} XP</span></span>${bar(m.current,m.next)}<span class="spread"><b>Épreuves</b><span>${c.badges(hero)} / 12 ${icon('next')}</span></span></button>`
+    <button data-cmd="toDojo" class="mastery" aria-label="Épreuves du hangar"><span class="spread"><b>Maîtrise ${m.level}</b><span>${m.current} / ${m.next} XP</span></span>${bar(m.current,m.next)}<span class="spread"><b>Épreuves</b><span>${c.badges(hero)} / 12 ${icon('next')}</span></span></button>`
   const preview=`<p>${h.hint}</p><div class="exhibit"><span class="micro">Aperçu des mouvements</span>
     <div class="row">${btn('move:skill',icon('skill')+h.skill,'action')}${btn('move:super',icon('super')+h.ult,'action')}</div>
     <div class="row">${btn('move:kick',icon('heavy')+'Pied','action')}${btn('move:win',icon('career')+'Victoire','action')}</div></div>`
@@ -57,7 +57,7 @@ export function gallery(c:Career,hero:number,skin:number,tab:number){
       </div>
       ${options('book',['Identité','Techniques','Tenues'],tab)}
       <div class="book-copy enter">${tab===0?story:moving?preview:personal}</div>
-      <div class="book-footer">${btn('dojo',icon('dojo')+'Dojo','action')}${btn('play','Jouer'+icon('speed'),'primary')}</div>
+      <div class="book-footer">${btn('dojo',icon('dojo')+'Hangar','action')}${btn('play','Jouer'+icon('speed'),'primary')}</div>
     </aside>`
 }
 export function roster(g:Setup,c:Career){
@@ -108,7 +108,7 @@ export function stageSelect(g:Setup){
 }
 export function chapter(g:Setup,c:Career){
   const index=g.progress,hero=g.route[index]
-  return `${nav('Arcade','','Relais '+(index+1)+' / 3')}${dragzone}
+  return `${nav('Arcade','','Combat '+(index+1)+' / 3')}${dragzone}
     <div class="chapter enter">
       <div class="row line-up">${g.route.map((id,i)=>`<div class="road ${i===index?'now':i<index?'done':''}">${face(id,c.profile.heroes[id].skin)}${i<index?icon('check'):''}</div>`).join(icon('speed'))}</div>
       <div><span class="tagline ink">${stages[g.stage].name}</span><h1>${rounds[index]}</h1></div>
@@ -140,7 +140,7 @@ export function result(outcome:Final,g:Setup,replay:boolean,online:boolean){
   const {winner:f,reward,side}=outcome
   const target=f.winner===side,draw=f.winner===-1,mode=g.mode,s=f.stats[side]
   const clear=mode==='arcade'&&target,final=clear&&g.progress===2
-  const message=replay?'Fin du replay':draw?'Égalité':mode==='local'?'J'+(f.winner+1)+' gagne':final?'Tour libérée':target?'Victoire':'Défaite'
+  const message=replay?'Fin du replay':draw?'Égalité':mode==='local'?'J'+(f.winner+1)+' gagne':final?'Raison jusqu’à l’été':target?'Victoire':'Défaite'
   const one=cast[f.fighters[side].id],two=cast[f.fighters[1-side].id]
   const m=reward?.after,old=reward?.before
   const cashout=reward&&m&&old?`<div class="payout ${reward.levelUp?'promoted':''}" style="--before:${100*old.current/old.next}%">
@@ -151,7 +151,7 @@ export function result(outcome:Final,g:Setup,replay:boolean,online:boolean){
   const keys=replay?btn('history',g.afterMatch?'Bilan':'Historique','action')+btn('rewind',icon('retry')+'Revoir','primary'):
     online?btn('leave','Quitter','action')+btn('revanche','Revanche'+icon('retry'),'primary'):
     (clear?'':btn('reselect','Changer','action'))+
-    btn(clear?'continue':'retry',clear?(final?'Épilogue':'Relais suivant')+icon('speed'):'Revanche'+icon('retry'),'primary')
+    btn(clear?'continue':'retry',clear?(final?'Épilogue':'Combat suivant')+icon('speed'):'Revanche'+icon('retry'),'primary')
   return `${nav(names[mode],tools,stages[g.stage].name)}${confetti(f.fighters[Math.max(0,f.winner)].id)}${dragzone}
     <div class="result-pane enter">
     <h1 class="${target?'ink':'hot'}">${message}</h1>

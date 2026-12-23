@@ -60,7 +60,7 @@ function guide(tab:number,hero:number){
       ['Uppercut','Bas + Poing. Saute à l’impact puis fais Poing et Pied.'],
       ['Balayage','Bas + Pied touche sous une garde haute.'],
       ['Projection','Tout près, Avant + Pied bat la garde.'],
-      ['En vol','Poing puis Pied ou Spécial. Une ruée en vol, deux pour Echo.'],
+      ['En vol','Poing puis Pied ou Spécial. Une ruée en vol, deux pour Goéland.'],
       ['Relance','Dash à l’impact coûte 25 % de Super. Une fois par série.'],
       ['Super','Jauge pleine, presse Super après un coup au sol ou un Spécial.']
     ]):tab===4?recipe([
@@ -134,8 +134,8 @@ export function dialog(key:Modal,c:Career,g:Setup,id:number,tab=0,replay=false,m
       <p>Les deux joueurs utilisent la version navigateur servie par le PC. Les profils de chaque appareil restent séparés.</p>`,'credits')
     case 'cancel':return box('Quitter le combat',`<p>La manche en cours sera perdue. Les récompenses des duels terminés sont conservées.</p><div class="end">${btn('home','Quitter','action')+btn('resume','Reprendre','primary')}</div>`)
     case 'ending':return `<article class="chapter final-story enter" role="dialog" aria-modal="true" aria-label="Épilogue">
-      <span class="tagline ink">Épilogue &nbsp; / &nbsp; Mât 88</span>
-      <h1>Tour libérée</h1><h2>${h.name}</h2><p>${endings[id]}</p>
+      <span class="tagline ink">Épilogue &nbsp; / &nbsp; Le bal du port</span>
+      <h1>Raison jusqu’à l’été</h1><h2>${h.name}</h2><p>${endings[id]}</p>
       <div class="row">${ib('back','back','Voir le bilan')}${btn('home','Accueil'+icon('home'),'primary')}</div></article>`
     case 'disconnect':return box('Salon fermé',`<p>${clean(message)}</p><div class="end">${btn('leave','Retour','primary')}</div>`)
     default:return ''

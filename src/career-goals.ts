@@ -59,8 +59,8 @@ export function achievements(p:Profile,claimed:string[]):Goal[]{
     goal('combo','Rafale','Réussis un combo de 5 coups.',s.maxCombo,5,160,80),
     goal('perfect','Au bon moment','Réussis une parade.',s.parries,1,150,90),
     goal('streak','Intouchable','Gagne 3 combats de suite.',p.bestStreak,3,200,130),
-    goal('arcade','Sommet de la Tour','Termine le parcours Arcade.',p.arcadeWins,1,240,150),
-    goal('squad','Quatre masques','Joue avec les 4 combattants.',p.heroes.filter(h=>h.matches>0).length,4,220,110),
+    goal('arcade','Raison jusqu’à l’été','Termine le parcours Arcade.',p.arcadeWins,1,240,150),
+    goal('squad','Tout l’équipage','Joue avec les 4 combattants.',p.heroes.filter(h=>h.matches>0).length,4,220,110),
     goal('super','Haute tension','Déclenche 5 supers.',s.supers,5,180,120),
     goal('style','Sur mesure','Débloque un coloris.',p.heroes.filter(h=>h.unlocked||h.extras).length,1,100,60),
     goal('legend','Légende des rues','Remporte 15 combats.',p.wins,15,350,240)

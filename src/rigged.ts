@@ -1,4 +1,5 @@
 import {kataFor} from './kata-pose'
+import {peint} from './persos'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import kibaGlb from '../assets/kiba.glb'
@@ -19,7 +20,7 @@ const sources:(Uint8Array|undefined)[]=[kibaGlb,smogGlb,echoGlb,oniGlb]
 const legacy=typeof __DEV__!=='undefined'&&__DEV__&&typeof location!=='undefined'&&new URLSearchParams(location.search).has('legacy')
 // Hors navigateur (tests Node), pas de chargement GLB : le rig du jeu suffit.
 // Echo revient à son modèle d'origine animé par Kata (src/kata-pose.ts).
-export const hasRig=(id:number)=>!legacy&&typeof self!=='undefined'&&!!sources[id]&&!kataFor(id)
+export const hasRig=(id:number)=>!legacy&&typeof self!=='undefined'&&(!!peint(id)||!!sources[id]&&!kataFor(id))
 
 type Group={joint:number,start:string,end?:string,align?:number}
 // Os Mixamo → articulation du jeu. 0 bassin, 1 thorax, 2 tête,
@@ -42,15 +43,15 @@ function jointOf(name:string):Group{
 const children:Record<number,number>={3:4,4:5,6:7,7:8,9:10,10:11,12:13,13:14}
 
 export type Rig={
-  root:T.Group,mesh:T.SkinnedMesh,line:T.SkinnedMesh,skeleton:T.Skeleton,
+  root:T.Group,mesh:T.SkinnedMesh,line?:T.SkinnedMesh,skeleton:T.Skeleton,
   bones:T.Bone[],joint:number[],correction:T.Matrix4[],bindWorld:T.Matrix4[],
-  driven:boolean,fit:T.Matrix4,fingers:{bone:T.Bone,axis:T.Vector3,amount:number,side:number}[]
+  driven:boolean,sens:number,fit:T.Matrix4,fingers:{bone:T.Bone,axis:T.Vector3,amount:number,side:number}[]
 }
 const cache=new Map<number,Promise<GLTF>>()
 function load(id:number){
   let p=cache.get(id)
   if(!p){
-    const bytes=sources[id]!
+    const bytes=peint(id)?.glb??sources[id]!
     const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer
     p=new GLTFLoader().parseAsync(buffer,'')
     cache.set(id,p)
@@ -59,7 +60,7 @@ function load(id:number){
 }
 
 const m=new T.Matrix4(),v=new T.Vector3()
-export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=>{mat:T.Material,line:T.Material}):Promise<Rig>{
+export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=>{mat:T.Material,line?:T.Material}|Promise<{mat:T.Material,line?:T.Material}>):Promise<Rig>{
   const gltf=await load(id)
   // Chaque combattant reçoit sa copie : géométrie et textures partagées.
   const scene=clone(gltf.scene) as T.Group
@@ -71,7 +72,8 @@ export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=
   const pos=(name:string)=>new T.Vector3().setFromMatrixPosition(byName.get(name)!.matrixWorld)
   // Ajustement global : hauteur des hanches et centre du bassin du jeu.
   const hips=pos('Hips')
-  const s=bind[0].y/hips.y
+  // Les persos peints gardent leur propre stature : 1,335 unité par mètre.
+  const s=peint(id)?1.335:bind[0].y/hips.y
   const fit=new T.Matrix4().makeTranslation(bind[0].x-hips.x*s,0,bind[0].z-hips.z*s).multiply(new T.Matrix4().makeScale(s,s,s))
   const at=(name:string)=>pos(name).applyMatrix4(fit)
   const rotation:Record<number,T.Quaternion>={}
@@ -118,16 +120,20 @@ export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=
   const map=(mesh.material as T.MeshStandardMaterial).map??null
   // Le nuancier travaille en valeurs d'atlas brutes, comme celui du jeu.
   if(map&&map.colorSpace!==T.NoColorSpace){map.colorSpace=T.NoColorSpace;map.needsUpdate=true}
-  const {mat:material,line:outline}=dress(map)
+  const {mat:material,line:outline}=await dress(map)
   mesh.material=material
   mesh.frustumCulled=false
-  const line=new T.SkinnedMesh(mesh.geometry,outline)
-  line.bind(skeleton,mesh.bindMatrix)
-  line.frustumCulled=false
-  mesh.parent!.add(line)
-  line.position.copy(mesh.position);line.quaternion.copy(mesh.quaternion);line.scale.copy(mesh.scale)
-  mesh.renderOrder=1;line.renderOrder=2
-  return {root:scene,mesh,line,skeleton,bones,joint,correction,bindWorld,driven:true,fit,fingers}
+  mesh.renderOrder=1
+  let line:T.SkinnedMesh|undefined
+  if(outline){
+    line=new T.SkinnedMesh(mesh.geometry,outline)
+    line.bind(skeleton,mesh.bindMatrix)
+    line.frustumCulled=false
+    mesh.parent!.add(line)
+    line.position.copy(mesh.position);line.quaternion.copy(mesh.quaternion);line.scale.copy(mesh.scale)
+    line.renderOrder=2
+  }
+  return {root:scene,mesh,line,skeleton,bones,joint,correction,bindWorld,driven:true,sens:1,fit,fingers}
 }
 
 // Copie les matrices du rig du jeu sur le squelette Mixamo. Les matrices du jeu
@@ -135,16 +141,21 @@ export async function rig(id:number,bind:T.Vector3[],dress:(map:T.Texture|null)=
 // os dans le repère du monde, d'où la matrice monde du groupe du Performer.
 const faceX=new T.Matrix4().makeRotationY(Math.PI/2)
 export const curlAxis=new T.Vector3(1,0,0)
-const rigid:T.Matrix4[]=Array.from({length:80},()=>new T.Matrix4())
+const rigid:T.Matrix4[]=Array.from({length:160},()=>new T.Matrix4())
 const posed=new T.Matrix4(),local=new T.Matrix4(),curl=new T.Quaternion(),pivot=new T.Vector3()
+/** Place un modèle piloté par clip dans le repère du combattant. */
+export function asseoir(r:Rig){
+  r.root.matrixAutoUpdate=false
+  // Les clips Mixamo regardent vers +Z, le combattant vers +X. `sens` annule
+  // le miroir des combattants dont le bras de référence est inversé.
+  r.root.matrix.makeScale(r.sens,1,1).multiply(r.fit).multiply(faceX)
+  r.root.updateMatrixWorld(true)
+}
 export function drive(r:Rig,game:T.Matrix4[],grip:number[],world:T.Matrix4){
   if(!r.driven){
     // Clip Mixamo : les os gardent leurs matrices locales (AnimationMixer sur
     // r.root), le groupe reçoit seulement l'échelle et le recentrage du jeu.
-    r.root.matrixAutoUpdate=false
-    // Les clips Mixamo regardent vers +Z, le combattant vers +X.
-    r.root.matrix.copy(r.fit).multiply(faceX)
-    r.root.updateMatrixWorld(true)
+    asseoir(r)
     r.skeleton.update()
     return
   }

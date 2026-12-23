@@ -4,10 +4,10 @@
   --pe-h:clamp(34px,11.4cqh,82rem);--pe-caption:max(12px,24rem);
   --pe-line:#bfc3d420;--pe-white:#fafaf5;
   background:
-    radial-gradient(ellipse at 86% 108%,#4a495029,transparent 58%),
+    radial-gradient(ellipse at 86% 108%,#2f677629,transparent 58%),
     radial-gradient(ellipse at 8% 105%,#16404d5e,transparent 52%),
-    repeating-linear-gradient(117deg,#090a1200 0 42cqw,#0d0e18a8 42cqw 53cqw,#17172666 53cqw 61cqw),
-    #181822;
+    repeating-linear-gradient(117deg,#0f1b2300 0 42cqw,#111f27a8 42cqw 53cqw,#152b3466 53cqw 61cqw),
+    #152a33;
 }
 .pad-edit::before {
   content:"";position:absolute;inset:0;z-index:-1;
@@ -22,17 +22,17 @@
   height:var(--pe-h);display:flex;align-items:center;gap:max(7px,15rem);z-index:10;
 }
 .pad-edit header h2 {font:400 max(18px,47rem)/1 Drive;letter-spacing:-.026em}
-.pad-edit header i {font:400 max(10px,20rem)/1 Print;background:var(--pe-white);color:var(--bg);padding:.22em .55em;transform:skew(-9deg);text-transform:uppercase}
+.pad-edit header i {font:400 max(10px,20rem)/1 Print;background:var(--pe-white);color:var(--bg);padding:.22em .55em;transform:none;text-transform:uppercase}
 .pad-edit [data-layout] {
-  background:#292935;border-bottom:max(1px,3rem) solid #414253;height:100%;
+  background:#184655;border-bottom:max(1px,3rem) solid #2a6373;height:100%;
   font:400 max(12px,25rem)/1 Print;color:var(--pe-white);
-  padding:0 max(9px,20rem);gap:max(5px,12rem);transform:skew(-7deg);
+  padding:0 max(9px,20rem);gap:max(5px,12rem);transform:none;
 }
-.pad-edit [data-layout]>* {transform:skew(7deg)}
+.pad-edit [data-layout]>* {transform:none}
 .pad-edit [data-layout] .ic {font-size:.91em;flex:none}
 .pad-edit [data-layout=cancel] {padding:0;width:var(--pe-h);min-width:36px;font-size:max(16px,28rem);margin-right:7rem}
 .pad-edit [data-layout=cancel] span {display:none}
-.pad-edit [data-layout=reset] {margin-left:auto;background:#111119;border-color:#393947}
+.pad-edit [data-layout=reset] {margin-left:auto;background:#122129;border-color:#1f5b6c}
 .pad-edit [data-layout=test][aria-pressed=true] {color:var(--bg);background:var(--cyan);border-color:#348492}
 .pad-edit [data-layout=save] {color:var(--bg);background:var(--acid);border-color:#97ab09;font-size:max(14px,28rem)}
 .pe-hint {
@@ -61,9 +61,9 @@
 .pe-range.pe-on:before,.pe-range.pe-on:after {opacity:1}
 .pad-edit :is([data-layout=stick],[data-layout=bank]){
   --handle:var(--cyan);position:absolute;height:clamp(32px,9.45cqh,69rem);padding:0 max(11px,19rem);
-  font-size:max(12px,24rem);background:#12131c;color:var(--handle);border:max(1px,2rem) solid currentColor;
-  transform:translateX(-50%) skew(-7deg);z-index:7;cursor:grab;
-  box-shadow:0 4rem 0 #070813;touch-action:none
+  font-size:max(12px,24rem);background:#13222a;color:var(--handle);border:max(1px,2rem) solid currentColor;
+  transform:translateX(-50%);z-index:7;cursor:grab;
+  box-shadow:0 4rem 0 #0e1a22;touch-action:none
 }
 .pad-edit [data-layout=bank]{--handle:var(--acid)}
 .pad-edit :is([data-layout=stick],[data-layout=bank])[aria-pressed=true] {

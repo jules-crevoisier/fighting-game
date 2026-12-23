@@ -9,7 +9,10 @@ import {paletteUniforms} from './palette'
 import {blend,oppositePose,type Pose} from './pose'
 import {expression,type FacePhase} from './expression'
 import type {FighterState} from './combat'
-import {hasRig,rig,drive,inkMaterials,type Rig} from './rigged'
+import {hasRig,rig,drive,asseoir,inkMaterials,type Rig} from './rigged'
+import {ClipRig} from './clip-player'
+import {peint,habiller,mimique,ombreAuSol,gestes} from './persos'
+import type {Laque} from './laque'
 const segmentLengths=[0,0,0,.403,.383,0,.563,.539,0,.403,.383,0,.563,.539,0]
 
 // Les accessoires rigides de ceinture suivent le bassin. Leur enveloppe
@@ -109,9 +112,14 @@ export class Performer{
   /** Modèle généré (squelette Mixamo), une fois chargé. */
   rig?:Rig
   rigReady?:Promise<void>
+  /** Combattant peint : encres, visages dessinés et animations Kata. */
+  readonly peint:boolean
+  gestes?:T.AnimationClip[]
+  private laque?:Laque
   private grips=[0,0]
   constructor(public index:number,public skin=0){
     this.d=cast[index]
+    this.peint=!!peint(index)
     const m=enterWardrobe(index)
     this.bind=m.bind
     this.sleeve=m.sleeve
@@ -143,11 +151,13 @@ export class Performer{
       this.root.add(mesh)
     }
     if(hasRig(index)){
-      this.rigReady=rig(index,this.bind,map=>inkMaterials(this.mat.uniforms,map)).then(r=>{
+      this.rigReady=rig(index,this.bind,map=>this.peint?habiller(index,this.skin,this.mat.uniforms).then(l=>{this.laque=l;return {mat:l.mat}}):inkMaterials(this.mat.uniforms,map)).then(async r=>{
+        if(this.peint)this.gestes=await gestes(index)
         if(this.released)return
         this.rig=r
         for(const child of this.root.children)child.visible=false
         this.root.add(r.root)
+        if(this.peint){r.sens=this.lead;r.driven=false;ombreAuSol(r.mesh)}
         r.mesh.onBeforeRender=()=>drive(r,this.bones,this.grips,this.root.matrixWorld)
       })
     }
@@ -225,8 +235,39 @@ export class Performer{
     this.source=a
     return out
   }
+  private anim?:ClipRig
+  /** Joue un geste hors combat (menus, studio) sur un combattant peint. */
+  jouer(f:FighterState,t:number){
+    const r=this.rig
+    if(!r||!this.gestes)return
+    this.anim??=new ClipRig(r.root,new Map(),this.gestes)
+    r.driven=false
+    this.anim.update(f,t)
+    this.relever()
+    r.root.traverse(o=>{if(o.name==='Ombre portée')o.visible=false})
+  }
+  /** Les points de contact suivent le squelette réellement affiché. */
+  relever(){
+    const r=this.rig
+    if(!r||r.driven)return
+    this.root.updateMatrixWorld()
+    asseoir(r)
+    const at=(n:string,out:T.Vector3)=>{
+      const b=r.bones.find(b=>b.name.endsWith(n))
+      if(b)this.root.worldToLocal(b.getWorldPosition(out))
+      return out
+    }
+    at('Head',this.joints.head)
+    const near=this.y,far=this.z
+    for(const [bone,out] of [['Hand',this.joints.hands],['Foot',this.joints.feet]] as const){
+      at('Left'+bone,near);at('Right'+bone,far)
+      const left=near.z>far.z
+      out[0].copy(left?near:far);out[1].copy(left?far:near)
+    }
+  }
   express(t:number,reduced=false,f?:Readonly<FighterState>,phase?:FacePhase,age?:number,round?:number){
     this.mat.uniforms.expression.value.fromArray(expression(this.index,t,f,phase,age,round,reduced))
+    this.laque?.mat.uniforms.mimique.value.set(...mimique(f,phase))
   }
   // Le bras identifiable reste au premier plan. La garde de référence
   // mène du droit. Pour l'épaulette de Kiba et la manche imprimée d'Echo,

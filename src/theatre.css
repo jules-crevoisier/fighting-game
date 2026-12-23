@@ -4,18 +4,18 @@
   position:absolute; bottom:max(14rem,var(--safeB)); left:50%; transform:translateX(-50%);
   display:flex; flex-direction:column; color:var(--fg); isolation:isolate; z-index:6;
   width:min(calc(100% - var(--side)*2),max(786rem,calc(10.2*var(--key) + 108px)));
-  filter:drop-shadow(0 3rem 10rem #02020b85);
+  filter:drop-shadow(0 3rem 10rem #0d182085);
 }
 .touch .theatre {--key:max(65rem,44px);--h:max(59rem,41px)}
 .theatre:before {
   content:'';position:absolute;inset:max(19rem,11px) -6rem -4rem -6rem;
-  background:#080812e8;z-index:-1;
+  background:#0e1a22e8;z-index:-1;
   clip-path:polygon(10rem 0,100% 0,calc(100% - 13rem) 100%,0 100%);
 }
 .transport {display:flex;align-items:center;gap:4rem;padding:0 10rem 3rem}
 .transport .iconbtn,#focus-strip .iconbtn {
   flex:1 0 var(--key);height:var(--h);width:var(--key);
-  background:#201f2bca;border:0;font:400 max(23rem,13px)/1 Print
+  background:#163744ca;border:0;font:400 max(23rem,13px)/1 Print
 }
 .transport .ic,#focus-strip .ic {font-size:max(26rem,17px)}
 .transport .rate {flex-basis:calc(var(--key) * 1.21);letter-spacing:0}
@@ -39,23 +39,23 @@
 .counter-time i,.still .counter-time small {display:none}
 .still .counter-time i {display:block}
 #rail {position:relative;display:flex;align-items:center;height:max(44rem,25px);padding:0 14rem;touch-action:none;cursor:ew-resize}
-#film {height:max(7rem,4px);position:relative;width:100%;background:#726c81;box-shadow:0 0 0 3rem #14121b}
+#film {height:max(7rem,4px);position:relative;width:100%;background:#598692;box-shadow:0 0 0 3rem #13222a}
 #track {inset:0;height:100%}
 #shuttle {
-  position:absolute;top:50%;transform:translate(-50%,-50%) skewX(-11deg);
+  position:absolute;top:50%;transform:translate(-50%,-50%);
   width:max(9rem,6px);height:max(27rem,12px);
-  background:#fffeeb;box-shadow:0 0 0 3rem #11101c
+  background:#fffeeb;box-shadow:0 0 0 3rem #122129
 }
 .cue {
   position:absolute;top:50%;width:max(5rem,3px);height:180%;background:var(--cyan);
-  transform:translate(-50%,-50%) skewX(-10deg); box-shadow:0 0 0 1.7rem #100d18
+  transform:translate(-50%,-50%); box-shadow:0 0 0 1.7rem #111f27
 }
 .cue.super,.cue.ko {height:max(13rem,8px);width:max(13rem,8px);transform:translate(-50%,-50%) rotate(45deg);background:var(--pink);z-index:0}
 .cue.round {background:var(--fg);height:260%;width:max(4rem,3px)}
 .cue.super {background:#ffc357}
 #moment {
   position:absolute;left:2%;bottom:calc(100% + 1rem);
-  transform:skewX(-10deg);padding:4rem 14rem;
+  transform:none;padding:4rem 14rem;
   color:var(--black);background:var(--cyan);font:400 max(19rem,11px)/1.1 Print;text-transform:uppercase;pointer-events:none
 }
 #moment:empty {display:none}
@@ -69,7 +69,7 @@
   --key:max(55rem,40px);--h:max(54rem,39px);
   display:flex;flex-direction:column;position:absolute;right:var(--r);top:48%;transform:translateY(-50%);gap:6rem;z-index:3
 }
-#focus-strip .iconbtn {flex-basis:var(--h);background:#10101cde}
+#focus-strip .iconbtn {flex-basis:var(--h);background:#122129de}
 .manual-shot .match-top {pointer-events:none}
 .manual-shot .match-top .pause-btn {pointer-events:auto}
 .manual-shot .match-top .meter,.manual-shot .timer,
@@ -94,7 +94,7 @@
   .manual-shot #focus-strip {--key:35px;--h:33px}
 }
 #ui.match #rail,#ui.match.manual-shot #scrim {pointer-events:auto}
-.manual-shot .match-top .pause-btn {left:0;top:0;transform:skewX(-8deg)}
+.manual-shot .match-top .pause-btn {left:0;top:0;transform:none}
 #focus-strip .ink-switch {color:var(--acid)}
 #focus-strip .ink-switch[aria-pressed=false] {color:#b4adbd}
 #focus-strip .ink-switch[aria-pressed=false]:after {

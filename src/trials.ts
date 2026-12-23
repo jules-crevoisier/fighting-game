@@ -71,7 +71,7 @@ export class TrialRun {
   }
 
   constructor(private readonly combat:Combat,index:number,tier=0,demo=false){
-    if(combat.mode!=='training')throw new Error('Les épreuves se jouent au dojo.')
+    if(combat.mode!=='training')throw new Error('Les épreuves se jouent au hangar.')
     this.id=combat.fighters[0].id
     this.reset(index,tier,demo)
   }

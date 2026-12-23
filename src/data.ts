@@ -1,22 +1,22 @@
 export const cast=[
-  {name:'KIBA', id:'07',title:'Le loup blanc',role:'Polyvalent',emblem:'wolf',color:'#ff392d',alt:'#ffac31',light:'#ff5533',coat:'#f1f0eb',shade:'#b5b5c3',scale:1,body:1,speed:1,power:1,life:1000,stats:[4,4,3],
-    lore:'Coursier du viaduc, Kiba connaît toutes les sorties de la ville. Ce soir, il a choisi de rester. Sous son masque, un récepteur diffuse encore la voix de son frère disparu.',
-    skill:'Croc solaire',ult:'Lune écarlate',hint:'Enchaîne les frappes et coupe la retraite avec une onde.'},
-  {name:'SMOG',id:'93',title:'Le dernier souffle',role:'Pression',emblem:'gas',color:'#b9ff79',alt:'#45ffc9',light:'#cdff86',coat:'#343538',shade:'#25262a',scale:1.04,body:1.12,speed:.91,power:1.06,life:1060,stats:[5,3,4],
-    lore:'Smog gardait les filtres à air des quartiers bas. Le jour où la Tour a coupé les turbines, il en a greffé deux sur son dos. Maintenant, c’est lui qui dicte le rythme.',
-    skill:'Surpression',ult:'Point critique',hint:'Entre à pleine vitesse dans la garde et sors un crochet.'},
-  {name:'ECHO',id:'02',title:'La voix pirate',role:'Vitesse',emblem:'sound',color:'#ff6c91',alt:'#52e7ef',light:'#ff85a4',coat:'#434146',shade:'#28272e',scale:.95,body:.9,speed:1.19,power:.94,life:930,stats:[3,5,3],
-    lore:'Echo détourne les ondes de la Tour pour donner la parole aux rues. Chacune de ses victoires lui offre trois minutes d’antenne. Elle en a besoin de neuf.',
-    skill:'Onde double',ult:'Basse fréquence',hint:'Attaque en deux temps et poursuis les projections en l’air.'},
-  {name:'ONI',id:'88',title:'Le poids du ciel',role:'Puissance',emblem:'oni',color:'#ff2862',alt:'#ffad25',light:'#68f6ff',coat:'#8551e5',shade:'#482797',scale:1.09,body:1.26,speed:.82,power:1.13,life:1120,stats:[5,2,5],
-    lore:'Ancien champion de la Tour, Oni a déserté après une finale truquée. Il porte à la ceinture les cloches du vieux temple. Elles sonneront le jour où la ligue tombera.',
-    skill:'Frappe sismique',ult:'Ciel brisé',hint:'Avance sous les coups et impose ta puissance au contact.'}
+  {name:'DRISSE',id:'07',title:'La matelote',role:'Polyvalent',emblem:'wolf',color:'#1f5f8b',alt:'#3f8f7a',light:'#f5b81c',coat:'#f5b81c',shade:'#cf6f16',scale:1,body:1,speed:1,power:1,life:1000,stats:[4,4,3],
+    lore:'Drisse embarque sur La Rogne depuis ses seize ans. Le patron lui doit trois mois de paie. Au port, ce genre de dette se règle sur la cale, devant tout le monde.',
+    skill:'Paquet de mer',ult:'Grande marée',hint:'Enchaîne les frappes et coupe la retraite avec un paquet de mer.'},
+  {name:'BERNIQUE',id:'93',title:'L’ostréicultrice',role:'Pression',emblem:'gas',color:'#d9402c',alt:'#f5b81c',light:'#f08a2c',coat:'#2f7d5c',shade:'#17484c',scale:1.04,body:1.12,speed:.91,power:1.06,life:1060,stats:[5,3,4],
+    lore:'Quarante ans que Bernique retourne ses poches à huîtres à la main. La drague de La Rogne en a crevé deux rangs. Elle est venue présenter la facture, et elle ne lâche jamais.',
+    skill:'Coup de drague',ult:'Marée basse',hint:'Entre à pleine vitesse dans la garde et sors un crochet.'},
+  {name:'GOÉLAND',id:'02',title:'Le nageur',role:'Vitesse',emblem:'sound',color:'#2c66c4',alt:'#e8472f',light:'#f5b81c',coat:'#2c66c4',shade:'#1b2f6e',scale:.95,body:.9,speed:1.19,power:.94,life:930,stats:[3,5,3],
+    lore:'Goéland traverse la passe à la nage tous les matins, entre deux chalutiers. La capitainerie veut l’interdire. Il répond que la mer n’a pas de portillon.',
+    skill:'Double ricochet',ult:'Coup de vent',hint:'Attaque en deux temps et poursuis les projections en l’air.'},
+  {name:'LEST',id:'88',title:'Le scaphandrier',role:'Puissance',emblem:'oni',color:'#e07a34',alt:'#3f8f7a',light:'#f5b81c',coat:'#dcc9a0',shade:'#94767f',scale:1.09,body:1.26,speed:.82,power:1.13,life:1120,stats:[5,2,5],
+    lore:'Lest travaille sous les coques depuis trente ans. Il a vu ce qu’on a rebouché au mastic sous La Rogne. Il en parlera quand on lui rendra son casque, et pas avant.',
+    skill:'Semelles de plomb',ult:'Cent mètres de fond',hint:'Avance sous les coups et impose ta puissance au contact.'}
 ]
 export type FighterData=typeof cast[number]
 export const stages=[
-  {name:'Viaduc Zéro',region:'Ligne Est',time:'18:47',colors:['#ffd796','#ed4f3d','#523b70']},
-  {name:'Temple des ondes',region:'Haute ville',time:'02:10',colors:['#77e4fd','#574fbd','#131736']},
-  {name:'Quai 93',region:'Sous-sol',time:'05:36',colors:['#e4ffaf','#25998f','#244057']},
-  {name:'Mât 88',region:'Tour relais',time:'06:12',colors:['#e1f8ff','#72b5db','#224769']}
+  {name:'La cale sèche',region:'Port de pêche',time:'10:20',colors:['#c3d6cd','#d9563f','#4f8596']},
+  {name:'La passe du phare',region:'Bout de la jetée',time:'20:47',colors:['#edc497','#d4604c','#335a74']},
+  {name:'La criée',region:'Halle aux poissons',time:'05:10',colors:['#dfe6dc','#cf5f4e','#5f9aa0']},
+  {name:'Le bal du port',region:'Quai des Fêtes',time:'23:30',colors:['#f3c867','#d6523f','#35598a']}
 ]
 export const pad=(n:number)=>String(n).padStart(2,'0')

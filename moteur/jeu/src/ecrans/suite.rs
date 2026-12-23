@@ -30,6 +30,9 @@ pub enum Ordre {
     Reprendre,
     /// Le combat est fini : plus rien à garder.
     Ranger,
+    /// À l'entraînement : le jeu montre la leçon, ou passe à une autre.
+    Montrer,
+    Lecon(i32),
     /// Un réglage vient de changer.
     Regler(Reglage),
     Quitter,
@@ -327,20 +330,30 @@ impl Suite {
             Lieu::Combat => {
                 if m == Menu::Retour {
                     self.pause()
+                } else if m == Menu::Montrer && self.entrainement && self.en_combat() {
+                    self.ordres.push(Ordre::Montrer)
                 }
             }
             Lieu::Pause => {
-                if self.bouger(m, pause::MOTS.len()) {
+                if self.bouger(m, self.mots_pause().len()) {
                     return;
                 }
                 match m {
                     Menu::Retour => self.reprendre(),
-                    Menu::Valide => match self.ici {
-                        0 => self.reprendre(),
-                        2 | 3 => self.feuille(if self.ici == 2 { Lieu::Commandes } else { Lieu::Options }),
-                        k => {
+                    Menu::Valide => match self.mots_pause()[self.ici] {
+                        "REPRENDRE" => self.reprendre(),
+                        "COMMANDES" => self.feuille(Lieu::Commandes),
+                        "OPTIONS" => self.feuille(Lieu::Options),
+                        "REGARDER" => self.lecon(Ordre::Montrer),
+                        "LEÇON SUIVANTE" => self.lecon(Ordre::Lecon(1)),
+                        "LEÇON D’AVANT" => self.lecon(Ordre::Lecon(-1)),
+                        mot => {
                             self.sons.push("valide");
-                            self.passer([Lieu::Combat, Lieu::Combat, Lieu::Combat, Lieu::Combat, Lieu::Choix, Lieu::Menu][k])
+                            self.passer(match mot {
+                                "RECOMMENCER" => Lieu::Combat,
+                                "COMBATTANTS" => Lieu::Choix,
+                                _ => Lieu::Menu,
+                            })
                         }
                     },
                     _ => {}
@@ -375,6 +388,14 @@ impl Suite {
                 self.passer([Lieu::Combat, Lieu::Choix, Lieu::Menu][k])
             }
         }
+    }
+    fn mots_pause(&self) -> &'static [&'static str] {
+        if self.entrainement { &pause::ECOLE } else { &pause::MOTS }
+    }
+    /// Change la leçon et rend tout de suite la main.
+    fn lecon(&mut self, o: Ordre) {
+        self.ordres.push(o);
+        self.reprendre()
     }
     fn feuille(&mut self, l: Lieu) {
         self.retour = self.lieu;
@@ -570,7 +591,7 @@ impl Suite {
             }
             Lieu::Duel => duel::dessiner(ui, self.qui.map(|i| &self.fiches[i]), t),
             Lieu::Combat => {}
-            Lieu::Pause => pause::dessiner(ui, self.ici, t, b, f.couleur, m),
+            Lieu::Pause => pause::dessiner(ui, self.mots_pause(), self.ici, t, b, f.couleur, m),
             Lieu::Options => {
                 let l: Vec<_> = PAGES[self.onglet].iter().map(|r| self.ligne(*r)).collect();
                 options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, vie, manette: m })
@@ -665,11 +686,34 @@ mod essais {
         assert_eq!((s.lieu, s.ici), (Lieu::Menu, 2))
     }
 
+    #[test]
+    fn la_pause_mene_aux_lecons() {
+        let mut s = suite();
+        s.entrainement = true;
+        s.passer(Lieu::Combat);
+        passe(&mut s, 1.);
+        s.ordres.clear();
+        touches(&mut s, &[Menu::Montrer, Menu::Retour, Menu::Bas, Menu::Bas, Menu::Valide]);
+        assert!(s.en_combat());
+        assert_eq!(s.ordres, [Ordre::Montrer, Ordre::Lecon(1), Ordre::Reprendre]);
+        // Hors de l'entraînement, rien à montrer.
+        s.entrainement = false;
+        s.ordres.clear();
+        touches(&mut s, &[Menu::Montrer]);
+        assert_eq!(s.ordres, [])
+    }
+
     /// Une phrase sans anglais resterait en français dans la version anglaise.
     #[test]
     fn les_commandes_se_lisent_en_anglais() {
         for m in commandes::PAGES.iter().chain(&commandes::REGLES) {
             assert!(super::super::langue::anglais(m).is_some(), "{m}")
+        }
+        for l in &regles::LECONS {
+            for t in [l.nom, l.consigne] {
+                let t = t.replace('\'', "’");
+                assert!(super::super::langue::anglais(&t).is_some(), "{t}")
+            }
         }
         for bete in [super::super::betes::Bete::Murene, super::super::betes::Bete::Dogue] {
             for page in 0..commandes::PAGES.len() {

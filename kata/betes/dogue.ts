@@ -9,6 +9,9 @@ const melange = (a: Pose, b: Pose, u: number): Pose => ({
 })
 const dir = (o: P2, ang: number, len: number): P2 => [o[0] + Math.cos(ang * Math.PI / 180) * len, o[1] + Math.sin(ang * Math.PI / 180) * len]
 function corps(p: Pose, souffle = 0): Image {
+  // la tête est faite pour une gueule ouverte de 38 degrés au plus : au-delà il redevient un crocodile. On borne ici,
+  // et les poses qui veulent « plus ouvert » renversent la tête et le cou entiers.
+  p = { ...p, gueule: Math.min(p.gueule, 34) }
   const e = p.epais ?? 1, c: P2 = [p.c[0], p.c[1] + souffle * .04], milieu = mixP(p.h, c, .5)
   const garrot: P2 = [c[0] - .05, c[1] + .38], nuque = mixP(garrot, p.t, .55)
   const avant = (pied: P2, dx: number, k: number): Chaine => { const ep: P2 = [c[0] + dx, c[1] - .25], co0 = genou(ep, [pied[0], pied[1] + .16], .72, .7, -1), co: P2 = [co0[0], Math.max(co0[1], .2)]; return { nom: 'patte_avant', pts: [ep, co, [pied[0], pied[1] + .16], [pied[0] + .2, pied[1] + .1]], r: [.42 * k * e, .26 * k * e, .19 * k, .17 * k] } }
@@ -32,7 +35,7 @@ const sol = { pa: [-1.35, 0] as P2, pb: [-.95, 0] as P2, qa: [-3.25, 0] as P2, q
 const guetA: Pose = { h: [-3.05, 1.42], c: [-1.55, 1.56], t: [-.45, 1.95], ang: -10, gueule: 20, ...sol, queue: 150 }
 const guetB: Pose = { h: [-3.05, 1.46], c: [-1.5, 1.46], t: [-.42, 1.82], ang: -14, gueule: 34, ...sol, queue: 140 }
 const arme: Pose = { h: [-3.3, 1.05], c: [-1.95, 1.2], t: [-1.0, 1.3], ang: 10, gueule: 56, ...sol, queue: 110 }                     // il s'écrase sur l'arrière-train, tête rentrée
-const mord: Pose = { h: [-1.55, 1.6], c: [-.05, 1.7], t: [1.25, 1.75], ang: -4, gueule: 74, pa: [.5, .5], pb: [.95, .7], qa: [-3.0, 0], qb: [-2.6, 0], queue: 190 }
+const mord: Pose = { h: [-1.55, 1.6], c: [-.05, 1.7], t: [1.25, 1.82], ang: 8, gueule: 74, pa: [.5, .5], pb: [.95, .7], qa: [-3.0, 0], qb: [-2.6, 0], queue: 190 }
 const ferme: Pose = { ...mord, t: [1.3, 1.62], ang: -12, gueule: 0, pa: [.25, 0], pb: [.7, 0], c: [0, 1.55] }
 const retour: Pose = { h: [-2.6, 1.45], c: [-1.1, 1.5], t: [-.1, 1.8], ang: -8, gueule: 14, pa: [-.9, 0], pb: [-.5, 0], qa: [-3.0, 0], qb: [-2.6, 0], queue: 160 }
 const charge1: Pose = { h: [-2.0, 1.25], c: [-.5, 1.15], t: [.55, 1.0], ang: -22, gueule: 16, pa: [.3, .25], pb: [.7, .45], qa: [-2.9, 0], qb: [-2.5, 0], queue: 185 }   // tête basse, épaules en bélier
@@ -41,7 +44,7 @@ const charge3: Pose = { h: [.9, 1.25], c: [2.35, 1.2], t: [3.4, 1.1], ang: -18, 
 const freine: Pose = { h: [1.0, 1.2], c: [2.4, 1.45], t: [3.3, 1.95], ang: 2, gueule: 12, pa: [3.1, 0], pb: [3.5, 0], qa: [.7, 0], qb: [1.1, 0], queue: 120 }
 const couche: Pose = { h: [-3.1, .5], c: [-1.7, .66], t: [-.5, 1.0], ang: -2, gueule: 4, pa: [.7, 0], pb: [-.6, 0], epais: .7, qa: [-2.6, 0], qb: [-2.4, 0], queue: 175 }
 const couche2: Pose = { ...couche, c: [-1.7, .7], t: [-.47, 1.08], ang: 2, gueule: 10 }
-const bondit: Pose = { h: [-1.9, 1.3], c: [-.4, 2.0], t: [.75, 2.6], ang: 22, gueule: 72, pa: [.4, 1.3], pb: [.8, 1.5], qa: [-2.7, 0], qb: [-2.4, 0], queue: 200 }
+const bondit: Pose = { h: [-1.9, 1.3], c: [-.4, 2.0], t: [.75, 2.66], ang: 32, gueule: 72, pa: [.4, 1.3], pb: [.8, 1.5], qa: [-2.7, 0], qb: [-2.4, 0], queue: 200 }
 const touche: Pose = { h: [-3.5, 1.3], c: [-2.2, 1.75], t: [-1.5, 2.6], ang: 48, gueule: 46, pa: [-1.7, .35], pb: [-1.3, .5], qa: [-3.6, 0], qb: [-3.2, 0], queue: 100, epais: .92 }   // la tête part en l'air, il recule sur l'arrière
 const tasse: Pose = { h: [-3.3, 1.15], c: [-1.9, 1.2], t: [-.95, 1.2], ang: -20, gueule: 10, pa: [-1.5, 0], pb: [-1.1, 0], qa: [-3.45, 0], qb: [-3.05, 0], queue: 100, epais: .94 }
 const rentre: Pose = { h: [-.6, .1], c: [-.3, .1], t: [0, .1], ang: 0, gueule: 0, pa: [-.2, 0], pb: [-.1, 0], qa: [-.6, 0], qb: [-.5, 0], queue: 180, epais: .2 }

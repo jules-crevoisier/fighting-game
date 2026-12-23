@@ -658,3 +658,57 @@ export const riposte: Move = {
     { f: 42, pose: garde, label: 'garde', ease: 'inOut', shift: { armL: 2, head: 1 } },
   ],
 }
+
+// --- Contre léger (6/3/14) : le direct du bras arrière au ventre, court et sec, juste après avoir fait rater l'autre.
+// Même mécanique que le cross, plus bas : elle plie sur la jambe avant et le poing entre sous les côtes.
+const clArme = attach(vary(brut, {
+  pelvis: { pos: [-.04, .825, -.06], yaw: -55, pitch: 4, roll: -1 },
+  chest: { twist: -7, bend: 7, lean: 6 },
+  head: { yaw: -8, pitch: 10, roll: 6 },
+  armR: { space: 'world', hand: [-.25, 1.14, -.1], elbow: [-.7, -.3, -.7], palm: [.9, -.3, .2], clav: [1, -8], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.14, 1.1, .36], elbow: [.6, -.6, -.2], palm: [-1, -.1, -.1], clav: [4, 5], fingers: HAND.open },
+  legR: { ...brut.legR, yaw: -74, heel: 6 },
+}), 'chest')
+const clMonde = extend(vary(brut, {
+  pelvis: { pos: [-.015, .73, .08], yaw: 12, pitch: 21, roll: 0 },
+  chest: { twist: 30, bend: 28, lean: 6 },
+  head: { yaw: 24, pitch: -8, roll: -6 },
+  armR: { space: 'world', hand: [0, 1.0, 1.02], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [4, 12], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.3, .98, .16], elbow: [.6, -.5, -.7], palm: [-1, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -6, heel: 66 },
+}), 'R', .99)
+const clImpact = attach(clMonde, 'chest', 'L')
+const clDepasse = vary(clImpact, { pelvis: { pos: [-.005, .72, .13], yaw: 15, pitch: 23, roll: 0 }, chest: { twist: 30, bend: 31, lean: 7 }, head: { yaw: 31, pitch: -7, roll: -4 }, legR: { ...brut.legR, yaw: -4, heel: 72 } })
+const clTenue = attach(vary(clImpact, { pelvis: { pos: [-.009, .725, .11], yaw: 13.5, pitch: 22, roll: 0 } }), 'chest', 'R')
+export const contreLeger: Move = {
+  name: 'contre_leger',
+  data: { startup: 6, active: 3, recovery: 14, limb: 'armR', range: .72, straight: true },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 1, a: 5 }, { nom: 'cri', de: 5, a: 12 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: clArme, label: 'armé', ease: 'out', shift: { armL: 1 } },
+    { f: 4, pose: between(clArme, clImpact, { pelvis: .64, armR: 0, chest: .4, armL: .3 }), label: 'la hanche passe', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 6, pose: clImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
+    { f: 8, pose: clDepasse, label: 'dépasse', ease: 'out' },
+    { f: 12, pose: clTenue, label: 'tenue', ease: 'sine' },
+    { f: 23, pose: garde, label: 'garde', ease: 'inOut', shift: { armL: 2, head: 1 } },
+  ],
+}
+
+// --- Contre lourd (11/3/22, projette) : de la famille de l'uppercut, mais armé tenu : elle reste lovée deux images
+// de plus sous la garde adverse, puis tout remonte. C'est l'attente qui le distingue.
+export const contreLourd: Move = {
+  name: 'contre_lourd',
+  data: { startup: 11, active: 3, recovery: 22, limb: 'armR', power: true, straight: .99 },
+  pivots: ['legR'], free: ['legR'], visage: [{ nom: 'effort', de: 2, a: 10 }, { nom: 'cri', de: 10, a: 19 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 5, pose: uArme, label: 'se love', ease: 'out', shift: { head: 1 } },
+    { f: 7, pose: vary(uArme, { pelvis: { pos: [-.04, .61, -.025], yaw: -59.5, pitch: 16.5, roll: 0 } }), label: 'lovée', ease: 'sine' },
+    { f: 9, pose: between(uArme, uImpact, { pelvis: .55, armR: .15, chest: .4 }), label: 'remonte', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' } },
+    { f: 11, pose: uImpact, label: 'impact', ease: 'linear' },
+    { f: 13, pose: uDepasse, label: 'dépasse', ease: 'out' },
+    { f: 18, pose: uDepasse, label: 'traverse suspendue', ease: 'sine' },
+    { f: 36, pose: garde, label: 'garde', ease: 'inOut', shift: { armR: 2, head: 1 } },
+  ],
+}

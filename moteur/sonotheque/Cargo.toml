@@ -1,0 +1,7 @@
+[package]
+name = "sonotheque"
+version = "0.1.0"
+edition = "2024"
+description = "Fabrique tous les sons et toutes les musiques du jeu, en code, sans aucun enregistrement."
+
+[dependencies]

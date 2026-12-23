@@ -9,7 +9,7 @@ mod entrees;
 
 use barres::*;
 use ecrans::charte;
-use moteur::ui::{Dessin, IMAGE, Matiere, Ui, rect, teinte};
+use moteur::ui::{Dessin, Matiere, Ui, rect, teinte};
 use wgpu::*;
 
 fn affiche() -> Affiche {
@@ -111,10 +111,7 @@ fn main() {
         d.create_texture(&TextureDescriptor { label: None, size: Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: TextureDimension::D2, format: f, usage: u, view_formats: &[] })
     };
     for (i, n) in ["bagarreuse", "boxeur", "colosse", "ninja", "artificiere", "lutteur"].iter().enumerate() {
-        if let Ok(im) = image::open(dossier.join("portraits").join(format!("{n}.webp"))) {
-            let (x, y, c) = [(150, 25, 200), (190, 70, 190), (120, 0, 200), (165, 20, 200), (130, 30, 200), (150, 10, 210)][i];
-            dessin.portrait(&q, i, &im.crop_imm(x, y, c, c).resize_exact(IMAGE, IMAGE, image::imageops::FilterType::CatmullRom).to_rgba8())
-        }
+        let _ = dessin.portrait_lu(&q, i, &dossier.join("portraits").join(format!("{n}.webp")));
     }
     let lire = |p: &str| {
         let im = image::open(p).unwrap().to_rgba8();

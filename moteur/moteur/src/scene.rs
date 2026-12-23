@@ -1,6 +1,8 @@
 //! La mise en scène d'un duel : à chaque image des règles, quelle pose, quels éclats, quelle caméra, quels sons.
 //! L'image affichée se place ensuite n'importe où entre les deux dernières : le mouvement suit la cadence de l'écran.
 
+use crate::bete::Bete;
+use crate::ombre::VueBete;
 use crate::corps::{Corps, Geste, Membre, Pose, Repere, Tissus, mix};
 use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids};
 use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger};
@@ -51,6 +53,8 @@ pub struct Personnage {
     pub id: String,
     pub fiche: Fiche,
     pub corps: Arc<Corps>,
+    /// La bête qui lui sert d'ombre, s'il en a une.
+    pub bete: Option<Arc<Bete>>,
     pub table: Table,
     coups: Vec<VueCoup>,
     fin_course: f32,
@@ -125,7 +129,9 @@ impl Personnage {
         }
         let duree = |n: &str| geste(n).map(Geste::duree);
         let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
-        Ok(Personnage { id: id.into(), fiche, table, coups, fin_course, fin_garde, fin_ko, corps })
+        let dossier = d.combattant(id).join("bete");
+        let bete = if dossier.join("modele.glb").is_file() { Some(Arc::new(Bete::charger(&dossier)?)) } else { None };
+        Ok(Personnage { id: id.into(), bete, fiche, table, coups, fin_course, fin_garde, fin_ko, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
         &self.corps.gestes[n]
@@ -309,6 +315,8 @@ pub struct Apparence {
     pub flammes: f32,
     pub gros: f32,
     pub aura: [Vec4; 2],
+    /// Liseré : la couleur du combattant.
+    pub bord: Vec4,
 }
 impl Reglage {
     fn entre(&self, b: &Reglage, k: f32) -> Reglage {
@@ -339,6 +347,9 @@ pub struct Image {
     pub poses: [Pose; 2],
     pub pieds: [Vec3; 8],
     pub effets: Tampons,
+    pub betes: [VueBete; 2],
+    /// Point éclairé par le phare ; w : part de sa force.
+    pub phare: Vec4,
     /// Horloge des dessins animés, en images.
     pub temps: f32,
 }
@@ -373,6 +384,73 @@ pub struct Scene {
     pleine: [bool; 2],
     /// Charges montrées à l'avant-dernière image et à la dernière : dans la main, en vol ou au sol.
     grenades: [[Option<Grenade>; 2]; 2],
+    ombres: [Ombre; 2],
+    /// Lampe et mur de l'arène en volume.
+    lampe: (Vec3, f32, f32),
+    /// Taille des bêtes imposée, pour les essais.
+    pub crocs: Option<[f32; 2]>,
+}
+
+/// L'ombre vivante d'un camp : une bête qui suit son combattant avec un temps de retard, et qui a ses propres gestes.
+struct Ombre {
+    pose: Vec<(Quat, Vec3)>,
+    avant: Vec<(Quat, Vec3)>,
+    geste: &'static str,
+    t: f32,
+    /// Images depuis le changement de geste.
+    depuis: i32,
+    x: [f32; 2],
+    v: f32,
+    y: [f32; 2],
+    crocs: [f32; 2],
+    agite: [f32; 2],
+}
+impl Ombre {
+    fn nouvelle(p: &Personnage, x: f32) -> Self {
+        let pose = p.bete.as_ref().map_or(vec![], |b| b.repos());
+        Ombre { avant: pose.clone(), pose, geste: "calme", t: 0., depuis: 99, x: [x; 2], v: 0., y: [0.; 2], crocs: [0.; 2], agite: [0.; 2] }
+    }
+    fn tic(&mut self, p: &Personnage, geste: &'static str, x: f32, y: f32, crocs: f32) {
+        self.x[0] = self.x[1];
+        self.y[0] = self.y[1];
+        self.crocs[0] = self.crocs[1];
+        self.agite[0] = self.agite[1];
+        // Ressort sans rebond : elle arrive une demi-douzaine d'images après lui.
+        let (k, a) = (0.055, x - self.x[1]);
+        self.v += a * k - self.v * 2. * f32::sqrt(k);
+        self.x[1] += self.v;
+        self.y[1] += (y - self.y[1]) * 0.18;
+        self.crocs[1] += (crocs - self.crocs[1]) * 0.09;
+        let vif = if geste == "calme" { 0.25 } else { 1. };
+        self.agite[1] += (vif + (crocs - self.crocs[1]).abs() - self.agite[1]) * if vif > self.agite[1] { 0.4 } else { 0.06 };
+        let Some(b) = &p.bete else { return };
+        self.avant.copy_from_slice(&self.pose);
+        if geste != self.geste {
+            self.geste = geste;
+            self.t = 0.;
+            self.depuis = 0
+        }
+        self.t += 1.;
+        self.depuis += 1;
+        let fondu = if geste == "calme" || geste == "guette" { 14. } else { 4. };
+        b.poser(self.geste, self.t, (self.depuis as f32 / fondu).min(1.), &mut self.pose)
+    }
+    /// `lampe` : sa place ; `mur` : z du mur. Tout ce qui est près de la lampe est immense sur le mur.
+    fn voir(&self, p: &Personnage, k: f32, face: f32, lampe: Vec3, mur: f32, v: &mut VueBete) {
+        let crocs = mix(self.crocs[0], self.crocs[1], k);
+        let grand = (lampe.z - mur) / lampe.z;
+        let x = lampe.x + (mix(self.x[0], self.x[1], k) - lampe.x) * grand;
+        // Zéro croc : l'ombre humaine. Trois : la bête, deux fois et demie son combattant. Six : elle remplit la porte.
+        v.part = lisse(0.15, 1.6, crocs);
+        let taille = mix(0.5, 0.80, lisse(0., 3., crocs)) + 0.5 * lisse(3., 6., crocs);
+        v.lieu = Vec4::new(x - face * 0.4 * taille, mix(self.y[0], self.y[1], k) * grand * 0.6, taille, face);
+        v.agite = mix(self.agite[0], self.agite[1], k);
+        v.oeil = Vec4::ZERO;
+        if let Some(b) = &p.bete {
+            let o = b.palette(&self.avant, &self.pose, k, &mut v.palette);
+            v.oeil = Vec4::new(v.lieu.x + o.x * taille * face, v.lieu.y + o.y * taille, 0.15 * taille, lisse(0.75, 1., v.part))
+        }
+    }
 }
 
 /// Pose demandée : geste, image, pieds au sol, hauteur, images de fondu, clé qui dit si c'est toujours le même mouvement.
@@ -399,7 +477,7 @@ impl Scene {
             bruits: vec![],
             annonce: None,
             doubles: [false; 2],
-            regles: d.scene.clone(),
+            regles: Self::mise_en_scene(d),
             a,
             n: 0,
             fx: Vec::with_capacity(64),
@@ -407,7 +485,7 @@ impl Scene {
             trauma: 0.,
             secousses: 1.,
             graine: 0,
-            cam: [0., 1.12, d.scene.camera.hauteur, d.scene.camera.oeil],
+            cam: [0., 1.12, Self::mise_en_scene(d).camera.hauteur, d.scene.camera.oeil],
             coupe: true,
             r: Reglage::default(),
             avant: Reglage::default(),
@@ -420,12 +498,42 @@ impl Scene {
             foulee: [0; 2],
             pleine: [false; 2],
             grenades: [[None; 2]; 2],
+            ombres: [Ombre::nouvelle(&x, -1.), Ombre::nouvelle(&y, 1.)],
+            lampe: Self::lampe(d),
+            crocs: None,
         };
         s.annoncer(if entrainement { "ENTRAÎNEMENT" } else { "MANCHE 1" }, 54);
         s.bruit("manche", 0., None);
         s.peindre();
         s.avant = s.r;
         s
+    }
+    fn mise_en_scene(d: &Donnees) -> MiseEnScene {
+        let mut m = d.scene.clone();
+        if let Some(h) = d.decor.lieux.first().and_then(|l| l.cadre) {
+            m.camera.hauteur = h
+        }
+        m
+    }
+    fn lampe(d: &Donnees) -> (Vec3, f32, f32) {
+        d.decor.lieux.first().map_or((Vec3::new(0., 1., 4.6), 0.8, -6.), |l| (l.lampe.position.into(), l.lampe.suit, l.mur.z))
+    }
+    /// Ce que fait chaque bête. Provisoire : elle répond aux gestes de son combattant, en attendant ses propres règles.
+    fn betes(&mut self) {
+        for i in 0..2 {
+            let c = self.duel.c[i];
+            let fort = c.coup.is_some_and(|q| self.duel.camps[i].coups[q].fort >= 0.5);
+            let geste = match c.etat {
+                Etat::Coup if fort => if c.coup == Some(NomCoup::Sweep) { "frappe_bas" } else { "frappe_haut" },
+                Etat::Coup | Etat::Geste => "guette",
+                Etat::Touche | Etat::Envol | Etat::Couche => "blessee",
+                Etat::Ko => "retire",
+                _ => "calme",
+            };
+            let crocs = self.crocs.map_or(1.8 + 3. * (c.jauge / 100.).min(1.) as f32, |l| l[i]);
+            let p = self.a[i].p.clone();
+            self.ombres[i].tic(&p, geste, c.x as f32, c.y as f32, crocs)
+        }
     }
     pub fn personnage(&self, i: usize) -> &Arc<Personnage> {
         &self.a[i].p
@@ -443,7 +551,9 @@ impl Scene {
         self.duel.serie = d.regles.serie;
         self.duel.reglage_charges = d.regles.charges;
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
-        self.regles = d.scene.clone();
+        self.regles = Self::mise_en_scene(d);
+        self.lampe = Self::lampe(d);
+        self.ombres = [Ombre::nouvelle(&x, self.duel.c[0].x as f32), Ombre::nouvelle(&y, self.duel.c[1].x as f32)];
         self.peindre()
     }
     pub fn n(&self) -> i32 {
@@ -481,6 +591,7 @@ impl Scene {
         self.duel.pas(cmd);
         self.reagir();
         self.pas_entendus();
+        self.betes();
         self.peindre();
         if self.annonce.as_ref().is_some_and(|a| self.n - a.n >= a.duree) {
             self.annonce = None
@@ -823,6 +934,7 @@ impl Scene {
         match self.a[i].p.fiche.matiere {
             Matiere::Poing => "poing",
             Matiere::Gant => "gant",
+            Matiere::Toile => "toile",
             Matiere::Glace => "glace",
             Matiere::Metal => "metal",
         }
@@ -1146,6 +1258,7 @@ impl Scene {
             v.pleine = plan || self.cam[2] < 2.2;
             v.gros = if plan { 0.016 } else { 0.03 };
             v.aura = p.fiche.couleurs.aura.map(|c| c.v());
+            v.bord = p.fiche.couleurs.lueur.v();
             v.flammes = match tension {
                 Some((q @ NomCoup::Super, _)) if !(c.touche && c.t > self.duel.camps[i].coups[q].debut) => {
                     if plan { 1. } else { lisse(4., self.duel.physique.charge as f32, t) }
@@ -1289,6 +1402,8 @@ impl Scene {
             poses: [Pose::nouvelle(&self.a[0].p.corps), Pose::nouvelle(&self.a[1].p.corps)],
             pieds: [Vec3::new(0., 9., 0.); 8],
             effets: Tampons::default(),
+            betes: Default::default(),
+            phare: Vec4::new(0., 0., 0., 0.),
             temps: 0.,
         }
     }
@@ -1308,6 +1423,11 @@ impl Scene {
                     l += 1
                 }
             }
+        }
+        let mut lampe = self.lampe.0;
+        lampe.x += im.r.lumiere_x * self.lampe.1;
+        for i in 0..2 {
+            self.ombres[i].voir(&self.a[i].p, k, self.duel.c[i].face as f32, lampe, self.lampe.2, &mut im.betes[i])
         }
         im.effets.vider();
         if im.r.plein == 0. {

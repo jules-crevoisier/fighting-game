@@ -8,6 +8,7 @@ pub mod annonces;
 pub mod bilan;
 pub mod duel;
 pub mod langue;
+pub mod lien;
 pub mod menu;
 pub mod options;
 pub mod pause;

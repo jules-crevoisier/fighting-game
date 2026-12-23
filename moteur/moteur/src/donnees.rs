@@ -67,6 +67,8 @@ pub struct GrosPlan {
 pub enum Matiere {
     Poing,
     Gant,
+    /// Gros gants de docker, en toile mouillée.
+    Toile,
     Glace,
     Metal,
 }
@@ -246,6 +248,151 @@ pub struct Decor {
     pub pave: String,
     pub flaques: String,
     pub facade: String,
+    /// Arène en volume (`arene.toml` et `arene.glb`) : ses réglages, un par manche. Remplace les plans peints.
+    #[serde(skip)]
+    pub lieux: Vec<Lieu>,
+}
+/// La lampe de chantier : posée au sol devant les combattants, elle projette leurs ombres sur le mur.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default)]
+pub struct Lampe {
+    pub position: [f32; 3],
+    pub couleur: Couleur,
+    pub force: f32,
+    /// Part du mouvement de la caméra suivie par la lampe : 0 fixe, 1 toujours au centre de l'image.
+    pub suit: f32,
+}
+impl Default for Lampe {
+    fn default() -> Self {
+        Lampe { position: [0., 0.5, 4.6], couleur: Couleur::lire("#ffb066").unwrap(), force: 60., suit: 0.8 }
+    }
+}
+/// Une lampe d'appoint, vue par les corps.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Appoint {
+    pub position: [f32; 3],
+    pub couleur: Couleur,
+    pub force: f32,
+    pub portee: f32,
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default)]
+pub struct Brume {
+    pub couleur: Couleur,
+    /// Part de lumière perdue par mètre.
+    pub densite: f32,
+    /// Hauteur où la brume a perdu les deux tiers de son épaisseur.
+    pub hauteur: f32,
+}
+impl Default for Brume {
+    fn default() -> Self {
+        Brume { couleur: Couleur::lire("#1e4a47").unwrap(), densite: 0.03, hauteur: 3. }
+    }
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default)]
+pub struct Etalonnage {
+    pub exposition: f32,
+    pub contraste: f32,
+    pub saturation: f32,
+    /// Teintes ajoutées aux ombres et multipliées aux lumières.
+    pub ombres: Couleur,
+    pub lumieres: Couleur,
+}
+impl Default for Etalonnage {
+    fn default() -> Self {
+        Etalonnage { exposition: 1., contraste: 1.08, saturation: 1.05, ombres: Couleur::lire("#000000").unwrap(), lumieres: Couleur::lire("#ffffff").unwrap() }
+    }
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default)]
+pub struct Sol {
+    /// Étendue de `eau.png` : x0, z0, x1, z1.
+    pub rect: [f32; 4],
+    pub reflet: f32,
+}
+impl Default for Sol {
+    fn default() -> Self {
+        Sol { rect: [-12., -6., 12., 5.], reflet: 1. }
+    }
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default)]
+pub struct Phare {
+    pub position: [f32; 3],
+    /// Secondes entre deux passages, quand les règles n'en décident pas.
+    pub periode: f32,
+    pub couleur: Couleur,
+    pub force: f32,
+    /// Demi-angle du faisceau, en degrés.
+    pub angle: f32,
+}
+impl Default for Phare {
+    fn default() -> Self {
+        Phare { position: [-14., 15., 6.], periode: 25., couleur: Couleur::lire("#e9f1e2").unwrap(), force: 0., angle: 9. }
+    }
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Eau {
+    /// Hauteur de la surface ; sous le sol, il n'y a que des flaques.
+    pub niveau: f32,
+    pub couleur: Couleur,
+}
+/// Le mur qui reçoit les ombres vivantes.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(default)]
+pub struct Mur {
+    pub z: f32,
+    pub encre: Couleur,
+}
+impl Default for Mur {
+    fn default() -> Self {
+        Mur { z: -6., encre: Couleur::lire("#0b1016").unwrap() }
+    }
+}
+/// `arene.toml` : tout ce qui se règle d'une arène en volume.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Lieu {
+    pub nom: String,
+    /// Lumière donnée à ce qui n'a pas de lumière cuite.
+    pub ciel: Couleur,
+    pub lampe: Lampe,
+    pub lampes: Vec<Appoint>,
+    pub brume: Brume,
+    pub image: Etalonnage,
+    pub sol: Sol,
+    pub phare: Phare,
+    pub eau: Eau,
+    pub mur: Mur,
+    /// Hauteur de rue visible, si l'arène en demande une autre que `mise_en_scene.toml`.
+    pub cadre: Option<f32>,
+}
+impl Lieu {
+    /// Un lieu par manche : le réglage commun, plus ce que change `[round.<n>]`.
+    pub fn lire(texte: &str) -> Result<Vec<Lieu>, String> {
+        fn meler(a: &mut toml::Table, b: &toml::Table) {
+            for (k, v) in b {
+                match (a.get_mut(k), v) {
+                    (Some(toml::Value::Table(x)), toml::Value::Table(y)) => meler(x, y),
+                    _ => {
+                        a.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        let mut t: toml::Table = toml::from_str(texte).map_err(|e| e.to_string())?;
+        let rounds = t.remove("round").and_then(|r| r.as_table().cloned()).unwrap_or_default();
+        (1..=3)
+            .map(|n| {
+                if let Some(r) = rounds.get(&n.to_string()).and_then(|r| r.as_table()) {
+                    meler(&mut t, r)
+                }
+                t.clone().try_into().map_err(|e: toml::de::Error| format!("manche {n} : {}", e.message()))
+            })
+            .collect()
+    }
 }
 
 /// Réglages du joueur et de la machine. Un fichier absent ou abîmé ne bloque jamais le jeu.
@@ -258,6 +405,9 @@ pub struct Options {
     pub definition: f32,
     pub ombres: u32,
     pub volume: f32,
+    pub musique: f32,
+    pub effets: f32,
+    pub ambiance: f32,
     pub combattants: [String; 2],
     pub niveau: f64,
     pub decor: String,
@@ -277,7 +427,10 @@ impl Default for Options {
             lissage: 4,
             definition: 1.,
             ombres: 2048,
-            volume: 0.62,
+            volume: 0.8,
+            musique: 1.,
+            effets: 1.,
+            ambiance: 1.,
             combattants: ["bagarreuse".into(), "boxeur".into()],
             niveau: 0.5,
             decor: "rue".into(),
@@ -341,7 +494,14 @@ impl Donnees {
             return Err("combattants : aucune fiche trouvée".into());
         }
         fiches.sort_by(|a, b| (a.1.rang, &a.0).cmp(&(b.1.rang, &b.0)));
-        let decor = lire(&dossier.join("decors").join(decor).join("decor.toml"))?;
+        let lieu = dossier.join("decors").join(decor);
+        let decor = if lieu.join("arene.toml").is_file() {
+            let lieux = Lieu::lire(&texte(&lieu.join("arene.toml"))?).map_err(|e| format!("arene.toml : {e}"))?;
+            let vide = String::new;
+            Decor { nom: lieux[0].nom.clone(), plans: vec![], pave: vide(), flaques: vide(), facade: vide(), lieux }
+        } else {
+            lire(&lieu.join("decor.toml"))?
+        };
         Ok(Donnees { dossier: dossier.into(), regles, scene, decor, fiches })
     }
     pub fn fiche(&self, id: &str) -> Option<&Fiche> {

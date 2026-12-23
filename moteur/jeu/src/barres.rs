@@ -358,6 +358,8 @@ pub struct Suivi {
     pub donnes: [f32; 2],
     pub meilleure: [i32; 2],
     pub duree: i32,
+    /// Sons d'affichage à jouer.
+    pub sons: Vec<&'static str>,
 }
 impl Suivi {
     pub fn nouveau() -> Self {
@@ -374,6 +376,10 @@ impl Suivi {
             let (c, v) = (&d.c[i], (d.c[i].vie / d.physique.vie) as f32);
             if v < self.vie[i] - 1e-4 {
                 self.touche[i] = n;
+                // Le premier passage sous le quart, une fois par manche.
+                if self.vie[i] >= 0.25 && v < 0.25 && v > 0. {
+                    self.sons.push("vie-basse")
+                }
                 self.donnes[1 - i] += (self.vie[i] - v) * d.physique.vie as f32
             }
             self.vie[i] = v;
@@ -383,7 +389,12 @@ impl Suivi {
             self.perte[i] = self.perte[i].max(v);
             if c.combo > 1 {
                 if c.combo != self.combo[i] {
-                    self.change[i] = n
+                    self.change[i] = n;
+                    match c.combo {
+                        10 => self.sons.push("combo-10"),
+                        20 => self.sons.push("combo-20"),
+                        _ => {}
+                    }
                 }
                 self.combo[i] = c.combo;
                 self.degats[i] = c.degats_combo as i32;

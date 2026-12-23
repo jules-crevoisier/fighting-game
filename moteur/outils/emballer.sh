@@ -3,6 +3,9 @@
 set -e
 cd "$(dirname "$0")/.."
 cargo build --release -p fangshift --target x86_64-pc-windows-gnu --target-dir target-win
+# Les sons sont écrits en code : on les refait toujours, ils ne peuvent pas être périmés.
+rm -rf donnees/sons
+cargo run --release -p sonotheque -- donnees/sons
 t=$(mktemp -d); d="$t/Fangshift"; mkdir -p "$d" "$1"; s=$(cd "$1" && pwd)
 cp target-win/x86_64-pc-windows-gnu/release/fangshift.exe "$d/Fangshift.exe"
 sed 's/$/\r/' LISEZMOI.txt > "$d/LISEZMOI.txt"

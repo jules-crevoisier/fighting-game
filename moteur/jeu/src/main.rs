@@ -12,20 +12,18 @@ mod mesures;
 
 use atelier::{Atelier, Avancee, Vue};
 use barres::Suivi;
-use ecrans::betes::Bete;
-use ecrans::bilan::Bilan;
-use ecrans::charte::{ENCRE, Fiche, OS, VERMILLON};
+use ecrans::charte::{ENCRE, VERMILLON};
+use ecrans::lien::{bilan, combat, fiches, regler_ui};
 use ecrans::suite::{Lieu, NIVEAUX, Ordre, Reglage, Reglages, Suite};
-use ecrans::{annonces, langue};
 use entrees::Entrees;
 use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
 use moteur::rendu::{self, Peau, Prete, Rendu, Tenue};
 use moteur::scene::{Image, Personnage, Scene};
-use moteur::son::Son;
+use moteur::son::{Moment, Son, Volumes};
 use moteur::textures::Forme;
 use moteur::corps;
-use moteur::ui::{Matiere, Police, Style, Ui, hexa_teinte, rect, teinte};
+use moteur::ui::{Matiere, Police, Style, Ui, rect, teinte};
 use regles::{Commande, Etat, NomCoup, Ordinateur, Phase};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -118,7 +116,7 @@ fn main() {
         let dossier = dossier.ok_or("Le dossier « donnees » doit rester à côté du jeu. Extrais tout le contenu du fichier zip avant de le lancer.")?;
         let options = Donnees::options(&dossier)?;
         let d = Donnees::charger(&dossier, &options.decor)?;
-        let son = Son::nouveau(&dossier.join("sons"), options.volume);
+        let son = Son::nouveau(&dossier, &options.decor, volumes(&options));
         let id = |i: usize| d.fiches.iter().position(|(n, _)| *n == options.combattants[i]).unwrap_or(i.min(d.fiches.len() - 1));
         let niveau = if options.niveau < 0.33 {
             0
@@ -134,7 +132,7 @@ fn main() {
             finesse: options.definition.clamp(0.5, 1.),
             lissage: options.lissage,
             ombres: options.ombres,
-            volume: options.volume,
+            volumes: [options.volume, options.musique, options.effets, options.ambiance],
             niveau,
             secousses: options.secousses,
             eclairs: options.eclairs,
@@ -301,6 +299,9 @@ impl Jeu {
         if self.poses != Some(qui) {
             let place = |i: usize, t: usize| (self.prets[i].peau.clone(), self.prets[i].tenues[t].clone());
             self.carte.as_mut().unwrap().r.placer([place(qui[0], 0), place(qui[1], (qui[0] == qui[1]) as usize)]);
+            let r = &mut self.carte.as_mut().unwrap().r;
+            let betes = qui.map(|i| self.prets[i].p.bete.as_ref().map(|b| r.peau_bete(b)));
+            r.betes(betes);
             self.poses = Some(qui)
         }
     }
@@ -376,6 +377,16 @@ impl Jeu {
         }
         self.suite.tic((self.tau - avant) as f32 / 60.);
         self.obeir(el);
+        self.son.moment(match self.suite.lieu {
+            Lieu::Titre | Lieu::Menu => Moment::Menu,
+            Lieu::Choix => Moment::Selection,
+            Lieu::Duel => Moment::Versus,
+            Lieu::Combat => Moment::Combat,
+            Lieu::Bilan => Moment::Resultat,
+            // Les options et les commandes gardent la musique de l'écran d'où elles viennent.
+            _ if self.partie.is_some() => Moment::Pause,
+            _ => Moment::Menu,
+        });
         let Some(c) = &mut self.carte else { return };
         let ecran = [c.config.width, c.config.height];
         let ui = self.ui.get_or_insert_with(|| c.r.ui.liste());
@@ -403,9 +414,13 @@ impl Jeu {
                 let b = if self.joue.entrainement { Commande::default() } else { p.ordi.jouer(&p.scene.duel) };
                 p.scene.tic([a, b]);
                 p.suivi.tic(&p.scene.duel, p.scene.n());
+                for n in p.suivi.sons.drain(..) {
+                    self.son.menu(n)
+                }
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
+                self.son.suivre(&p.scene.duel)
             }
             if !self.fini && p.scene.duel.phase == Phase::Fini {
                 self.fini = true;
@@ -421,7 +436,7 @@ impl Jeu {
             for c in &mut p.image.r.corps {
                 c.blanc *= e
             }
-            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k);
+            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k, self.suite.lieu != Lieu::Combat || self.suite.en_combat() || self.tau > 1.);
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             let (x, y) = (p.scene.personnage(0).clone(), p.scene.personnage(1).clone());
@@ -482,9 +497,10 @@ impl Jeu {
             }
             Reglage::Bords => ("lissage", (r.lissage as i64).into()),
             Reglage::Ombres => ("ombres", (r.ombres as i64).into()),
-            Reglage::Volume => {
-                self.son.volume(r.volume);
-                ("volume", rond(r.volume))
+            Reglage::Volume(i) => {
+                let [general, musique, effets, ambiance] = r.volumes;
+                self.son.volumes(Volumes { general, musique, effets, ambiance });
+                (["volume", "musique", "effets", "ambiance"][i], rond(r.volumes[i]))
             }
             Reglage::Niveau => {
                 // Le combat en cours change aussi d'adversaire.
@@ -516,7 +532,8 @@ impl Jeu {
         }
         let r = (|| {
             let o = Donnees::options(&self.dossier)?;
-            self.son.volume(o.volume);
+            self.son.volumes(volumes(&o));
+            self.son.relire(&o.decor);
             let d = Donnees::charger(&self.dossier, &o.decor)?;
             if d.fiches.len() != self.prets.len() {
                 return Err("un combattant a été ajouté ou retiré : relance le jeu pour le voir".to_string());
@@ -531,7 +548,7 @@ impl Jeu {
                 return Err("l'ordre des combattants a changé : relance le jeu pour le voir".to_string());
             }
             if l.iter().any(|f| f.starts_with(self.dossier.join("decors"))) || o.decor != self.options.decor {
-                self.carte.as_mut().unwrap().r.decor(&d.decor, &self.dossier.join("decors").join(&o.decor))?
+                self.carte.as_mut().unwrap().r.decor(&d.decor, &self.dossier.join("decors").join(&o.decor), &self.dossier.parent().unwrap_or(&self.dossier).join("cache"))?
             }
             self.options = o;
             self.d = d;
@@ -590,9 +607,13 @@ impl Jeu {
                 p.scene.duel.entrainement = a.immobile;
                 p.scene.tic([x, y]);
                 p.suivi.tic(&p.scene.duel, p.scene.n());
+                for n in p.suivi.sons.drain(..) {
+                    self.son.menu(n)
+                }
                 for b in p.scene.bruits.drain(..) {
                     self.son.faire(b)
                 }
+                self.son.suivre(&p.scene.duel)
             }
         }
         let (scene, image, tau) = match &mut self.essai {
@@ -608,7 +629,7 @@ impl Jeu {
         scene.composer(k, image);
         if !essai {
             let p = self.partie.as_ref().unwrap();
-            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32)
+            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32, true)
         }
         if let Some(e) = &self.erreur {
             erreur(ui, e)
@@ -702,39 +723,6 @@ impl Jeu {
     }
 }
 
-/// Ce que les écrans disent des combattants, dans l'ordre de la sélection.
-fn fiches(d: &Donnees) -> Vec<Fiche> {
-    let une = |(i, (_, f)): (usize, &(String, moteur::donnees::Fiche))| Fiche {
-        nom: f.nom.clone(),
-        surnom: f.affiche.surnom.clone(),
-        mot: f.mot.clone(),
-        couleur: hexa_teinte(&f.affiche.couleur).unwrap_or(teinte(OS)),
-        portrait: i,
-        bete: if f.affiche.bete == "dogue" { Bete::Dogue } else { Bete::Murene },
-        notes: f.affiche.notes,
-    };
-    d.fiches.iter().enumerate().map(une).collect()
-}
-fn regler_ui(ui: &mut Ui, r: &Reglages) {
-    ui.gros = r.texte;
-    ui.langue = r.anglais.then_some(langue::anglais)
-}
-/// L'affichage du combat et ce que crie l'arbitre.
-fn combat(ui: &mut Ui, s: &Scene, suivi: &Suivi, f: [&Fiche; 2], n: f32) {
-    let d = &s.duel;
-    if d.plan <= 0 && !matches!(d.phase, Phase::Fini | Phase::Victoire) {
-        suivi.affiche(d, f, n).dessiner(ui)
-    }
-    if let Some(a) = &s.annonce {
-        annonces::dessiner(ui, &a.texte, (n - a.n as f32).max(0.) / 60., a.duree as f32 / 60., None)
-    }
-}
-fn bilan(s: &Suivi, scene: &Scene, f: &[Fiche], qui: [usize; 2]) -> Bilan {
-    let gagne = scene.duel.gagnant == Some(0);
-    let i = if gagne { 0 } else { 1 };
-    let chiffres = [("Dégâts", s.donnes[0] as i32), ("Meilleure série", s.meilleure[0]), ("Manches gagnées", scene.duel.c[0].manches), ("Secondes", s.duree / 60)];
-    Bilan { fiche: f[qui[i]].clone(), gagne, chiffres: chiffres.map(|(n, v)| (n.to_string(), v)).to_vec(), note: s.note(0, gagne).into() }
-}
 /// Les mesures et les erreurs, par-dessus tout le reste.
 fn pied(ui: &mut Ui, m: &mut Mesures, mesures: bool, carte: &str, ms: f32, e: Option<&str>) {
     if mesures {
@@ -782,7 +770,7 @@ impl ApplicationHandler for Jeu {
             let f = Arc::new(f);
             self.fenetre = Some(f.clone());
             let mut c = Carte::ouvrir(f, &self.options, &self.dossier.join("polices"))?;
-            c.r.decor(&self.d.decor, &self.dossier.join("decors").join(&self.options.decor))?;
+            c.r.decor(&self.d.decor, &self.dossier.join("decors").join(&self.options.decor), &self.dossier.parent().unwrap_or(&self.dossier).join("cache"))?;
             Ok(c)
         });
         match r {
@@ -856,6 +844,9 @@ impl ApplicationHandler for Jeu {
     }
 }
 
+fn volumes(o: &Options) -> Volumes {
+    Volumes { general: o.volume, musique: o.musique, effets: o.effets, ambiance: o.ambiance }
+}
 /// Garde les avertissements dans `journal.txt`, à côté du jeu.
 fn journal(dossier: Option<&Path>) {
     struct J(std::sync::Mutex<Option<std::fs::File>>, Instant);

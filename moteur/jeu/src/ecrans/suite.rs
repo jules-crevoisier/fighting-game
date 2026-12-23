@@ -40,7 +40,8 @@ pub enum Reglage {
     Finesse,
     Bords,
     Ombres,
-    Volume,
+    /// Général, musique, effets, ambiance.
+    Volume(usize),
     Niveau,
     Secousses,
     Eclairs,
@@ -56,7 +57,7 @@ pub struct Reglages {
     pub finesse: f32,
     pub lissage: u32,
     pub ombres: u32,
-    pub volume: f32,
+    pub volumes: [f32; 4],
     pub niveau: usize,
     pub secousses: f32,
     pub eclairs: f32,
@@ -69,7 +70,7 @@ pub const NIVEAUX: [(&str, f64); 3] = [("FACILE", 0.15), ("NORMAL", 0.5), ("DIFF
 const ONGLETS: [&str; 3] = ["IMAGE", "SON", "JEU"];
 const PAGES: [&[Reglage]; 3] = [
     &[Reglage::PleinEcran, Reglage::Synchro, Reglage::Finesse, Reglage::Bords, Reglage::Ombres],
-    &[Reglage::Volume],
+    &[Reglage::Volume(0), Reglage::Volume(1), Reglage::Volume(2), Reglage::Volume(3)],
     &[Reglage::Niveau, Reglage::Secousses, Reglage::Eclairs, Reglage::Texte, Reglage::Langue, Reglage::Mesures],
 ];
 const COMMANDES: [(&str, &str, &str); 7] = [
@@ -414,7 +415,7 @@ impl Suite {
                     true
                 };
                 let change = match quoi {
-                    Reglage::Finesse | Reglage::Volume | Reglage::Secousses | Reglage::Eclairs if m == Menu::Valide => return,
+                    Reglage::Finesse | Reglage::Volume(_) | Reglage::Secousses | Reglage::Eclairs if m == Menu::Valide => return,
                     Reglage::PleinEcran => {
                         r.plein_ecran ^= true;
                         true
@@ -428,7 +429,7 @@ impl Suite {
                         true
                     }
                     Reglage::Finesse => part(&mut r.finesse, 0.5),
-                    Reglage::Volume => part(&mut r.volume, 0.),
+                    Reglage::Volume(i) => part(&mut r.volumes[i], 0.),
                     Reglage::Secousses => part(&mut r.secousses, 0.),
                     Reglage::Eclairs => part(&mut r.eclairs, 0.),
                     Reglage::Texte => {
@@ -451,7 +452,7 @@ impl Suite {
                 self.bouge = 0.;
                 self.sons.push(match quoi {
                     _ if !change => "refuse",
-                    Reglage::Finesse | Reglage::Volume | Reglage::Secousses | Reglage::Eclairs => "reglette",
+                    Reglage::Finesse | Reglage::Volume(_) | Reglage::Secousses | Reglage::Eclairs => "reglette",
                     _ => "bouge",
                 });
                 if change {
@@ -476,7 +477,15 @@ impl Suite {
                 1025..=2048 => "FINES",
                 _ => "TRÈS FINES",
             })),
-            Reglage::Volume => ("VOLUME", "Tous les sons du jeu.".into(), Valeur::Part(o.volume)),
+            Reglage::Volume(i) => {
+                let (n, a) = [
+                    ("GÉNÉRAL", "Tous les sons du jeu."),
+                    ("MUSIQUE", "La musique des écrans et des combats."),
+                    ("EFFETS", "Les coups, les bêtes et les menus."),
+                    ("AMBIANCE", "L’eau, la foule et le vent."),
+                ][i];
+                (n, a.into(), Valeur::Part(o.volumes[i]))
+            },
             Reglage::Niveau => ("NIVEAU", "La force de l’ordinateur.".into(), mot(NIVEAUX[o.niveau].0)),
             Reglage::Secousses => ("SECOUSSES", "Les secousses de la caméra sur les gros coups.".into(), Valeur::Part(o.secousses)),
             Reglage::Eclairs => ("ÉCLAIRS", "Les éclairs blancs sur les gros coups.".into(), Valeur::Part(o.eclairs)),
@@ -527,5 +536,80 @@ impl Suite {
             let k = if t < FERME { part(t, 0., FERME) } else { 1. - vient(t, FERME + NOIR, OUVRE) };
             machoire(ui, k, f.couleur)
         }
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    fn suite() -> Suite {
+        let r = Reglages { plein_ecran: true, synchro: true, finesse: 1., lissage: 4, ombres: 2048, volumes: [1.; 4], niveau: 1, secousses: 1., eclairs: 1., texte: 1., anglais: false, mesures: false };
+        Suite::nouvelle(vec![Fiche::default(); 3], [0, 1], r)
+    }
+    fn passe(s: &mut Suite, secondes: f32) {
+        for _ in 0..(secondes * 60.) as i32 {
+            s.tic(1. / 60.)
+        }
+    }
+    fn touches(s: &mut Suite, l: &[Menu]) {
+        for m in l {
+            s.touche(*m);
+            passe(s, 0.7)
+        }
+    }
+
+    #[test]
+    fn du_titre_au_bilan() {
+        let mut s = suite();
+        s.touche(Menu::Autre);
+        passe(&mut s, 1.);
+        assert_eq!(s.lieu, Lieu::Titre, "les combattants ne sont pas tous lus");
+        s.charge = 1.;
+        touches(&mut s, &[Menu::Autre, Menu::Valide, Menu::Droite, Menu::Valide, Menu::Valide]);
+        assert_eq!((s.lieu, s.qui), (Lieu::Choix, [1, 1]));
+        touches(&mut s, &[Menu::Gauche, Menu::Valide]);
+        assert_eq!((s.lieu, s.reglages.niveau), (Lieu::Duel, 0));
+        s.ordres.clear();
+        passe(&mut s, duel::DUREE + 1.);
+        assert!(s.en_combat());
+        assert_eq!(s.ordres, [Ordre::Commencer]);
+        s.passer(Lieu::Bilan);
+        passe(&mut s, 1.);
+        // Revanche : droit au combat.
+        s.ordres.clear();
+        touches(&mut s, &[Menu::Valide]);
+        assert!(s.en_combat());
+        assert_eq!(s.ordres, [Ordre::Commencer])
+    }
+
+    #[test]
+    fn la_pause_garde_le_combat() {
+        let mut s = suite();
+        s.passer(Lieu::Combat);
+        passe(&mut s, 1.);
+        s.ordres.clear();
+        touches(&mut s, &[Menu::Retour, Menu::Bas, Menu::Bas, Menu::Bas, Menu::Valide, Menu::PageApres, Menu::Gauche]);
+        assert_eq!((s.lieu, (s.reglages.volumes[0] * 100.).round()), (Lieu::Options, 95.));
+        touches(&mut s, &[Menu::Retour]);
+        assert_eq!((s.lieu, s.ici), (Lieu::Pause, 3));
+        touches(&mut s, &[Menu::Retour]);
+        assert!(s.en_combat());
+        assert_eq!(s.ordres, [Ordre::Regler(Reglage::Volume(0)), Ordre::Reprendre]);
+        // Quitter vers le menu range le combat.
+        touches(&mut s, &[Menu::Retour, Menu::Haut, Menu::Valide]);
+        assert_eq!(s.lieu, Lieu::Menu);
+        assert_eq!(s.ordres.last(), Some(&Ordre::Ranger))
+    }
+
+    #[test]
+    fn un_appui_pendant_la_morsure_ne_choisit_pas_deux_fois() {
+        let mut s = suite();
+        s.charge = 1.;
+        s.touche(Menu::Valide);
+        s.touche(Menu::Valide);
+        s.touche(Menu::Bas);
+        passe(&mut s, 1.);
+        assert_eq!((s.lieu, s.ici), (Lieu::Menu, 0))
     }
 }

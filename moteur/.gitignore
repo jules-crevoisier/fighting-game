@@ -3,7 +3,7 @@ target-win/
 cache/
 journal.txt
 mesures.txt
-# Modèles, images et sons : ils ne vont jamais dans le dépôt, qui est public. `node outils/exporter.mjs` les recrée.
+# Modèles, images et sons : ils ne vont jamais dans le dépôt, qui est public. `node outils/exporter.mjs` les recrée, et `cargo run --release -p sonotheque -- donnees/sons` pour les sons.
 donnees/combattants/*/gestes/
 donnees/combattants/*/*.glb
 donnees/combattants/*/*.webp
@@ -16,3 +16,4 @@ donnees/decors/*/*.exr
 donnees/decors/*/*.hdr
 donnees/musiques/
 donnees/portraits/
+donnees/decors/essai/

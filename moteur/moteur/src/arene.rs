@@ -15,7 +15,7 @@ pub struct SommetArene {
     pub uv: [f32; 2],
     /// Place dans la carte de lumière, sur deux nombres de 16 bits.
     pub uv1: u32,
-    /// Balancement, puis réserve.
+    /// Balancement, puis couleur qui multiplie celle de la matière.
     pub plus: [u8; 4],
 }
 /// Ce que dessine une matière.
@@ -26,6 +26,10 @@ pub enum Role {
     Mur = 1,
     Sol = 2,
     Eau = 3,
+    /// Dôme lumineux que rien n'éclaire.
+    Ciel = 4,
+    /// Spectateurs, animés par une image de positions.
+    Foule = 5,
 }
 #[derive(Clone)]
 pub struct Matiere {
@@ -42,6 +46,17 @@ pub struct Matiere {
     pub role: Role,
     /// Rang de la carte de lumière.
     pub lumiere: Option<usize>,
+    /// Numéro du spectateur, à partir de 1.
+    pub foule: Option<u32>,
+    /// Rien n'est cuit pour elle : elle prend la lumière du panorama.
+    pub nue: bool,
+}
+/// Les places d'un spectateur à chaque instant, serrées sur 32 bits par sommet.
+pub struct Spectateur {
+    pub cote: [u32; 2],
+    pub points: Vec<u32>,
+    /// Un point plein vaut cette distance, en mètres.
+    pub ampleur: f32,
 }
 /// Des triangles d'une même matière, dessinés une fois par place.
 pub struct Lot {
@@ -75,6 +90,9 @@ pub struct Arene {
     pub matieres: Vec<Matiere>,
     pub lots: Vec<Lot>,
     pub places: Vec<Affine3A>,
+    /// Décalage de l'animation de chaque place, en images.
+    pub decalages: Vec<f32>,
+    pub foule: HashMap<u32, Spectateur>,
     pub mobiles: Vec<Mobile>,
     pub images: Vec<Image>,
     /// Cartes de lumière, une par groupe et par manche.
@@ -113,6 +131,16 @@ fn lumineuse(f: &Path) -> Result<Option<Lumineuse>, String> {
     let im = l.decode().map_err(|e| format!("{} : {e}", f.display()))?.into_rgb32f();
     Ok(Some(Lumineuse { cote: [im.width(), im.height()], points: im.pixels().map(|p| partager(p.0)).collect() }))
 }
+/// Image de positions : largeur, les sommets ; hauteur, les images à 30 par seconde.
+fn spectateur(f: &Path) -> Result<Spectateur, String> {
+    let mut l = image::ImageReader::open(f).map_err(|e| format!("{} : {e}", f.display()))?;
+    l.no_limits();
+    let im = l.decode().map_err(|e| format!("{} : {e}", f.display()))?.into_rgb32f();
+    let ampleur = im.pixels().flat_map(|p| p.0).fold(0.01f32, |m, v| m.max(v.abs()));
+    let serrer = |v: f32| ((v / ampleur * 0.5 + 0.5).clamp(0., 1.) * 1023.).round() as u32;
+    let points = im.pixels().map(|p| serrer(p.0[0]) | serrer(p.0[1]) << 10 | serrer(p.0[2]) << 20).collect();
+    Ok(Spectateur { cote: [im.width(), im.height()], points, ampleur })
+}
 
 impl Arene {
     /// `prefixe` des fichiers voisins : le dossier du décor.
@@ -130,6 +158,8 @@ impl Arene {
             matieres: vec![],
             lots: vec![],
             places: vec![],
+            decalages: vec![],
+            foule: HashMap::new(),
             mobiles: vec![],
             images: vec![],
             cartes: vec![],
@@ -168,6 +198,7 @@ impl Arene {
             index: std::ops::Range<u32>,
             base: i32,
             places: Vec<Affine3A>,
+            decalages: Vec<f32>,
             mobiles: Vec<(usize, usize, Affine3A)>,
         }
         let mut morceaux: Vec<Morceau> = vec![];
@@ -184,9 +215,13 @@ impl Arene {
                 "mur" => Role::Mur,
                 "sol" => Role::Sol,
                 "eau" => Role::Eau,
+                "ciel" => Role::Ciel,
+                "foule" => Role::Foule,
                 _ => role,
             };
             let x: serde_json::Value = n.extras().as_ref().and_then(|x| serde_json::from_str(x.get()).ok()).unwrap_or_default();
+            let decalage = x["decalage"].as_f64().unwrap_or(0.) as f32;
+            let numero = (role == Role::Foule).then(|| nom.split('_').nth(1).and_then(|n| n.parse().ok())).flatten();
             let groupe = match x["lumiere"].as_str() {
                 Some(s) => Some(groupes.iter().position(|g| g == s).unwrap_or_else(|| {
                     groupes.push(s.into());
@@ -251,16 +286,19 @@ impl Arene {
                                     ],
                                     role,
                                     lumiere: groupe,
+                                    foule: numero,
+                                    nue: groupe.is_none() && !prim.attributes().any(|(s, _)| matches!(s, gltf::Semantic::Extras(x) if x.contains("LUM"))),
                                 });
                                 a.matieres.len() - 1
                             });
                             let (base, debut) = (a.sommets.len(), a.index.len() as u32);
                             a.lire_prim(&prim, blob).map_err(|e| err(format!("{nom} : {e}")))?;
-                            morceaux.push(Morceau { matiere: k, index: debut..a.index.len() as u32, base: base as i32, places: vec![], mobiles: vec![] });
+                            morceaux.push(Morceau { matiere: k, index: debut..a.index.len() as u32, base: base as i32, places: vec![], decalages: vec![], mobiles: vec![] });
                             connus.insert(cle, morceaux.len() - 1);
                             morceaux.len() - 1
                         }
                     };
+                    morceaux[i].decalages.push(decalage);
                     match mobile {
                         Some((q, pere)) => {
                             // Place du maillage vue du noeud mobile.
@@ -276,6 +314,31 @@ impl Arene {
             }
             pile.extend(n.children().map(|f| (f, m, mobile, role, groupe)))
         }
+        // La nappe d'eau, posée à la hauteur du niveau de chaque manche.
+        if !a.matieres.iter().any(|m| m.role == Role::Eau) {
+            let (base, debut) = (a.sommets.len() as i32, a.index.len() as u32);
+            for p in [[0., 0., 0.], [1., 0., 0.], [0., 0., 1.], [1., 0., 1.]] {
+                a.sommets.push(SommetArene { p, normale: crate::corps::octaedre(Vec3::Y), uv: [p[0], p[2]], uv1: 0, plus: [0, 255, 255, 255] });
+                a.lum.iter_mut().for_each(|l| l.push(0))
+            }
+            a.index.extend([0, 2, 1, 1, 2, 3]);
+            a.matieres.push(Matiere {
+                couleur: [1.; 4],
+                emission: [0.; 3],
+                rugosite: 0.05,
+                metal: 0.,
+                relief: 0.,
+                coupe: 0.,
+                melange: true,
+                images: [None; 4],
+                role: Role::Eau,
+                lumiere: None,
+                foule: None,
+                nue: false,
+            });
+            let matiere = a.matieres.len() - 1;
+            morceaux.push(Morceau { matiere, index: debut..debut + 6, base, places: vec![Affine3A::IDENTITY], decalages: vec![0.], mobiles: vec![] })
+        }
         // Les pleins d'abord, puis les découpés, puis les transparents.
         morceaux.sort_by_key(|m| {
             let x = &a.matieres[m.matiere];
@@ -284,6 +347,7 @@ impl Arene {
         for m in &morceaux {
             let debut = a.places.len() as u32;
             a.places.extend(&m.places);
+            a.decalages.extend(&m.decalages);
             a.triangles += m.index.len() / 3 * m.places.len();
             for (i, q, local) in &m.mobiles {
                 a.mobiles[*q].places.push((debut + *i as u32, *local))
@@ -298,9 +362,30 @@ impl Arene {
                 _ => &[][..],
             })
             .collect();
-        for (i, f) in demandes {
-            let t = textures::preparer(sources[i], f, 4096, cache).map_err(|e| err(format!("image {i} : {e}")))?;
-            a.images.push(Image { t, forme: f })
+        // La première fois, compresser prend du temps : tous les coeurs s'y mettent.
+        let suivante = std::sync::atomic::AtomicUsize::new(0);
+        let mut pretes: Vec<(usize, Result<Texture, String>)> = std::thread::scope(|s| {
+            let ouvrier = || {
+                let mut l = vec![];
+                loop {
+                    let k = suivante.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((i, f)) = demandes.get(k) else { return l };
+                    l.push((k, textures::preparer(sources[*i], *f, 4096, cache).map_err(|e| err(format!("image {i} : {e}")))))
+                }
+            };
+            let n = std::thread::available_parallelism().map_or(2, |n| n.get());
+            let fils: Vec<_> = (0..n).map(|_| s.spawn(ouvrier)).collect();
+            fils.into_iter().flat_map(|f| f.join().unwrap()).collect()
+        });
+        pretes.sort_by_key(|p| p.0);
+        for ((_, t), (_, forme)) in pretes.into_iter().zip(&demandes) {
+            a.images.push(Image { t: t?, forme: *forme })
+        }
+        for n in a.matieres.iter().filter_map(|m| m.foule).collect::<std::collections::BTreeSet<_>>() {
+            let f = dossier.join(format!("foule-{n}.exr"));
+            if f.is_file() {
+                a.foule.insert(n, spectateur(&f)?);
+            }
         }
         for gr in &groupes {
             let mut l = [const { None }; 3];
@@ -322,7 +407,16 @@ impl Arene {
         let pos: Vec<[f32; 3]> = l.read_positions().ok_or("pas de positions")?.collect();
         let n = pos.len();
         let normales: Vec<Vec3> = l.read_normals().map(|v| v.map(Vec3::from).collect()).unwrap_or_else(|| vec![Vec3::Y; n]);
-        let uv: Vec<[f32; 2]> = l.read_tex_coords(0).map(|v| v.into_f32().collect()).unwrap_or_else(|| vec![[0.; 2]; n]);
+        let mut uv: Vec<[f32; 2]> = l.read_tex_coords(0).map(|v| v.into_f32().collect()).unwrap_or_else(|| vec![[0.; 2]; n]);
+        // Échelle et décalage communs aux images d'une matière qui se répète.
+        if let Some(t) = prim.material().pbr_metallic_roughness().base_color_texture().and_then(|t| t.texture_transform()) {
+            let (o, k, (s, c)) = (t.offset(), t.scale(), t.rotation().sin_cos());
+            for v in &mut uv {
+                let (x, y) = (v[0] * k[0], v[1] * k[1]);
+                *v = [c * x + s * y + o[0], c * y - s * x + o[1]]
+            }
+        }
+        let teinte: Vec<[u8; 4]> = l.read_colors(0).map(|v| v.into_rgba_u8().collect()).unwrap_or_else(|| vec![[255; 4]; n]);
         let uv1: Vec<[f32; 2]> = l.read_tex_coords(1).map(|v| v.into_f32().collect()).unwrap_or_else(|| vec![[0.; 2]; n]);
         // Attributs à nous : nombres à virgule, rangés sans trou ou non.
         let propre = |nom: &str| -> Option<(Vec<f32>, usize)> {
@@ -336,6 +430,7 @@ impl Arene {
             Some(((0..a.count()).flat_map(|i| (0..k).map(move |j| o + i * pas + j * 4)).map(|p| f32::from_le_bytes(blob[p..p + 4].try_into().unwrap())).collect(), k))
         };
         let vent = propre("_VENT");
+        let sommet = propre("_SOMMET");
         let q = |v: f32| (v.clamp(0., 1.) * 65535.).round() as u32;
         for i in 0..n {
             let v = vent.as_ref().map_or(0., |(v, k)| v[i * k]);
@@ -343,8 +438,8 @@ impl Arene {
                 p: pos[i],
                 normale: crate::corps::octaedre(normales[i]),
                 uv: uv[i],
-                uv1: q(uv1[i][0]) | q(uv1[i][1]) << 16,
-                plus: [(v.clamp(0., 1.) * 255.) as u8, 0, 0, 0],
+                uv1: sommet.as_ref().map_or_else(|| q(uv1[i][0]) | q(uv1[i][1]) << 16, |(v, k)| v[i * k] as u32),
+                plus: [(v.clamp(0., 1.) * 255.) as u8, teinte[i][0], teinte[i][1], teinte[i][2]],
             })
         }
         let mut avant: Option<Vec<u32>> = None;

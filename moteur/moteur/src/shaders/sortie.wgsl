@@ -35,12 +35,14 @@ fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
     } else { c = lire(u); }
     c += textureSampleLevel(lueur, lineaire, vec2f(u.x, 1. - u.y), 0.).rgb * .55;
     if V.mur_t.w > .5 {
-        // Étalonnage : exposition, contraste autour du gris moyen, teintes, puis une épaule douce pour les hautes lumières.
+        // Étalonnage : exposition, contraste autour du gris moyen, teintes, puis une épaule douce. Tout se fait sur la force
+        // de la lumière et non couleur par couleur : le jade reste jade et l'or reste or, même très éclairés.
         c = max(c, vec3f(0.)) * V.image.x;
-        c = .18 * pow(c / .18, vec3f(V.image.y));
+        c *= pow(max(dot(c, vec3f(.27, .67, .06)), 1e-5) / .18, V.image.y - 1.);
         c = max(mix(vec3f(dot(c, vec3f(.27, .67, .06))), c, V.image.z), vec3f(0.));
         c = c * V.image_l.rgb + V.image_o.rgb * (1. - smoothstep(vec3f(0.), vec3f(.25), c));
-        let a = .62; c = select(c, a + (1. - a) * (1. - exp((a - c) / (1. - a))), c > vec3f(a));
+        let a = .55; let m = max(c.r, max(c.g, c.b));
+        if m > a { let k = a + (1. - a) * (1. - exp((a - m) / (1. - a))); c = mix(c * k / m, vec3f(k), .55 * smoothstep(1.1, 5., m)); }
     }
     var f = 1.;
     if V.centre.w > 0. || impact > .5 { f = libre(u, 40.); }

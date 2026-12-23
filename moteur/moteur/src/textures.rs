@@ -266,7 +266,9 @@ pub fn preparer(octets: &[u8], f: Forme, max: u32, cache: &Path) -> Result<Textu
         im = reductions(&im, f == Forme::Couleur).swap_remove(1)
     }
     if im.width() % 4 != 0 || im.height() % 4 != 0 {
-        return Err("les côtés de l'image doivent être des multiples de 4".into());
+        // Les blocs compressés font 4 points de côté.
+        let (w, h) = (im.width().next_multiple_of(4), im.height().next_multiple_of(4));
+        im = image::imageops::resize(&im, w, h, image::imageops::FilterType::Triangle)
     }
     let t = Texture { cote: [im.width(), im.height()], etages: reductions(&im, f == Forme::Couleur).iter().map(|i| compresser(i, f)).collect() };
     // Le cache est un confort : s'il ne s'écrit pas, le jeu démarre seulement moins vite.

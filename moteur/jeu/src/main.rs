@@ -14,7 +14,7 @@ use barres::Barres;
 use entrees::{Entrees, Menu};
 use mesures::Mesures;
 use moteur::donnees::{Donnees, Options, Veille};
-use moteur::rendu::{self, Peau, Prete, Rendu, Tenue};
+use moteur::rendu::{self, Peau, Rendu, Tenue, Vestiaire};
 use moteur::scene::{Bruit, Image, Personnage, Scene};
 use moteur::son::{Moment, Son, Volumes};
 use moteur::textures::Forme;
@@ -229,15 +229,7 @@ impl Jeu {
             for (id, dossier) in l {
                 let lu = (|| {
                     let modele = corps::charger(&dossier)?;
-                    let o = |n: &str| std::fs::read(dossier.join(n)).map_err(|e| format!("{id}/{n} : {e}"));
-                    let (a, b) = (o("tenue-a.webp")?, o("tenue-b.webp")?);
-                    let lire = |o: &[u8], f| Prete::lire(o, f, comprime, &cache);
-                    let images = std::thread::scope(|s| {
-                        let (x, y) = (s.spawn(|| lire(&a, Forme::Couleur)), s.spawn(|| lire(&b, Forme::Couleur)));
-                        let r = lire(&modele.relief, Forme::Relief);
-                        let j = |f: std::thread::ScopedJoinHandle<Result<Prete, String>>| f.join().map_err(|_| "image illisible".to_string())?;
-                        Ok::<_, String>([j(x)?, j(y)?, r?])
-                    })?;
+                    let images = Vestiaire::lire(&dossier, &modele.matieres, comprime, &cache).map_err(|e| format!("{id} : {e}"))?;
                     Ok(Lu { id: id.clone(), modele, images })
                 })();
                 if tx.send(lu).is_err() {
@@ -254,8 +246,7 @@ impl Jeu {
         let pret = l.and_then(|l| {
             let peau = r.peau(&l.modele.maillage);
             let p = Arc::new(Personnage::nouveau(&l.id, &self.d, Arc::new(l.modele.corps))?);
-            let [a, b, relief] = &l.images;
-            Ok(Pret { p, peau, tenues: [r.tenue(a, relief), r.tenue(b, relief)] })
+            Ok(Pret { p, peau, tenues: r.vetir(&l.images) })
         });
         match pret {
             Ok(p) => self.prets.push(p),
@@ -289,8 +280,6 @@ impl Jeu {
             let place = |i: usize, t: usize| (self.prets[i].peau.clone(), self.prets[i].tenues[t].clone());
             self.carte.as_mut().unwrap().r.placer([place(qui[0], 0), place(qui[1], (qui[0] == qui[1]) as usize)]);
             let r = &mut self.carte.as_mut().unwrap().r;
-            let betes = qui.map(|i| self.prets[i].p.bete.as_ref().map(|b| r.peau_bete(b)));
-            r.betes(betes);
             self.poses = Some(qui)
         }
     }

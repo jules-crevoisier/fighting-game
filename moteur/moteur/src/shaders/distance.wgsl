@@ -1,5 +1,5 @@
 // Distances à quatre contours à la fois : chaque point apprend de ses voisins, de plus en plus proches, où est le bord.
-struct Pas { saut: i32, temps: f32, metres: f32, _v: f32, forme: vec4f, lieu: vec4f } // forme : part de bête et agitation des deux ; lieu : origine du mur
+struct Pas { saut: i32, temps: f32, metres: f32, _v: f32, forme: vec4f, lieu: vec4f, gueules: vec4f } // forme : part de bête et agitation des deux ; lieu : origine du mur
 @group(0) @binding(0) var<uniform> S: Pas;
 @group(0) @binding(1) var masque: texture_2d<f32>;
 @group(0) @binding(2) var a0: texture_2d<u32>;
@@ -61,16 +61,20 @@ fn encre(p: vec2i) -> vec2f {
     // Le bord respire, comme une fumée lourde.
     let n = fb(w * 2.6 + vec2f(0., -T * .35)) - .5; let f = fb(w * 9. + vec2f(T * .25, -T * .8)) - .5;
     d += (n * .13 + f * .06) * (.25 + .35 * S.forme.xy + .6 * S.forme.zw);
-    // Coulures : des filets descendent de chaque bord inférieur, s'allongent, lâchent, recommencent.
-    if min(centre.x, centre.y) < 1.4 {
+    // Coulures : rares au repos, longues sous la gueule et le ventre d'une bête qui s'agite. Aucune ne ressemble à sa voisine.
+    if min(centre.x, centre.y) < 1.6 {
         for (var c = -1; c <= 1; c++) {
-            let pas = .17; let i = floor(w.x / pas) + f32(c); let g = hasard(i); let xc = (i + .5 + (hasard(i + 7.3) - .5) * .8) * pas;
-            if g < .5 { continue; }
-            let cycle = fract(T * (.05 + .09 * hasard(i + 3.1)) + g * 7.); let l = (.12 + .95 * g * g) * (.25 + .75 * smoothstep(0., .8, cycle)) * (1. - smoothstep(.9, 1., cycle));
+            let pas = .19; let i = floor(w.x / pas) + f32(c); let g = hasard(i); let xc = (i + .5 + (hasard(i + 7.3) - .5) * 1.5) * pas;
+            let bave = exp(-pow((vec2f(xc) - S.gueules.xz) / .42, vec2f(2.)));
+            let vie = S.forme.xy * (smoothstep(vec2f(.3), vec2f(1.1), S.forme.zw) * .75 + bave * .55);
+            let seuil = 1. - .42 * clamp(max(vie.x, vie.y), 0., 1.); if g < seuil { continue; }
+            let rang = (g - seuil) / (1. - seuil); let cycle = fract(T * (.04 + .13 * hasard(i + 3.1)) + g * 17.);
+            let l = (.05 + 1.25 * pow(hasard(i + 11.7), 3.2) + .25 * rang) * smoothstep(0., .7, cycle) * (1. - smoothstep(.92, 1., cycle)); let gros = .007 + .022 * hasard(i + 5.9);
             for (var j = 1; j <= 7; j++) {
                 let h = l * f32(j) / 7.; let e = encre(vec2i(p.x + i32((xc - w.x) / S.metres), p.y - i32(h / S.metres)));
-                let col = abs(w.x - xc) - (.014 + .026 * g) * (1.15 - f32(j) / 7. * .8);
-                d = min(d, max(e + .02, vec2f(col)));
+                // Un filet qui s'affine, une goutte au bout.
+                let col = abs(w.x - xc + .012 * sin(w.y * 9. + i)) - gros * (1.5 - 1.1 * f32(j) / 7. + .9 * smoothstep(.8, 1., f32(j) / 7.));
+                d = min(d, select(vec2f(9.), max(e + .02, vec2f(col)), vie > vec2f(.02)));
             }
         }
     }

@@ -61,7 +61,8 @@ impl Loge {
             let tete = pose.lieu(p[i].corps.r.tete);
             // Les hauteurs de cadrage sont comptées depuis la tête : grand ou petit, chacun a le regard au même endroit.
             let vise = if c.metres < 1.4 { Vec3::new(tete.x, 0., tete.z) } else { Vec3::ZERO };
-            let recul = d.fiches[self.qui[i]].1.affiche.recul;
+            // Au face à face, seul le visage compte : la carrure peut déborder.
+            let recul = if lieu == Lieu::Duel { 1. } else { d.fiches[self.qui[i]].1.affiche.recul };
             cadres[i] = Some(Cadre { vise: vise + Vec3::Y * (tete.y + c.vise.y * recul), metres: c.metres * recul, ..c })
         }
         r.vitrine(&mut self.image, &d.scene.lumiere, [&p[0].corps, &p[1].corps], cadres, taille)
@@ -80,9 +81,9 @@ fn cadrer(l: Lieu, i: usize, fete: Option<usize>, face: f32) -> Option<(f32, Cad
         }
         Lieu::Duel => {
             let place = [[0.66, 0.27], [0.34, 0.815]][i];
-            Some((30., Cadre { ouverture: 18., coupe: [0., i as f32 * 0.5, 1., 0.5 + i as f32 * 0.5], ..c(-0.02, place, 1.2) }))
+            Some(([30., 46.][i], Cadre { ouverture: 18., coupe: [0., i as f32 * 0.5, 1., 0.5 + i as f32 * 0.5], ..c(-0.02, place, 1.2) }))
         }
-        Lieu::Bilan if fete == Some(i) => Some((55., Cadre { plongee: -0.35, ..c(-0.52, [0.33, 0.52], 1.95) })),
+        Lieu::Bilan if fete == Some(i) => Some(([-40., 50.][i], Cadre { plongee: -0.35, ..c(-0.42, [0.33, 0.50], 1.6) })),
         _ => None,
     }
 }

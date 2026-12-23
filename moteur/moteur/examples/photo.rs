@@ -2,7 +2,7 @@
 //! `cargo run --release --example photo -- scenarios.json sortie [largeur hauteur] [nom]`
 //! DECOR=<dossier de decors> choisit le lieu.
 use moteur::{corps, donnees::Donnees, rendu, scene::{Personnage, Scene}, ui::{Police, Style}};
-use regles::{BOUTONS, Commande};
+use regles::{BOUTONS, Commande, Ordinateur};
 use std::{path::Path, sync::Arc, time::Instant};
 
 fn main() {
@@ -42,7 +42,7 @@ fn main() {
             Arc::new(Personnage::nouveau(id, &d, Arc::new(m.corps)).unwrap())
         });
         r.placer(places.try_into().ok().unwrap());
-        let mut scene = Scene::nouvelle(&d, p, s["vie"].is_null());
+        let mut scene = Scene::nouvelle(&d, p, s["vie"].is_null() && s["ordinateurs"].is_null());
         // « crocs » : taille des deux bêtes ; « manche » : lumière et eau de cette manche.
         let crocs = s["crocs"].as_array().cloned();
         if let Some(c) = &crocs && c[0].is_number() { scene.crocs = Some([0, 1].map(|i| c[i].as_f64().unwrap() as f32)) }
@@ -52,6 +52,8 @@ fn main() {
         if let Some(v) = s["vie"].as_array() { for i in 0..2 { scene.duel.c[i].vie = v[i].as_f64().unwrap() } }
         if let Some(n) = s["phare"].as_i64() { scene.duel.phare = n as i32 }
         let mut im = scene.image();
+        // « ordinateurs » : [niveau, niveau, graine], deux ordinateurs jouent un vrai match à la place du script.
+        let mut ordi = s["ordinateurs"].as_array().map(|l| [0, 1].map(|i| Ordinateur::avec_graine(i, l[i].as_f64().unwrap(), l[2].as_u64().unwrap() * 613 + i as u64 * 17 + 3)));
         let mut garder: Vec<i64> = s["garder"].as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect();
         // « film » : [première, dernière, pas].
         if let Some(f) = s["film"].as_array() { let f: Vec<_> = f.iter().map(|v| v.as_i64().unwrap()).collect(); garder.extend((f[0]..=f[1]).step_by(f[2] as usize)) }
@@ -74,7 +76,10 @@ fn main() {
             }
             // « shift » : [image, camp].
             if let Some(l) = s["shift"].as_array() && l[0].as_i64() == Some(n) { scene.bascule = Some((l[1].as_u64().unwrap() as usize, n as i32)) }
-            scene.tic([cmd, Commande::default()]);
+            let cmd = match &mut ordi { Some(o) => [o[0].jouer(&scene.duel), o[1].jouer(&scene.duel)], None => [cmd, Commande::default()] };
+            scene.tic(cmd);
+            // « faits » : écrit ce qui se passe et à quelle image, pour choisir quoi photographier.
+            if s["faits"].as_bool() == Some(true) { for f in &scene.duel.faits { println!("{n} {f:?}") } }
             if !garder.contains(&n) { continue }
             scene.composer(1., &mut im);
             let mut ui = r.ui.liste();

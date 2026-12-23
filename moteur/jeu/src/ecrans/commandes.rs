@@ -51,12 +51,12 @@ pub fn gestes(f: &Fiche, page: usize) -> Vec<Geste> {
         2 => vec![
             geste("ÉCHANGE DE PLACE", "↓ + L", "↓ + RB", permutation, "Quand ta bête est sortie : tu prends sa place, elle prend la tienne."),
             geste("VOLTE", "Espace", "LB", volte, "Quand ton coup touche ou est bloqué : tu l’annules et tu repars."),
-            geste("GARDE JUSTE", "←", "←", 0, "Recule juste avant l’impact : tu arraches un morceau de croc."),
+            geste("GARDE JUSTE", "←", "←", 0, "Recule juste avant l’impact : tu gagnes un peu de croc."),
             geste("FRAPPE JUSTE", "J", "X", 0, "Un seul appui, pile quand ton coup touche : le suivant part plus fort."),
             geste("MISE À MORT", "J + L", "X + RB", 0, "Pendant le SHIFT : le grand coup final. Il termine le SHIFT."),
         ],
         _ => vec![
-            geste("BOUGER, SAUTER", "← → ↑", "← → A", 0, "Reculer te met en garde. Reculer sans raison fait fuir tes crocs."),
+            geste("BOUGER, SAUTER", "← → ↑", "← → A", 0, "Reculer te met en garde. Fuis trop longtemps et tu perds un croc."),
             geste("DASH", "Espace", "LB", 0, "Un bond en avant. Garde la direction et il devient une course."),
             geste("SÉRIE", "J J J J", "X X X X", 0, "Quatre coups légers qui s’enchaînent. Ta bête mord à la fin."),
             if dogue {

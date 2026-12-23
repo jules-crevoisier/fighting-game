@@ -22,7 +22,7 @@ fn affiche() -> Affiche {
         grise: 1.,
         perte: 1.,
         crans: [0, 4],
-        style: if portrait == 0 { "CADENCE" } else { "RIPOSTE" }.into(),
+        style: if portrait == 0 { "RYTHME" } else { "RIPOSTE" }.into(),
         serie_vue: 999.,
         serie_change: 999.,
         touche: 999.,
@@ -69,7 +69,7 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     })));
     for (n, p) in [("combat-phare-1", barres::Phare::Annonce(0.6)), ("combat-phare-2", barres::Phare::Passage(1.))] {
         l.push((n, Box::new(move |ui| {
-            Affiche { phare: Some(p), mot: Some(barres::Mot { texte: "CONTRE", a: 0, n: 85 }), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [3., 1.], ..affiche() }.dessiner(ui)
+            Affiche { n: 80., phare: Some(p), mot: Some(barres::Mot { texte: "CONTRE", a: 0, n: 65 }), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [4., 0.], ..affiche() }.dessiner(ui)
         })));
     }
     l.push(("choix", Box::new(|ui| ecrans::choix::dessiner(&choix(), ui))));
@@ -91,7 +91,7 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
     l.push(("options", Box::new(|ui| {
         use ecrans::options::*;
         let m = |n: &str, a: &str, v: &str| Ligne { nom: n.into(), aide: a.into(), valeur: Valeur::Mot(v.into()) };
-        let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO", "", "OUI"), Ligne { nom: "FINESSE".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("BORDS LISSÉS", "", "X 4"), m("OMBRES", "", "FINES")];
+        let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO VERTICALE", "", "OUI"), Ligne { nom: "DÉFINITION".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("LISSAGE", "", "X 4"), m("OMBRES", "", "FINES")];
         dessiner(ui, &fiches()[0], &Options { onglets: &["IMAGE", "SON", "JEU"], onglet: 0, lignes: &l, ici: 2, t: 9., bouge: 9., tourne: 9., vie: Default::default(), manette: false })
     })));
     for (n, page, ici, qui, manette) in [("commandes", 0, 2, 0, false), ("commandes-tenir", 1, 2, 1, true), ("commandes-ruser", 2, 1, 0, false), ("commandes-corps", 3, 7, 1, true)] {

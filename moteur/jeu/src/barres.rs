@@ -150,7 +150,7 @@ impl Affiche {
             if q < 0.02 && (self.n / 18.) as i32 % 2 == 0 {
                 let s = if i == 0 { -1. } else { 1. };
                 let st = Style { cale: 0.5, ..titre(26., VERMILLON) };
-                ui.texte("À NU", s * 222., 96., &Style { epais: 0.09, ..st })
+                ui.texte("SANS CROCS", s * 292., 92., &Style { epais: 0.09, ..st })
             }
         }
         if let Some(t) = self.temps {
@@ -319,12 +319,12 @@ impl Affiche {
         ui.forme_large(&l, 7., &encre());
         ui.forme(&l, &papier(c.couleur));
         let coup = (1. - c.touche / 10.).max(0.);
-        // Une ombre plus grande que lui, puis le visage, trop grand pour la case. Un coup le tasse et le repousse.
+        // Une ombre plus grande que lui, puis le visage, coiffure entière. Un coup le tasse et le repousse.
         let image = c.portrait + c.visage * PAR_VISAGE;
         let grand = [742., -70., 300., 300.];
         ui.forme(&l, &Matiere::image(image, grand).silhouette(ombre(c.couleur, 1.)));
         let souffle = 1.5 * (self.n * 0.05).sin();
-        let cadre = [782. + 10. * coup, -34. + souffle + 9. * coup, 214. - 6. * coup, 214. - 14. * coup];
+        let cadre = [800. + 10. * coup, 9. + souffle + 9. * coup, 172. - 6. * coup, 172. - 14. * coup];
         let m = Matiere::image(image, cadre);
         ui.forme(&l, &if coup > 0.6 { m.silhouette(teinte(OS)) } else { m });
         // Les manches gagnées : des griffures dans le coin du portrait.
@@ -522,7 +522,7 @@ impl Suivi {
             grise: (self.vie[i] + (d.c[i].grise / d.physique.vie) as f32).min(1.),
             crans: [d.c[i].crans, d.camps[i].bete.crans],
             style: match d.camps[i].bete.genie {
-                Trait::Cadence => "CADENCE",
+                Trait::Cadence => "RYTHME",
                 Trait::Riposteur => "RIPOSTE",
                 Trait::Aucun => "",
             }

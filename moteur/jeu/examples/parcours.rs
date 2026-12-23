@@ -220,10 +220,15 @@ fn main() {
             }
             return;
         }
-        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.)] {
+        let voulu = std::env::var("ECRAN").ok();
+        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
+            if voulu.as_ref().is_some_and(|v| v != nom) {
+                continue;
+            }
+            let g = nom.ends_with('2') as usize;
             s.ouvrir(l);
             if l == Lieu::Bilan {
-                s.bilan = ecrans::bilan::Bilan { fiche: s.fiches[0].clone(), gagne: true, vainqueur: s.fiches[0].couleur, chiffres: vec![("Dégâts".into(), 842), ("Meilleure série".into(), 14)], note: "A".into() }
+                s.bilan = ecrans::bilan::Bilan { fiche: s.fiches[g].clone(), gagne: g == 0, vainqueur: s.fiches[g].couleur, chiffres: vec![("Dégâts".into(), 842), ("Meilleure série".into(), 14)], note: "A".into() }
             }
             for _ in 0..(t * 60.) as i32 {
                 s.tic(1. / 60.)
@@ -232,7 +237,7 @@ fn main() {
             ui.vider([w, h]);
             regler_ui(&mut ui, &s.reglages);
             s.dessiner(&mut ui);
-            Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(0)).dessiner(&mut r, &d, l, t, h);
+            Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(g)).dessiner(&mut r, &d, l, t, h);
             r.vide(&ui, &vue, [w, h]);
             prendre(nom)
         }

@@ -89,8 +89,27 @@ fn brillant(n: vec3f, v: vec3f, l: vec3f, fil: vec3f, m: Etoffe) -> f32 {
     // Le reflet a un coeur net et un voile autour : peint, mais juste.
     let g = min(a * a / (d * d), 60. * a) ; return (g * .04 / (a * a) * .35 + .5 * smoothstep(.35, .6, a * a / (d * d) * .35 + 0. * g)) * nl;
 }
+// Le dessin du visage (sourcils, paupières, bouche) : son encre s'épaissit à mesure que la caméra s'éloigne, sinon il fond dans la peau.
+fn dessin_du_visage(uv: vec2f, teinte: vec3f) -> vec3f {
+    let gris = vec3f(.3, .6, .1); let dx = dpdx(uv); let dy = dpdy(uv);
+    let grain = max(length(dx * vec2f(textureDimensions(carte))), length(dy * vec2f(textureDimensions(carte))));
+    let loin = smoothstep(3., 14., grain); let pas = .8 * loin;
+    var bas = dot(teinte, gris);
+    for (var i = 0u; i < 8u; i++) {
+        let a = f32(i) * .7853982; let q = uv + (dx * cos(a) + dy * sin(a)) * pas;
+        bas = min(bas, dot(textureSampleGrad(carte, texture_lisse, q, dx * .5, dy * .5).rgb, gris));
+    }
+    // La peau nue du modèle, prise au cou, sert de blanc.
+    let nu = dot(textureSampleLevel(carte, texture_lisse, vec2f(.25, .86), 6.).rgb, gris);
+    let encre = 1. - smoothstep(.22, .62, bas / nu);
+    return mix(teinte, teinte * .12, encre * mix(.35, .95, loin));
+}
 fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
-    let genre = u32(G.x); let brut = textureSample(carte, texture_lisse, e.uv).rgb; let me = textureSample(mesure, texture_lisse, e.uv).rgb;
+    let genre = u32(G.x); var brut = textureSample(carte, texture_lisse, e.uv).rgb;
+    if genre == 0u { brut = mix(brut, dessin_du_visage(e.uv, brut), vi); }
+    // Une tête claire reçoit moins de lampe, une tête sombre davantage : les deux dessins se lisent à la même distance.
+    let clair = smoothstep(.10, .34, dot(textureSampleLevel(carte, texture_lisse, vec2f(.25, .86), 6.).rgb, vec3f(.3, .6, .1)));
+    let tete = mix(-2.2, 1., clair) * (f32(genre == 2u) * clair + vi * f32(genre == 0u)); let me = textureSample(mesure, texture_lisse, e.uv).rgb;
     let n = n0; let g = g0; let v = normalize(e.p); let vue3 = mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz);
     let lu = dot(brut, vec3f(.3, .6, .1));
     var m = etoffe(genre); var peau = f32(genre == 0u);
@@ -115,14 +134,15 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let l = normalize((V.vue * vec4f(V.lampe.xyz, 1.)).xyz + e.p); let e1 = projecteur(e.w);
     // La peau et les étoffes gardent leur couleur : sur les corps, la lampe tire vers l'os.
     let e0 = mix(e1, vec3f(.95, .86, .72) * max(e1.r, .0), .55);
-    let po = mix(portee(e.o), 1., vi * .65);
+    let po = mix(portee(e.o), 1., vi * .35);
     let nl = mix(dot(n, l), dot(g, l), .25); let jour = valeurs(nl, m) * smoothstep(.25, .75, po) * mix(.75, 1., creux);
     // Sous la peau, le sang rougit la limite de l'ombre.
     let sang = peau * smoothstep(.34, .0, abs(nl - .04)) * po;
-    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.21 * (1. - .38 * smoothstep(.35, .8, lu)), .25, peau);
+    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.21 * (1. - .38 * smoothstep(.35, .8, lu)), .205, peau) * (1. - .33 * tete);
     // Tout plafonne sans changer de teinte : un jaune en pleine lampe reste jaune, le dessin du visage reste lisible.
-    { let k = max(c.r, max(c.g, c.b)); let h = mix(.30, .42, peau); if k > h { c *= (h + (1. - exp((h - k) / .32)) * .32) / k; } }
-    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .45)) * max(f0, vec3f(.045)) * e0 * brillant(n, v, l, fil, m) * m.force * po * creux;
+    { let k = max(c.r, max(c.g, c.b)); let h = mix(.30, .38, peau); if k > h { c *= (h + (1. - exp((h - k) / .32)) * .32) / k; } }
+    c *= 1. - .16 * max(tete, 0.);
+    c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8 + f32(genre == 6u) * .75)) * max(f0, vec3f(.045)) * e0 * min(brillant(n, v, l, fil, m), select(1e3, 1.5, genre == 6u)) * m.force * po * creux;
     // Lampes d'appoint : contre-jour froid, lampions.
     for (var i = 0u; i < 4u; i++) {
         if V.lampes[i * 2u + 1u].w <= 0. { continue; }
@@ -147,7 +167,9 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let v = normalize(e.p); let l = normalize(mix(V.dir.xyz, (V.vue * vec4f(V.lampe.xyz, 1.)).xyz + e.p, V.mur_t.w)); let h = normalize(l + v); let up = normalize(vue_n(vec3f(0., 1., 0.)));
     // Visage : ombre dessinée sur une forme simple, sinon le relief tord la bouche et le nez dès que la lumière tourne.
     let vi = clamp(e.rond.w, 0., 1.); let ro = normalize(e.rond.xyz + 1e-5);
-    n = normalize(mix(n, ro, vi * .86)); g = normalize(mix(g, ro, vi * .80));
+    // Les têtes sculptées par le studio gardent leur modelé : arcade, nez et mâchoire portent leur ombre.
+    let lisse = vi * mix(1., .25, V.mur_t.w);
+    n = normalize(mix(n, ro, lisse * .86)); g = normalize(mix(g, ro, lisse * .80));
     let z = e.p.z; let nl = dot(n, l); let gl = dot(g, l); let p = mix(portee(e.o), 1., vi * .65);
     var t = textureSample(carte, texture_lisse, e.uv).rgb;
     let y = clamp(e.w.y / 1.8, 0., 1.); let lu = dot(t, vec3f(.3, .6, .1));

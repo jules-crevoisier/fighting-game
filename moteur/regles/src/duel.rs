@@ -991,6 +991,9 @@ impl Duel {
         }
         if self.prendre(i, Bouton::Dash) {
             self.c[i].poser(if arriere { Etat::Bond } else { Etat::Dash });
+            if arriere {
+                self.fuir(i)
+            }
             self.faits.push(if arriere { Fait::Bond(i) } else { Fait::Dash(i) });
             return true;
         }
@@ -1012,7 +1015,10 @@ impl Duel {
         m.haute = !poursuite && h - m.accroupie <= 13;
         self.faits.push(if m.haute { Fait::SuperSaut(i) } else { Fait::Saut(i) });
         self.c[i].poser(Etat::Appel);
-        self.c[i].vx = sens(c) * elan
+        self.c[i].vx = sens(c) * elan;
+        if self.c[i].arriere(c) {
+            self.fuir(i)
+        }
     }
     /// Vitesse de saut calculée pour rejoindre le corps en quinze images.
     fn viser_corps(&mut self, i: usize) {
@@ -1613,11 +1619,10 @@ impl Duel {
             return;
         }
         let portee = self.camps[i].portees[n as usize];
+        // Le même poing peut blesser la bête de l'autre et toucher son corps.
+        let bete = m.t == k.debut && self.blesser(j, m.x, m.face, m.y, portee);
         if !self.atteint(i, portee, &k) {
-            // Le corps est hors d'atteinte, mais l'ombre de l'autre est peut-être sous le poing.
-            if self.blesser(j, m.x, m.face, m.y, portee) {
-                self.c[i].touche = true
-            }
+            self.c[i].touche |= bete;
             return;
         }
         let d = (a.x - m.x) * m.face;
@@ -1638,7 +1643,9 @@ impl Duel {
             && !matches!(n, Super | Assaut)
             && self.camps[j].coups[a.coup.unwrap()].blinde.is_some_and(|[u, v]| a.t >= u && a.t <= v)
         {
-            self.c[i].touche = true;
+            // Un coup encaissé ne s'enchaîne pas : marteler contre un élan blindé, c'est se faire punir.
+            self.c[i].touche = false;
+            self.c[i].t = k.debut + k.actif;
             let x = &mut self.c[j];
             x.encaisse = true;
             let dg = arrondi(k.degats * 0.5);
@@ -1863,7 +1870,8 @@ impl Duel {
         // Plus une série a déjà fait mal, moins elle peut encore en faire : elle tend vers le plafond sans le dépasser.
         let plafond = if self.c[i].shift > 0 { p.plafond_shift } else { p.plafond_serie };
         let reste = (1. - self.c[i].degats_combo / plafond).max(0.);
-        let dg = arrondi(degats * serie * mur * reste).max(1.);
+        let bete = 1. + self.reglage_crocs.force * (self.crocs[i] - self.reglage_crocs.depart);
+        let dg = arrondi(degats * serie * mur * bete * reste).max(1.);
         let m = &mut self.c[i];
         m.degats_combo += dg;
         let rendu = (dg * p.regain).min(m.grise);

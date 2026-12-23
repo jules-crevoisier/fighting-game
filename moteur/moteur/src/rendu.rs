@@ -472,6 +472,8 @@ impl Dessins {
                 Dessin::Onde => ("onde", "carre"),
                 Dessin::Boule => ("boule", "carre"),
                 Dessin::Fourche => ("fourche", "carre"),
+                Dessin::Jet => ("jet", "carre"),
+                Dessin::Machoire => ("machoire", "carre"),
                 Dessin::Gerbe => ("gerbe", "etincelle"),
             };
             Plan {

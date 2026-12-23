@@ -225,8 +225,8 @@ pub enum Fait {
     Renvoi { par: usize, x: f64, y: f64 },
     /// La charge touche au passage, ou explose (`boum`).
     Souffle { par: usize, x: f64, y: f64, boum: bool, touche: bool, bloque: bool, ko: bool },
-    /// Dépense, vol ou gain de crocs.
-    Croc { vers: usize, combien: f64 },
+    /// Des crocs changent de camp. `paye` : dépensés par l'autre, ils arrivent après un voyage ; sinon arrachés, déjà arrivés.
+    Croc { vers: usize, combien: f64, paye: bool },
     /// Coup demandé sans les crocs qu'il faut.
     Refus(usize),
     /// Coup reçu pendant l'élan, ou pendant le retour.
@@ -251,13 +251,20 @@ pub enum Fait {
     FinShift(usize),
     /// Écho de la bête pendant le SHIFT.
     Echo { par: usize, bloque: bool, ko: bool },
-    /// L'ombre reçoit un ordre, mord, rentre, est blessée.
-    Ordre { par: usize, ordre: NomOrdre },
+    /// L'ombre se couche en embuscade.
+    Guet(usize),
+    /// L'ombre part à l'attaque : sa première image dangereuse vient dans `avant` images.
+    Ordre { par: usize, ordre: NomOrdre, avant: i32 },
+    /// L'attaque de l'ombre touche, ou se referme dans le vide.
     Morsure { par: usize, ordre: NomOrdre, x: f64, y: f64, bloque: bool, ko: bool },
+    Manquee { par: usize, ordre: NomOrdre, x: f64 },
+    /// La voilà de retour auprès de son combattant, prête à repartir.
     Rentree(usize),
+    /// `par` a blessé la bête de l'autre.
     Blessure { par: usize, x: f64 },
     PhareAnnonce,
     Phare,
+    FinPhare,
     Manche,
     Combat,
     Temps,

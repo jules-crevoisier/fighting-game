@@ -288,6 +288,9 @@ impl Jeu {
         if self.poses != Some(qui) {
             let place = |i: usize, t: usize| (self.prets[i].peau.clone(), self.prets[i].tenues[t].clone());
             self.carte.as_mut().unwrap().r.placer([place(qui[0], 0), place(qui[1], (qui[0] == qui[1]) as usize)]);
+            let r = &mut self.carte.as_mut().unwrap().r;
+            let betes = qui.map(|i| self.prets[i].p.bete.as_ref().map(|b| r.peau_bete(b)));
+            r.betes(betes);
             self.poses = Some(qui)
         }
     }
@@ -440,7 +443,7 @@ impl Jeu {
                 return Err("l'ordre des combattants a changé : relance le jeu pour le voir".to_string());
             }
             if l.iter().any(|f| f.starts_with(self.dossier.join("decors"))) || o.decor != self.options.decor {
-                self.carte.as_mut().unwrap().r.decor(&d.decor, &self.dossier.join("decors").join(&o.decor))?
+                self.carte.as_mut().unwrap().r.decor(&d.decor, &self.dossier.join("decors").join(&o.decor), &self.dossier.parent().unwrap_or(&self.dossier).join("cache"))?
             }
             self.options = o;
             self.d = d;
@@ -747,7 +750,7 @@ impl ApplicationHandler for Jeu {
             let f = Arc::new(f);
             self.fenetre = Some(f.clone());
             let mut c = Carte::ouvrir(f, &self.options, &self.dossier.join("polices"))?;
-            c.r.decor(&self.d.decor, &self.dossier.join("decors").join(&self.options.decor))?;
+            c.r.decor(&self.d.decor, &self.dossier.join("decors").join(&self.options.decor), &self.dossier.parent().unwrap_or(&self.dossier).join("cache"))?;
             Ok(c)
         });
         match r {

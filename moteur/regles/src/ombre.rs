@@ -84,7 +84,7 @@ impl Duel {
         self.crocs[1 - i] -= n;
         self.crocs[i] += n;
         if dire && n > 0. {
-            self.faits.push(Fait::Croc { vers: i, combien: n })
+            self.faits.push(Fait::Croc { vers: i, combien: n, paye: false })
         }
     }
     /// Paie des crocs : ils partent vers l'autre ombre. Faux s'il n'y en a pas assez.
@@ -97,7 +97,7 @@ impl Duel {
         }
         self.crocs[i] = (self.crocs[i] - n).max(0.);
         self.voyages.push(Voyage { vers: 1 - i, combien: n, reste });
-        self.faits.push(Fait::Croc { vers: 1 - i, combien: n });
+        self.faits.push(Fait::Croc { vers: 1 - i, combien: n, paye: true });
         true
     }
     pub fn a_crocs(&self, i: usize, n: f64) -> bool {
@@ -111,6 +111,8 @@ impl Duel {
             self.faits.push(Fait::PhareAnnonce)
         } else if u == p.periode - p.duree {
             self.faits.push(Fait::Phare)
+        } else if u == 0 {
+            self.faits.push(Fait::FinPhare)
         }
         for v in &mut self.voyages {
             v.reste -= 1;
@@ -452,7 +454,7 @@ impl Duel {
             o.poser(EtatOmbre::Ordre);
             o.ordre = NomOrdre::Embuscade;
             o.touche = false;
-            return self.faits.push(Fait::Ordre { par: i, ordre: NomOrdre::Embuscade });
+            return self.partir(i);
         }
         let ordre = if s.bas {
             NomOrdre::Embuscade
@@ -486,8 +488,16 @@ impl Duel {
         if o.grande {
             self.c[i].crans = 0
         }
-        self.faits.push(Fait::Ordre { par: i, ordre });
+        if ordre == NomOrdre::Embuscade {
+            self.faits.push(Fait::Guet(i))
+        } else {
+            self.partir(i)
+        }
         true
+    }
+    fn partir(&mut self, i: usize) {
+        let avant = self.ordre_en_cours(i).debut;
+        self.faits.push(Fait::Ordre { par: i, ordre: self.ombres[i].ordre, avant })
     }
     fn permuter(&mut self, i: usize) {
         let (de, vers) = (self.c[i].x, self.ombres[i].x);
@@ -598,6 +608,8 @@ impl Duel {
                         self.ombres[i].poser(EtatOmbre::Rentre)
                     } else if !o.touche && o.t >= k.debut && o.t < k.debut + k.actif {
                         self.mordre(i, &k, &cmd[1 - i])
+                    } else if !o.touche && o.t == k.debut + k.actif {
+                        self.faits.push(Fait::Manquee { par: i, ordre: o.ordre, x: o.x })
                     }
                 }
                 _ => {}

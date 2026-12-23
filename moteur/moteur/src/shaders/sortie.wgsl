@@ -34,6 +34,14 @@ fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
         c *= .1;
     } else { c = lire(u); }
     c += textureSampleLevel(lueur, lineaire, vec2f(u.x, 1. - u.y), 0.).rgb * .55;
+    if V.mur_t.w > .5 {
+        // Étalonnage : exposition, contraste autour du gris moyen, teintes, puis une épaule douce pour les hautes lumières.
+        c = max(c, vec3f(0.)) * V.image.x;
+        c = .18 * pow(c / .18, vec3f(V.image.y));
+        c = max(mix(vec3f(dot(c, vec3f(.27, .67, .06))), c, V.image.z), vec3f(0.));
+        c = c * V.image_l.rgb + V.image_o.rgb * (1. - smoothstep(vec3f(0.), vec3f(.25), c));
+        let a = .62; c = select(c, a + (1. - a) * (1. - exp((a - c) / (1. - a))), c > vec3f(a));
+    }
     var f = 1.;
     if V.centre.w > 0. || impact > .5 { f = libre(u, 40.); }
     if V.centre.w > 0. { c = mix(c, vec3f(1., .96, .9) * 1.2, V.centre.w * trait_vitesse(p, 90., graine) * mix(.15, 1., f)); }

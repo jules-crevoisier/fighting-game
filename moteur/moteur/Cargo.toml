@@ -12,9 +12,9 @@ toml = { workspace = true }
 glam = { version = "0.34", features = ["bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }
 wgpu = { workspace = true }
-gltf = { version = "1.4", default-features = false, features = ["utils", "extras", "names"] }
+gltf = { version = "1.4", default-features = false, features = ["utils", "extras", "names", "KHR_materials_emissive_strength", "KHR_texture_transform", "KHR_lights_punctual"] }
 meshopt = "0.7"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "hdr", "exr"] }
 fontdue = "0.9"
 cpal = "0.18"
 gilrs = "0.11"

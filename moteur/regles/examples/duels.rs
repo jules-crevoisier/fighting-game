@@ -87,7 +87,7 @@ fn jouer(r: &Regles, ids: [&str; 2], niv: [f64; 2], graine: u64, b: &mut Bilan) 
             let mut dire = |i: usize, s: String| *b.actions[k(i)].entry(s).or_default() += 1;
             match *f {
                 Fait::Elan { par, coup } => dire(par, coup.nom().into()),
-                Fait::Ordre { par, ordre } => dire(par, format!("ombre {ordre:?}").to_lowercase()),
+                Fait::Ordre { par, ordre, .. } => dire(par, format!("ombre {ordre:?}").to_lowercase()),
                 Fait::Saisie(i) => dire(i, "prise tenue".into()),
                 Fait::Echappee => dire(0, "échappée".into()),
                 Fait::Esquive(i) => dire(i, "esquive réussie".into()),
@@ -106,7 +106,7 @@ fn jouer(r: &Regles, ids: [&str; 2], niv: [f64; 2], graine: u64, b: &mut Bilan) 
                 Fait::Dash(i) => dire(i, "dash".into()),
                 _ => {}
             }
-            if let Fait::Croc { vers, combien } = *f
+            if let Fait::Croc { vers, combien, .. } = *f
                 && combien >= 1.9
             {
                 suivis.push((1 - vers, n, [d.c[0].vie, d.c[1].vie]))

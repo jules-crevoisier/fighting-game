@@ -57,7 +57,7 @@ fn entree(ui: &mut Ui, f: &Fiche, droite: bool, u: f32) {
     let cote = if droite { -1. } else { 1. };
     // Au-delà du 16:9, le nom reste près du combattant.
     let x = w / 2. - cote * (w.min(h * 16. / 9.) * 0.45 + (1. - e) * 26. * k);
-    let st = |c: f32, t| Style { cale: if droite { 1. } else { 0. }, alpha: e * c, ..Style::nouveau(Police::Titre, t * k, 0xf8f4ec) };
+    let st = |c: f32, t| Style { cale: if droite { 1. } else { 0. }, alpha: e * c, ..Style::nouveau(Police::Gras, t * k, 0xf8f4ec) };
     ui.texte(&f.nom, x, h - 17.5 * k, &Style { couleur: f.couleur.into(), ..st(1., 15.) });
     ui.texte(&f.surnom, x, h - 5. * k, &st(0.95, 4.6))
 }

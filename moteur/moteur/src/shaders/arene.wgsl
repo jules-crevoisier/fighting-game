@@ -257,7 +257,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     if role == 5u {
         // Le public : une masse sombre, détourée par les lampions.
         let ras = pow(1. - max(dot(n, v), 0.), 4.); c += vec3f(.10, .17, .16) * .010 * ras;
-        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .42; } }
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .21; } }
     }
     if V.phare_c.w > 0. {
         var ombre = 1.; if recoit(e.w, role) { let d = encre_ici(e, role); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
@@ -279,7 +279,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     if role == 5u {
         // Le public vit : un ton plus clair que les murs, les lanternes posent un liseré chaud sur les têtes et les épaules.
         c = c * 1.5 + diffus * vec3f(.05, .09, .18);
-        c += vec3f(1., .42, .11) * .42 * smoothstep(.25, .85, n.y) * pow(1. - max(dot(n, v), 0.), 3.) * smoothstep(.15, .6, me.r);
+        c += vec3f(1., .42, .11) * .21 * smoothstep(.25, .85, n.y) * pow(1. - max(dot(n, v), 0.), 3.) * smoothstep(.15, .6, me.r);
     }
     c += em;
     if recoit(e.w, role) {

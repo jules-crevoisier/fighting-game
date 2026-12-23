@@ -120,7 +120,7 @@ lames = "grande"
 attente = 2
 
 [eclats.air_punch]
-geste = "airPunch"
+geste = "air_punch"
 ouverture = 174
 angle = -0.5
 taille = 0.22
@@ -128,7 +128,7 @@ lames = "legere"
 attente = 2
 
 [eclats.air_kick]
-geste = "airKick"
+geste = "air_kick"
 ouverture = 174
 bascule = -0.42
 jambe = [0.92, -0.40]
@@ -138,7 +138,7 @@ lames = "franche"
 attente = 2
 
 [eclats.air_uppercut]
-geste = "airUppercut"
+geste = "air_uppercut"
 ouverture = 170
 bascule = -0.14
 angle = 1.35
@@ -148,7 +148,7 @@ attente = 2
 trace = { ouverture = 190, axe = [0, 0.12, 1], part = 0.42 }
 
 [eclats.air_smash]
-geste = "airSmash"
+geste = "air_smash"
 ouverture = 175
 bascule = 0.5
 angle = -1.0

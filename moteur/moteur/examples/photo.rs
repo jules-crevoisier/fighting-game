@@ -46,9 +46,7 @@ fn main() {
         // « crocs » : taille des deux bêtes ; « manche » : lumière et eau de cette manche.
         let crocs = s["crocs"].as_array().cloned();
         if let Some(c) = &crocs && c[0].is_number() { scene.crocs = Some([0, 1].map(|i| c[i].as_f64().unwrap() as f32)) }
-        r.manche = s["manche"].as_u64().unwrap_or(1) as usize - 1;
-        scene.duel.manche = r.manche as _;
-        scene.duel.manche += 1;
+        scene.duel.manche = s["manche"].as_u64().unwrap_or(1) as _;
         scene.aspect = w as f32 / h as f32;
         // « vie » : celle des deux au départ, pour voir un K.O. ; « phare » : image du tour où en est le faisceau.
         if let Some(v) = s["vie"].as_array() { for i in 0..2 { scene.duel.c[i].vie = v[i].as_f64().unwrap() } }

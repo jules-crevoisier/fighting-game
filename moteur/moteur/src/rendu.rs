@@ -1019,6 +1019,7 @@ impl Rendu {
     /// Dessine une image du combat. `zone` : la partie de l'écran qu'elle occupe, en pixels.
     #[allow(clippy::too_many_arguments)]
     pub fn dessiner(&mut self, im: &mut Image, l: &Lumiere, corps: [&crate::corps::Corps; 2], ui: &Ui, sortie: &TextureView, zone: [u32; 4], taille: [u32; 2]) {
+        self.manche = im.r.manche;
         self.cibles(taille);
         self.ecrire(im, l, corps, taille);
         self.ui.preparer(&self.device, &self.queue, ui, [zone[2], zone[3]]);

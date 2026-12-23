@@ -26,6 +26,10 @@ impact = "#ff5a1f"
 aura = ["#fff3d2", "#ff5a1f"]
 voile = ["#0b1016", "#3a0c08"]
 
+# Image de son entrée (gestes/intro.glb) où ses deux gants se cognent.
+[entree]
+gants = 82
+
 [victoire]
 hauteur = 1.0
 decalage = -0.08

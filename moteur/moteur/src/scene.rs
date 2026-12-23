@@ -68,10 +68,13 @@ pub struct Personnage {
     fin_course: f32,
     fin_garde: f32,
     fin_ko: f32,
+    fin_entree: f32,
 }
-const OBLIGES: [&str; 25] = [
+/// Images d'attente coupées au début d'une entrée.
+const ATTENTE: i32 = 26;
+const OBLIGES: [&str; 26] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
-    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive",
+    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive", "intro",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
 fn geste_charge(g: GesteCharge) -> &'static str {
@@ -137,10 +140,10 @@ impl Personnage {
             })
         }
         let duree = |n: &str| geste(n).map(Geste::duree);
-        let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
+        let (fin_course, fin_garde, fin_ko, fin_entree) = (duree("run")?, duree("garde")?, duree("ko")?, duree("intro")?);
         let dossier = d.combattant(id).join("bete");
         let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier, &d.dossier.join(format!("betes/{}.json", fiche.affiche.bete)))?)) } else { None };
-        Ok(Personnage { id: id.into(), bete, fiche, table, ordres, coups, fin_course, fin_garde, fin_ko, corps })
+        Ok(Personnage { id: id.into(), bete, fiche, table, ordres, coups, fin_course, fin_garde, fin_ko, fin_entree, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
         &self.corps.gestes[n]
@@ -314,6 +317,8 @@ pub struct Reglage {
     pub centre: Vec3,
     pub corps: [Apparence; 2],
     pub barres: f32,
+    /// Lumière et eau du lieu : 0 pour la première manche.
+    pub manche: usize,
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Apparence {
@@ -424,6 +429,8 @@ pub struct Scene {
     engloutit: Option<(usize, i32)>,
     /// Vaut zéro dans un lieu sans phare.
     phare: f32,
+    /// Les deux entrées, avant la première manche : images écoulées.
+    entree: Option<i32>,
 }
 
 /// Le visage d'un combattant : chaque expression avance vers sa cible, d'un coup sous un choc, doucement sinon.
@@ -599,6 +606,7 @@ impl Scene {
             phare: Self::phare(d),
             visages: Default::default(),
             crocs: None,
+            entree: None,
         };
         s.annoncer(if entrainement { "ENTRAÎNEMENT" } else { "MANCHE 1" }, 54);
         s.bruit("manche", 0., None);
@@ -891,6 +899,60 @@ impl Scene {
         self.fx.push(Effet { n: self.n + attente, vie, genre })
     }
 
+    /// Les entrées se jouent d'abord, l'une puis l'autre ; n'importe quel bouton les passe.
+    pub fn entrer(&mut self) {
+        self.entree = Some(0);
+        self.annonce = None;
+        self.bruits.clear();
+        self.crocs = Some([0.; 2]);
+        self.coupe = true;
+        self.peindre();
+        self.avant = self.r
+    }
+    /// Celui qui fait son entrée, et l'image de la sienne.
+    pub fn entrant(&self) -> Option<(usize, i32)> {
+        let t = self.entree?;
+        let premiere = self.duree_entree(0);
+        Some(if t < premiere { (0, t) } else { (1, t - premiere) })
+    }
+    /// Le geste commence quand il bouge : l'attente du début est coupée.
+    fn duree_entree(&self, i: usize) -> i32 {
+        self.a[i].p.fin_entree as i32 - ATTENTE
+    }
+    fn avancer_entree(&mut self, cmd: [Commande; 2]) {
+        let t = self.entree.unwrap() + 1;
+        let passe = t > 12 && cmd.iter().any(|c| c.leger || c.lourd || c.special || c.dash);
+        self.calme = [self.n; 2];
+        if passe || t >= self.duree_entree(0) + self.duree_entree(1) {
+            self.entree = None;
+            self.crocs = None;
+            self.coupe = true;
+            self.fx.clear();
+            self.annoncer("MANCHE 1", 54);
+            return self.bruit("manche", 0., None);
+        }
+        self.entree = Some(t);
+        let (i, u) = self.entrant().unwrap();
+        self.coupe |= u == 0;
+        // Son ombre d'homme devient bête pendant qu'il se met en garde.
+        self.crocs = Some([0, 1].map(|j| if j == i { 3. * lisse(18., 52., u as f32) } else { 0. }));
+        if u == 18 {
+            let nom = format!("bete-{}-menace", self.a[i].p.fiche.affiche.bete);
+            self.bruit(&nom, 0., None)
+        }
+        if self.a[i].p.fiche.entree.gants == Some((u + ATTENTE) as f32) {
+            let p = {
+                let a = &self.a[i];
+                let main = |n: &str| a.pose.lieu(a.p.corps.s.os(n).unwrap_or(a.p.corps.r.tete));
+                (main("LeftHand") + main("RightHand")) / 2. + Vec3::Z * 0.12
+            };
+            let e = self.a[i].p.fiche.couleurs.gerbe.map(|c| c.v());
+            self.effet(Genre::gerbe(p, e, 34, Vec3::Y, 3.6, 41, 0.8), 0, 50);
+            self.trauma = 0.05;
+            self.bruit("coup-gant-lourd", 0., Some(i))
+        }
+    }
+
     /// Une image des règles : 1/60 de seconde.
     pub fn tic(&mut self, cmd: [Commande; 2]) {
         self.n += 1;
@@ -898,8 +960,12 @@ impl Scene {
         for a in &mut self.a {
             a.avant.copier(&a.pose)
         }
-        self.duel.pas(cmd);
-        self.reagir();
+        if self.entree.is_some() {
+            self.avancer_entree(cmd)
+        } else {
+            self.duel.pas(cmd);
+            self.reagir()
+        }
         self.rompre();
         self.pas_entendus();
         self.lieu_entendu();
@@ -981,6 +1047,9 @@ impl Scene {
         let decalage = |k: i32| ((n + i as i32 * k) % 30) as f32;
         let debut = self.debuts[i];
         let casse = matches!(c.recu, Some(NomCoup::AirPunch | NomCoup::AirKick));
+        if let Some((qui, u)) = self.entrant() {
+            return b("intro", if qui == i { (u + ATTENTE) as f32 } else if qui > i { p.fin_entree } else { ATTENTE as f32 }, 0);
+        }
         match c.etat {
             // Un cycle de marche fait 16 images et 48 cm : la foulée suit la distance, les pieds ne glissent pas.
             Etat::Libre if c.garde => b("guard", decalage(13), 4),
@@ -1754,6 +1823,7 @@ impl Scene {
         r.blanc = if plan && ap0 < 5. { 0.8 * (1. - ap0 / 5.) } else { 0. };
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
         r.shift = Vec4::ZERO;
+        r.manche = (self.duel.manche.max(1) - 1) as usize;
         // Image d'impact des plus gros coups : quatre images dans les mêmes trois encres que le SHIFT.
         if choc.is_some_and(|h| h.fort >= 2.) && !plan && (-2..2).contains(&fin_gel) {
             r.shift = c.lueur.0.extend(1. + auteur as f32)
@@ -1806,6 +1876,14 @@ impl Scene {
                 let l = (k.bord - but[2] * vue / 2.).max(0.);
                 but[0] = but[0].clamp(-l, l)
             }
+        }
+        // Entrée : cadre serré qui avance, le combattant d'un côté, sa bête qui se lève de l'autre.
+        if let Some((i, u)) = self.entrant() {
+            let e = 1. - (1. - (u as f32 / self.duree_entree(i) as f32).min(1.)).powi(2);
+            let c = &self.duel.c[i];
+            but = [c.x as f32 + 0.42 * c.face as f32, mix(1.36, 1.44, e), mix(2.35, 1.95, e) * if vue < 1. { 1.4 } else { 1. }, mix(0.9, 1.05, e)];
+            vitesse = 1.;
+            r.corps[1 - i].visible = false
         }
         if !plan {
             let e = if self.coupe { 1. } else { vitesse };

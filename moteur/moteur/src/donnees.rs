@@ -135,6 +135,8 @@ pub struct Fiche {
     pub poids: Poids,
     pub couleurs: Couleurs,
     pub victoire: Victoire,
+    #[serde(default)]
+    pub entree: Entree,
     pub gros_plan: GrosPlan,
     #[serde(default)]
     pub coups: toml::Table,
@@ -142,6 +144,13 @@ pub struct Fiche {
     pub eclats: toml::Table,
 }
 
+/// Son entrée avant la première manche.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Entree {
+    /// Image du geste où ses gants se cognent : un son et une gerbe.
+    pub gants: Option<f32>,
+}
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Trace {

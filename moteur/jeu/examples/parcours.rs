@@ -25,7 +25,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// Images du début de combat montrées par le film court.
-const DEBUT: i32 = 840;
+const DEBUT: i32 = 1050;
 
 struct Combat {
     scene: Scene,
@@ -40,7 +40,11 @@ impl Combat {
         let court = std::env::var("COURT").is_ok();
         let forces = if court { [0.86 - 0.002 * essai as f64, 0.74 + 0.001 * essai as f64] } else { [0.97 - 0.01 * essai as f64, 0.2] };
         let ecole: Option<usize> = std::env::var("ECOLE").ok().and_then(|v| v.parse().ok());
-        Combat { court, ecole: ecole.map(|r| (Cours::nouveau(r), Ecole::commencer(r))), scene: Scene::nouvelle(d, p.clone(), ecole.is_some()), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
+        let mut scene = Scene::nouvelle(d, p.clone(), ecole.is_some());
+        if court {
+            scene.entrer()
+        }
+        Combat { court, ecole: ecole.map(|r| (Cours::nouveau(r), Ecole::commencer(r))), scene, ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
     }
     fn tic(&mut self) {
         if let Some((cours, eleve)) = &mut self.ecole {
@@ -50,6 +54,9 @@ impl Combat {
             self.suivi.sons.extend(cours.avancer(&self.scene.duel));
             eleve.avancer(&self.scene.duel);
             return;
+        }
+        if self.scene.entrant().is_some() {
+            return self.scene.tic(Default::default());
         }
         let [a, b] = [0, 1].map(|i| self.ordis[i].jouer(&self.scene.duel));
         self.scene.tic([a, b]);

@@ -290,6 +290,9 @@ impl Jeu {
         scene.secousses = self.suite.reglages.secousses;
         self.son.silence();
         self.son.voix(c.qui.map(|i| self.prets[i].p.id.as_str()));
+        if !c.entrainement {
+            scene.entrer()
+        }
         let image = scene.image();
         self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), suivi: Suivi::nouveau(), cours: c.entrainement.then(|| Cours::nouveau(self.lecon)) });
         self.fini = false;
@@ -415,10 +418,14 @@ impl Jeu {
                 let a = self.e.commande();
                 let ordres = match &p.cours {
                     Some(c) => c.commandes(&p.scene.duel, a),
+                    // Pendant les entrées, seul le joueur peut les passer.
+                    None if p.scene.entrant().is_some() => [a, Commande::default()],
                     None => [a, p.ordi.jouer(&p.scene.duel)],
                 };
                 p.scene.tic(ordres);
-                p.suivi.tic(&p.scene.duel, p.scene.n());
+                if p.scene.entrant().is_none() {
+                    p.suivi.tic(&p.scene.duel, p.scene.n())
+                }
                 if let Some(c) = &mut p.cours {
                     p.suivi.sons.extend(c.avancer(&p.scene.duel));
                     self.lecon = c.rang()
@@ -641,7 +648,9 @@ impl Jeu {
                 let y = if a.immobile { Commande::default() } else { p.ordi.jouer(&p.scene.duel) };
                 p.scene.duel.entrainement = a.immobile;
                 p.scene.tic([x, y]);
-                p.suivi.tic(&p.scene.duel, p.scene.n());
+                if p.scene.entrant().is_none() {
+                    p.suivi.tic(&p.scene.duel, p.scene.n())
+                }
                 for n in p.suivi.sons.drain(..) {
                     self.son.menu(n)
                 }

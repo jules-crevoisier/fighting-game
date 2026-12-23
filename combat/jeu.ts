@@ -31,7 +31,9 @@ const VUE:Record<NomCoup,Montre>={
 /** Coups qui empruntent encore le geste d'un autre. */
 const EMPRUNTS:{[n in NomCoup]?:string}={percee:'super',airUppercut:'uppercut',airSmash:'airKick'},CLIP=(n:NomCoup)=>EMPRUNTS[n]??n
 /** Corps basculé dans un coup aérien, en radians : vers l'avant quand il plonge, en arrière quand il monte. */
-const BASCULE:{[n in NomCoup]?:number}={airSmash:.75,airUppercut:-.22,airKick:.18}
+const BASCULE:{[n in NomCoup]?:number}={airSmash:-.28,airUppercut:-.12,airKick:-.42}
+/** Direction de la jambe à l'impact, avant bascule du corps : devant, hauteur. Le pied arrive dans le ventre, jamais dans les tibias. */
+const JAMBE:{[n in NomCoup]?:[number,number]}={airKick:[.92,-.40],airSmash:[.62,-.78]}
 const GESTES=['garde','walk','run','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS).filter(n=>CLIP(n as NomCoup)===n)]
 const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
@@ -73,6 +75,7 @@ export async function demarrer(){
         // Double paume : l'autre main accompagne si elle est au même endroit à l'impact.
         const a=membre(c==='Left'?'Right':'Left',j);if(!j&&o.lieu(a.fin).distanceTo(o.lieu(m.fin))<.35){l[0].buste=.3;l.push({m:a,dir:o.visee(a),angle:OUVERTURE[n],buste:0})}
         return [n,l]})) as Record<NomCoup,Allonge[]>
+      for(const n of ['airKick','airSmash'] as const)if(EMPRUNTS[n]||n==='airKick'){const [z,y]=JAMBE[n]!;allonges[n][0].dir.set(allonges[n][0].dir.x*.3,y,z).normalize()}
       const base=Object.fromEntries(Object.entries(allonges).map(([n,l])=>[n,l[0].dir.clone()])) as Record<NomCoup,T.Vector3>
       // La fiche : dégâts moyens, allure et vitesse du jab, distance du poing ou du pied le plus lointain.
       const st=PERSOS[id].style,l=(Object.keys(COUPS) as NomCoup[]).map(n=>({...COUPS[n],...st?.coups?.[n]})),note=(x:number,a:number,b:number)=>Math.max(1,Math.min(5,Math.round(1+4*(x-a)/(b-a))))
@@ -183,7 +186,7 @@ export async function demarrer(){
   }
   /** Le membre se tend d'un coup à l'impact, reste tendu pendant l'arrêt et la traversée, puis se replie. */
   const allonge=(i:0|1,c:Combattante)=>{
-    const k=duel.coups[i][c.coup!],u=c.t-k.debut;if(u<0)return 0
+    const k=duel.coups[i][c.coup!],u=c.t-k.debut;if(u<0)return JAMBE[c.coup!]?lisse(-4,0,u):0
     const tenu=c.coup==='super'?14:k.fort>.5?8:4;return 1-lisse(tenu,tenu+Math.min(12,k.actif+k.retour-tenu-2),u)
   }
   type Pose={clip:string,im:number,sol:boolean,y:number,fond:number,cle:string}
@@ -285,7 +288,9 @@ export async function demarrer(){
       // Double saut : un tour complet, groupé. Course en l'air et coups aériens : le corps entier plonge ou se cambre.
       if(c.etat==='saut'&&c.vrille<22)basculer(v.o,2*Math.PI*lisse(0,21,c.vrille),Math.sign(c.vx)||c.face)
       else if(c.etat==='dash air')basculer(v.o,.5*lisse(0,3,c.t)*(1-.6*lisse(10,14,c.t)),c.sensAir)
-      else if(c.etat==='coup'&&BASCULE[c.coup!]){const k=duel.coups[i][c.coup!];basculer(v.o,BASCULE[c.coup!]!*(lisse(k.debut*.3,k.debut,c.t)-lisse(k.debut+k.actif+2,k.debut+k.actif+k.retour,c.t)),c.face)}
+      else if(c.etat==='coup'&&BASCULE[c.coup!]){const k=duel.coups[i][c.coup!];const e=lisse(k.debut*.3,k.debut,c.t)-lisse(k.debut+k.actif+2,k.debut+k.actif+k.retour,c.t);basculer(v.o,BASCULE[c.coup!]!*e,c.face)
+        // Montant en l'air : le genou avant accompagne le poing, la jambe arrière traîne. Sans cela, il garde les appuis du sol.
+        if(c.coup==='airUppercut'&&EMPRUNTS.airUppercut)for(const [o,a] of [['LeftUpLeg',.75],['LeftLeg',-1.25],['RightUpLeg',-.15],['RightLeg',-.7]] as const)plier(v.o,o,Z,a*e*c.face)}
       if(c.etat==='touche'){const k=duel.coups[1-i][c.recu!],f=Math.exp(-Math.max(0,c.t-1)/9)*(k.reaction==='ventre'?.25:.55+k.fort*.6),s=-c.face;if(k.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(v.o,o,Z,a*f*s);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(v.o,o,Z,a*f*s);plier(v.o,'Head',Y,(c.recu==='cross'?-.5:c.recu==='hook'?.75:.2)*f*s)}}
       if(plan&&i===q){plier(v.o,'Neck',Y,-.12*c.face);plier(v.o,'Head',Y,-.24*c.face)}
       v.o.secouer(pasFaits?(gel>0?1/240:plan?1/90:pasFaits/60):1/240);v.o.root.visible=!plan||i===q;v.o.finesse(plan||cam.h<2.2)

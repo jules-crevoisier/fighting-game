@@ -201,7 +201,7 @@ export class Duel {
         if(k.air){
           // L'élan rapproche du corps en vol : le poing arrive dessus, jamais à côté.
           if(!m.touche&&m.t<=k.debut&&a.etat==='envol'&&!a.ecrase&&Math.abs(a.x-m.x)<1.7&&Math.abs(a.y-m.y)<1.5){
-            const r=k.debut-m.t+1,h=a.y-(n==='airUppercut'?.80:n==='airSmash'?-.30:n==='airKick'?-.15:.10)-m.y,l=Math.abs(a.x-m.x)-this.portees[i][n]+.05
+            const r=k.debut-m.t+1,h=a.y-(n==='airUppercut'?.80:n==='airSmash'?-.35:n==='airKick'?.05:.10)-m.y,l=Math.abs(a.x-m.x)-this.portees[i][n]+.05
             m.y=Math.max(.05,m.y+Math.max(-.16,Math.min(.10,h/r)));m.x+=m.face*Math.max(-.07,Math.min(.07,l/r))
           }
           if(m.touche&&m.t>k.debut&&this.agirEnAir(i,c,n,k.suite))break
@@ -274,7 +274,7 @@ export class Duel {
       if(k.marteau){a.ecrase=1;a.y=Math.max(a.y,.35);a.vy=-a.y/4;a.vx=m.face*.09}
       if(k.air){
         // Les deux corps restent ensemble en l'air : celui qui frappe flotte, celui qui reçoit est tenu à hauteur du coup.
-        const h=Math.max(.3,1-.07*a.envols),e=m.y+(n==='airKick'?-.15:.1)-a.y;m.vy=Math.max(m.vy,.05*h);m.vx=m.face*.026;a.vx=m.face*(.030+Math.max(-.03,Math.min(.03,(P-d)*.08)))
+        const h=Math.max(.3,1-.07*a.envols),e=m.y+(n==='airKick'?.05:.1)-a.y;m.vy=Math.max(m.vy,.05*h);m.vx=m.face*.026;a.vx=m.face*(.030+Math.max(-.03,Math.min(.03,(P-d)*.08)))
         if(n==='airUppercut'){a.y+=Math.max(0,Math.min(.35,m.y+.8-a.y));a.vy=.135*h;a.vx=m.face*.02;m.vy=.07*h}
         else if(n==='airSmash'){a.ecrase=1;a.vy=-.27;a.vx=m.face*.035;m.vy=.045}
         else a.vy=.058*h+Math.max(-.03,Math.min(.03,e/16))

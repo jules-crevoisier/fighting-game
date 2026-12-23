@@ -303,6 +303,8 @@ pub struct Reglage {
     pub flou: f32,
     pub blanc: f32,
     pub impact: f32,
+    /// Couleur du combattant qui bascule ; w : part de l'image en trois couleurs.
+    pub shift: Vec4,
     pub graine: f32,
     pub centre: Vec3,
     pub corps: [Apparence; 2],
@@ -313,6 +315,8 @@ pub struct Apparence {
     pub visible: bool,
     pub pleine: bool,
     pub electro: f32,
+    /// Part du corps couverte par l'encre de sa bête.
+    pub possede: f32,
     pub blanc: f32,
     pub encres: [Vec4; 4],
     pub flammes: f32,
@@ -338,7 +342,8 @@ impl Reglage {
         r.flou = chute(self.flou, b.flou);
         r.blanc = chute(self.blanc, b.blanc);
         for i in 0..2 {
-            r.corps[i].flammes = m(self.corps[i].flammes, b.corps[i].flammes)
+            r.corps[i].flammes = m(self.corps[i].flammes, b.corps[i].flammes);
+            r.corps[i].possede = m(self.corps[i].possede, b.corps[i].possede)
         }
         r
     }
@@ -395,6 +400,12 @@ pub struct Scene {
     lampe: (Vec3, f32, f32),
     /// Taille des bêtes imposée, pour les essais.
     pub crocs: Option<[f32; 2]>,
+    /// La bête a pris le corps de ce camp, depuis cette image.
+    pub bascule: Option<(usize, i32)>,
+    /// Image où le public s'est levé.
+    foule: i32,
+    /// Secondes entre deux passages du phare.
+    phare: f32,
 }
 
 /// Le visage d'un combattant : chaque expression avance vers sa cible, d'un coup sous un choc, doucement sinon.
@@ -545,6 +556,9 @@ impl Scene {
             grenades: [[None; 2]; 2],
             ombres: [Ombre::nouvelle(&x, -1.), Ombre::nouvelle(&y, 1.)],
             lampe: Self::lampe(d),
+            bascule: None,
+            foule: -1000,
+            phare: Self::phare(d),
             visages: Default::default(),
             crocs: None,
         };
@@ -560,6 +574,24 @@ impl Scene {
             m.camera.hauteur = h
         }
         m
+    }
+    fn phare(d: &Donnees) -> f32 {
+        d.decor.lieux.first().map_or(0., |l| l.phare.periode)
+    }
+    /// Où tombe le faisceau à la seconde `s`, et sa force : trois secondes sur le public, puis il descend et balaie la porte.
+    fn balayer(&self, s: f32) -> Vec4 {
+        let a = s.rem_euclid(self.phare.max(1.)) - (self.phare - 6.);
+        if self.phare < 7. || a < 0. {
+            return Vec4::ZERO;
+        }
+        let cloche = |u: f32| lisse(0., 0.18, u) * lisse(1., 0.82, u);
+        if a < 3. {
+            let u = a / 3.;
+            Vec4::new(mix(-10., 10., u), 4.3, -7.8, 0.45 * cloche(u))
+        } else {
+            let u = (a - 3.) / 3.;
+            Vec4::new(mix(9., -9., u), 1.5, -7., cloche(u))
+        }
     }
     fn lampe(d: &Donnees) -> (Vec3, f32, f32) {
         d.decor.lieux.first().map_or((Vec3::new(0., 1., 4.6), 0.8, -6.), |l| (l.lampe.position.into(), l.lampe.suit, l.mur.z))
@@ -679,6 +711,7 @@ impl Scene {
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
         self.regles = Self::mise_en_scene(d);
         self.lampe = Self::lampe(d);
+        self.phare = Self::phare(d);
         self.ombres = [Ombre::nouvelle(&x, self.duel.c[0].x as f32), Ombre::nouvelle(&y, self.duel.c[1].x as f32)];
         self.peindre()
     }
@@ -1136,6 +1169,9 @@ impl Scene {
         }
     }
     fn impact(&mut self, par: usize, coup: NomCoup, bloque: bool, ko: bool, g: u32) {
+        if ko || self.duel.camps[par].coups[coup].fort >= 0.7 {
+            self.foule = self.n
+        }
         let n = self.n;
         let k = self.duel.camps[par].coups[coup].clone();
         let (m, a) = (self.duel.c[par], self.duel.c[1 - par]);
@@ -1505,6 +1541,13 @@ impl Scene {
         r.graine = (n / 2 % 7) as f32;
         r.blanc = if plan && ap0 < 5. { 0.8 * (1. - ap0 / 5.) } else { 0. };
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
+        r.shift = Vec4::ZERO;
+        r.corps.iter_mut().for_each(|c| c.possede = 0.);
+        if let Some((i, debut)) = self.bascule {
+            let a = (n - debut) as f32;
+            r.shift = self.a[i].p.fiche.couleurs.lueur.0.extend(if (0. ..30.).contains(&a) { lisse(30., 26., a) } else { 0. });
+            r.corps[i].possede = lisse(4., 24., a)
+        }
 
         // ── Caméra ──
         let k = self.regles.camera;
@@ -1596,6 +1639,8 @@ impl Scene {
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
+        im.phare = self.balayer(im.temps / 60.);
+        im.foule = self.foule as f32;
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
         for (a, p) in self.a.iter().zip(&mut im.poses) {

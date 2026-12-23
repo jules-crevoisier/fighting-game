@@ -70,14 +70,14 @@ struct Etoffe {
 }
 fn etoffe(g: u32) -> Etoffe {
     switch g {
-        case 0u: { return Etoffe(.13, .62, .46, .75, 0., .25, .10); }
+        case 0u: { return Etoffe(.13, .62, .50, .5, 0., .25, .06); }
         case 1u: { return Etoffe(.30, .90, .10, 1.6, 0., 0., .35); }
         case 2u: { return Etoffe(.16, .50, .34, .9, 1., .20, .08); }
         case 3u: { return Etoffe(.05, .42, .36, 1.5, 0., .05, .30); }
         case 4u: { return Etoffe(.10, .55, .30, 1.1, 1., .30, .22); }
         case 6u: { return Etoffe(.05, .40, .16, 1.8, 0., .05, .40); }
         case 7u: { return Etoffe(.04, .30, .22, 1.6, 0., 0., 1.0); }
-        default: { return Etoffe(.07, .50, .70, .45, 0., .35, .05); }
+        default: { return Etoffe(.06, .50, .85, .10, 0., .45, 0.); }
     }
 }
 // Trois valeurs : ombre, milieu, jour. Les limites sont peintes, pas calculées par un dégradé.
@@ -95,10 +95,9 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let lu = dot(brut, vec3f(.3, .6, .1));
     var m = etoffe(genre); var peau = f32(genre == 0u);
     if genre == 8u {
-        // Modèle d'une seule matière : la peau se devine à sa couleur, le noir brille comme du cuir.
+        // Modèle d'une seule matière : la peau se devine à sa couleur, tout le reste est de la toile mate.
         peau = smoothstep(.08, .22, brut.r - brut.b) * smoothstep(.10, .26, lu) * smoothstep(.16, .30, brut.g);
-        let cuir = etoffe(3u); let noir = (1. - smoothstep(.02, .10, lu)) * (1. - peau);
-        m.rug = mix(mix(.68, .46, peau), .40, noir); m.force = mix(mix(.45, .7, peau), 1.1, noir); m.bord = mix(.07, .13, peau); m.mi = mix(.5, .62, peau);
+        m.rug = mix(.85, .5, peau); m.force = mix(.10, .5, peau); m.bord = mix(.06, .13, peau); m.mi = mix(.5, .62, peau); m.velours = mix(.45, .25, peau); m.miroir = mix(.0, .06, peau);
     } else { m.rug = clamp(mix(m.rug, me.g, .6), .06, 1.); }
     // L'occlusion peinte creuse les plis, davantage dans l'ombre.
     let creux = mix(1., me.r, .85); let pied = mix(.45, 1., smoothstep(0., .9, e.w.y));
@@ -109,7 +108,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     // Ombre : l'air de la nuit, plus la lumière orange renvoyée par le mur et la dalle.
     var amb = panorama(nw, 1.) * 1.15 + V.ciel.rgb * .4 + V.lampe_c.rgb * V.lampe.w * .0011 * (.6 + .4 * abs(nw.z)) * vec3f(1., .8, .6);
     amb *= creux * pied;
-    var c = mat * amb * mix(vec3f(1.), vec3f(1.35, .92, .86), peau);
+    var c = mat * amb * mix(vec3f(1.), vec3f(1.18, .95, .82), peau);
     // Lampe de chantier.
     let l = normalize((V.vue * vec4f(V.lampe.xyz, 1.)).xyz + e.p); let e1 = projecteur(e.w);
     // La peau et les étoffes gardent leur couleur : sur les corps, la lampe tire vers l'os.
@@ -118,7 +117,9 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     let nl = mix(dot(n, l), dot(g, l), .25); let jour = valeurs(nl, m) * smoothstep(.25, .75, po) * mix(.75, 1., creux);
     // Sous la peau, le sang rougit la limite de l'ombre.
     let sang = peau * smoothstep(.34, .0, abs(nl - .04)) * po;
-    c += mat * e0 * (jour + vec3f(.20, .035, .02) * sang) * .33;
+    c += mat * e0 * (jour + vec3f(.11, .03, .008) * sang) * mix(.33, .27, peau);
+    // La peau plafonne : le dessin du visage reste lisible en pleine lampe.
+    { let k = max(c.r, max(c.g, c.b)); let h = .42; if peau > 0. && k > h { c *= mix(1., (h + (1. - exp((h - k) / .30)) * .30) / k, peau); } }
     c += mix(vec3f(1.), brut / max(max(brut.r, max(brut.g, brut.b)), .05), max(metal, f32(genre == 4u) * .8)) * max(f0, vec3f(.045)) * e0 * brillant(n, v, l, fil, m) * m.force * po * creux;
     // Lampes d'appoint : contre-jour froid, lampions.
     for (var i = 0u; i < 4u; i++) {
@@ -128,7 +129,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
     }
     if V.phare_c.w > 0. {
         let q = V.phare.xyz - e.w; let lp = normalize(q); let k = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz)); let lv = vue_n(lp);
-        c += V.phare_c.rgb * V.phare_c.w * k * (mat * valeurs(dot(n, lv), m) + f0 * brillant(n, v, lv, fil, m) * m.force);
+        c += V.phare_c.rgb * V.phare_c.w * .16 / dot(q, q) * k * (mat * valeurs(dot(n, lv), m) + f0 * brillant(n, v, lv, fil, m) * m.force);
     }
     // Ce que la matière renvoie du lieu : franc pour le métal, à peine un voile pour le tissu.
     let fr = pow(1. - max(dot(n, v), 0.), 4.); let q = reflect(-v, n) * vue3;
@@ -181,6 +182,13 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, vi: f32) -> vec3f {
         q = mix(q, C.encres[2].rgb, smoothstep(.20 - a, .20 + a, w));
         q = mix(q, C.encres[3].rgb * 1.5, 1. - smoothstep(.40, .62, abs(dot(g, v))));
         c = mix(c, q, C.etat.x);
+    }
+    // La bête a pris le corps : l'encre coule dessus, et son bord brûle de la couleur du combattant.
+    if C.autre.z > 0. {
+        let q = e.w * vec3f(5., 3.2, 5.); let b = fb(vec2f(q.x + q.z, q.y - V.mur_t.y * 1.3)) * .7 + (1. - e.w.y / 2.1) * .3; let s = C.autre.z * 1.15 - b;
+        let ras = pow(1. - max(dot(g, v), 0.), 2.5);
+        c = mix(c, vec3f(.003, .005, .008) + C.bord.rgb * (pow(ras, 1.8) * .9 + .012 * net(.55, dot(n, l), .04) + .10 * net(.97, max(dot(n, h), 0.), .01)), smoothstep(-.02, .02, s));
+        c += C.bord.rgb * 2.2 * smoothstep(.05, .0, abs(s)) * step(C.autre.z, .99);
     }
     c = mix(c, vec3f(1., .896, .624), C.etat.y);
     return vec4f(c, 1.);

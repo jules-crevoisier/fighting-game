@@ -434,7 +434,7 @@ impl Default for Options {
             ambiance: 1.,
             combattants: ["bagarreuse".into(), "boxeur".into()],
             niveau: 0.5,
-            decor: "rue".into(),
+            decor: "ecluse".into(),
         }
     }
 }

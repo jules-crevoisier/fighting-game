@@ -28,4 +28,4 @@ def allumer(n=1, seule=None):
             if seule or (i * 7919 % 100) / 100 < r["lampions"]: poser("lampion", "POINT", L[3 * i:3 * i + 3], (0, 0, 0), (1, 0.45, 0.14), 14, shadow_soft_size=0.13)
     if v("lune"): poser("lune", "SUN", (2.5, 8, -10), (0, 0, 0), r["clune"] if not seule else (1, 1, 1), r["lune"] if not seule else 1, angle=0.03)
     e = bpy.data.materials.get("lampion")
-    if e: e.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.75 if r["lampions"] else 0
+    if e: e.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.3 if r["lampions"] else 0

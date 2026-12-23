@@ -362,12 +362,14 @@ pub struct Image {
     pub phare: Vec4,
     /// Horloge des dessins animés, en images.
     pub temps: f32,
-    /// Image où le public s'est levé pour la dernière fois.
-    pub foule: f32,
+    /// Images de la dernière chute, du dernier gros coup et du dernier K.O. : le lieu y réagit.
+    pub secousses: [f32; 3],
 }
 
 pub struct Scene {
     pub duel: Duel,
+    /// Images de la dernière chute, du dernier gros coup et du dernier K.O.
+    secousses: [f32; 3],
     pub aspect: f32,
     pub bruits: Vec<Bruit>,
     pub annonce: Option<Annonce>,
@@ -408,8 +410,6 @@ pub struct Scene {
     pub bascule: Option<(usize, i32)>,
     /// Qui vient de quitter son SHIFT, et depuis quelle image.
     reflux: Option<(usize, i32)>,
-    /// Image où le public s'est levé.
-    foule: i32,
     /// Vaut zéro dans un lieu sans phare.
     phare: f32,
 }
@@ -543,6 +543,7 @@ impl Scene {
             regles: Self::mise_en_scene(d),
             a,
             n: 0,
+            secousses: [-1e6; 3],
             fx: Vec::with_capacity(64),
             choc: None,
             trauma: 0.,
@@ -566,7 +567,6 @@ impl Scene {
             tetes: d.decor.lieux.first().map_or(99., |l| l.mur.tetes),
             bascule: None,
             reflux: None,
-            foule: -1000,
             phare: Self::phare(d),
             visages: Default::default(),
             crocs: None,
@@ -1146,6 +1146,7 @@ impl Scene {
                         }
                         Fait::Chute(_) => {
                             nom = "chute";
+                            self.secousses[0] = self.n as f32;
                             self.effet(Genre::bouffee(v(x, 0., 0.2), 9, 0.34, g, 34., 1.5), 0, 70);
                             self.effet(Genre::Biseau { p: v(x - 0.5 * face, 0., 0.25), sens: 1., long: 1.7, graine: gf, vie: 22. }, 0, 70);
                             self.trauma = self.trauma.max(0.03)
@@ -1202,9 +1203,6 @@ impl Scene {
         }
     }
     fn impact(&mut self, par: usize, coup: NomCoup, bloque: bool, ko: bool, g: u32) {
-        if ko || self.duel.camps[par].coups[coup].fort >= 0.7 {
-            self.foule = self.n
-        }
         let n = self.n;
         let k = self.duel.camps[par].coups[coup].clone();
         let (m, a) = (self.duel.c[par], self.duel.c[1 - par]);
@@ -1296,7 +1294,11 @@ impl Scene {
             }
         }
         self.choc = Some(Choc { n, p, fort: if bloque { fort * 0.3 } else { fort }, par, bloque, attente });
+        if fort >= 0.6 && !bloque {
+            self.secousses[1] = n as f32
+        }
         if ko {
+            self.secousses[2] = n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1338,9 +1340,13 @@ impl Scene {
         }
         if touche {
             let fort = if boum { 0.95 } else { 0.3 } * if bloque { 0.4 } else { 1. };
-            self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 })
+            self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 });
+            if boum && !bloque {
+                self.secousses[1] = self.n as f32
+            }
         }
         if ko {
+            self.secousses[2] = self.n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1606,6 +1612,12 @@ impl Scene {
             but[2] = mix(but[2], h, e)
         }
         let mut vitesse = if haut > 0.3 { k.vitesse_air } else { k.vitesse };
+        // K.O. : la caméra recule et monte, on voit le public se lever d'un bond.
+        if self.duel.phase == Phase::Ko {
+            but[1] += 0.62;
+            but[2] += 1.05;
+            vitesse = 0.05
+        }
         match self.duel.gagnant {
             Some(g) if matches!(self.duel.phase, Phase::Victoire | Phase::Fini) => {
                 let e = lisse(4., 40., if self.duel.phase == Phase::Fini { 99. } else { self.duel.age as f32 });
@@ -1671,15 +1683,15 @@ impl Scene {
             visages: [[0.; MORPHS]; 2],
             phare: Vec4::new(0., 0., 0., 0.),
             temps: 0.,
-            foule: -1e6,
+            secousses: [-1e6; 3],
         }
     }
     /// Prépare l'image à l'instant `k` (0 exclu, 1 compris) entre l'avant-dernière image du combat et la dernière.
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
+        im.secousses = self.secousses;
         im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
-        im.foule = self.foule as f32;
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
         for (a, p) in self.a.iter().zip(&mut im.poses) {

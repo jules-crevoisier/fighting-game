@@ -878,7 +878,10 @@ impl Rendu {
                         Vec4::new(m.rugosite, m.metal, m.relief, m.coupe),
                         Vec4::new(m.role as u32 as f32, aussi as u32 as f32, m.melange as u32 as f32, m.nue as u32 as f32),
                         boucle,
-                        Vec4::new(ampleur, 0., 0., 0.),
+                        {
+                            let c = m.foule.and_then(|n| lieux[r].foule.get(&n.to_string())).map_or([0.; 2], |f| f.choc);
+                            Vec4::new(ampleur, c[0], c[1], 0.)
+                        },
                     ];
                     let u = tampon(d, "matière", cast_slice(&u), BufferUsages::UNIFORM);
                     let l = [t(i(0, &blanc)), t(i(1, &plat)), t(i(2, &mesures)), t(i(3, &blanc)), t(carte.unwrap_or(&noir)), s(&self.pavage), u.as_entire_binding(), t(danse)];
@@ -1349,7 +1352,8 @@ impl Rendu {
             v.lampe_c = x.lampe.couleur.0.extend(x.lampe.rayon);
             let (demi, fondu) = ((x.lampe.angle.to_radians() / 2.).cos(), x.lampe.fondu.clamp(0.02, 1.));
             v.lampe_d = (Vec3::from(x.lampe.vise) - Vec3::from(x.lampe.position)).normalize_or(Vec3::NEG_Z).extend(demi);
-            v.foule = Vec4::new(im.foule / 60., fondu, 0., 0.);
+            let [chute, lourd, ko] = im.secousses.map(|n| n / 60.);
+            v.foule = Vec4::new(ko, fondu, lourd.max(chute), 0.);
             for (i, a) in x.lampes.iter().take(4).enumerate() {
                 v.lampes[i * 2] = Vec3::from(a.position).extend(a.portee.max(0.1));
                 v.lampes[i * 2 + 1] = (a.couleur.0 * a.force).extend(1.)
@@ -1359,7 +1363,11 @@ impl Rendu {
             v.sol_r = Vec4::from(x.sol.rect);
             v.eau = Vec4::new(x.eau.niveau, 0., x.sol.reflet, 1.);
             v.brume = x.brume.couleur.0.extend(x.brume.densite);
-            v.brume_h = Vec4::new(x.brume.hauteur.max(0.1), 0., 0., 0.);
+            // Un gros coup presse la porte : elle crache plus fort, puis se calme.
+            let presse = |t: f32, tenue: f32| if s >= t { (-(s - t) / tenue).exp() } else { 0. };
+            let [filets, nappe] = x.eau.jets;
+            let filets = (filets + 0.55 * presse(lourd, 0.8) + presse(ko, 2.5)).min(1.4);
+            v.brume_h = Vec4::new(x.brume.hauteur.max(0.1), filets, (nappe + 0.35 * nappe.min(1.) * presse(lourd, 0.8) + presse(ko, 2.5) * nappe).min(1.6), 0.);
             v.image = Vec4::new(x.image.exposition, x.image.contraste, x.image.saturation, 0.);
             v.image_o = x.image.ombres.v();
             v.image_l = x.image.lumieres.v();
@@ -1374,7 +1382,11 @@ impl Rendu {
                 v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].sens)
             }
             self.ombres.ecrire(q, origine, lampe.extend(x.mur.z), s, &im.betes);
-            b.a.bouger(s, &mut b.bouges);
+            let depuis = |nom: &str| {
+                let t = x.reactions.iter().filter(|r| r.noeud == nom).map(|r| im.secousses[r.quand as usize]).filter(|n| *n <= im.temps).fold(-1e6, f32::max);
+                (im.temps - t) / 60.
+            };
+            b.a.bouger(s, depuis, &mut b.bouges);
             for (n, m) in &b.bouges {
                 q.write_buffer(&b.places, *n as u64 * 64, cast_slice(&arene::lignes(m)))
             }

@@ -358,6 +358,8 @@ pub struct Eau {
     /// Hauteur de la surface ; sous le sol, il n'y a que des flaques.
     pub niveau: f32,
     pub couleur: Couleur,
+    /// Force de l'eau qui passe la porte, de 0 à 1 : filets aux joints, nappe du bas.
+    pub jets: [f32; 2],
 }
 /// Le mur qui reçoit les ombres vivantes.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -377,7 +379,24 @@ impl Default for Mur {
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Spectateur {
     pub calme: [f32; 2],
+    /// Un gros coup : il se penche.
+    #[serde(default)]
+    pub choc: [f32; 2],
+    /// Un K.O. : il se lève.
     pub joie: [f32; 2],
+}
+/// Un objet du décor que les chocs font bouger.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Reaction {
+    pub noeud: String,
+    pub quand: Secousse,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Secousse {
+    Chute = 0,
+    Lourd = 1,
+    Ko = 2,
 }
 /// `arene.toml` : tout ce qui se règle d'une arène en volume.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -396,6 +415,7 @@ pub struct Lieu {
     pub mur: Mur,
     /// Images de l'animation de chaque spectateur.
     pub foule: BTreeMap<String, Spectateur>,
+    pub reactions: Vec<Reaction>,
     /// Hauteur de rue visible, si l'arène en demande une autre que `mise_en_scene.toml`.
     pub cadre: Option<f32>,
 }

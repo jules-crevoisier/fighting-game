@@ -134,10 +134,9 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
         peau = smoothstep(.08, .22, brut.r - brut.b) * smoothstep(.10, .26, lu) * smoothstep(.16, .30, brut.g);
         m.rug = mix(.85, .5, peau); m.force = mix(.10, .5, peau); m.bord = mix(.06, .13, peau); m.mi = mix(.5, .62, peau); m.velours = mix(.45, .25, peau); m.miroir = mix(.0, .06, peau);
     } else { m.rug = clamp(mix(m.rug, me.g, .6), .06, 1.); }
-    // Une étoffe blanche ne doit jamais éclairer plus que le visage : elle descend d'un ton, et des plis larges y portent une ombre bleue.
+    // Une étoffe blanche ne doit jamais éclairer plus que le visage. Ses plis bleutés sont peints dans sa matière.
     let blanche = smoothstep(.30, .52, lu) * smoothstep(.30, .12, max(brut.r, max(brut.g, brut.b)) - min(brut.r, min(brut.g, brut.b))) * (1. - peau) * f32(genre != 2u && genre != 7u && genre != 1u);
-    let faux_pli = blanche * smoothstep(.50, .60, br(e.uv * vec2f(150., 26.)) * .7 + br(e.uv * vec2f(31., 24.) + 5.) * .3);
-    brut *= mix(vec3f(1.), mix(vec3f(.62, .64, .70), vec3f(.28, .34, .56), faux_pli), blanche);
+    brut *= mix(1., .88, blanche);
     // L'occlusion peinte creuse les plis, davantage dans l'ombre.
     let creux = mix(1., me.r, .85); let doux = mix(1., me.r, .35); let pied = mix(.45, 1., smoothstep(0., .9, e.w.y));
     let metal = select(me.b, 1., genre == 7u) * f32(genre != 8u);

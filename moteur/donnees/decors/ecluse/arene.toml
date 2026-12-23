@@ -1,6 +1,6 @@
 # L'Écluse. Unités : mètres, secondes, lumière linéaire. « force » d'une lampe : couleur x lumière = couleur x force / distance² sur une face tournée vers elle (déjà divisé par pi), comme dans les cartes cuites.
 nom = "L'Écluse"
-cadre = 3.65
+cadre = 3.15
 
 [lampe]            # projecteur de chantier, au ras de la dalle, hors champ
 position = [0.0, 0.5, 4.5]

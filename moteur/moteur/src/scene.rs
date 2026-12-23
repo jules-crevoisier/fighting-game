@@ -73,8 +73,8 @@ pub struct Personnage {
 /// Images d'attente coupées au début d'une entrée.
 const ATTENTE: i32 = 26;
 const OBLIGES: [&str; 30] = [
-    "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
-    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive", "intro",
+    "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "low_guard", "block", "block_low", "hit_low", "dash", "backdash",
+    "jump", "air_dash", "air_hit", "double_jump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive", "intro",
     "prise", "prise_tient", "prise_subi", "echappee",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
@@ -263,10 +263,10 @@ impl Acteur {
 /// Où arrive chaque coup aérien sur un corps en vol : le geste reçu, l'os visé, et combien au-dessus.
 fn cible(n: NomCoup, b: &Corps) -> Option<(&'static str, usize, f32)> {
     Some(match n {
-        NomCoup::AirPunch => ("airHit", b.r.dos[2], 0.),
-        NomCoup::AirKick => ("airHit", b.r.dos[0], 0.04),
+        NomCoup::AirPunch => ("air_hit", b.r.dos[2], 0.),
+        NomCoup::AirKick => ("air_hit", b.r.dos[0], 0.04),
         NomCoup::AirUppercut => ("launch", b.r.hanches, 0.12),
-        NomCoup::AirSmash => ("airHit", b.r.cou, 0.),
+        NomCoup::AirSmash => ("air_hit", b.r.cou, 0.),
         _ => return None,
     })
 }
@@ -1074,7 +1074,7 @@ impl Scene {
                 self.basse[i] = n;
                 let d = n - self.descente[i];
                 if c.garde {
-                    b("lowGuard", decalage(9), 4)
+                    b("low_guard", decalage(9), 4)
                 } else if d < 7 {
                     b("crouch_in", d as f32, 2)
                 } else {
@@ -1083,12 +1083,12 @@ impl Scene {
             }
             Etat::Appel => b("jump", t * 1.2, 3),
             Etat::Saut if c.garde => Demande { sol: false, ..b("guard", decalage(13), 4) },
-            Etat::Saut if c.vrille < 22 => Demande { sol: false, ..b("doubleJump", c.vrille as f32 * 19. / 21., 2) },
+            Etat::Saut if c.vrille < 22 => Demande { sol: false, ..b("double_jump", c.vrille as f32 * 19. / 21., 2) },
             Etat::Saut => {
                 let s = self.duel.physique.saut / 60.;
                 Demande { sol: false, ..b("jump", mix(5., 29., (((s - c.vy) / (2. * s)) as f32).clamp(0., 1.)), 3) }
             }
-            Etat::DashAir => Demande { sol: false, ..b("airDash", (1. + t * 0.86).min(13.), 2) },
+            Etat::DashAir => Demande { sol: false, ..b("air_dash", (1. + t * 0.86).min(13.), 2) },
             Etat::Dash => b("dash", (t * 1.7 + 1.).min(16.), 2),
             // Les clips de course avancent de 5 m par seconde, quelle que soit la longueur du cycle.
             Etat::Course => b("run", ((c.pas * self.regles.course.foulee) as f32).rem_euclid(p.fin_course), 3),
@@ -1139,7 +1139,7 @@ impl Scene {
             // Touché en l'air par un poing ou un pied : le corps se casse sur le coup avant de repartir sur le dos.
             Etat::Envol if casse && c.ecrase != 2 && y > 0.3 && t < 18. => {
                 let im = if fige { 2. + 3. * lisse(0., 4., (self.duel.gel_total - gel) as f32) } else { (5. + t * 0.8).min(19.) };
-                Demande { sol: false, cle: (23, debut), envol: true, ..b("airHit", im, if c.t > 0 { 0 } else { 2 }) }
+                Demande { sol: false, cle: (23, debut), envol: true, ..b("air_hit", im, if c.t > 0 { 0 } else { 2 }) }
             }
             Etat::Envol => {
                 let v = c.vy as f32;
@@ -1424,6 +1424,10 @@ impl Scene {
         let (m, a) = (self.duel.c[par], self.duel.c[1 - par]);
         let (x, face, fort) = (m.x as f32, m.face as f32, k.fort as f32);
         self.debuts[1 - par] = n;
+        // Un contre lourd repousse aussi la bête de celui qui le prend ; son ressort la ramène.
+        if coup == NomCoup::ContreLourd && !bloque {
+            self.ombres[1 - par].v += face * 0.38
+        }
         let tete = self.a[1 - par].pose.lieu(self.a[1 - par].p.corps.r.tete).y;
         // Pose exacte de l'impact : c'est elle qui donne le point touché et la trace.
         let acteur = &mut self.a[par];
@@ -2000,7 +2004,7 @@ impl Scene {
         // La porte est leur écran : même loin de leur combattant, les têtes y restent.
         x = x.map(|x| x.clamp(-self.tetes, self.tetes));
         for i in 0..2 {
-            self.ombres[i].voir(&self.a[i].p, k, faces[i], x[i], im.r.cam[0], [3.15, self.tetes], &mut im.betes[i])
+            self.ombres[i].voir(&self.a[i].p, k, faces[i], x[i], im.r.cam[0], [2.95, self.tetes], &mut im.betes[i])
         }
         for (v, l) in self.visages.iter().zip(&mut im.visages) {
             for ((o, a), b) in l.iter_mut().zip(v.avant).zip(v.ici) {

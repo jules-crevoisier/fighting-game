@@ -319,11 +319,12 @@ impl Affiche {
         let cadre = [788. + 10. * coup, -2. + souffle + 9. * coup, 196. - 6. * coup, 196. - 14. * coup];
         let m = Matiere::image(image, cadre);
         ui.forme(&l, &if c.touche < 1. { m.silhouette(teinte(OS)) } else { m });
-        // Les manches gagnées, à côté du portrait.
+        // Les manches gagnées : un croc par manche, pendu sous le portrait.
         for k in 0..self.manches.min(c.manches) {
-            let x = 776. - 34. * k as f32;
-            ui.forme_large(&[vec2(x + 6., 84.), vec2(x + 28., 84.), vec2(x + 22., 112.), vec2(x, 112.)], 4., &Matiere::uni(teinte(NOIR)));
-            ui.forme(&[vec2(x + 6., 84.), vec2(x + 28., 84.), vec2(x + 22., 112.), vec2(x, 112.)], &Matiere::uni(teinte(LANTERNE)));
+            let x = 926. - 40. * k as f32;
+            let l = [vec2(x - 14., 150.), vec2(x + 14., 150.), vec2(x + 9., 168.), vec2(x - 5., 190.), vec2(x - 11., 168.)];
+            ui.forme_large(&l, 4., &Matiere::uni(teinte(NOIR)));
+            ui.forme(&l, &Matiere::uni(teinte(OS)));
         }
     }
 

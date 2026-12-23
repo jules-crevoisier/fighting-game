@@ -1201,6 +1201,10 @@ impl Duel {
                 }
             }
             Etat::Prise => {
+                // Le sens se choisit jusqu'à ce que les mains se referment.
+                if self.c[i].t <= p.prise && self.c[i].arriere(c) {
+                    self.c[i].dos = true
+                }
                 if self.c[i].t >= p.prise + p.prise_actif + p.prise_ratee {
                     self.c[i].poser(Etat::Libre)
                 }

@@ -73,7 +73,7 @@ fn etalonner(entree: vec3f) -> vec3f {
         let loin = distance(V.oeil.xyz + d * s, V.phare.xyz + a * t) / (t * sqrt(1. - V.phare.w * V.phare.w));
         let grain = .75 + .5 * fb(u * vec2f(6., 3.) + V.mur_t.y * vec2f(.15, .05));
         // Os chaud, léger, et derrière les combattants : il éclaire la nuit sans délaver les corps.
-        c += vec3f(1., .84, .60) * smoothstep(1., .90, loin) * (.55 + .45 * exp(-loin * loin * 3.)) * grain * .045 * V.phare_c.w / 900. * libre(u, 40.);
+        c += vec3f(1., .84, .60) * exp(-loin * loin * 2.6) * smoothstep(1.9, .7, loin) / (1. + t * .035) * 1.35 * grain * .045 * V.phare_c.w / 900. * libre(u, 40.);
     }
     var f = 1.;
     if V.centre.w > 0. { f = libre(u, 40.); }

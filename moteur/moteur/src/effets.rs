@@ -65,11 +65,12 @@ pub enum Dessin {
     Onde,
     Boule,
     Fourche,
+    Jet,
     Machoire,
     Gerbe,
 }
 /// Dans l'ordre où ils se peignent.
-pub const DESSINS: [Dessin; 10] = [
+pub const DESSINS: [Dessin; 11] = [
     Dessin::Cercle,
     Dessin::Biseau,
     Dessin::Bouffee,
@@ -78,6 +79,7 @@ pub const DESSINS: [Dessin; 10] = [
     Dessin::Onde,
     Dessin::Boule,
     Dessin::Fourche,
+    Dessin::Jet,
     Dessin::Machoire,
     Dessin::Gerbe,
 ];
@@ -122,6 +124,8 @@ pub struct Bulle {
 }
 pub enum Genre {
     Fourche { p: Vec3, taille: f32, angle: f32, lames: [Vec4; 8], vie: f32, bord: Vec4, milieu: Vec4 },
+    /// L'encre tirée du mur vers la victime, un instant avant que la gueule se ferme.
+    Jet { de: Vec3, vers: Vec3, large: f32, graine: f32, vie: f32, encre: Vec4 },
     /// La gueule d'une bête se referme sur la victime, puis ne laisse que la trace de ses crocs.
     Machoire { p: Vec3, taille: f32, sens: f32, angle: f32, graine: f32, vie: f32, encres: [Vec4; 2] },
     Croissant { points: Vec<Vec4>, tenue: f32, fin: f32, graine: f32, encres: [Vec4; 3] },
@@ -222,6 +226,17 @@ impl Genre {
                     y: ((dy * c - dx * s) * e).extend(0.),
                     encres: [*bord, *milieu, Vec4::ZERO, Vec4::ZERO],
                     lames: *lames,
+                })
+            }
+            Genre::Jet { de, vers, large, graine, vie, encre } if age < *vie => {
+                let (m, v) = ((*de + *vers) / 2., (*vers - *de) / 2.);
+                let y = (cam.p - m).cross(v).normalize_or_zero() * *large;
+                t.carres[Dessin::Jet as usize].push(Carre {
+                    c: m.extend(age / vie),
+                    x: v.extend(*graine),
+                    y: y.extend(0.),
+                    encres: [*encre, Vec4::ZERO, Vec4::ZERO, Vec4::ZERO],
+                    ..Default::default()
                 })
             }
             Genre::Machoire { p, taille, sens, angle, graine, vie, encres } if age < *vie => {

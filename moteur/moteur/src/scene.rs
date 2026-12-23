@@ -793,6 +793,32 @@ impl Scene {
         };
         self.jouer(nom.into(), 1., cote, ton, 0., None)
     }
+    /// Le corps touché recule ou se plie dès l'image suivante : l'éclat, encore invisible, revient sur sa peau, là où le coup le touche.
+    fn coller_eclat(&mut self) {
+        let Some(c) = self.choc.as_mut().filter(|c| c.n + 1 == self.n) else { return };
+        let (sens, a) = (self.duel.c[c.par].face as f32, &self.a[1 - c.par]);
+        let (pose, r) = (&a.pose, &a.p.corps.r);
+        let grand = a.p.corps.taille / 1.75;
+        let zones = [(r.tete, 0.08, 0.10), (r.cou, 0., 0.09), (r.dos[2], 0.05, 0.17), (r.dos[0], 0., 0.16), (r.hanches, 0., 0.17)];
+        let peau = zones.map(|(os, monte, rayon)| {
+            let q = pose.lieu(os);
+            ((q.y + monte * grand - c.p.y).abs(), q.x - sens * rayon * grand)
+        });
+        // Plié en deux, il présente la tête avant la poitrine : la zone la plus proche du coup, parmi celles à sa hauteur.
+        let proche = |max: f32| peau.into_iter().filter(|q| q.0 < max).map(|q| q.1).min_by(|a, b| (a * sens).total_cmp(&(b * sens)));
+        let Some(x) = proche(0.24) else { return };
+        // Il recule seulement : un coup qui effleure garde son éclat au bout du poing.
+        let trop = ((c.p.x - x) * sens).clamp(0., 0.45);
+        let (d, avant) = (Vec3::X * -trop * sens, c.p);
+        c.p += d;
+        for e in self.fx.iter_mut().filter(|e| e.n >= self.n) {
+            if let Genre::Fourche { p, .. } | Genre::Gerbe { p, .. } = &mut e.genre
+                && p.distance(avant) < 0.02
+            {
+                *p += d
+            }
+        }
+    }
     fn effet(&mut self, genre: Genre, attente: i32, vie: i32) {
         self.fx.push(Effet { n: self.n + attente, vie, genre })
     }
@@ -811,6 +837,7 @@ impl Scene {
         self.betes();
         self.grimacer();
         self.peindre();
+        self.coller_eclat();
         if self.annonce.as_ref().is_some_and(|a| self.n - a.n >= a.duree) {
             self.annonce = None
         }
@@ -1266,7 +1293,6 @@ impl Scene {
             // Un grand face à un petit : l'éclat reste à hauteur du corps touché.
             p.y = p.y.min(tete + 0.04)
         }
-        eprintln!("DBG n={n} {} bout={bout:?} x={x} avant={:?}", coup as usize, self.a[par].pose.lieu(u.m.bout));
         p += sens * 0.10;
         p.z += 0.15;
         let c: &Couleurs = &qui.fiche.couleurs;

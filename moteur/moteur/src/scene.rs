@@ -52,6 +52,7 @@ pub struct Personnage {
     pub fiche: Fiche,
     pub corps: Arc<Corps>,
     pub table: Table,
+    pub bete: regles::Bete,
     coups: Vec<VueCoup>,
     fin_course: f32,
     fin_garde: f32,
@@ -75,6 +76,7 @@ fn normale(e: &[crate::donnees::Couleur; 4]) -> [Vec4; 4] {
 impl Personnage {
     pub fn nouveau(id: &str, d: &Donnees, corps: Arc<Corps>) -> Result<Self, String> {
         let fiche = d.fiche(id).ok_or_else(|| format!("combattant inconnu : {id}"))?.clone();
+        let bete = d.regles.bete(&fiche.bete).map_err(|e| format!("{id} : {e}"))?;
         let table = d.regles.table(Some(&fiche.coups)).map_err(|e| format!("{id} : {e}"))?;
         let eclats = d.scene.eclats(&fiche.eclats).map_err(|e| format!("{id} : {e}"))?;
         let geste = |n: &str| corps.gestes.get(n).ok_or_else(|| format!("{id} : il manque le geste {n}.glb"));
@@ -125,7 +127,7 @@ impl Personnage {
         }
         let duree = |n: &str| geste(n).map(Geste::duree);
         let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
-        Ok(Personnage { id: id.into(), fiche, table, coups, fin_course, fin_garde, fin_ko, corps })
+        Ok(Personnage { id: id.into(), fiche, table, bete, coups, fin_course, fin_garde, fin_ko, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
         &self.corps.gestes[n]
@@ -198,7 +200,7 @@ impl Acteur {
     /// Les règles de ce camp face à `b` : ses coups, et ce que ses gestes atteignent sur ce corps.
     fn camp(&mut self, b: &Personnage) -> Camp {
         let (portees, ecarts) = (self.portees(b), self.ecarts(b));
-        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, charges: self.p.fiche.charges }
+        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, charges: self.p.fiche.charges, bete: self.p.bete }
     }
     /// De combien il vole plus bas que l'autre pour que chaque coup aérien touche juste.
     fn ecarts(&mut self, b: &Personnage) -> Portees {
@@ -439,6 +441,10 @@ impl Scene {
         self.duel.physique = d.regles.physique;
         self.duel.serie = d.regles.serie;
         self.duel.reglage_charges = d.regles.charges;
+        self.duel.reglage_crocs = d.regles.crocs;
+        self.duel.reglage_shift = d.regles.shift;
+        self.duel.reglage_rupture = d.regles.rupture;
+        self.duel.reglage_phare = d.regles.phare;
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
         self.regles = d.scene.clone();
         self.peindre()
@@ -667,6 +673,13 @@ impl Scene {
                 }
             }
             Etat::Ko => b("ko", p.fin_ko, 2),
+            // Gestes empruntés, en attendant ceux de Kata.
+            Etat::Esquive => b("crouch_in", (t * 0.8).min(6.), 2),
+            Etat::Prise => b("guard", decalage(13), 2),
+            Etat::Tient => b("cross", (t * 0.6).min(18.), 3),
+            Etat::Tenu | Etat::Echappe => b("hit_haut", 5., 2),
+            Etat::Rupture => b("block", 6., 2),
+            Etat::Permute => Demande { sol: y <= 0., ..b("dash", 8., 0) },
             Etat::Victoire => b("win", if c.t < 110 { t } else { (40 + (c.t - 40) % 70) as f32 }, 12),
         }
     }
@@ -728,6 +741,52 @@ impl Scene {
                     self.bruit("coup-poing-moyen", self.cote(x), None)
                 }
                 Fait::Souffle { par, x, y, boum, touche, bloque, ko } => self.souffler(par, [x as f32, y as f32], [boum, touche, bloque, ko], g),
+                // Rendu provisoire des ombres et des crocs, en attendant la bête dessinée et l'affichage.
+                Fait::Morsure { par, x, y, bloque, ko, .. } => {
+                    let grande = !bloque;
+                    self.souffler(par, [x as f32, y as f32 + 0.9], [false, true, bloque, ko], g);
+                    if grande {
+                        let lame = self.a[par].p.fiche.couleurs.lame.map(|c| c.v());
+                        let p = Vec3::new(x as f32, y as f32 + 0.8, 0.2);
+                        self.effet(Genre::fourche(p, 1.6, std::f32::consts::FRAC_PI_2, &self.regles.lames["grande"], 10., lame), 0, 18)
+                    }
+                }
+                Fait::Echo { par, bloque, ko } => {
+                    let (x, y) = (self.duel.c[1 - par].x as f32, self.duel.c[1 - par].y as f32);
+                    self.souffler(par, [x, y + 1.1], [false, true, bloque, ko], g)
+                }
+                Fait::Projection(par) => {
+                    self.debuts[1 - par] = n;
+                    if self.duel.c[1 - par].etat == Etat::Ko {
+                        self.annoncer("K.O.", 110);
+                        self.bruit("ko", 0., None)
+                    }
+                }
+                Fait::Rupture(i) | Fait::Shift(i) | Fait::Permutation { par: i, .. } | Fait::Volte(i) | Fait::Blindage(i) | Fait::Blessure { par: i, .. } => {
+                    let c = self.duel.c[i];
+                    let p = Vec3::new(c.x as f32, c.y as f32 + 1., 0.);
+                    let e = encres(self, i);
+                    self.effet(Genre::onde(p, e, 0.2, 2.2, 22., Vec3::new(0., 0.2, 1.), 8., 0.12), 0, 30);
+                    self.effet(Genre::gerbe(p, e, 24, Vec3::Y, 3., g, 1.), 0, 60);
+                    self.bruit("double-saut", self.cote(c.x), None)
+                }
+                Fait::Choc => self.bruit("garde-metal-lourde", 0., None),
+                Fait::Croc { .. }
+                | Fait::Refus(_)
+                | Fait::Contre(_)
+                | Fait::Punition(_)
+                | Fait::FrappeJuste(_)
+                | Fait::GardeJuste(_)
+                | Fait::GardeBrisee(_)
+                | Fait::Esquive(_)
+                | Fait::Saisie(_)
+                | Fait::Echappee
+                | Fait::Riposte(_)
+                | Fait::FinShift(_)
+                | Fait::Ordre { .. }
+                | Fait::Rentree(_)
+                | Fait::PhareAnnonce
+                | Fait::Phare => {}
                 Fait::Fin(par) => self.bruit(if par == 0 { "gagne" } else { "perdu" }, 0., None),
                 Fait::GrosPlan(i)
                 | Fait::Dash(i)
@@ -1019,7 +1078,7 @@ impl Scene {
                 self.effet(Genre::bouffee(p, 3, 0.13, (k * 7 + i as i32) as u32, 20., 1.), 0, 24)
             }
             self.foulee[i] = k;
-            let plein = c.jauge >= self.duel.physique.jauge;
+            let plein = self.duel.a_crocs(i, self.duel.reglage_crocs.shift);
             if plein && !self.pleine[i] && self.duel.phase == Phase::Combat && !self.duel.entrainement {
                 self.jouer("jauge".into(), if i == 1 { 0.45 } else { 1. }, 0., 1., 0., None)
             }

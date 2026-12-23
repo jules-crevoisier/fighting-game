@@ -95,6 +95,9 @@ pub struct Fiche {
     /// Son spécial lance des charges explosives (réglées dans `regles.toml`).
     #[serde(default)]
     pub charges: bool,
+    /// Son ombre : une des bêtes de `regles.toml`.
+    #[serde(default)]
+    pub bete: String,
     pub corps: f64,
     pub matiere: Matiere,
     pub poids: Poids,

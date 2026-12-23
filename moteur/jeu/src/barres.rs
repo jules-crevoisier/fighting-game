@@ -95,7 +95,7 @@ impl Barres {
             ui.losange(lx, ly, 0.92 * u, if k < c.manches { teinte(0xffb52e) } else { encre })
         }
         // Jauge du grand spécial.
-        let j = (c.jauge / d.physique.jauge) as f32;
+        let j = (d.crocs[i] / d.reglage_crocs.total) as f32;
         let (x, w, e) = (l * 0.03, l * 0.27, 1.5 * u);
         let y = h - 2.4 * u - e;
         for (m, c) in [(0.34 * u, blanc), (0.22 * u, encre)] {

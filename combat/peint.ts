@@ -125,7 +125,7 @@ void main(){float f=fb(vec2(vW.x*6.+vW.z*4.,vW.y*4.5-temps*.16)),k=f+vie*.62-.62
 #include <colorspace_fragment>
 }`
 const lissage=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
-type Souple={os:T.Bone,repos:T.Quaternion,axe:T.Vector3,p:T.Vector3,v:T.Vector3,raideur:number,frein:number,max:number}
+type Souple={os:T.Bone,repos:T.Quaternion,axe:T.Vector3,p:T.Vector3,v:T.Vector3,raideur:number,frein:number,max:number,/** Pan de ceinture : il pend et glisse sur les cuisses. */pan?:boolean,/** Écart du pan au milieu du corps. */cote?:number}
 type Source={racine:T.Object3D,os:Map<string,T.Object3D>,q0:Map<string,T.Quaternion>,h0:T.Vector3,mix:T.AnimationMixer}
 const nom=(o:T.Object3D)=>o.name.replace(/^mixamorig:?/,'')
 const SUITE:Record<string,string>={LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',LeftHand:'LeftHandMiddle1',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',LeftFoot:'LeftToeBase',LeftShoulder:'LeftArm'}
@@ -173,7 +173,7 @@ export class Combattant {
     await MeshoptSimplifier.ready;for(const m of p.mailles)p.alleger(m)
     // Tout ce qui pend de la tête sans être un os du corps devient souple.
     const tete=p.os.get('Head')!,souple=(x:T.Object3D,n:number)=>{for(const f of x.children)if((f as T.Bone).isBone&&(/^Queue/.test(nom(f))||!/^mixamorig/.test(f.name))){const s=f.children.find(c=>(c as T.Bone).isBone);p.souples.push({os:f as T.Bone,repos:f.quaternion.clone(),axe:s?s.position.clone():new T.Vector3(0,.12,0),p:new T.Vector3(),v:new T.Vector3(),raideur:Math.max(45,190/(1+n*.7)),frein:Math.max(5,10-n*1.3),max:.45+.12*n});souple(f,n+1)}}
-    souple(tete,0)
+    souple(tete,0);p.ceinture()
     const d=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(new Array(9).fill(0),3)),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}))
     d.frustumCulled=false;d.renderOrder=-1e6;d.onBeforeRender=(r,s,k)=>{if(derniere===r.info.render.frame)return;profondeur(r,s as T.Scene,k);derniere=r.info.render.frame};p.root.add(d)
     p.root.add(g.scene);p.mix=new T.AnimationMixer(g.scene);if(o.source)await p.transposer(o.source);return p
@@ -275,11 +275,43 @@ export class Combattant {
     this.root.updateMatrixWorld(true)
   }
   private poserAuSol(){let bas=9;const v=new T.Vector3();for(const m of this.mailles){m.skeleton.update();const p=m.geometry.getAttribute('position');for(let i=0;i<p.count;i+=15){m.getVertexPosition(i,v);bas=Math.min(bas,v.applyMatrix4(m.matrixWorld).y)}}this.root.position.y-=bas;this.root.updateMatrixWorld(true)}
+  /** Les pans de ceinture (os Pan…) : leurs chaînes, et le volume des jambes sur lesquelles ils glissent. */
+  private ceinture(){
+    const hanche=this.os.get('Hips');if(!hanche)return
+    const suivre=(x:T.Object3D)=>{for(const f of x.children)if((f as T.Bone).isBone&&/^Pan/.test(nom(f))){const s=f.children.find(c=>(c as T.Bone).isBone);if(!s)continue;this.souples.push({os:f as T.Bone,repos:f.quaternion.clone(),axe:s.position.clone(),p:new T.Vector3(),v:new T.Vector3(),raideur:150,frein:11,max:2.4,pan:true,cote:/^PanB/.test(nom(f))?.05:-.055});suivre(f)}}
+    const n=this.souples.length;suivre(hanche);if(this.souples.length===n)return
+    hanche.updateWorldMatrix(true,true);this.devant.set(0,0,1).applyQuaternion(hanche.getWorldQuaternion(new T.Quaternion()).invert())
+    // Points témoins : le devant du pantalon, un tous les quatre centimètres.
+    const haut=this.os.get('Pan1')!.getWorldPosition(new T.Vector3()).y-.05,v=new T.Vector3(),cases=new Set<string>()
+    for(const m of this.mailles){const G=m.geometry,P=G.getAttribute('position'),N=G.getAttribute('normal'),J=G.getAttribute('skinIndex'),W=G.getAttribute('skinWeight'),b=m.skeleton.bones.map(o=>/^(Hips|(Left|Right)(Up)?Leg)/.test(nom(o)))
+      for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);if(N.getZ(i)<.2||v.z<0||v.y>haut||v.y<haut-.65)continue;let w=0;for(let e=0;e<4;e++)if(b[J.getComponent(i,e)])w+=W.getComponent(i,e);if(w<.98)continue
+        const c=`${Math.round(v.x/.04)},${Math.round(v.y/.04)}`;if(!cases.has(c)){cases.add(c);this.temoins.push({m,i,p:new T.Vector3()})}}}
+  }
+  private devant=new T.Vector3();private temoins:{m:T.SkinnedMesh,i:number,p:T.Vector3}[]=[]
+  /** Pose un point de tissu sur le pantalon s'il est dedans : le pantalon est lu comme un relief, vu de face et d'un peu au-dessus. */
+  private glisser(p:T.Vector3,f:T.Vector3,l:T.Vector3,h:T.Vector3,cote:number){
+    let d=0;for(const t of this.temoins){const x=t.p.x-p.x,y=t.p.y-p.y,z=t.p.z-p.z,e=x*f.x+y*f.y+z*f.z;if(e<=d-.014||e>.24)continue;const a=x*l.x+y*l.y+z*l.z-cote,b=x*h.x+y*h.y+z*h.z;if(Math.abs(a)<.07&&Math.abs(b)<.05)d=e+.014}
+    if(d>0)p.addScaledVector(f,d);return d
+  }
   secouer(dt:number){
-    const but=new T.Vector3(),q=new T.Quaternion(),l=new T.Vector3(),n=new T.Vector3();if(!dt)this.libre=false
+    const but=new T.Vector3(),q=new T.Quaternion(),l=new T.Vector3(),n=new T.Vector3(),o=new T.Vector3();if(!dt)this.libre=false
+    const f=new T.Vector3(),cote=new T.Vector3(),pente=new T.Vector3(),mi=new T.Vector3()
+    if(this.temoins.length){
+      for(const t of this.temoins)t.m.getVertexPosition(t.i,t.p).applyMatrix4(t.m.matrixWorld)
+      f.copy(this.devant).transformDirection(this.os.get('Hips')!.matrixWorld);f.y+=.45;f.normalize();cote.set(0,1,0).cross(f).normalize();pente.crossVectors(f,cote)
+    }
     for(const s of this.souples){
-      s.os.quaternion.copy(s.repos);s.os.updateMatrixWorld(true);but.copy(s.axe).applyMatrix4(s.os.matrixWorld);if(!this.libre){s.p.copy(but);s.v.set(0,0,0);continue}
-      const pas=Math.max(1,Math.ceil(dt*240)),h=dt/pas;for(let i=0;i<pas;i++){s.v.addScaledVector(l.subVectors(but,s.p),s.raideur*h).multiplyScalar(Math.exp(-s.frein*h));s.p.addScaledVector(s.v,h)}
+      s.os.quaternion.copy(s.repos);s.os.updateMatrixWorld(true);but.copy(s.axe).applyMatrix4(s.os.matrixWorld)
+      const long=s.pan?but.distanceTo(o.setFromMatrixPosition(s.os.matrixWorld)):0
+      // Un pan pend vers le sol, à peine retenu par la ceinture.
+      if(s.pan){but.sub(o).divideScalar(long).multiplyScalar(.3);but.y-=.7;but.normalize().multiplyScalar(long).add(o)}
+      if(!this.libre){s.p.copy(but);s.v.set(0,0,0);if(!s.pan)continue}
+      else{const pas=Math.max(1,Math.ceil(dt*240)),h=dt/pas;for(let i=0;i<pas;i++){s.v.addScaledVector(l.subVectors(but,s.p),s.raideur*h).multiplyScalar(Math.exp(-s.frein*h));s.p.addScaledVector(s.v,h)}}
+      if(s.pan)for(let i=0;i<5;i++){
+        s.p.sub(o).normalize().multiplyScalar(long).add(o);let d=this.glisser(s.p,f,cote,pente,s.cote!)
+        mi.lerpVectors(o,s.p,.55);const e=this.glisser(mi,f,cote,pente,s.cote!);if(e>0){s.p.addScaledVector(f,e*1.5);d+=e}
+        if(d>0)s.v.multiplyScalar(.6);else break
+      }
       l.copy(s.p);s.os.worldToLocal(l).normalize();n.copy(s.axe).normalize();q.setFromUnitVectors(n,l);const a=2*Math.acos(Math.min(1,Math.abs(q.w)));if(a>s.max)q.slerp(new T.Quaternion(),1-s.max/a)
       s.os.quaternion.multiply(q);s.os.updateMatrixWorld(true);if(a>s.max)s.p.copy(l.copy(s.axe).applyMatrix4(s.os.matrixWorld))
     }

@@ -24,3 +24,9 @@ Lignes de vitesse et image d'impact sont gardées pour le spécial. Les gestes o
 - `lobby.ts` (style dans `lobby-style.ts`, touches dans `commandes.ts`) : écran titre, lobby, sélection, face à face, pause, fin. `vitrine.ts` : les combattants en 3D derrière ces écrans.
 - Ajouter un combattant : une entrée dans `PERSOS` (dont `mot`, sa phrase) et un `--combattant`. La sélection et ses notes (force, vitesse, allonge, tirées des règles et des gestes) suivent toutes seules.
 - Portraits : construire une page `--test`, puis `node combat/portraits.mjs page.html dossier`, puis reconstruire avec `--portraits dossier`. Sans portrait, la case montre l'initiale.
+
+## Sons
+- `sons.ts` : les recettes, en code pur, sans navigateur ni fichier. Un coup empile claque, corps, masse, craquement, air et lieu ; `Pile.spectre` le rapproche d'un profil par octave relevé sur de vrais jeux de combat (étude seulement, aucun son copié).
+- `sons-ouvrier.ts` les calcule au chargement, à côté du jeu ; `son.ts` les joue. Pendant le combat rien n'est synthétisé. La matière et le poids de chaque combattant sont dans `VOIX` (`son.ts`) ; un nouveau venu frappe à mains nues tant qu'il n'y est pas.
+- Contrôle : `node combat/outils/sons.mjs <dossier>` écrit les WAV, `python3 combat/outils/spectre.py sortie.png a.wav b.wav` les dessine, `node combat/outils/ecoute.mjs page.html` fait une page d'écoute.
+- Le grave doit gronder (bruit) et non tenir une note : une onde pure qui dure sonne comme une boîte à rythmes.

@@ -226,7 +226,9 @@ impl Bete {
         if let (Some(t), Some(h), Some(b)) = (&self.tete, par_nom.get("machoire_haut"), par_nom.get("machoire_bas")) {
             // La tête prend la largeur du cou, et sa charnière passe devant lui pour laisser voir le coin de la gueule.
             let bout = |m: &[(Vec2, f32)]| m[m.len() - 1].0 - m[0].0;
-            let (d, r) = (bout(h).normalize_or(Vec2::X), h[0].1);
+            let r = h[0].1;
+            // Le dogue relève la truffe : le museau se lit de profil au lieu de tomber droit.
+            let d = Vec2::from_angle(if chien { 0.16 } else { 0. }).rotate(bout(h).normalize_or(Vec2::X));
             let long = bout(h).length() * if chien { 1.25 } else { 1.22 };
             let o = h[0].0 + d * r * 0.55 - d.perp() * r * 0.15;
             // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.

@@ -5,7 +5,7 @@ import {Scene} from '../perso/scene'
 import {reglages} from '../perso/rendu'
 import {Combattant,clip,eclair,membre,type Membre} from './peint'
 import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Boule,Grenade,Voile,Sortie,plan,LEGER,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
-import {GESTES_CHARGE,MECHE,RAYON,SAUT,RELEVE,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type Ecarts,type NomCoup,type Style} from './duel'
+import {GESTES_CHARGE,PRISE,MECHE,RAYON,SAUT,RELEVE,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type Ecarts,type NomCoup,type Style} from './duel'
 import {PERSOS,FEU,ETINCELLE,type Montre,type Id} from './persos'
 import {Son} from './son'
 import {Ecran} from './ecran'
@@ -38,7 +38,7 @@ const BASCULE:{[n in NomCoup]?:number}={airSmash:.5,airUppercut:-.14,airKick:-.4
 const JUSTES:{[i in Id]?:NomCoup[]}={ninja:['airKick']},bascule=(id:Id,n:NomCoup)=>JUSTES[id]?.includes(n)?0:BASCULE[n]??0
 /** Direction de la jambe à l'impact, avant bascule du corps : devant, hauteur. Le pied arrive dans le ventre, jamais dans les tibias. */
 const JAMBE:{[n in NomCoup]?:[number,number]}={airKick:[.92,-.40]}
-const GESTES=['garde','walk','run','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','airDash','airHit','doubleJump','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS).filter(n=>CLIP(n as NomCoup)===n)]
+const GESTES=['garde','walk','run','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','airDash','airHit','doubleJump','jump','launch','rise','ko','win','hit_haut','hit_ventre','priseSubi',...Object.keys(COUPS).filter(n=>CLIP(n as NomCoup)===n)]
 const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
@@ -222,6 +222,10 @@ export async function demarrer(){
       case 'coup':if(c.coup==='sweep')basse[i]=n
         return b(CLIP(c.coup!),imageCoup(i,c,gel),c.t<duel.coups[i][c.coup!].debut?3:0,!COUPS[c.coup!].air,c.y,c.coup!+'#'+debuts[i])
       case 'geste':{const g=c.geste!,k=GESTES_CHARGE[g],[L,F]=({lancer:[16,36],lancerAir:[11,21],declencher:[6,17]} as const)[g];return b(g,t<k.lache?L*t/k.lache:Math.min(F,L+(t-k.lache)*(F-L)/(k.fin-k.lache)),3,g!=='lancerAir')}
+      // Les deux gestes de la prise sont écrits ensemble : même image pour les deux, à écart fixe.
+      case 'prise':{const u=t-PRISE.debut-PRISE.actif;return b('prise',u<0?Math.min(6,6*t/PRISE.debut):6*(1-lisse(6,PRISE.retour-2,u)),3)}
+      case 'tient':return b('prise',Math.min(61,6+t),2)
+      case 'tenu':return b('priseSubi',Math.min(61,6+t),4,false,0)
       case 'touche':{const k=duel.coups[1-i][c.recu!],g=gel>0&&t===0,bas=n-basse[i]<5;if(bas)basse[i]=n
         return b(bas?'hit_low':k.reaction==='ventre'?'hit_ventre':'hit_haut',g?5:Math.min(28,5+t*(20/Math.max(16,k.etourdi))),0,true,c.y,'touche#'+debuts[i])}
       case 'bloque':{
@@ -235,14 +239,14 @@ export async function demarrer(){
         if((c.recu==='airPunch'||c.recu==='airKick')&&c.y>.3&&t<18)return b('airHit',gel>0&&t===0?2+3*lisse(0,4,duel.gelTotal-gel):Math.min(19,5+t*.8),t?0:2,false,c.y,'casse#'+debuts[i])
         const leve=gel>0&&t===0&&c.recu==='uppercut'?.16*lisse(0,6,duel.gelTotal-gel):0
         const v=c.vy,im=gel>0&&t===0?(c.envols>1?9:4+2*lisse(0,4,duel.gelTotal-gel)):v>.05?mix(12,5,Math.min(1,(v-.05)/.08)):v>-.06?mix(17,12,(v+.06)/.11):Math.min(26,mix(17,26,Math.min(1,(-v-.06)/.08)));return b('launch',im,dernier[i]==='envol'&&(c.recu==='airPunch'||c.recu==='airKick')?6:2,false,c.y+leve,'envol')}
-      case 'couche':return b('launch',Math.min(52,27+t*1.25),0,false,0)
+      case 'couche':if(pris[i])return b('launch',52,9,false,0,'pris');return b('launch',Math.min(52,27+t*1.25),0,false,0)
       case 'releve':return b('rise',Math.min(26,t*26/RELEVE),2)
-      case 'ko':if(gel>0&&t===0&&dernier[i]!=='envol')return b(COUPS[c.recu!].reaction==='ventre'?'hit_ventre':'hit_haut',5,0)
+      case 'ko':if(pris[i])return b('launch',52,9,false,0,'pris');if(gel>0&&t===0&&dernier[i]!=='envol')return b(COUPS[c.recu!].reaction==='ventre'?'hit_ventre':'hit_haut',5,0)
         return duel.phase==='ko'||duel.phase==='victoire'||duel.phase==='fini'?dernier[i]==='envol'||dernier[i]==='couche'?b('launch',Math.min(52,27+t),0,false,0):b('ko',Math.min(vues[i].finKo,t),2):b('ko',vues[i].finKo)
       case 'victoire':return b('win',t<110?t:40+(t-40)%70,12)
     }
   }
-  const debuts=[0,0],/** Image de la dernière réception de saut. */poses=[-99,-99],/** Dernière image passée accroupie, et début de la descente. */basse=[-99,-99],descente=[-99,-99],dernier:[string,string]=['','']
+  const debuts=[0,0],/** Image de la dernière réception de saut. */poses=[-99,-99],/** Dernière image passée accroupie, et début de la descente. */basse=[-99,-99],descente=[-99,-99],/** Tenue dans une prise, ou couchée juste après. */pris=[false,false],dernier:[string,string]=['','']
   const lumiere0=sc.lumiere.position.clone()
 
   /** Traduit ce qui vient d'arriver en éclats, traînées, poussière et sons. */
@@ -261,6 +265,16 @@ export async function demarrer(){
       else if(f.type==='mur'){const s=Math.sign(m.x),F=PERSOS[vues[1-f.par].id].encre;suivre(new Onde(F.gerbe,.2,1.8,22,V(1,0,.3),9,.12),0,30);fx[fx.length-1].o.position.set(m.x+.2*s,m.y+.9,0);suivre(new Gerbe(F.gerbe,30,V(m.x+.2*s,m.y+.9,.1),V(-s,.4),4,g,1));trauma=Math.max(trauma,.05);son.fait('mur',cote,qui)}
       else if(f.type==='chute'){suivre(new Bouffee(V(m.x,0,.2),9,.34,g,34,1.5));suivre(new Biseau(V(m.x-.5*m.face,0,.25),1,1.7,g,22));trauma=Math.max(trauma,.03);son.fait('chute',cote,qui)}
       else if(f.type==='lancer'){suivre(new Gerbe(ETINCELLE.gerbe,8,V(f.x,f.y,.15),V(m.face*.6,.5),2,g,.5));son.jouer('allume poing',{cote});son.jouer('souffle poing moyen',{cote})}
+      else if(f.type==='prise'){son.jouer('souffle poing lourd',{cote});suivre(new Bouffee(V(m.x-.3*m.face,0,.15),4,.2,g,22,1.2))}
+      else if(f.type==='saisie'){const e=new Fourche(.8,m.face>0?0:Math.PI,LEGERE,8,...N.lame);e.o.position.set(m.x+.62*m.face,1.2,.35);suivre(e,0,16);son.jouer('garde poing lourde',{cote,ton:.85})}
+      else if(f.type==='dechope'){const x=(m.x+a.x)/2,e=new Fourche(1.3,Math.PI/2,FRANCHE,10,...GARDEE);e.o.position.set(x,1.15,.3);suivre(e,0,20);suivre(new Gerbe(LEGER,16,V(x,1.15,.3),V(0,1),3,g,.8),0,40);debuts[0]=debuts[1]=n;ecran.annonce('DÉGAGÉ',34);son.jouer('garde poing lourde',{cote,ton:1.2})}
+      else if(f.type==='ecrase'){
+        const p=V(f.x,.25,.3),e=new Fourche(2.2,Math.PI/2,GRANDE,12,...N.lame);e.o.position.copy(p);suivre(e,0,22)
+        suivre(new Onde(N.gerbe,.3,2.8,28,V(0,1,.0001),9,.12),0,34);fx[fx.length-1].o.position.set(f.x,.04,0)
+        suivre(new Bouffee(V(f.x,0,.25),16,.5,g,46,2.6));suivre(new Gerbe(N.gerbe,60,p,V(.1*m.face,1),5,g,1),0,60);suivre(new Biseau(V(f.x+.7*m.face,0,.25),-m.face,2.2,g,24));suivre(new Biseau(V(f.x-.7*m.face,0,.25),m.face,2.2,g+1,24))
+        trauma=Math.max(trauma,.10);choc={n,p,fort:1,par:f.par,bloque:false,coup:'uppercut',attente:0};son.fait('marteau',cote);son.jouer('coup poing special',{cote})
+        if(f.ko){ecran.annonce('K.O.',110);son.fait('ko')}
+      }
       else if(f.type==='pose'){suivre(new Bouffee(V(f.x,0,.1),4,.14,g,20,1));son.fait('reception',(f.x-cam.x)/4)}
       else if(f.type==='eteinte')suivre(new Bouffee(V(f.x,f.y,.15),5,.16,g,24,1))
       else if(f.type==='renvoi'){const e=new Fourche(1.1,Math.PI/2,FRANCHE,9,...PERSOS[vues[1-f.par].id].encre.lame);e.o.position.set(f.x,f.y,.2);suivre(e,0,20);son.jouer('coup poing moyen',{cote:(f.x-cam.x)/4})}
@@ -335,7 +349,7 @@ export async function demarrer(){
     const finGel=choc?n-choc.n-duel.gelTotal:0
     voile.u.k.value=choc&&choc.fort>=1?(choc.fort>1?.62:.40)*(gros?1:Math.exp(-Math.max(0,finGel)/6)):0;voile.u.plein.value=plan?1:0;{const z=PERSOS[vues[plan?q:choc?.par??0].id].voile;voile.u.c.value.set(z[0]);voile.u.d.value.set(z[1])}voile.u.g.value=Math.floor(n/3)%5
     // ── Caméra ──
-    const [a,b]=duel.c,as=w/h,d=Math.abs(a.x-b.x),haut=Math.max(a.y,b.y),but={x:(a.x+b.x)/2,y:0,h:Math.max(2.78,(d+1.7)/as*1.0),o:1.2};but.h+=.22*lisse(.15,.9,haut);but.y=but.h*.403+.30*lisse(.15,.9,haut)
+    const [a,b]=duel.c,as=w/h,d=Math.abs(a.x-b.x),porte=(c:Combattante)=>c.etat==='tenu'?.75*lisse(2,14,c.t)*(1-lisse(24,34,c.t)):c.y,haut=Math.max(porte(a),porte(b)),but={x:(a.x+b.x)/2,y:0,h:Math.max(2.78,(d+1.7)/as*1.0),o:1.2};but.h+=.22*lisse(.15,.9,haut);but.y=but.h*.403+.30*lisse(.15,.9,haut)
     // Combat en l'air : la caméra monte avec les corps, et recule assez pour garder le plus bas des deux dans l'image.
     const bas=Math.min(a.y,b.y),monte=Math.max(...[a,b].map(c=>c.y+Math.max(0,c.vy)*(c.y>0?7:0)));if(monte>.6){const e=lisse(.6,1.5,monte),t=monte+2.6,p=Math.max(-.32,bas-.75),H=Math.min(5.5,Math.max(but.h,t-p));but.y=mix(but.y,t-H/2,e);but.h=mix(but.h,H,e)}
     let vit=haut>.3?.17:.12;const g=duel.gagnant
@@ -369,7 +383,7 @@ export async function demarrer(){
   let perdu=false
   r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();perdu=true;ecran.panne(true)})
   r.domElement.addEventListener('webglcontextrestored',()=>{perdu=false;niveau=Math.min(3,niveau+1);setTimeout(()=>{ajuster();ecran.panne(false)},50)})
-  const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();for(const [i,k] of son.suivre(duel,[vues[0].id,vues[1].id],JAUGE,cam.x,vues.map(v=>v.finCourse/24)))if(duel.gel===0)suivre(new Bouffee(V(duel.c[i].x-.12*duel.c[i].face,0,.12),3,.13,k*7+i,20,1),0,24);ecran.jouer(duel,VIE,JAUGE)}
+  const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);for(const i of [0,1] as const){const e=duel.c[i].etat;pris[i]=e==='tenu'||pris[i]&&(e==='couche'||e==='ko')}reagir();for(const [i,k] of son.suivre(duel,[vues[0].id,vues[1].id],JAUGE,cam.x,vues.map(v=>v.finCourse/24)))if(duel.gel===0)suivre(new Bouffee(V(duel.c[i].x-.12*duel.c[i].face,0,.12),3,.13,k*7+i,20,1),0,24);ecran.jouer(duel,VIE,JAUGE)}
 
   // Tout est dessiné une fois avant de commencer : pas d'à-coup au premier impact.
   {const p=V(0,1,0);for(const e of [new Fourche(1,0,GRANDE,9,...FEU.lame),new Gerbe(FEU.gerbe,4,p,V(1,0),2,1),new Bouffee(p,3,.2,1),new Biseau(p,1,1,1,20),new Boule(ETINCELLE.gerbe,p,1,8,1),new Onde(FEU.gerbe,.3,1,20,V(0,1,.0001),1,.12),new Croissant([p,V(1,1),V(1,2)],p,.4,5,8,1,...FEU.arc)])suivre(e,0,3);for(const v of vues)v.o.flammes(1,0);n=1;chauffe=true;peindre(1);chauffe=false;

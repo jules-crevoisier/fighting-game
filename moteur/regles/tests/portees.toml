@@ -1,13 +1,13 @@
 # Mesuré sur les gestes par `cargo run --example portees`. [combattant.adversaire]
-[bagarreuse.bagarreuse]
+[ilse.ilse]
 portees = { jab = 0.744, cross = 0.909, hook = 0.660, kick = 1.239, uppercut = 0.660, sweep = 0.910, percee = 0.868, super = 0.868, air_punch = 0.755, air_kick = 1.062, air_uppercut = 0.660, air_smash = 0.725, petit_bas = 0.942, plongeant = 0.660, assaut = 0.999, riposte = 0.865, contre_leger = 0.722, contre_lourd = 0.660 }
 ecarts = { jab = 0.100, cross = 0.100, hook = 0.100, kick = 0.100, uppercut = 0.100, sweep = 0.100, percee = 0.100, super = 0.100, air_punch = -0.124, air_kick = -0.063, air_uppercut = 1.077, air_smash = -0.484, petit_bas = 0.100, plongeant = 0.100, assaut = 0.100, riposte = 0.100, contre_leger = 0.100, contre_lourd = 0.100 }
-[bagarreuse.boxeur]
+[ilse.bastien]
 portees = { jab = 0.837, cross = 0.957, hook = 0.664, kick = 1.273, uppercut = 0.660, sweep = 0.910, percee = 0.923, super = 0.922, air_punch = 0.755, air_kick = 1.062, air_uppercut = 0.660, air_smash = 0.725, petit_bas = 0.942, plongeant = 0.660, assaut = 1.071, riposte = 0.913, contre_leger = 0.844, contre_lourd = 0.660 }
 ecarts = { jab = 0.100, cross = 0.100, hook = 0.100, kick = 0.100, uppercut = 0.100, sweep = 0.100, percee = 0.100, super = 0.100, air_punch = -0.229, air_kick = -0.129, air_uppercut = 1.050, air_smash = -0.638, petit_bas = 0.100, plongeant = 0.100, assaut = 0.100, riposte = 0.100, contre_leger = 0.100, contre_lourd = 0.100 }
-[boxeur.bagarreuse]
+[bastien.ilse]
 portees = { jab = 0.750, cross = 0.869, hook = 0.660, kick = 1.111, uppercut = 0.660, sweep = 0.964, percee = 0.964, super = 0.963, air_punch = 0.961, air_kick = 1.122, air_uppercut = 0.660, air_smash = 0.897, petit_bas = 0.996, plongeant = 0.660, assaut = 1.052, riposte = 0.825, contre_leger = 0.759, contre_lourd = 0.660 }
 ecarts = { jab = 0.100, cross = 0.100, hook = 0.100, kick = 0.100, uppercut = 0.100, sweep = 0.100, percee = 0.100, super = 0.100, air_punch = -0.082, air_kick = 0.036, air_uppercut = 1.327, air_smash = -0.519, petit_bas = 0.100, plongeant = 0.100, assaut = 0.100, riposte = 0.100, contre_leger = 0.100, contre_lourd = 0.100 }
-[boxeur.boxeur]
+[bastien.bastien]
 portees = { jab = 0.772, cross = 1.055, hook = 0.660, kick = 1.165, uppercut = 0.660, sweep = 0.964, percee = 1.018, super = 1.018, air_punch = 0.961, air_kick = 1.122, air_uppercut = 0.660, air_smash = 0.897, petit_bas = 0.996, plongeant = 0.660, assaut = 1.079, riposte = 1.011, contre_leger = 0.982, contre_lourd = 0.660 }
 ecarts = { jab = 0.100, cross = 0.100, hook = 0.100, kick = 0.100, uppercut = 0.100, sweep = 0.100, percee = 0.100, super = 0.100, air_punch = -0.187, air_kick = -0.030, air_uppercut = 1.300, air_smash = -0.672, petit_bas = 0.100, plongeant = 0.100, assaut = 0.100, riposte = 0.100, contre_leger = 0.100, contre_lourd = 0.100 }

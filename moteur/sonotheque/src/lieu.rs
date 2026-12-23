@@ -101,52 +101,6 @@ fn quais(p: &mut Pile, nb: usize, etale: f64, tour: bool, h: &mut Hasard, f: imp
         if tour { p.boucle(&x, g, h.f() * 60., c) } else { p.pose(x, g, r, c) };
     }
 }
-fn mains(d: f64, r: f64, t: f64, h: &mut Hasard) -> S {
-    // Chacun applaudit à sa cadence.
-    let mut x = vide(d);
-    for _ in 0..r as usize {
-        let (c, f, g) = (h.entre(3.4, 5.6), h.entre(900., 1900.), h.entre(0.3, 1.));
-        let mut s = h.f() * 0.4;
-        while s < d - 0.03 {
-            let b = fixe(&chute(bruit(0.03, h), 0.0004, 0.006), Bande, f, 1.1);
-            let o = (s * SR) as usize;
-            let v = g * (-s / t).exp() * (s / 0.25).min(1.);
-            x[o..].iter_mut().zip(b).for_each(|(x, b)| *x += b * v as f32);
-            s += h.entre(0.9, 1.1) / c
-        }
-    }
-    x
-}
-pub fn foule(g: &str, h: &mut Hasard) -> Stereo {
-    let mut p = Pile::neuve(match g {
-        "ko" => 5.,
-        "acclame" => 3.4,
-        _ => 2.2,
-    });
-    match g {
-        // Un beau coup : « oh ! »
-        "oh" => {
-            let (a, b) = (h.entre(150., 175.), h.entre(125., 150.));
-            quais(&mut p, 34, 0.16, false, h, |h| crie(h.entre(0.6, 1.1), a, b, 1, 1, 0.05, 0.12, h))
-        }
-        // Un coup terrible : ça monte, puis ça grimace.
-        "ouh" => quais(&mut p, 36, 0.20, false, h, |h| crie(h.entre(0.9, 1.4), 150., 240., 4, 1, 0.12, 0.15, h)),
-        // Raté, ou blocage qui sauve.
-        "rale" => quais(&mut p, 28, 0.28, false, h, |h| crie(h.entre(0.7, 1.2), 190., 110., 0, 2, 0.08, 0.18, h)),
-        "acclame" => {
-            quais(&mut p, 40, 0.5, false, h, |h| crie(h.entre(0.9, 2.2), h.entre(170., 220.), h.entre(230., 300.), 3, 0, 0.10, 0.3, h));
-            p.large(h, 0.5, 0.2, |h| pic(mains(3., 22., 1.4, h), 1.));
-        }
-        // Tout le monde debout.
-        _ => {
-            quais(&mut p, 46, 0.35, false, h, |h| crie(h.entre(1.4, 3.2), h.entre(160., 210.), h.entre(240., 330.), 1, 0, 0.12, 0.35, h));
-            quais(&mut p, 30, 2., false, h, |h| crie(h.entre(0.5, 1.4), h.entre(190., 250.), h.entre(200., 320.), 3, 0, 0.05, 0.3, h));
-            p.large(h, 0.6, 0.4, |h| pic(mains(4.4, 34., 2.6, h), 1.)).large(h, 0.35, 0., |h| pic(forme(fixe(&bruit(4.6, h), Bande, 900., 0.5), |t| (t / 0.3).min(1.) * (-t / 1.6).exp()), 1.));
-        }
-    }
-    p.salle(0.45, 1.6, 4200., false, h).spectre([-24., -18., -11., -6., -5., -6.5, -10., -16., -25.]);
-    p.fin(if g == "ko" { -16.5 } else { -21. }, 1.2)
-}
 
 // ── Boucles : elles se referment sans couture ──────────────────────────────
 fn plate(d: f64, h: &mut Hasard, f: impl Fn(&[f32]) -> S) -> S {

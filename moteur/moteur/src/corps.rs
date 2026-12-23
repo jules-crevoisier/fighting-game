@@ -145,6 +145,8 @@ struct Ressort {
     frein: f32,
     max: f32,
     pan: Option<f32>,
+    /// Pan de vêtement qui tombe autour des jambes : l'écart à garder avec chaque cuisse et chaque mollet.
+    jambes: Option<[f32; 4]>,
 }
 
 /// Sommet envoyé à la carte graphique, avant déformation. 44 octets.
@@ -427,6 +429,13 @@ pub struct Tissus {
     pantalon: Vec<Vec3>,
     libre: bool,
 }
+impl Corps {
+    /// Les cuisses puis les mollets, d'une articulation à l'autre.
+    fn jambes(&self) -> [(usize, usize); 4] {
+        let o = |n: &str| self.s.os(n).unwrap_or(self.r.hanches);
+        [("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")].map(|(a, b)| (o(a), o(b)))
+    }
+}
 impl Tissus {
     pub fn nouveaux(c: &Corps) -> Self {
         Tissus { etat: vec![(Vec3::ZERO, Vec3::ZERO); c.ressorts.len()], pantalon: vec![Vec3::ZERO; c.pantalon.len()], libre: false }
@@ -476,11 +485,15 @@ impl Tissus {
                 but = (but - o) / long * 0.3;
                 but.y -= 0.7;
                 but = but.normalize() * long + o
+            } else if s.jambes.is_some() {
+                but = (but - o) / long * 0.45;
+                but.y -= 0.75;
+                but = but.normalize() * long + o
             }
             if !self.libre {
                 *p = but;
                 *v = Vec3::ZERO;
-                if s.pan.is_none() {
+                if s.pan.is_none() && s.jambes.is_none() {
                     continue;
                 }
             } else {
@@ -502,6 +515,25 @@ impl Tissus {
                         d += e
                     }
                     if d > 0. { *v *= 0.6 } else { break }
+                }
+            }
+            if let Some(ecarts) = s.jambes {
+                for _ in 0..4 {
+                    *p = (*p - o).normalize() * long + o;
+                    let mut touche = false;
+                    for ((a, b), ecart) in c.jambes().into_iter().zip(ecarts) {
+                        let q = plus_proche(*p, pose.lieu(a), pose.lieu(b));
+                        let d = *p - q;
+                        if d.length() < ecart {
+                            *p = q + d.normalize_or(Vec3::Y) * ecart;
+                            touche = true
+                        }
+                    }
+                    if p.y < 0.03 {
+                        p.y = 0.03;
+                        touche = true
+                    }
+                    if touche { *v *= 0.7 } else { break }
                 }
             }
             let l = (pose.g[s.os].0.conjugate() * (pose.racine.retour(*p) - pose.g[s.os].1)).normalize();
@@ -653,7 +685,7 @@ pub fn charger(dossier: &Path) -> Result<Modele, String> {
     corps.plante = (0..pos.len()).step_by(15).map(temoin).collect();
     let axe_du_corps = |j: usize| j == r.tete || j == r.cou || j == r.hanches || r.dos.contains(&j);
     corps.tronc = (0..pos.len()).step_by(2).filter(|&i| somme(i, &axe_du_corps) > 0.6).map(temoin).collect();
-    corps.ressorts = ressorts(&corps, &noeuds);
+    corps.ressorts = ressorts(&corps, &repos, &noeuds);
     if corps.ressorts.iter().any(|x| x.pan.is_some()) {
         corps.devant = repos.orientation(r.hanches).conjugate() * Vec3::Z;
         // Points témoins : le devant du pantalon, un tous les quatre centimètres.
@@ -801,13 +833,13 @@ fn visage(pos: &[Vec3], os: &[[u8; 4]], poids: &[[f32; 4]], tete: Vec3, e: f32, 
         .collect()
 }
 /// Tout ce qui pend de la tête sans être un os du corps, et les pans de ceinture (os Pan…).
-fn ressorts(c: &Corps, noeuds: &[gltf::Node]) -> Vec<Ressort> {
+fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
     let enfants = |i: usize| (i + 1..c.s.fin[i]).filter(move |&k| c.s.parent[k] == i && c.s.os.contains_key(&c.s.noms[k]));
     fn tete(c: &Corps, noeuds: &[gltf::Node], i: usize, n: f32, l: &mut Vec<Ressort>, enfants: &dyn Fn(usize) -> Vec<usize>) {
         for f in enfants(i) {
-            if c.s.noms[f].starts_with("Queue") || !noeuds[f].name().unwrap_or("").starts_with("mixamorig") {
+            if ["Queue", "Meche"].iter().any(|d| c.s.noms[f].starts_with(d)) || !noeuds[f].name().unwrap_or("").starts_with("mixamorig") {
                 let axe = enfants(f).first().map_or(Vec3::new(0., 0.12, 0.), |&s| c.s.t0[s]);
-                l.push(Ressort { os: f, axe, raideur: (190. / (1. + n * 0.7)).max(45.), frein: (10. - n * 1.3).max(5.), max: 0.45 + 0.12 * n, pan: None });
+                l.push(Ressort { os: f, axe, raideur: (190. / (1. + n * 0.7)).max(45.), frein: (10. - n * 1.3).max(5.), max: 0.45 + 0.12 * n, pan: None, jambes: None });
                 tete(c, noeuds, f, n + 1., l, enfants)
             }
         }
@@ -815,11 +847,24 @@ fn ressorts(c: &Corps, noeuds: &[gltf::Node]) -> Vec<Ressort> {
     fn ceinture(c: &Corps, i: usize, l: &mut Vec<Ressort>, enfants: &dyn Fn(usize) -> Vec<usize>) {
         for f in enfants(i) {
             if c.s.noms[f].starts_with("Pan")
+                && !c.s.noms[f].starts_with("Pan_")
                 && let Some(&s) = enfants(f).first()
             {
                 let ecart = if c.s.noms[f].starts_with("PanB") { 0.05 } else { -0.055 };
-                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 150., frein: 11., max: 2.4, pan: Some(ecart) });
+                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 150., frein: 11., max: 2.4, pan: Some(ecart), jambes: None });
                 ceinture(c, f, l, enfants)
+            }
+        }
+    }
+    fn tissu(c: &Corps, repos: &Pose, i: usize, n: f32, l: &mut Vec<Ressort>, enfants: &dyn Fn(usize) -> Vec<usize>) {
+        for f in enfants(i) {
+            if ["Pan_", "Manche_", "Dos"].iter().any(|d| c.s.noms[f].starts_with(d))
+                && let Some(&s) = enfants(f).first()
+            {
+                let bout = repos.lieu(s);
+                let jambes = c.jambes().map(|(a, b)| (bout.distance(plus_proche(bout, repos.lieu(a), repos.lieu(b))) * 0.92).min(0.17));
+                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 120. / (1. + n * 0.35), frein: 7.5, max: 1.5, pan: None, jambes: Some(jambes) });
+                tissu(c, repos, f, n + 1., l, enfants)
             }
         }
     }
@@ -827,7 +872,13 @@ fn ressorts(c: &Corps, noeuds: &[gltf::Node]) -> Vec<Ressort> {
     let mut l = vec![];
     tete(c, noeuds, c.r.tete, 0., &mut l, &liste);
     ceinture(c, c.r.hanches, &mut l, &liste);
+    tissu(c, repos, c.r.hanches, 0., &mut l, &liste);
     l
+}
+/// Point du segment `a`-`b` le plus proche de `p`.
+fn plus_proche(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
+    let d = b - a;
+    a + d * ((p - a).dot(d) / d.length_squared().max(1e-6)).clamp(0., 1.)
 }
 
 /// Direction rangée sur deux nombres de 16 bits (projection sur un octaèdre).
@@ -881,11 +932,11 @@ fn mailler(
                     20,
                     &vec![false; pos.len()],
                     but(0.45),
-                    0.02,
+                    0.0025,
                     seule,
                     None,
                 ),
-                _ => meshopt::simplify(index, &vda, but(0.14), 0.02, seule, None),
+                _ => meshopt::simplify(index, &vda, but(0.2), 0.005, seule, None),
             };
             let mut l = meshopt::optimize_vertex_cache(&l, pos.len());
             meshopt::optimize_overdraw_in_place(&mut l, &vda, 1.05);

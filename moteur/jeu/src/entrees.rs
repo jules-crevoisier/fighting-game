@@ -1,6 +1,7 @@
 //! Clavier et manettes. Chaque appui compte, même plus court qu'une image ou répété très vite : il attend son tour.
 
 use regles::{BOUTONS, Bouton, Commande};
+use std::time::{Duration, Instant};
 use winit::keyboard::KeyCode;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -11,6 +12,10 @@ pub enum Menu {
     Droite,
     Valide,
     Retour,
+    PageAvant,
+    PageApres,
+    /// Une touche sans rôle dans les menus : elle suffit à l'entrée du jeu.
+    Autre,
 }
 
 fn bouton(t: KeyCode) -> Option<Bouton> {
@@ -37,6 +42,10 @@ pub struct Entrees {
     manettes: Option<gilrs::Gilrs>,
     pub menus: Vec<Menu>,
     manette_avant: Commande,
+    /// La main tient la manette : les écrans montrent ses boutons.
+    pub manette: bool,
+    /// Direction gardée enfoncée à la manette, et moment de sa prochaine répétition.
+    repete: Option<(Bouton, Instant)>,
 }
 impl Entrees {
     pub fn nouvelles() -> Self {
@@ -48,13 +57,17 @@ impl Entrees {
             self.touches.retain(|x| *x != t);
             return;
         }
+        self.manette = false;
         let m = match t {
             KeyCode::ArrowUp | KeyCode::KeyW => Some(Menu::Haut),
             KeyCode::ArrowDown | KeyCode::KeyS => Some(Menu::Bas),
             KeyCode::ArrowLeft | KeyCode::KeyA => Some(Menu::Gauche),
             KeyCode::ArrowRight | KeyCode::KeyD => Some(Menu::Droite),
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space | KeyCode::KeyJ if !repete => Some(Menu::Valide),
-            KeyCode::Escape if !repete => Some(Menu::Retour),
+            KeyCode::Escape | KeyCode::Backspace if !repete => Some(Menu::Retour),
+            KeyCode::KeyQ if !repete => Some(Menu::PageAvant),
+            KeyCode::KeyE if !repete => Some(Menu::PageApres),
+            _ if !repete => Some(Menu::Autre),
             _ => None,
         };
         self.menus.extend(m);
@@ -83,10 +96,14 @@ impl Entrees {
         use gilrs::{Axis, Button, EventType};
         while let Some(e) = g.next_event() {
             if let EventType::ButtonPressed(b, _) = e.event {
+                self.manette = true;
                 self.menus.extend(match b {
                     Button::South => Some(Menu::Valide),
                     Button::East | Button::Start => Some(Menu::Retour),
-                    _ => None,
+                    Button::LeftTrigger => Some(Menu::PageAvant),
+                    Button::RightTrigger => Some(Menu::PageApres),
+                    Button::DPadUp | Button::DPadDown | Button::DPadLeft | Button::DPadRight => None,
+                    _ => Some(Menu::Autre),
                 })
             }
         }
@@ -106,16 +123,32 @@ impl Entrees {
         for b in BOUTONS {
             if c.tient(b) && !self.manette_avant.tient(b) {
                 self.appuis[b as usize] = (self.appuis[b as usize] + 1).min(2);
-                self.menus.extend(match b {
-                    Bouton::Haut if !self.south() => Some(Menu::Haut),
-                    Bouton::Bas => Some(Menu::Bas),
-                    Bouton::Gauche => Some(Menu::Gauche),
-                    Bouton::Droite => Some(Menu::Droite),
-                    _ => None,
-                })
+                if let Some(m) = self.sens(b) {
+                    self.menus.push(m);
+                    self.manette = true;
+                    self.repete = Some((b, Instant::now() + Duration::from_millis(380)))
+                }
+            }
+        }
+        // Gardée enfoncée, une direction se répète, comme au clavier.
+        if let Some((b, quand)) = self.repete {
+            if !c.tient(b) {
+                self.repete = None
+            } else if Instant::now() >= quand {
+                self.menus.extend(self.sens(b));
+                self.repete = Some((b, Instant::now() + Duration::from_millis(85)))
             }
         }
         self.manette_avant = c
+    }
+    fn sens(&self, b: Bouton) -> Option<Menu> {
+        match b {
+            Bouton::Haut if !self.south() => Some(Menu::Haut),
+            Bouton::Bas => Some(Menu::Bas),
+            Bouton::Gauche => Some(Menu::Gauche),
+            Bouton::Droite => Some(Menu::Droite),
+            _ => None,
+        }
     }
     fn south(&self) -> bool {
         self.manettes.iter().flat_map(|g| g.gamepads()).any(|(_, m)| m.is_pressed(gilrs::Button::South))

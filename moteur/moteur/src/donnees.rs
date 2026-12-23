@@ -90,6 +90,26 @@ pub enum Poids {
 fn un() -> f64 {
     1.
 }
+/// Ce que les écrans disent d'un combattant. Tout a une valeur par défaut.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Affiche {
+    /// Sa couleur dans tous les écrans, « #rrggbb ».
+    pub couleur: String,
+    /// Sa bête : « murene » ou « dogue ».
+    pub bete: String,
+    /// Le nom de sa bête, ou de son style.
+    pub surnom: String,
+    /// Force, vitesse, allonge, de 1 à 5.
+    pub notes: [i32; 3],
+    /// Place qu'il prend dans les écrans : plus de 1 recule la caméra, pour les carrures larges.
+    pub recul: f32,
+}
+impl Default for Affiche {
+    fn default() -> Self {
+        Affiche { couleur: "#2fd9a8".into(), bete: "murene".into(), surnom: String::new(), notes: [3; 3], recul: 1. }
+    }
+}
 /// La fiche d'un combattant (`combattants/<nom>/fiche.toml`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +120,8 @@ pub struct Fiche {
     pub double: String,
     #[serde(default)]
     pub mot: String,
+    #[serde(default)]
+    pub affiche: Affiche,
     #[serde(default = "un")]
     pub allure: f64,
     /// Son spécial lance des charges explosives (réglées dans `regles.toml`).
@@ -441,6 +463,13 @@ pub struct Options {
     pub combattants: [String; 2],
     pub niveau: f64,
     pub decor: String,
+    /// Force des secousses de caméra et des éclairs, taille du petit texte : 1 par défaut.
+    pub secousses: f32,
+    pub eclairs: f32,
+    pub texte: f32,
+    /// « fr » ou « en ».
+    pub langue: String,
+    pub mesures: bool,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -454,9 +483,14 @@ impl Default for Options {
             musique: 1.,
             effets: 1.,
             ambiance: 1.,
-            combattants: ["bagarreuse".into(), "boxeur".into()],
+            combattants: ["ilse".into(), "bastien".into()],
             niveau: 0.5,
             decor: "ecluse".into(),
+            secousses: 1.,
+            eclairs: 1.,
+            texte: 1.,
+            langue: "fr".into(),
+            mesures: false,
         }
     }
 }

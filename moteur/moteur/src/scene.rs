@@ -133,7 +133,7 @@ impl Personnage {
         let duree = |n: &str| geste(n).map(Geste::duree);
         let (fin_course, fin_garde, fin_ko) = (duree("run")?, duree("garde")?, duree("ko")?);
         let dossier = d.combattant(id).join("bete");
-        let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier)?)) } else { None };
+        let bete = if dossier.join("guet.json").is_file() { Some(Arc::new(Bete::charger(&dossier, &d.dossier.join(format!("betes/{}.json", fiche.affiche.bete)))?)) } else { None };
         Ok(Personnage { id: id.into(), bete, fiche, table, ordres, coups, fin_course, fin_garde, fin_ko, corps })
     }
     fn geste(&self, n: &str) -> &Geste {
@@ -369,7 +369,7 @@ pub struct Image {
 pub struct Scene {
     pub duel: Duel,
     /// Images de la dernière chute, du dernier gros coup et du dernier K.O.
-    secousses: [f32; 3],
+    chocs: [f32; 3],
     pub aspect: f32,
     pub bruits: Vec<Bruit>,
     pub annonce: Option<Annonce>,
@@ -381,6 +381,8 @@ pub struct Scene {
     fx: Vec<Effet>,
     choc: Option<Choc>,
     trauma: f32,
+    /// Force des secousses de caméra, choisie par le joueur.
+    pub secousses: f32,
     graine: u32,
     cam: [f32; 4],
     coupe: bool,
@@ -501,7 +503,7 @@ impl Ombre {
         v.oeil = Vec4::ZERO;
         v.tri.clear();
         if let Some(b) = &p.bete {
-            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs)).min(haut);
+            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs) + b.port * lisse(0., 3., crocs)).min(haut);
             let e = tete / b.oeil.y;
             let large = e * (1. + 0.4 * lisse(3., 6., crocs));
             let proie = self.proie + (self.proie - cam) * 0.9;
@@ -541,10 +543,11 @@ impl Scene {
             regles: Self::mise_en_scene(d),
             a,
             n: 0,
-            secousses: [-1e6; 3],
+            chocs: [-1e6; 3],
             fx: Vec::with_capacity(64),
             choc: None,
             trauma: 0.,
+            secousses: 1.,
             graine: 0,
             cam: [0., 1.12, Self::mise_en_scene(d).camera.hauteur, d.scene.camera.oeil],
             coupe: true,
@@ -651,9 +654,9 @@ impl Scene {
                     "cri" => cri,
                     "douleur" => douleur,
                     "victoire" => victoire,
-                    "cligne" | "cligne_gauche" | "cligne_droite" => cligne,
-                    "regard_haut" => vise.max(0.),
-                    "regard_bas" => (-vise).max(0.),
+                    "cligne" => cligne,
+                    "haut" | "regard_haut" => vise.max(0.),
+                    "bas" | "regard_bas" => (-vise).max(0.),
                     "machoire" => 0.05 * respire + 0.25 * effort,
                     _ => 0.,
                 };
@@ -1143,7 +1146,7 @@ impl Scene {
                         }
                         Fait::Chute(_) => {
                             nom = "chute";
-                            self.secousses[0] = self.n as f32;
+                            self.chocs[0] = self.n as f32;
                             self.effet(Genre::bouffee(v(x, 0., 0.2), 9, 0.34, g, 34., 1.5), 0, 70);
                             self.effet(Genre::Biseau { p: v(x - 0.5 * face, 0., 0.25), sens: 1., long: 1.7, graine: gf, vie: 22. }, 0, 70);
                             self.trauma = self.trauma.max(0.03)
@@ -1292,10 +1295,10 @@ impl Scene {
         }
         self.choc = Some(Choc { n, p, fort: if bloque { fort * 0.3 } else { fort }, par, bloque, attente });
         if fort >= 0.6 && !bloque {
-            self.secousses[1] = n as f32
+            self.chocs[1] = n as f32
         }
         if ko {
-            self.secousses[2] = n as f32;
+            self.chocs[2] = n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1339,11 +1342,11 @@ impl Scene {
             let fort = if boum { 0.95 } else { 0.3 } * if bloque { 0.4 } else { 1. };
             self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 });
             if boum && !bloque {
-                self.secousses[1] = self.n as f32
+                self.chocs[1] = self.n as f32
             }
         }
         if ko {
-            self.secousses[2] = self.n as f32;
+            self.chocs[2] = self.n as f32;
             self.annoncer("K.O.", 110);
             self.bruit("ko", 0., None)
         }
@@ -1648,8 +1651,8 @@ impl Scene {
             r.roulis = -0.07 * s
         } else {
             r.cam = self.cam;
-            r.cam[0] += (aef * 2.7).sin() * secousse;
-            r.cam[1] += (aef * 3.4).cos() * secousse - self.trauma * (n as f32 * 2.2).cos()
+            r.cam[0] += (aef * 2.7).sin() * secousse * self.secousses;
+            r.cam[1] += ((aef * 3.4).cos() * secousse - self.trauma * (n as f32 * 2.2).cos()) * self.secousses
         }
         r.lumiere_x = self.cam[0];
         if self.coupe {
@@ -1687,7 +1690,7 @@ impl Scene {
     pub fn composer(&self, k: f32, im: &mut Image) {
         im.r = self.avant.entre(&self.r, k);
         im.temps = self.n as f32 - 1. + k;
-        im.secousses = self.secousses;
+        im.secousses = self.chocs;
         im.phare = self.balayer(self.duel.phare as f32 - 1. + k);
         im.camera = Camera::viser(self.aspect, self.regles.camera.ouverture, im.r.cam, im.r.roulis);
         let mut l = 0;
@@ -1706,7 +1709,7 @@ impl Scene {
         let mut x = [0, 1].map(|i| self.ombres[i].guet(k, faces[i], im.r.cam[0]));
         // Au guet, les deux gueules gardent un vide entre elles.
         if faces[0] != faces[1] {
-            let trop = 1.5 - (x[1] - x[0]) * faces[0];
+            let trop = 2.3 - (x[1] - x[0]) * faces[0];
             if trop > 0. {
                 x = [x[0] - faces[0] * trop / 2., x[1] - faces[1] * trop / 2.]
             }

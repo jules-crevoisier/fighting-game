@@ -74,10 +74,10 @@ fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
     var c = vec3f(0.);
     for (var i = 0; i < 2; i++) {
         let o = V.oeils[i]; if o.w <= 0. { continue; }
-        // Une fente couchée, un halo qui bave dans l'encre.
-        let d = (w.xy - o.xy) / o.z; let e = length(vec2f(d.x, d.y * 1.9 + d.x * .25 * V.voix[i].w));
+        // Une fente taillée à angles vifs, penchée vers la proie, et un halo qui bave dans l'encre.
+        let d = (w.xy - o.xy) / o.z; let f = abs(d.y + d.x * .28 * V.voix[i].w); let e = max(abs(d.x) * .62 + f * 1.75, f * 2.6);
         if d_autre[1 - i] < 0. && i32(V.eau_c.w) != i { continue; }
-        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * mix(vec3f(1.), vec3f(1.25, .50, .25), step(.5, V.voix[i].r)) * o.w * .20 * exp(-length(d) * 1.25);
+        c += V.voix[i].rgb * o.w * mix(1.6, 1.0, step(.5, V.voix[i].r)) * smoothstep(1.03, .93, e) + V.voix[i].rgb * mix(vec3f(1.), vec3f(1.25, .50, .25), step(.5, V.voix[i].r)) * o.w * .20 * exp(-length(d) * 1.25);
     }
     return c;
 }

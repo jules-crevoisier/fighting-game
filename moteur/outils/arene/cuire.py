@@ -1,6 +1,6 @@
 """Calcule la lumière cuite de l'Écluse et écrit le dossier du décor.
 usage : python3 cuire.py scene.blend <dossier de sortie> [qualite=1] [rounds=1,2,3] [sonde=0]"""
-import bpy, sys, os, time, math, json, numpy as np
+import bpy, sys, os, time, math, json, struct, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lumieres
 from formes import B
@@ -64,6 +64,16 @@ def ecrire_exr(f, a):
     import OpenEXR; OpenEXR.File({"compression": OpenEXR.ZIP_COMPRESSION, "type": OpenEXR.scanlineimage}, {"RGB": np.ascontiguousarray(a, dtype=np.float16)}).write(f)
 def nettoyer(a):
     import cv2; return np.maximum(cv2.bilateralFilter(cv2.medianBlur(a.astype("f4"), 3), 9, 0.35 * float(np.median(a)) + 0.005, 4), 0)
+def teintes(f):
+    """Blender écrit une couleur blanche en COLOR_0 et nos teintes en COLOR_1, or un moteur ne lit que la première : on remet la nôtre devant."""
+    b = open(f, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); k = 0
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            a = p["attributes"]
+            if "COLOR_1" in a: a["COLOR_0"] = a.pop("COLOR_1"); k += 1
+    t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4); reste = b[20 + n:]
+    open(f, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(t) + len(reste)) + struct.pack("<I4s", len(t), b"JSON") + t + reste); dire("teintes remises", k)
+
 def sonde(n, f, q):
     s = bpy.context.scene; lumieres.allumer(n)
     for l in [l for l in bpy.data.objects if l.name.startswith("chantier")]: bpy.data.objects.remove(l)
@@ -98,4 +108,4 @@ if __name__ == "__main__":
         x.data = F[n]; x["decalage"] = int(L[i * 7 + 6])
     if "sources" in o: import shutil; shutil.copy(o["sources"] + "/cartes/eau.png", d)
     bpy.ops.export_scene.gltf(filepath=f"{d}/arene.glb", export_format="GLB", export_extras=True, export_attributes=True, export_apply=False, export_lights=False, export_cameras=False, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False, export_yup=True, export_image_format="AUTO", export_vertex_color="ACTIVE", export_tangents=False)
-    dire("arene.glb", os.path.getsize(f"{d}/arene.glb") // 1000000, "Mo")
+    teintes(f"{d}/arene.glb"); dire("arene.glb", os.path.getsize(f"{d}/arene.glb") // 1000000, "Mo")

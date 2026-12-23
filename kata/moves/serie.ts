@@ -13,6 +13,7 @@ export type Reglages = {
   leve?: number               // marche : hauteur du pied levé (m)
   ondule?: number             // marche : glissement latéral du bassin, épaules à l'opposé (m)
   ecrase?: number             // marche : descente du bassin quand le pied avant se pose (m)
+  flotte?: number             // marche : la main avant flotte (m), mains et tête suivent le bassin avec deux ou trois images de retard
   rase?: boolean              // marche : le pied rase le sol ; il se lève et se pose à la verticale (clés ajoutées autour des appuis)
   accroupi?: number           // hauteur du bassin accroupi
   genoux?: number             // ouverture des genoux vers l'extérieur dans le relevé (corps épais)
@@ -58,10 +59,10 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   const pose = (p: Partial<Pose>) => attach(vary(brut, p), 'chest')
 
   // --- Marche avant et arrière (boucles de 16 images)
-  const VM = o.vitesse ?? 1.8, Q = o.quart ?? 4, LV = o.leve ?? .09, OND = o.ondule ?? 0, EC = o.ecrase ?? .045, PM = VM / 60 * Q, zm = Math.min(zl, .38) - .04
+  const VM = o.vitesse ?? 1.8, Q = o.quart ?? 4, LV = o.leve ?? .09, OND = o.ondule ?? 0, FL = o.flotte ?? 0, EC = o.ecrase ?? .045, PM = VM / 60 * Q, zm = Math.min(zl, .38) - .04
   const pL = (z: number, y = 0, heel = hl0) => ({ ...brut.legL, ball: [xl, y, z] as V3, heel })
   const pR = (z: number, y = 0, heel = hr0) => ({ ...brut.legR, ball: [xr, y, z] as V3, heel })
-  const marche = (dy: number, legL: Pose['legL'], legR: Pose['legR'], db = 0, ond = 0) => pose({ pelvis: pv(ond * OND, dy, -bz, ond * OND * 60, brut.pelvis.pitch + 1, ond * OND * 70), chest: ch(-ond * OND * 120, brut.chest.bend + db, brut.chest.lean - ond * OND * 110), legL, legR })
+  const marche = (dy: number, legL: Pose['legL'], legR: Pose['legR'], db = 0, ond = 0) => pose({ pelvis: pv(ond * OND, dy, -bz, ond * OND * 60, brut.pelvis.pitch + 1, ond * OND * 70), chest: ch(-ond * OND * 120, brut.chest.bend + db, brut.chest.lean - ond * OND * 110), legL, legR, ...(FL ? { armL: mL(0, ond * FL + (ond ? 0 : -dy * .6), ond * FL * .6), head: hd(0, brut.head.pitch + (ond ? 0 : 3), brut.head.roll - ond * 4) } : {}) })
   const jm = { legL: 'linear', legR: 'linear', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } as const
   const m0 = marche(0, pL(zm - PM, 0, hl0 + 18), pR(-zm + PM, 0, Math.max(hr0 - 4, 14)))
   const m1 = marche(.012, pL(zm, LV, hl0 + 5), pR(-zm, 0, hr0 + 6), .5, 1)
@@ -88,7 +89,7 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
     const k = [m0, m1, m2, m3], noms = ['pieds rapprochés', 'pied avant en l\'air', 'pied avant posé', 'pied arrière en l\'air']
     const ord = sens === 1 ? [0, 1, 2, 3] : [0, 3, 2, 1], out: Move['keys'] = []
     ord.forEach((i, n) => {
-      out.push({ f: n * Q, pose: k[i], label: noms[i], ...(n ? { ease: jm } : {}) })
+      out.push({ f: n * Q, pose: k[i], label: noms[i], ...(n ? { ease: jm, ...(FL ? { shift: { head: 3, armL: 3, armR: 2 } } : {}) } : {}) })
       const j = ord[(n + 1) % 4], lo = Math.min(i, j) === 0 && Math.max(i, j) === 3 ? 3 : Math.min(i, j)      // segment lo -> lo+1 du cycle avant
       const u1 = sens === 1 ? 1 / Q : 1 - 1 / Q, u2 = sens === 1 ? 1 - 1 / Q : 1 / Q
       // pied en l'air sur ce segment : L sur 0-1 et 1-2, R sur 2-3 et 3-0

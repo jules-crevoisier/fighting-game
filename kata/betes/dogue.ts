@@ -64,5 +64,5 @@ export const coucher = geste('coucher', 24, [{ f: 0, nom: 'guet', v: guetA }, { 
 export const sortie = geste('sortie', 40, [
   { f: 0, nom: 'couché', v: couche }, { f: 7, nom: 'armé', v: couche2, e: 'out' }, { f: 10, nom: 'impact', v: bondit, e: 'in' }, { f: 16, nom: 'tenue', v: { ...bondit, gueule: 0 }, e: 'sec' }, { f: 39, nom: 'guet', v: guetA },
 ], { donnees: { depart: 10, actif: 4, retour: 26 } })
-export const blesse = geste('blesse', 30, [{ f: 0, nom: 'guet', v: guetA }, { f: 2, nom: 'touché', v: touche, e: 'sec' }, { f: 12, nom: 'se tasse', v: tasse }, { f: 29, nom: 'guet', v: guetA }])
+export const blessee = geste('blessee', 30, [{ f: 0, nom: 'guet', v: guetA }, { f: 2, nom: 'touché', v: touche, e: 'sec' }, { f: 12, nom: 'se tasse', v: tasse }, { f: 29, nom: 'guet', v: guetA }])
 export const rentrer = geste('rentrer', 20, [{ f: 0, nom: 'guet', v: guetA }, { f: 8, nom: 'se tasse', v: tasse, e: 'in' }, { f: 19, nom: 'rentré', v: rentre, e: 'in' }])

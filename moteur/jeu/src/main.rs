@@ -353,7 +353,8 @@ impl Jeu {
         let dt = (ici - self.avant).as_secs_f64();
         self.avant = ici;
         self.m.image(dt);
-        let hz = self.fenetre.as_ref().and_then(|f| f.current_monitor()).and_then(|m| m.refresh_rate_millihertz()).map_or(60., |v| v as f64 / 1000.);
+        let hz = self.fenetre.as_ref().and_then(|f| f.current_monitor()).and_then(|m| m.refresh_rate_millihertz());
+        let hz = cadence(hz);
         let periode = 1. / hz;
         self.dt = dt as f32 * 1000.;
         self.periode = periode as f32 * 1000.;
@@ -954,4 +955,16 @@ fn prevenir(t: &str) {
 #[cfg(not(windows))]
 fn prevenir(t: &str) {
     eprintln!("{t}")
+}
+
+/// Images par seconde de l'écran. Bureau à distance, machine virtuelle et certains pilotes annoncent 0 ou 1 : on compte alors 60.
+fn cadence(millihertz: Option<u32>) -> f64 {
+    millihertz.map(|v| v as f64 / 1000.).filter(|v| *v >= 20.).unwrap_or(60.)
+}
+#[cfg(test)]
+mod essais {
+    #[test]
+    fn un_ecran_muet_compte_pour_soixante() {
+        assert_eq!([None, Some(0), Some(1000), Some(59_940), Some(144_000)].map(super::cadence), [60., 60., 60., 59.94, 144.])
+    }
 }

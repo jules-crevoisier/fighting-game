@@ -9,3 +9,9 @@ donnees/combattants/*/*.glb
 donnees/combattants/*/*.webp
 donnees/decors/*/*.png
 donnees/sons/
+donnees/combattants/*/*.png
+donnees/combattants/*/bete/
+donnees/decors/*/*.glb
+donnees/decors/*/*.exr
+donnees/decors/*/*.hdr
+donnees/musiques/

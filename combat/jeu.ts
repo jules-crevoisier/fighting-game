@@ -5,7 +5,7 @@ import {Scene} from '../perso/scene'
 import {reglages} from '../perso/rendu'
 import {Combattant,clip,eclair,membre,type Membre} from './peint'
 import {Fourche,Croissant,Biseau,Onde,Gerbe,Bouffee,Voile,Sortie,plan,LEGER,LEGERE,FRANCHE,GRANDE,type Lame} from './effets'
-import {SAUT,RELEVE,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type NomCoup,type Style} from './duel'
+import {SAUT,RELEVE,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,type Bouton,type Combattante,type Commande,type Ecarts,type NomCoup,type Style} from './duel'
 import {PERSOS,FEU,type Montre,type Id} from './persos'
 import {Son} from './son'
 import {Ecran} from './ecran'
@@ -26,17 +26,19 @@ const VUE:Record<NomCoup,Montre>={
   airPunch:{os:'RightHandMiddle1',pivot:'RightArm',angle:-.5,taille:.8,lames:LEGERE,attente:2},
   airKick:{os:'RightToeBase',pivot:'RightUpLeg',angle:-.4,taille:1.2,lames:FRANCHE,attente:2},
   airUppercut:{os:'RightHandMiddle1',pivot:'RightArm',angle:1.35,taille:1.5,lames:FRANCHE,attente:2,trace:[190,V(0,.12,1),.42]},
-  airSmash:{os:'RightToeBase',pivot:'RightUpLeg',angle:-1.15,taille:2.1,lames:GRANDE,attente:2,trace:[130,V(0,.12,-1),.42]},
+  airSmash:{os:'RightHandMiddle1',pivot:'RightArm',angle:-1.0,taille:2.1,lames:GRANDE,attente:2,trace:[130,V(0,.12,-1),.42]},
 }
 /** Coups qui empruntent encore le geste d'un autre. */
-const EMPRUNTS:{[n in NomCoup]?:string}={percee:'super',airUppercut:'uppercut',airSmash:'airKick'},CLIP=(n:NomCoup)=>EMPRUNTS[n]??n
-/** Corps basculé dans un coup aérien, en radians : vers l'avant quand il plonge, en arrière quand il monte. */
+const EMPRUNTS:{[n in NomCoup]?:string}={percee:'super'},CLIP=(n:NomCoup)=>EMPRUNTS[n]??n
 /** Inclinaison ajoutée au buste pendant la course, en radians : à l'échelle du jeu, celle du clip se lit à peine. */
 const PENCHE=.3
-const BASCULE:{[n in NomCoup]?:number}={airSmash:-.28,airUppercut:-.12,airKick:-.42}
+/** Corps basculé dans un coup aérien, en radians : vers l'avant quand il plonge, en arrière quand il monte. */
+const BASCULE:{[n in NomCoup]?:number}={airSmash:.5,airUppercut:-.14,airKick:-.42}
+/** Coups dont le geste a déjà la bonne direction : le jeu n'y ajoute rien. */
+const JUSTES:{[i in Id]?:NomCoup[]}={ninja:['airKick']},bascule=(id:Id,n:NomCoup)=>JUSTES[id]?.includes(n)?0:BASCULE[n]??0
 /** Direction de la jambe à l'impact, avant bascule du corps : devant, hauteur. Le pied arrive dans le ventre, jamais dans les tibias. */
-const JAMBE:{[n in NomCoup]?:[number,number]}={airKick:[.92,-.40],airSmash:[.62,-.78]}
-const GESTES=['garde','walk','run','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS).filter(n=>CLIP(n as NomCoup)===n)]
+const JAMBE:{[n in NomCoup]?:[number,number]}={airKick:[.92,-.40]}
+const GESTES=['garde','walk','run','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','block_low','hit_low','dash','backdash','airDash','airHit','doubleJump','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS).filter(n=>CLIP(n as NomCoup)===n)]
 const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
@@ -77,7 +79,7 @@ export async function demarrer(){
         // Double paume : l'autre main accompagne si elle est au même endroit à l'impact.
         const a=membre(c==='Left'?'Right':'Left',j);if(!j&&o.lieu(a.fin).distanceTo(o.lieu(m.fin))<.35){l[0].buste=.3;l.push({m:a,dir:o.visee(a),angle:OUVERTURE[n],buste:0})}
         return [n,l]})) as Record<NomCoup,Allonge[]>
-      for(const n of ['airKick','airSmash'] as const)if(EMPRUNTS[n]||n==='airKick'){const [z,y]=JAMBE[n]!;allonges[n][0].dir.set(allonges[n][0].dir.x*.3,y,z).normalize()}
+      if(!JUSTES[id]?.includes('airKick')){const [z,y]=JAMBE.airKick!,d=allonges.airKick[0].dir;d.set(d.x*.3,y,z).normalize()}
       const base=Object.fromEntries(Object.entries(allonges).map(([n,l])=>[n,l[0].dir.clone()])) as Record<NomCoup,T.Vector3>
       // La fiche : dégâts moyens, allure et vitesse du jab, distance du poing ou du pied le plus lointain.
       const st=PERSOS[id].style,l=(Object.keys(COUPS) as NomCoup[]).map(n=>({...COUPS[n],...st?.coups?.[n]})),note=(x:number,a:number,b:number)=>Math.max(1,Math.min(5,Math.round(1+4*(x-a)/(b-a))))
@@ -114,13 +116,20 @@ export async function demarrer(){
   const mesurer=(v:Vue,b:Vue)=>{
     const A=v.o,B=b.o,T0=PERSOS[v.id].style?.coups,l={} as Record<NomCoup,number>
     for(const n of Object.keys(COUPS) as NomCoup[]){
-      const c={...COUPS[n],...T0?.[n]};poserCoup(v,n,v.R[n].C,!c.air);caler(A,0,0,1,82);basculer(A,BASCULE[n]??0,1);const p=A.lieu(v.vue[n].os);let f=-.08
+      const c={...COUPS[n],...T0?.[n]};poserCoup(v,n,v.R[n].C,!c.air);caler(A,0,0,1,82);basculer(A,bascule(v.id,n),1);const p=A.lieu(v.vue[n].os);let f=-.08
       if(n==='uppercut'||n==='airUppercut'||n==='airSmash')B.poserPret('launch',5,false);else B.poserPret(c.reaction==='ventre'?'hit_ventre':'hit_haut',5);caler(B,0,0,-1);if(!c.air&&c.reaction!=='fauche'&&n!=='super'&&n!=='percee'&&!c.air){const s=B.surface(p.y);if(isFinite(s))f=s}else if(n==='super'||n==='percee')f=B.surface(1.0)
       l[n]=Math.max((PERSOS[v.id].corps??.33)+(PERSOS[b.id].corps??.33),p.x-f-.08*Math.min(1,c.fort))
     }
     return l
   }
   let portees=[] as unknown as [Record<NomCoup,number>,Record<NomCoup,number>]
+  /** Où arrive chaque coup aérien sur un corps en vol : la poitrine, le ventre, le menton, la nuque. */
+  const CIBLES:{[n in NomCoup]?:[string,string,number]}={airPunch:['airHit','Spine2',0],airKick:['airHit','Spine',.04],airUppercut:['launch','Hips',.12],airSmash:['airHit','Neck',0]}
+  const ecarter=(v:Vue,b:Vue)=>{
+    const l:Ecarts={};for(const n in CIBLES){const c=n as NomCoup,[g,os,plus]=CIBLES[c]!;poserCoup(v,c,v.R[c].C,false);caler(v.o,0,0,1,82);basculer(v.o,bascule(v.id,c),1);b.o.poserPret(g,5,false);caler(b.o,0,0,-1);l[c]=v.o.lieu(v.vue[c].os).y-b.o.lieu(os).y-plus}
+    if(page.test)console.log('ecarts',v.id,b.id,JSON.stringify(l));return l
+  }
+  let ecarts=[{},{}] as [Ecarts,Ecarts]
   /** Met deux combattants dans la rue. Le même des deux côtés : celui d'en face porte ses autres couleurs. */
   const tenue=(c:Choix)=>c.double?'B':'A',plafond=telephone?4:6
   /** Au-delà du plafond, les combattants vus il y a le plus longtemps rendent leur mémoire. */
@@ -128,7 +137,7 @@ export async function demarrer(){
   const installer=async(ca:Choix,cb:Choix)=>{
     const a=ca.id,b=cb.id,[x,y]=await Promise.all([prendre(a,tenue(ca)),prendre(b,tenue(cb))]);for(const v of vues)v.o.root.removeFromParent()
     vues[0]=x;vues[1]=y;for(const v of vues){v.cle='';v.o.root.visible=true;W.add(v.o.root)}
-    viser(x,y);viser(y,x);portees=[mesurer(x,y),mesurer(y,x)]
+    viser(x,y);viser(y,x);portees=[mesurer(x,y),mesurer(y,x)];ecarts=[ecarter(x,y),ecarter(y,x)]
     garder(a+tenue(ca),x);garder(b+tenue(cb),y);const nom=(c:Choix)=>c.double?PERSOS[c.id].double:PERSOS[c.id].nom;ecran.noms(nom(ca),nom(cb))
   }
   lobby.avance(.15);await installer(...lobby.choisis)
@@ -152,8 +161,8 @@ export async function demarrer(){
     return c
   }
   const styles=()=>vues.map(v=>PERSOS[v.id].style??{}) as [Style,Style]
-  let duel=new Duel(portees,false,styles()),ordi=new Ordinateur(1),pause=false,n=0,mode:'combat'|'entrainement'='combat',lance=false
-  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;vitrine.fermer();appuis.clear();touches.clear();ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54);son.fait('manche')}
+  let duel=new Duel(portees,false,styles(),ecarts),ordi=new Ordinateur(1),pause=false,n=0,mode:'combat'|'entrainement'='combat',lance=false
+  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles(),ecarts);ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;vitrine.fermer();appuis.clear();touches.clear();ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54);son.fait('manche')}
   // ── Le lobby : il montre les combattants dans la vitrine, puis rend la rue au combat ──
   const suspendre=()=>{if(lobby.ouvert||!lance||duel.phase==='fini')return;pause=true;ecran.montrer(true,false);lobby.pause()}
   const vitrineSeule=()=>{if(!lance)return;lance=false;pause=false;choc=null;trauma=0;for(const f of fx)jeter(f.o);fx.length=0;ecran.montrer(false);for(const v of vues){v.o.root.removeFromParent();v.cle=''}}
@@ -204,8 +213,8 @@ export async function demarrer(){
         if(n-basse[i]>2)descente[i]=n;basse[i]=n;const d=n-descente[i]
         return c.garde?b('lowGuard',(n+i*9)%30,4):d<7?b('crouch_in',d,2):b('crouch',(d-7)%32,2)}
       case 'appel':return b('jump',t*1.2,3)
-      case 'saut':return c.garde?b('guard',(n+i*13)%30,4,false):c.vrille<22?b('jump',17,3,false):b('jump',mix(5,29,Math.min(1,Math.max(0,(SAUT-c.vy)/(2*SAUT)))),3,false)
-      case 'dash air':return b('dash',Math.min(11,3+t),2,false)
+      case 'saut':return c.garde?b('guard',(n+i*13)%30,4,false):c.vrille<22?b('doubleJump',c.vrille*19/21,2,false):b('jump',mix(5,29,Math.min(1,Math.max(0,(SAUT-c.vy)/(2*SAUT)))),3,false)
+      case 'dash air':return b('airDash',Math.min(13,1+t*.86),2,false)
       case 'dash':return b('dash',Math.min(16,t*1.7+1),2)
       // Course : la foulée suit la distance. Les clips avancent de 5 m par seconde, quelle que soit la longueur du cycle.
       case 'course':return b('run',(c.pas*12)%vues[i].finCourse,3)
@@ -221,8 +230,10 @@ export async function demarrer(){
       case 'envol':{
         // Rebond après le marteau : elle reste sur le dos et décolle à peine.
         if(c.ecrase===2)return b('launch',27-6*Math.sin(Math.PI*Math.min(1,Math.max(0,(.087-c.vy)/.174))),2,false,c.y,'envol')
+        // Touchée en l'air par un poing ou un pied : le corps se casse sur le coup avant de repartir sur le dos.
+        if((c.recu==='airPunch'||c.recu==='airKick')&&c.y>.3&&t<18)return b('airHit',gel>0&&t===0?2+3*lisse(0,4,duel.gelTotal-gel):Math.min(19,5+t*.8),t?0:2,false,c.y,'casse#'+debuts[i])
         const leve=gel>0&&t===0&&c.recu==='uppercut'?.16*lisse(0,6,duel.gelTotal-gel):0
-        const v=c.vy,im=gel>0&&t===0?(c.envols>1?9:4+2*lisse(0,4,duel.gelTotal-gel)):v>.05?mix(12,5,Math.min(1,(v-.05)/.08)):v>-.06?mix(17,12,(v+.06)/.11):Math.min(26,mix(17,26,Math.min(1,(-v-.06)/.08)));return b('launch',im,2,false,c.y+leve,'envol')}
+        const v=c.vy,im=gel>0&&t===0?(c.envols>1?9:4+2*lisse(0,4,duel.gelTotal-gel)):v>.05?mix(12,5,Math.min(1,(v-.05)/.08)):v>-.06?mix(17,12,(v+.06)/.11):Math.min(26,mix(17,26,Math.min(1,(-v-.06)/.08)));return b('launch',im,dernier[i]==='envol'&&(c.recu==='airPunch'||c.recu==='airKick')?6:2,false,c.y+leve,'envol')}
       case 'couche':return b('launch',Math.min(52,27+t*1.25),0,false,0)
       case 'releve':return b('rise',Math.min(26,t*26/RELEVE),2)
       case 'ko':if(gel>0&&t===0&&dernier[i]!=='envol')return b(COUPS[c.recu!].reaction==='ventre'?'hit_ventre':'hit_haut',5,0)
@@ -257,7 +268,7 @@ export async function demarrer(){
       else if(f.type==='impact'){
         const k=duel.coups[f.par][f.coup],v=vues[f.par],u=v.vue[f.coup],at=f.bloque?1:u.attente;debuts[1-f.par]=n
         // Pose exacte de l'impact : c'est elle qui donne le point touché et la traînée.
-        poserCoup(v,f.coup,v.R[f.coup].C,!k.air);caler(v.o,m.x,m.y,m.face,82);basculer(v.o,BASCULE[f.coup]??0,m.face);const p=v.o.lieu(u.os),o=v.o.lieu(u.pivot),ang=m.face>0?u.angle:Math.PI-u.angle,sens=V(Math.cos(ang),Math.sin(ang))
+        poserCoup(v,f.coup,v.R[f.coup].C,!k.air);caler(v.o,m.x,m.y,m.face,82);basculer(v.o,bascule(v.id,f.coup),m.face);const p=v.o.lieu(u.os),o=v.o.lieu(u.pivot),ang=m.face>0?u.angle:Math.PI-u.angle,sens=V(Math.cos(ang),Math.sin(ang))
         if(f.coup==='super'||f.coup==='percee')p.y=Math.max(p.y,1.0);// Un grand face à une petite : l'éclat reste à hauteur du corps touché.
         else if(f.coup!=='uppercut'&&a.y<=0&&!k.air)p.y=Math.min(p.y,vues[1-f.par].o.lieu('Head').y+.04)
         p.addScaledVector(sens,.10);p.z+=.15
@@ -291,10 +302,8 @@ export async function demarrer(){
       if(c.etat==='saut'&&c.vrille<22)basculer(v.o,2*Math.PI*lisse(0,21,c.vrille),Math.sign(c.vx)||c.face)
       // Course : le buste part devant les hanches, la tête reste sur l'adversaire.
       else if(c.etat==='course'){const e=PENCHE*lisse(0,7,c.t);for(const [o,k] of [['Spine',-.4],['Spine1',-.35],['Spine2',-.25],['Neck',.3],['Head',.25]] as const)plier(v.o,o,Z,k*e*c.face)}
-      else if(c.etat==='dash air')basculer(v.o,.5*lisse(0,3,c.t)*(1-.6*lisse(10,14,c.t)),c.sensAir)
-      else if(c.etat==='coup'&&BASCULE[c.coup!]){const k=duel.coups[i][c.coup!];const e=lisse(k.debut*.3,k.debut,c.t)-lisse(k.debut+k.actif+2,k.debut+k.actif+k.retour,c.t);basculer(v.o,BASCULE[c.coup!]!*e,c.face)
-        // Montant en l'air : le genou avant accompagne le poing, la jambe arrière traîne. Sans cela, il garde les appuis du sol.
-        if(c.coup==='airUppercut'&&EMPRUNTS.airUppercut)for(const [o,a] of [['LeftUpLeg',.75],['LeftLeg',-1.25],['RightUpLeg',-.15],['RightLeg',-.7]] as const)plier(v.o,o,Z,a*e*c.face)}
+      else if(c.etat==='dash air')basculer(v.o,.38*lisse(0,3,c.t)*(1-.6*lisse(10,14,c.t)),c.sensAir)
+      else if(c.etat==='coup'&&bascule(v.id,c.coup!)){const k=duel.coups[i][c.coup!];basculer(v.o,bascule(v.id,c.coup!)*(lisse(k.debut*.3,k.debut,c.t)-lisse(k.debut+k.actif+2,k.debut+k.actif+k.retour,c.t)),c.face)}
       if(c.etat==='touche'){const k=duel.coups[1-i][c.recu!],f=Math.exp(-Math.max(0,c.t-1)/9)*(k.reaction==='ventre'?.25:.55+k.fort*.6),s=-c.face;if(k.reaction==='ventre')for(const [o,a] of [['Spine',.42],['Spine1',.40],['Spine2',.26],['Neck',.25],['Head',.22]] as const)plier(v.o,o,Z,a*f*s);else{for(const [o,a] of [['Spine',-.12],['Spine1',-.15],['Spine2',-.15],['Neck',-.20],['Head',-.28]] as const)plier(v.o,o,Z,a*f*s);plier(v.o,'Head',Y,(c.recu==='cross'?-.5:c.recu==='hook'?.75:.2)*f*s)}}
       if(plan&&i===q){plier(v.o,'Neck',Y,-.12*c.face);plier(v.o,'Head',Y,-.24*c.face)}
       v.o.secouer(pasFaits?(gel>0?1/240:plan?1/90:pasFaits/60):1/240);v.o.root.visible=!plan||i===q;v.o.finesse(plan||cam.h<2.2)

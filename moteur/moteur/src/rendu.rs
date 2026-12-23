@@ -1,8 +1,11 @@
 //! Dessine une image : peau déformée une seule fois, ombres, profondeur, corps, décor, effets, lueurs, affichage.
 //! Tout ce qui se dessine est compilé au chargement : aucun à-coup au premier impact.
 
+use crate::arene::{self, Arene};
+use crate::bete::Bete;
 use crate::corps::Maillage;
-use crate::donnees::{Decor, Lumiere};
+use crate::donnees::{Decor, Lieu, Lumiere};
+use crate::ombre::{self, Ombres, PeauBete};
 use crate::effets::{Carre, DESSINS, Dessin, RUBAN, Trait};
 use crate::scene::Image;
 use crate::textures::{self, Forme, Texture};
@@ -39,6 +42,23 @@ struct Vue {
     encre: Vec4,
     fond: Vec4,
     pieds: [Vec4; 8],
+    mur: Vec4,
+    mur_t: Vec4,
+    lampe: Vec4,
+    lampe_c: Vec4,
+    ciel: Vec4,
+    sol_r: Vec4,
+    eau: Vec4,
+    phare: Vec4,
+    phare_d: Vec4,
+    phare_c: Vec4,
+    oeils: [Vec4; 2],
+    voix: [Vec4; 2],
+    brume: Vec4,
+    brume_h: Vec4,
+    image: Vec4,
+    image_o: Vec4,
+    image_l: Vec4,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -47,6 +67,7 @@ struct Etat {
     aura: [Vec4; 2],
     etat: Vec4,
     autre: Vec4,
+    bord: Vec4,
 }
 
 const PROFONDEUR: TextureFormat = TextureFormat::Depth32Float;
@@ -96,8 +117,27 @@ struct Place {
     lien: BindGroup,
     palette: Vec<Affine3A>,
 }
+/// L'arène en volume, sur la carte.
+struct Batie {
+    lieux: Vec<Lieu>,
+    a: Arene,
+    sommets: Buffer,
+    lum: [Buffer; 3],
+    index: Buffer,
+    places: Buffer,
+    /// Par manche, une liaison par matière.
+    matieres: [Vec<BindGroup>; 3],
+    sondes: [TextureView; 3],
+    eau: TextureView,
+    bouges: Vec<(u32, Affine3A)>,
+}
 struct Cibles {
     taille: [u32; 2],
+    miroir: TextureView,
+    prof_miroir: TextureView,
+    lien_vue_miroir: BindGroup,
+    /// Ce que lit l'arène : par manche, à l'écran puis dans le miroir.
+    lieux: Vec<[BindGroup; 2]>,
     prof: TextureView,
     multi: Option<TextureView>,
     image: TextureView,
@@ -123,8 +163,14 @@ struct Dessins {
     lum: RenderPipeline,
     flous: [RenderPipeline; 4],
     fin: RenderPipeline,
+    /// Arène : pleine, découpée, transparente ; puis la même dans le miroir.
+    arene: [[RenderPipeline; 3]; 2],
+    ciel: [RenderPipeline; 2],
+    corps_miroir: RenderPipeline,
 }
 struct Formes {
+    matiere: BindGroupLayout,
+    lieu: BindGroupLayout,
     vue: BindGroupLayout,
     vue_seule: BindGroupLayout,
     corps: BindGroupLayout,
@@ -174,10 +220,17 @@ pub struct Rendu {
     compare: Sampler,
     lineaire: Sampler,
     anisotrope: Sampler,
+    /// Matières qui se répètent.
+    pavage: Sampler,
     cibles: Option<Cibles>,
     places: Vec<Place>,
     decor: Vec<BindGroup>,
     z_decor: f32,
+    batie: Option<Batie>,
+    ombres: Ombres,
+    vue_miroir: Buffer,
+    /// Manche dont la lumière éclaire l'arène, à partir de 0.
+    pub manche: usize,
     carres: Tampon,
     traits: Tampon,
     rubans: Tampon,
@@ -305,6 +358,7 @@ impl Dessins {
         let decor = module("decor", commun.to_string() + include_str!("shaders/decor.wgsl"));
         let effets = module("effets", commun.to_string() + include_str!("shaders/effets.wgsl"));
         let fin = module("sortie", commun.to_string() + include_str!("shaders/sortie.wgsl"));
+        let volume = module("arene", commun.to_string() + include_str!("shaders/arene.wgsl"));
         let peau = module("peau", include_str!("shaders/peau.wgsl").into());
         let bouge = vertex_attr_array![0 => Float32x3, 1 => Snorm16x2, 2 => Snorm16x2, 3 => Snorm16x2];
         let fixe = vertex_attr_array![4 => Float32x2, 5 => Float32];
@@ -364,6 +418,22 @@ impl Dessins {
         let passe = |nom: &str, format| {
             Plan { nom, module: &fin, sommet: "plein", couleur: Some(nom), formes: &vue_image, tampons: &[], format, prof: None, n: 1, ..base }.faire(d)
         };
+        let taille = vertex_attr_array![0 => Float32x3, 1 => Snorm16x2, 2 => Float32x2, 3 => Unorm16x2, 4 => Unorm8x4];
+        let lum = vertex_attr_array![5 => Uint32];
+        let tampons = [
+            Some(VertexBufferLayout { array_stride: 32, step_mode: VertexStepMode::Vertex, attributes: &taille }),
+            Some(VertexBufferLayout { array_stride: 4, step_mode: VertexStepMode::Vertex, attributes: &lum }),
+        ];
+        let vue_arene = [Some(&f.vue), Some(&f.matiere), Some(&f.lieu)];
+        let arene = [n, 1].map(|n| {
+            [(false, true), (false, true), (true, false)].map(|(melange, ecrire)| {
+                let p = Plan { nom: "arène", module: &volume, sommet: "batir", couleur: Some("eclairer"), formes: &vue_arene, tampons: &tampons, melange, prof: Some((true, ecrire)), n, ..base };
+                p.faire(d)
+            })
+        });
+        let ciel = [n, 1].map(|n| {
+            Plan { nom: "ciel", module: &volume, sommet: "ciel", couleur: Some("voir"), formes: &vue_arene, tampons: &[], prof: Some((true, false)), n, ..base }.faire(d)
+        });
         let calcul = d.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&f.peau)], immediate_size: 0 });
         Dessins {
             peau: d.create_compute_pipeline(&ComputePipelineDescriptor {
@@ -409,6 +479,9 @@ impl Dessins {
             lum: passe("lumieres", hdr),
             flous: ["flou_x", "flou_y", "flou_xx", "flou_yy"].map(|n| passe(n, hdr)),
             fin: passe("finir", sortie),
+            arene,
+            ciel,
+            corps_miroir: Plan { nom: "corps dans le miroir", sommet: "sommet", couleur: Some("peindre"), formes: &vue_tenue, tampons: &complete, n: 1, ..base }.faire(d),
         }
     }
 }
@@ -431,6 +504,8 @@ impl Rendu {
             decor: forme(d, "decor", tout, &[co, co, co, fil, u]),
             effets: forme(d, "effets", tout, &[stockage(true); 3]),
             image: forme(d, "image", ShaderStages::FRAGMENT, &[co, co]),
+            matiere: forme(d, "matière", ShaderStages::FRAGMENT, &[co, co, co, co, co, fil, u]),
+            lieu: forme(d, "lieu", tout, &[stockage(true), co, co, co, co]),
         };
         let lissage = if lissage >= 4 { 4 } else { 1 };
         let dessins = Dessins::nouveaux(d, &formes, hdr, sortie, lissage);
@@ -480,6 +555,16 @@ impl Rendu {
             compare: filtre("compare", Some(CompareFunction::LessEqual), 1),
             lineaire: filtre("lineaire", None, 1),
             anisotrope: filtre("anisotrope", None, 8),
+            pavage: d.create_sampler(&SamplerDescriptor {
+                label: Some("pavage"),
+                address_mode_u: AddressMode::Repeat,
+                address_mode_v: AddressMode::Repeat,
+                mag_filter: FilterMode::Linear,
+                min_filter: FilterMode::Linear,
+                mipmap_filter: MipmapFilterMode::Linear,
+                anisotropy_clamp: 8,
+                ..Default::default()
+            }),
             lien_effets: lier(d, &formes.effets, &[carres.0.as_entire_binding(), traits.0.as_entire_binding(), rubans.0.as_entire_binding()]),
             ui: ui::Dessin::nouveau(d, &queue, sortie, polices)?,
             comprime: f.contains(Features::TEXTURE_COMPRESSION_BC),
@@ -490,6 +575,15 @@ impl Rendu {
             places: vec![],
             decor: vec![],
             z_decor: -4.2,
+            batie: None,
+            ombres: Ombres::nouvelles(d),
+            vue_miroir: d.create_buffer(&BufferDescriptor {
+                label: Some("vue du miroir"),
+                size: size_of::<Vue>() as u64,
+                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            manche: 0,
             carres,
             traits,
             rubans,
@@ -523,7 +617,11 @@ impl Rendu {
                 mip_level_count: x.etages.len() as u32,
                 sample_count: 1,
                 dimension: TextureDimension::D2,
-                format: if f == Forme::Couleur { TextureFormat::Bc7RgbaUnormSrgb } else { TextureFormat::Bc5RgUnorm },
+                format: match f {
+                    Forme::Couleur => TextureFormat::Bc7RgbaUnormSrgb,
+                    Forme::Relief => TextureFormat::Bc5RgUnorm,
+                    Forme::Mesures => TextureFormat::Bc7RgbaUnorm,
+                },
                 usage: TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
@@ -587,7 +685,131 @@ impl Rendu {
             })
             .collect()
     }
-    pub fn decor(&mut self, x: &Decor, dossier: &Path) -> Result<(), String> {
+    /// Image de lumière, avec ses réductions : les reflets flous lisent les plus petites.
+    fn lumineuse(&self, l: &arene::Lumineuse, reduire: bool) -> TextureView {
+        let [w, h] = l.cote;
+        let lire = |v: u32| Vec3::new((v & 511) as f32, (v >> 9 & 511) as f32, (v >> 18 & 511) as f32) * 2f32.powi((v >> 27) as i32 - 24);
+        let mut tout = l.points.clone();
+        let mut n = 1;
+        if reduire {
+            let (mut a, mut w, mut h): (Vec<Vec3>, _, _) = (l.points.iter().map(|v| lire(*v)).collect(), w as usize, h as usize);
+            while w > 1 || h > 1 {
+                let (x, y) = ((w / 2).max(1), (h / 2).max(1));
+                let b: Vec<Vec3> = (0..x * y)
+                    .map(|i| {
+                        let (u, v) = (i % x * 2, i / x * 2);
+                        let p = |u: usize, v: usize| a[v.min(h - 1) * w + u % w];
+                        // Un peu plus large qu'une simple moitié : les flous n'ont pas de carreaux.
+                        ((p(u, v) + p(u + 1, v) + p(u, v + 1) + p(u + 1, v + 1)) * 2. + p(u + w - 1, v) + p(u + 2, v + 1) + p(u, v.saturating_sub(1)) + p(u + 1, v + 2)) / 12.
+                    })
+                    .collect();
+                tout.extend(b.iter().map(|c| arene::partager(c.to_array())));
+                (a, w, h) = (b, x, y);
+                n += 1
+            }
+        }
+        self.device
+            .create_texture_with_data(
+                &self.queue,
+                &TextureDescriptor {
+                    label: Some("lumière"),
+                    size: Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                    mip_level_count: n,
+                    sample_count: 1,
+                    dimension: TextureDimension::D2,
+                    format: TextureFormat::Rgb9e5Ufloat,
+                    usage: TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                util::TextureDataOrder::LayerMajor,
+                cast_slice(&tout),
+            )
+            .create_view(&Default::default())
+    }
+    /// Une couleur unie d'un point, à la place d'une image absente.
+    fn unie(&self, c: [u8; 4], srgb: bool) -> TextureView {
+        self.image_simple(&image::RgbaImage::from_pixel(1, 1, image::Rgba(c)), srgb)
+    }
+    fn batir(&mut self, a: Arene, lieux: Vec<Lieu>) {
+        let d = &self.device;
+        let images: Vec<TextureView> = a.images.iter().map(|i| self.image(&i.t, i.forme)).collect();
+        let (blanc, plat) = (self.unie([255; 4], true), self.unie([128, 128, 255, 255], false));
+        let mesures = self.unie([255; 4], false);
+        let nuit = |c: [f32; 3]| self.lumineuse(&arene::Lumineuse { cote: [1, 1], points: vec![arene::partager(c)] }, false);
+        let noir = nuit([0.; 3]);
+        // Une manche sans carte garde celle d'avant.
+        let suite = |l: &[Option<arene::Lumineuse>; 3], reduire: bool, defaut: [f32; 3]| -> [TextureView; 3] {
+            let mut avant = nuit(defaut);
+            std::array::from_fn(|r| {
+                if let Some(c) = &l[r] {
+                    avant = self.lumineuse(c, reduire)
+                }
+                avant.clone()
+            })
+        };
+        let cartes: Vec<_> = a.cartes.iter().map(|c| suite(c, false, [0.; 3])).collect();
+        let c = lieux[0].ciel.0 * 0.4;
+        let sondes = suite(&a.sondes, true, c.to_array());
+        let matieres = [0, 1, 2].map(|r| {
+            a.matieres
+                .iter()
+                .map(|m| {
+                    let i = |k: usize, defaut| m.images[k].map_or(defaut, |i| &images[i]);
+                    let carte = m.lumiere.map(|g| &cartes[g][r]);
+                    let aussi = m.lumiere.is_some_and(|g| a.cartes[g].iter().any(|c| c.is_some()));
+                    let u = [
+                        Vec4::from(m.couleur),
+                        Vec3::from(m.emission).extend(0.),
+                        Vec4::new(m.rugosite, m.metal, m.relief, m.coupe),
+                        Vec4::new(m.role as u32 as f32, aussi as u32 as f32, m.melange as u32 as f32, 0.),
+                    ];
+                    let u = tampon(d, "matière", cast_slice(&u), BufferUsages::UNIFORM);
+                    let l = [t(i(0, &blanc)), t(i(1, &plat)), t(i(2, &mesures)), t(i(3, &blanc)), t(carte.unwrap_or(&noir)), s(&self.pavage), u.as_entire_binding()];
+                    lier(d, &self.formes.matiere, &l)
+                })
+                .collect()
+        });
+        let places: Vec<_> = a.places.iter().map(arene::lignes).collect();
+        log::info!("arène : {} triangles, {} matières, {} appels, {} images", a.triangles, a.matieres.len(), a.lots.len(), a.images.len());
+        self.batie = Some(Batie {
+            sommets: tampon(d, "arène", cast_slice(&a.sommets), BufferUsages::VERTEX),
+            lum: [0, 1, 2].map(|r| tampon(d, "lumière des sommets", cast_slice(&a.lum[r]), BufferUsages::VERTEX)),
+            index: tampon(d, "triangles de l'arène", cast_slice(&a.index), BufferUsages::INDEX),
+            places: tampon(d, "places", cast_slice(&places), BufferUsages::STORAGE | BufferUsages::COPY_DST),
+            matieres,
+            sondes,
+            eau: a.eau.as_ref().map_or_else(|| self.unie([0, 255, 0, 255], false), |i| self.image(&i.t, i.forme)),
+            bouges: vec![],
+            a,
+            lieux,
+        });
+        self.cibles = None
+    }
+    /// Les bêtes des deux camps.
+    pub fn betes(&mut self, l: [Option<Arc<PeauBete>>; 2]) {
+        self.ombres.placer(l)
+    }
+    pub fn peau_bete(&self, b: &Bete) -> Arc<PeauBete> {
+        Ombres::peau(&self.device, b)
+    }
+    pub fn decor(&mut self, x: &Decor, dossier: &Path, cache: &Path) -> Result<(), String> {
+        if !x.lieux.is_empty() {
+            let deja = self.batie.take().filter(|b| b.a.origine == dossier && std::fs::metadata(dossier.join("arene.glb")).and_then(|m| m.modified()).ok() == b.a.date);
+            match deja {
+                Some(b) => self.batie = Some(Batie { lieux: x.lieux.clone(), ..b }),
+                None => {
+                    if !self.comprime {
+                        return Err("cette carte graphique ne lit pas les images compressées de l'arène".into());
+                    }
+                    let a = Arene::charger(dossier, cache)?;
+                    self.batir(a, x.lieux.clone())
+                }
+            }
+            self.decor = vec![];
+            return Ok(());
+        }
+        self.batie = None;
+        self.cibles = None;
         let lire = |f: &str| image::open(dossier.join(f)).map(|i| i.into_rgba8()).map_err(|e| format!("{f} : {e}"));
         let u = |v: [Vec4; 2]| tampon(&self.device, "plan", cast_slice(&v), BufferUsages::UNIFORM);
         let mut l = vec![];
@@ -617,8 +839,23 @@ impl Rendu {
         let petite = taille.map(|v| (v / 4).max(1));
         let petites = [0, 1].map(|_| cible(d, "lueur", petite, self.hdr, 1, lu));
         let lien = |a: &TextureView, b: &TextureView| lier(d, &self.formes.image, &[t(a), t(b)]);
+        // Le sol reflète à demi-définition : l'eau tremble, personne ne compte les points.
+        let demi = if self.batie.is_some() { taille.map(|v| (v / 2).max(1)) } else { [1, 1] };
+        let miroir = cible(d, "miroir", demi, self.hdr, 1, lu);
+        let vide = cible(d, "miroir du miroir", [1, 1], self.hdr, 1, lu);
+        let lieux = self.batie.as_ref().map_or(vec![], |b| {
+            (0..3)
+                .map(|r| {
+                    [&miroir, &vide].map(|m| lier(d, &self.formes.lieu, &[b.places.as_entire_binding(), t(&b.sondes[r]), t(&b.eau), t(&self.ombres.encre), t(m)]))
+                })
+                .collect()
+        });
         self.cibles = Some(Cibles {
             taille,
+            prof_miroir: cible(d, "profondeur du miroir", demi, PROFONDEUR, 1, TextureUsages::empty()),
+            lien_vue_miroir: lier(d, &self.formes.vue, &[self.vue_miroir.as_entire_binding(), t(&prof), t(&self.ombre), s(&self.compare), s(&self.lineaire)]),
+            lieux,
+            miroir,
             multi: (self.lissage > 1).then(|| cible(d, "image lissée", taille, self.hdr, self.lissage, TextureUsages::empty())),
             prof_multi: cible(d, "profondeur lissée", taille, PROFONDEUR, self.lissage, TextureUsages::empty()),
             lien_vue: lier(d, &self.formes.vue, &[self.vue.as_entire_binding(), t(&prof), t(&self.ombre), s(&self.compare), s(&self.lineaire)]),
@@ -675,8 +912,39 @@ impl Rendu {
                 self.poser(&mut p, i, 2)
             }
         }
+        let etage = |i: usize| if im.r.corps[i].pleine { 0 } else { 1 };
+        if let Some(b) = &self.batie {
+            self.ombres.dessiner(&mut e, |p, i| {
+                if qui.contains(&i) {
+                    self.poser(p, i, 1)
+                }
+            });
+            let mut p = e.begin_render_pass(&RenderPassDescriptor {
+                label: Some("miroir"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &c.miroir,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: Operations { load: LoadOp::Clear(Color::BLACK), store: StoreOp::Store },
+                })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    depth_ops: Some(Operations { load: LoadOp::Clear(1.), store: StoreOp::Discard }),
+                    ..prof(&c.prof_miroir)
+                }),
+                ..Default::default()
+            });
+            p.set_bind_group(0, &c.lien_vue_miroir, &[]);
+            p.set_pipeline(&self.d.corps_miroir);
+            for &i in &qui {
+                p.set_bind_group(1, &self.places[i].lien, &[]);
+                p.set_bind_group(2, &self.places[i].tenue.0, &[]);
+                p.set_vertex_buffer(1, self.places[i].peau.fixe.slice(..));
+                self.poser(&mut p, i, 2)
+            }
+            self.lieu(&mut p, b, &c.lieux, 1)
+        }
         {
-            let fond = l.ciel.0;
+            let fond = if let Some(b) = &self.batie { b.lieux[0].brume.couleur.0 } else { l.ciel.0 };
             let couleur = RenderPassColorAttachment {
                 view: c.multi.as_ref().unwrap_or(&c.image),
                 depth_slice: None,
@@ -697,7 +965,6 @@ impl Rendu {
             });
             p.set_bind_group(0, &c.lien_vue, &[]);
             // Les corps d'abord : tout ce qu'ils cachent n'est pas calculé.
-            let etage = |i: usize| if im.r.corps[i].pleine { 0 } else { 1 };
             p.set_pipeline(&self.d.corps);
             for &i in &qui {
                 p.set_bind_group(1, &self.places[i].lien, &[]);
@@ -719,6 +986,9 @@ impl Rendu {
                     p.set_bind_group(1, m, &[]);
                     p.draw(0..4, 0..1)
                 }
+            }
+            if let Some(b) = &self.batie {
+                self.lieu(&mut p, b, &c.lieux, 0)
             }
             if im.r.voile > 0. || im.r.plein > 0. {
                 p.set_pipeline(&self.d.voile);
@@ -801,6 +1071,40 @@ impl Rendu {
         }
         self.queue.submit([e.finish()]);
     }
+    /// Dessine l'arène : `m` = 1 dans le miroir du sol.
+    fn lieu(&self, p: &mut RenderPass, b: &Batie, liens: &[[BindGroup; 2]], m: usize) {
+        let r = self.manche.min(2);
+        p.set_bind_group(2, &liens[r][m], &[]);
+        p.set_vertex_buffer(0, b.sommets.slice(..));
+        p.set_vertex_buffer(1, b.lum[r].slice(..));
+        p.set_index_buffer(b.index.slice(..), IndexFormat::Uint32);
+        let (mut avant, mut matiere, mut ciel) = (usize::MAX, usize::MAX, false);
+        for l in &b.a.lots {
+            let x = &b.a.matieres[l.matiere];
+            let k = if x.melange { 2 } else { (x.coupe > 0.) as usize };
+            // Le ciel après tout ce qui est plein, avant ce qui est transparent.
+            if k == 2 && !ciel {
+                ciel = true;
+                p.set_bind_group(1, &b.matieres[r][l.matiere], &[]);
+                p.set_pipeline(&self.d.ciel[m]);
+                p.draw(0..3, 0..1);
+                avant = usize::MAX
+            }
+            if k != avant {
+                p.set_pipeline(&self.d.arene[m][k]);
+                avant = k
+            }
+            if l.matiere != matiere {
+                p.set_bind_group(1, &b.matieres[r][l.matiere], &[]);
+                matiere = l.matiere
+            }
+            p.draw_indexed(l.index.clone(), l.base, l.places.clone())
+        }
+        if !ciel && !b.a.lots.is_empty() {
+            p.set_pipeline(&self.d.ciel[m]);
+            p.draw(0..3, 0..1)
+        }
+    }
     fn poser(&self, p: &mut RenderPass, i: usize, etage: usize) {
         let x = &self.places[i];
         p.set_vertex_buffer(0, x.sortie.slice(..));
@@ -878,7 +1182,60 @@ impl Rendu {
             encre: r.encre,
             fond: Vec4::new(self.z_decor, 0., 0., 0.),
             pieds: im.pieds.map(|p| p.extend(0.)),
+            image: Vec4::ONE,
+            image_l: Vec4::ONE,
+            ..Zeroable::zeroed()
         };
+        let mut v = v;
+        if let Some(b) = &mut self.batie {
+            let x = &b.lieux[self.manche.min(2)];
+            let s = im.temps / 60.;
+            let mut lampe = Vec3::from(x.lampe.position);
+            lampe.x += r.lumiere_x * x.lampe.suit;
+            // La lampe voit large et bas : tout le terrain, du sol jusqu'aux plus hauts sauts.
+            let (gauche, haut, bas, pres, loin) = (1.5, 1.6, -0.35, 1.2, 24.);
+            let k = loin / (pres - loin);
+            let cadre = Mat4::from_cols(
+                Vec4::X / gauche,
+                Vec4::Y * (2. / (haut - bas)),
+                Vec4::new(0., (haut + bas) / (haut - bas), k, -1.),
+                Vec4::Z * (k * pres),
+            );
+            v.lumiere = cadre * Mat4::from_translation(-lampe);
+            let origine = [r.cam[0] - ombre::MUR[0] / 2., -0.6];
+            v.mur = Vec4::new(origine[0], origine[1], ombre::MUR[0], ombre::MUR[1]);
+            v.mur_t = Vec4::new(x.mur.z, s, 0., 1.);
+            v.lampe = lampe.extend(x.lampe.force);
+            v.lampe_c = x.lampe.couleur.0.extend(0.);
+            v.ciel = x.ciel.0.extend(1.);
+            v.sol_r = Vec4::from(x.sol.rect);
+            v.eau = Vec4::new(x.eau.niveau, 0., x.sol.reflet, 1.);
+            v.brume = x.brume.couleur.0.extend(x.brume.densite);
+            v.brume_h = Vec4::new(x.brume.hauteur.max(0.1), 0., 0., 0.);
+            v.image = Vec4::new(x.image.exposition, x.image.contraste, x.image.saturation, 0.);
+            v.image_o = x.image.ombres.v();
+            v.image_l = x.image.lumieres.v();
+            v.phare = Vec3::from(x.phare.position).extend(x.phare.angle.to_radians().cos());
+            v.phare_d = (im.phare.truncate() - Vec3::from(x.phare.position)).normalize_or_zero().extend(0.);
+            v.phare_c = x.phare.couleur.0.extend(x.phare.force * im.phare.w);
+            for i in 0..2 {
+                v.oeils[i] = im.betes[i].oeil;
+                v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].lieu.w)
+            }
+            self.ombres.ecrire(q, origine, lampe.extend(x.mur.z), s, &im.betes);
+            b.a.bouger(s, &mut b.bouges);
+            for (n, m) in &b.bouges {
+                q.write_buffer(&b.places, *n as u64 * 48, cast_slice(&arene::lignes(m)))
+            }
+            let miroir = Mat4::from_scale(Vec3::new(1., -1., 1.));
+            let mut w = v;
+            w.vp = v.vp * miroir;
+            w.vue = v.vue * miroir;
+            w.oeil.y = -v.oeil.y;
+            w.mur_t.z = 1.;
+            w.ecran = Vec4::new((w.ecran.x / 2.).floor(), (w.ecran.y / 2.).floor(), w.ecran.z * 2., w.ecran.w * 2.);
+            q.write_buffer(&self.vue_miroir, 0, bytes_of(&w))
+        }
         q.write_buffer(&self.vue, 0, bytes_of(&v));
         for (i, p) in self.places.iter_mut().enumerate() {
             let a = &r.corps[i];
@@ -898,7 +1255,8 @@ impl Rendu {
                 encres: a.encres,
                 aura: a.aura,
                 etat: Vec4::new(a.electro, a.blanc, a.gros, a.flammes),
-                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, 0., 0., 0.),
+                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, 0., 0.),
+                bord: a.bord,
             };
             q.write_buffer(&p.etat, 0, bytes_of(&etat))
         }

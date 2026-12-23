@@ -2,7 +2,8 @@ struct Corps {
     encres: array<vec4f, 4>,
     aura: array<vec4f, 2>,
     etat: vec4f,         // électrisé, blanc, grosseur et vie des flammes
-    autre: vec4f,        // miroir
+    autre: vec4f,        // miroir ; y : côté du liseré
+    bord: vec4f,         // couleur du liseré
 }
 @group(1) @binding(0) var<uniform> C: Corps;
 @group(2) @binding(0) var carte: texture_2d<f32>;
@@ -50,9 +51,9 @@ fn bosse(n: vec3f, vp: vec3f, uv: vec2f) -> vec3f {
     return normalize(t * k * m.x + u * k * m.y + n * m.z);
 }
 @fragment fn peindre(e: Trajet, @builtin(front_facing) devant: bool) -> @location(0) vec4f {
-    var g = normalize(e.n) * select(-1., 1., devant != (C.autre.x > .5));
+    var g = normalize(e.n) * select(-1., 1., (devant != (C.autre.x > .5)) != (V.mur_t.z > .5));
     var n = bosse(g, e.p, e.uv);
-    let v = normalize(e.p); let l = V.dir.xyz; let h = normalize(l + v); let up = normalize(vue_n(vec3f(0., 1., 0.)));
+    let v = normalize(e.p); let l = normalize(mix(V.dir.xyz, (V.vue * vec4f(V.lampe.xyz, 1.)).xyz + e.p, V.mur_t.w)); let h = normalize(l + v); let up = normalize(vue_n(vec3f(0., 1., 0.)));
     // Visage : ombre dessinée sur une forme simple, sinon le relief tord la bouche et le nez dès que la lumière tourne.
     let vi = clamp(e.rond.w, 0., 1.); let ro = normalize(e.rond.xyz + 1e-5);
     n = normalize(mix(n, ro, vi * .86)); g = normalize(mix(g, ro, vi * .80));
@@ -69,15 +70,26 @@ fn bosse(n: vec3f, vp: vec3f, uv: vec2f) -> vec3f {
     ombre += t * V.sol.rgb * .42 * max(0., -dot(n, up));
     ombre *= mix(1., .74, 1. - net(-.5, nl, .06));
     var c = mix(ombre, jour, s);
+    if V.mur_t.w > .5 {
+        // Arène en volume : la lampe donne sa couleur au jour, le ciel la sienne à l'ombre.
+        let r = distance(V.lampe.xyz, e.w);
+        let f = V.lampe_c.rgb * V.lampe.w / (r * r + 1.) * .15;
+        let bas = mix(.55, 1., smoothstep(0., 1.1, e.w.y));
+        c = mix(t * (V.ciel.rgb * V.ciel.w * 1.6 * bas + f * .05), t * f * (.86 + .3 * smoothstep(.35, 1., nl)), s);
+        if V.phare_c.w > 0. {
+            let q = V.phare.xyz - e.w; let lp = normalize(q);
+            c += t * V.phare_c.rgb * V.phare_c.w * .3 * net(.1, dot(n, vue_n(lp)), .05) * smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz));
+        }
+    }
     // Reflet serré, discret : cuir, cheveux, peau tendue.
     let hn = max(dot(n, h), 0.);
     c += t * .5 * net(.93, hn, .02) * s * (1. - chaud * .6) + vec3f(.05) * net(.965, hn, .008) * s * (1. - chaud);
     // Lumière de bord : seulement là où, du côté de la lumière, il n'y a plus rien derrière.
-    let dir = normalize(vec2f(1., .35)); let k = dot(g.xy, dir);
-    if k > .12 {
+    let dir = normalize(vec2f(mix(1., C.autre.y, V.mur_t.w), .35)); let k = dot(g.xy, dir);
+    if k > .12 && V.mur_t.z < .5 {
         let lb = V.traits.z * clamp(pow(V.proj[1][1] / z, .7), .5, 1.4) * smoothstep(.12, .75, k);
         let bo = libre(ecran_uv(e.pos) + dir * lb * vec2f(V.ecran.y * V.ecran.z, 1.), z + .14) * smoothstep(.12, .2, k);
-        c = mix(c, t * .5 + V.bord.rgb * .72, bo * V.bord.w * (1. - vi));
+        c = mix(c, t * .5 + mix(V.bord.rgb * .72, C.bord.rgb * 1.5, V.mur_t.w), bo * V.bord.w * (1. - vi));
     }
     // Lueur de l'effet : un second jour, coloré, avec la même limite nette.
     let d = (V.vue * vec4f(V.lieu.xyz, 1.)).xyz + e.p; let r = length(d);

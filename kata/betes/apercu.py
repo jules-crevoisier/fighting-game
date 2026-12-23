@@ -3,7 +3,7 @@
 import json, sys, os, subprocess, tempfile
 from PIL import Image, ImageDraw
 src, out = sys.argv[1], sys.argv[2]
-g = json.load(open(src)); E = float(os.environ.get('ECHELLE', '1')); W, H, S = 960, 540, 100 * E; OX, OY = 470, 500; M = 100
+g = json.load(open(src)); E = float(os.environ.get('ECHELLE', '1')); W, H, S = 960, 540, 100 * E; OX, OY = 430, 500; M = 62
 def px(x, y): return (OX + x * S, OY - y * S)
 def image(t):
     im = Image.new('RGB', (W, H), (214, 196, 160)); d = ImageDraw.Draw(im)

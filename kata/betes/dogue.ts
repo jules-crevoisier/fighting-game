@@ -11,23 +11,27 @@ const dir = (o: P2, ang: number, len: number): P2 => [o[0] + Math.cos(ang * Math
 function corps(p: Pose, souffle = 0): Image {
   const e = p.epais ?? 1, c: P2 = [p.c[0], p.c[1] + souffle * .04], milieu = mixP(p.h, c, .5)
   const garrot: P2 = [c[0] - .05, c[1] + .38], nuque = mixP(garrot, p.t, .55)
-  const avant = (pied: P2, dx: number, k: number): Chaine => { const ep: P2 = [c[0] + dx, c[1] - .25], co = genou(ep, [pied[0], pied[1] + .16], .72, .7, -1); return { nom: 'patte_avant', pts: [ep, co, [pied[0], pied[1] + .16], [pied[0] + .2, pied[1] + .1]], r: [.36 * k * e, .22 * k * e, .17 * k, .15 * k] } }
-  const arriere = (pied: P2, dx: number, k: number): Chaine => { const ha: P2 = [p.h[0] + dx, p.h[1] - .1], jarret: P2 = [pied[0] - .22, pied[1] + .52], gr = genou(ha, jarret, .7, .62, 1); return { nom: 'patte_arriere', pts: [ha, gr, jarret, [pied[0], pied[1] + .13], [pied[0] + .18, pied[1] + .1]], r: [.4 * k * e, .24 * k * e, .13 * k, .13 * k, .13 * k] } }
+  const avant = (pied: P2, dx: number, k: number): Chaine => { const ep: P2 = [c[0] + dx, c[1] - .25], co = genou(ep, [pied[0], pied[1] + .16], .72, .7, -1); return { nom: 'patte_avant', pts: [ep, co, [pied[0], pied[1] + .16], [pied[0] + .2, pied[1] + .1]], r: [.42 * k * e, .26 * k * e, .19 * k, .17 * k] } }
+  const arriere = (pied: P2, dx: number, k: number): Chaine => { const ha: P2 = [p.h[0] + dx, p.h[1] - .1], jarret: P2 = [pied[0] - .22, pied[1] + .52], gr = genou(ha, jarret, .7, .62, 1); return { nom: 'patte_arriere', pts: [ha, gr, jarret, [pied[0], pied[1] + .13], [pied[0] + .18, pied[1] + .1]], r: [.34 * k * e, .2 * k * e, .12 * k, .12 * k, .12 * k] } }
   const chaines: Chaine[] = [
-    { nom: 'tronc', pts: [p.h, milieu, c, garrot], r: [.5 * e, .56 * e, (.74 + souffle * .03) * e, .5 * e] },
-    { nom: 'cou', pts: [garrot, nuque, p.t], r: [.5 * e, .5 * e, .46 * e] },
-    { nom: 'machoire_haut', pts: [p.t, dir(p.t, p.ang + p.gueule * .35 + 4, .44), dir(p.t, p.ang + p.gueule * .35 + 2, .82)], r: [.46 * e, .31 * e, .22 * e] },
-    { nom: 'machoire_bas', pts: [dir(p.t, p.ang - 80, .2), dir(p.t, p.ang - p.gueule * .9 - 20, .46), dir(p.t, p.ang - p.gueule * .9 - 14, .78)], r: [.32 * e, .2 * e, .12 * e] },
+    { nom: 'tronc', pts: [p.h, milieu, c, garrot], r: [.36 * e, .5 * e, (.84 + souffle * .03) * e, .62 * e] },
+    { nom: 'cou', pts: [garrot, nuque, p.t], r: [.62 * e, .6 * e, .54 * e] },
+    // tête : point fixe au crâne, charnière, puis chaque mâchoire jusqu'à son bout (le moteur habille la gueule dessus)
+    { nom: 'crane', pts: [p.t, dir(p.t, p.ang + 60, .3)], r: [.54 * e, .4 * e] },
+    { nom: 'machoire_haut', pts: [p.t, dir(p.t, p.ang + p.gueule * .35 + 4, .55), dir(p.t, p.ang + p.gueule * .35 + 2, 1.05)], r: [.5 * e, .36 * e, .24 * e] },
+    { nom: 'machoire_bas', pts: [dir(p.t, p.ang - 80, .2), dir(p.t, p.ang - p.gueule * .75 - 20, .55), dir(p.t, p.ang - p.gueule * .75 - 14, .95)], r: [.36 * e, .22 * e, .13 * e] },
     { nom: 'oreille', pts: [dir(p.t, p.ang + 115, .38), dir(p.t, p.ang + 128, .66), dir(p.t, p.ang + 136, .9)], r: [.18, .13, .05] },
     arriere(p.qb, .18, .88), avant(p.pb, .3, .88), arriere(p.qa, -.1, 1), avant(p.pa, -.05, 1),
     { nom: 'queue', pts: [dir(p.h, 170, .4), dir(dir(p.h, 170, .4), p.queue, .4), dir(dir(dir(p.h, 170, .4), p.queue, .4), p.queue + 20, .3)], r: [.16, .1, .05] },
   ]
-  return { chaines, oeil: dir(p.t, p.ang + 62, .26), gueule: p.gueule }
+  // pleine taille (six crocs) : à trois crocs le garrot arrive à la tête du combattant
+  const K = 1.5, g = (q: P2): P2 => [q[0] * K, q[1] * K]
+  return { chaines: chaines.map(c => ({ nom: c.nom, pts: c.pts.map(g), r: c.r.map(x => x * K) })), oeil: g(dir(p.t, p.ang + 62, .3)), gueule: p.gueule }
 }
 const sol = { pa: [-1.35, 0] as P2, pb: [-.95, 0] as P2, qa: [-3.25, 0] as P2, qb: [-2.85, 0] as P2 }
-const guetA: Pose = { h: [-3.05, 1.5], c: [-1.55, 1.52], t: [-.5, 1.95], ang: -10, gueule: 26, ...sol, queue: 150 }
+const guetA: Pose = { h: [-3.05, 1.42], c: [-1.55, 1.56], t: [-.45, 1.95], ang: -10, gueule: 20, ...sol, queue: 150 }
 const guetB: Pose = { h: [-3.05, 1.46], c: [-1.5, 1.46], t: [-.42, 1.82], ang: -14, gueule: 34, ...sol, queue: 140 }
-const arme: Pose = { h: [-3.3, 1.05], c: [-1.95, 1.2], t: [-1.0, 1.25], ang: 4, gueule: 8, ...sol, queue: 110 }                     // il s'écrase sur l'arrière-train, tête rentrée
+const arme: Pose = { h: [-3.3, 1.05], c: [-1.95, 1.2], t: [-1.0, 1.3], ang: 10, gueule: 56, ...sol, queue: 110 }                     // il s'écrase sur l'arrière-train, tête rentrée
 const mord: Pose = { h: [-1.55, 1.6], c: [-.05, 1.7], t: [1.25, 1.75], ang: -4, gueule: 74, pa: [.5, .5], pb: [.95, .7], qa: [-3.0, 0], qb: [-2.6, 0], queue: 190 }
 const ferme: Pose = { ...mord, t: [1.3, 1.62], ang: -12, gueule: 0, pa: [.25, 0], pb: [.7, 0], c: [0, 1.55] }
 const retour: Pose = { h: [-2.6, 1.45], c: [-1.1, 1.5], t: [-.1, 1.8], ang: -8, gueule: 14, pa: [-.9, 0], pb: [-.5, 0], qa: [-3.0, 0], qb: [-2.6, 0], queue: 160 }
@@ -49,7 +53,7 @@ const geste = (nom: string, images: number, cles: { f: number, nom: string, v: P
 export const guet = geste('guet', 96, [{ f: 0, nom: 'guet', v: guetA }, { f: 48, nom: 'halète', v: guetB }, { f: 96, nom: 'guet', v: guetA }], { boucle: true, souffle: t => Math.sin(t / 96 * Math.PI * 8) })
 export const morsure = geste('morsure', 54, [
   { f: 0, nom: 'guet', v: guetA }, { f: 16, nom: 'armé', v: arme, e: 'out' }, { f: 22, nom: 'armé tenu', v: arme },
-  { f: 24, nom: 'impact', v: mord, e: 'in' }, { f: 27, nom: 'se referme', v: ferme, e: 'sec' }, { f: 34, nom: 'tenue', v: ferme }, { f: 44, nom: 'recule', v: retour }, { f: 53, nom: 'guet', v: guetA },
+  { f: 24, nom: 'impact', v: mord, e: 'in' }, { f: 26, nom: 'se referme', v: ferme, e: 'lin' }, { f: 34, nom: 'tenue', v: ferme }, { f: 44, nom: 'recule', v: retour }, { f: 53, nom: 'guet', v: guetA },
 ], { donnees: { depart: 24, actif: 4, retour: 26 } })
 export const ordre = geste('ordre', 60, [
   { f: 0, nom: 'guet', v: guetA }, { f: 14, nom: 'armé', v: arme, e: 'out' }, { f: 20, nom: 'armé tenu', v: arme }, { f: 22, nom: 'impact', v: charge1, e: 'in' },

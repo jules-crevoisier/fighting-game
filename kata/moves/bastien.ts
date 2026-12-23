@@ -45,4 +45,5 @@ export const attente: Move = {
 const serie = serieDe(brut, garde, { vitesse: 1.3 })
 export const { walk } = serie
 // Il encaisse sans céder : la tête part, le bloc bouge à peine.
-export const { hitHautFort, hitVentreFort } = reactionsDe(brut, garde, { recul: .6, cambre: .5, bas: .6, plie: .8, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .8 })
+export const { hitHautFort } = reactionsDe(brut, garde, { recul: 1.25, cambre: .55, bas: .7, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .3 })
+export const { hitVentreFort } = reactionsDe(brut, garde, { recul: .6, cambre: .5, bas: .6, plie: .8, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .8 })

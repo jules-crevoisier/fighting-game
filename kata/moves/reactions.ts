@@ -22,7 +22,11 @@ export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
   }), 'chest')
   // Le bas du corps répond aussi : le bassin tourne, le genou arrière cède, le pied avant décolle et recule.
   const leve = (l: Pose['legL'], h: number, dz: number): Pose['legL'] => ({ ...l, ball: [l.ball[0], l.ball[1] + h, l.ball[2] + dz], heel: h > 0 ? -14 : l.heel })
-  const bloc = serre ? {} : { armL: { ...garde.armL, clav: [14 * epaules, 6] as [number, number] }, armR: { ...garde.armR, clav: [14 * epaules, 4] as [number, number] } }
+  // Le bloc : coudes serrés, mais le gant avant est chassé vers l'épaule par le coup, pour qu'on voie la tête claquer.
+  const bloc = serre ? {} : {
+    armL: { ...main(.34, 1.2, .4, [.7, -.8, -.2], [-.9, -.1, -.3], HAND.fist), clav: [14 * epaules, 6] as [number, number] },
+    armR: { ...main(-.27, 1.12, -.04, [-.6, -.9, -.2], [.9, -.1, .3], HAND.fist), clav: [14 * epaules, 4] as [number, number] },
+  }
   const hautRejet = attach(vary(brut, {
     pelvis: bassin(-.07 - .05 * cede, -.11, -8 * visse - 10, -14),
     chest: { twist: T - 20 * visse, bend: -24 * cambre, lean: 6 },

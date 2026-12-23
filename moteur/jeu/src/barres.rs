@@ -2,7 +2,7 @@
 
 use crate::ecrans::charte::*;
 use glam::{Affine2, Vec2, Vec4, vec2};
-use moteur::ui::{Matiere, Style, Ui, dechire, hasard, teinte, voile};
+use moteur::ui::{Matiere, Style, Ui, dechire, hasard, teinte};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Oeil {
@@ -25,8 +25,9 @@ pub struct Camp {
     pub grise: f32,
     pub perte: f32,
     pub manches: i32,
-    /// Crans propres au combattant : pleins, en tout.
+    /// Crans propres au combattant : pleins, en tout ; et leur nom.
     pub crans: [i32; 2],
+    pub style: String,
     pub oeil: Oeil,
     /// Part restante du SHIFT.
     pub shift: f32,
@@ -97,29 +98,15 @@ impl Affiche {
         for i in 0..6 {
             let p = place(i);
             let pointe = p + vec2((2.5 - i as f32) * 3.2, LONG[i]);
-            let courbe = (i as f32 - 2.5) * 0.035;
+            let courbe = (i as f32 - 2.5) * 0.075;
             // Le plein se compte depuis le bord de chacun.
             let (pa, pb) = ((a - i as f32).clamp(0., 1.), (b - (5 - i) as f32).clamp(0., 1.));
             let (plein, c) = if pa >= pb { (pa, self.c[0].couleur) } else { (pb, self.c[1].couleur) };
             let toutes = a >= 5.99 || b >= 5.99;
             let bat = if toutes { 0.5 + 0.5 * (self.n * 0.25 - i as f32 * 0.7).sin() } else { 0. };
-            let l = moteur::ui::croc(p, pointe, PAS * 0.93, courbe);
-            ui.forme_large(&l, 6., &encre());
-            if plein >= 0.999 {
-                dent(ui, p, pointe, PAS * 0.93, courbe, ton(c, bat * 0.6), 0.)
-            } else {
-                ui.forme_large(&l, 1.6, &papier(teinte(0x6f716c)));
-                ui.forme(&l, &encre());
-                if plein > 0.02 {
-                    // Un croc qui pousse : il se remplit depuis la gencive.
-                    let y = p.y - 4. + (LONG[i] + 4.) * plein;
-                    let avant = ui.coupe;
-                    let o = ui.pose.transform_point2(vec2(0., y));
-                    ui.coupe = Some([o, vec2(0.05, -1.).normalize()]);
-                    ui.forme(&l, &papier(ton(c, -0.45)));
-                    ui.coupe = avant
-                }
-            }
+            // Vide : un vieil ivoire éteint. L'encre du joueur y coule depuis la gencive.
+            let ivoire = teinte(OS).lerp(teinte(0x2a2d2e), 1. - plein.powi(2));
+            Dent { courbe, plein, ivoire, contour: 6., graine: i as f32 * 7. + 1., ..Dent::nouvelle(p - vec2(0., 6.), pointe, PAS * 0.95, ton(c, bat * 0.5)) }.dessiner(ui)
         }
         for v in &self.voyages {
             self.voyage(ui, v)
@@ -151,18 +138,21 @@ impl Affiche {
             let t = t.clamp(0., 1.);
             de.lerp(vers, t * t * (3. - 2. * t)) + vec2(0., 118. * (t * std::f32::consts::PI).sin())
         };
-        let c = self.c[1 - v.vers].couleur.lerp(self.c[v.vers].couleur, (v.t * 1.6 - 0.3).clamp(0., 1.));
+        // En route, il n'est à personne : noir d'encre, liseré d'os. Il se remplit en arrivant.
         let p = place(v.t);
-        for k in (1..7).rev() {
-            let q = place(v.t - k as f32 * 0.035);
-            let suite = place(v.t - (k - 1) as f32 * 0.035);
-            if q.distance(suite) > 0.5 {
-                ui.pinceau(q, suite + (suite - q) * 0.4, 30. - 3.6 * k as f32, voile(c, 0.85 - 0.1 * k as f32), 3.)
-            }
-        }
-        let a = v.t * std::f32::consts::TAU * sens;
-        let d = Vec2::from_angle(a + std::f32::consts::FRAC_PI_2) * 40.;
-        dent(ui, p - d * 0.8, p + d, 42., 0.06, c, 6.)
+        let trace: Vec<(Vec2, f32)> = (0..9).map(|k| (place(v.t - k as f32 * 0.045), 23. * (1. - k as f32 / 9.))).collect();
+        let bord = |s: f32| (0..trace.len()).map(move |k| (k, s));
+        let point = |(k, s): (usize, f32)| {
+            let d = (trace[k.saturating_sub(1)].0 - trace[(k + 1).min(trace.len() - 1)].0).normalize_or(Vec2::X);
+            trace[k].0 + d.perp() * s * (trace[k].1 + 4. * (hasard(k as u32 * 5 + 2) - 0.5))
+        };
+        let mut l: Vec<Vec2> = bord(1.).map(point).collect();
+        l.extend(bord(-1.).rev().map(point));
+        ui.forme(&l, &encre());
+        let d = Vec2::from_angle(v.t * std::f32::consts::TAU * sens + std::f32::consts::FRAC_PI_2) * 42.;
+        let arrive = ((v.t - 0.72) / 0.28).clamp(0., 1.);
+        let ivoire = teinte(ENCRE).lerp(teinte(OS), arrive);
+        Dent { plein: arrive, ivoire, bord: teinte(OS), contour: 3.5, ..Dent::nouvelle(p - d * 0.8, p + d, 44., self.c[v.vers].couleur) }.dessiner(ui)
     }
 
     fn vie(&self, ui: &mut Ui, i: usize) {
@@ -185,9 +175,11 @@ impl Affiche {
             let morceau = |de: f32, a: f32, creux: bool| {
                 let mordu = |v: f32| {
                     let x = bout(v);
-                    (0..=6).map(move |k| {
-                        let t = k as f32 / 6.;
-                        let d = if v <= 0.001 { 0. } else { [2., -13., 5., -17., 3., -11., 1.][k] };
+                    (0..=18).map(move |k: usize| {
+                        // Trois empreintes de dents : des creux ronds, séparés par des arêtes vives.
+                        let t = k as f32 / 18.;
+                        let creux = |n: usize, u: f32| [15., 24., 17.][n] * (1. - (u * 2. - 1.).powi(2)).max(0.).sqrt();
+                        let d = if v <= 0.001 { 0. } else { 6. - creux((k / 6).min(2), (k % 6) as f32 / 6.) * (k < 18) as i32 as f32 };
                         vec2((x + d).max(x0), haut(x) + (bas(x) - haut(x)) * t)
                     })
                 };
@@ -207,35 +199,18 @@ impl Affiche {
             }
             if c.vie > 0. {
                 let bat = 0.5 + 0.5 * (self.n * 0.16).sin();
-                let m = if bas_ { papier(ton(teinte(VERMILLON), 0.25 * bat)) } else { os() };
+                let m = Matiere::os(if bas_ { ton(teinte(VERMILLON), 0.25 * bat) } else { teinte(0xfff4e0) }, [x0, y0 - 3., large, 46.]);
                 ui.forme(&morceau(0., c.vie, false), &m);
-                // Une ombre d'encre en bas : la barre a l'épaisseur d'un os.
-                let f = bout(c.vie) - 16.;
-                if f > x0 {
-                    let l = [vec2(x0, bas(x0) - 9.), vec2(f, bas(f) - 5.), vec2(f, bas(f)), vec2(x0, bas(x0))];
-                    ui.forme(&l, &Matiere::uni(voile(teinte(ENCRE), 0.24)))
-                }
             }
             // Éclats arrachés par le dernier coup.
-            if c.touche < 26. {
-                let t = c.touche / 26.;
-                for k in 0..7u32 {
+            if c.touche < 48. {
+                let t = c.touche / 48.;
+                for k in 0..11u32 {
                     let (r, q) = (hasard(k * 31 + i as u32), hasard(k * 57 + 9));
-                    let p = vec2(bout(c.vie) + (r - 0.2) * 150. * t, bas(x0) - 20. + (q - 0.6) * 60. * t + 190. * t * t);
-                    let s = (9. + 9. * r) * (1. - t);
+                    let p = vec2(bout(c.vie) + (r - 0.25) * 330. * t, bas(x0) - 24. + (q - 0.75) * 150. * t + 620. * t * t);
+                    let s = (8. + 15. * r * q) * (1. - t * t);
                     let d = Vec2::from_angle(r * 9. + t * 8.) * s;
                     ui.forme(&[p + d, p + d.perp() * 0.6, p - d * 0.8], &os())
-                }
-            }
-            for k in 0..self.manches {
-                // Une manche gagnée : un petit croc planté sous la barre.
-                let p = vec2(x0 + 26. + 34. * k as f32, bas(x0) + 9.);
-                if k < c.manches {
-                    dent(ui, p, p + vec2(-2., 33.), 24., 0.04, teinte(OS), 5.)
-                } else {
-                    let l = moteur::ui::croc(p, p + vec2(-2., 26.), 20., 0.04);
-                    ui.forme_large(&l, 4., &encre());
-                    ui.forme(&l, &papier(teinte(0x4a4b48)))
                 }
             }
             self.portrait(ui, c, i)
@@ -247,15 +222,22 @@ impl Affiche {
         ui.sous(Affine2::from_translation(tremble), |ui| {
             ui.texte(&c.nom, x, 78., &st);
             let l = ui.largeur(&c.nom, &st);
+            if c.crans[0] > 0 {
+                // Le style du combattant : son mot, puis un trait par cran. Rien quand il n'y a rien à dire.
+                let st = Style { cale: st.cale, epais: 0.08, couleur: c.couleur, ..titre(30., OS) };
+                let x = x - s * (l + 30.);
+                ui.texte(&c.style, x, 88., &st);
+                let large = ui.largeur(&c.style, &st);
+                for k in 0..c.crans[1] {
+                    let q = vec2(x - s * (large + 24. + 25. * k as f32), 98.);
+                    let r = if k < c.crans[0] { 10. } else { 6. };
+                    let l = [vec2(0., -r * 1.25), vec2(r, 0.), vec2(0., r * 1.25), vec2(-r, 0.)].map(|p| p + q);
+                    ui.forme_large(&l, 4., &encre());
+                    ui.forme(&l, &papier(if k < c.crans[0] { c.couleur } else { teinte(0x6f716c) }))
+                }
+            }
             let pose = if g { miroir() } else { Affine2::IDENTITY };
             ui.sous(pose, |ui| {
-                // Les crans du combattant : des coups de griffe.
-                for k in 0..c.crans[1] {
-                    let x = VIE[1] - 14. - l - 34. - 21. * k as f32;
-                    let q = [vec2(x + 8., 78.), vec2(x + 15., 80.), vec2(x + 1., 109.), vec2(x - 5., 114.)];
-                    ui.forme_large(&q, 4., &encre());
-                    ui.forme(&q, &papier(if k < c.crans[0] { c.couleur } else { teinte(0x4a4b48) }))
-                }
                 if c.shift > 0. {
                     // SHIFT : le temps qui reste, en un trait de pinceau sous le nom.
                     let f = VIE[1] - 6.;
@@ -272,9 +254,20 @@ impl Affiche {
         ui.forme_large(&l, 7., &encre());
         ui.forme(&l, &papier(c.couleur));
         let coup = (1. - c.touche / 10.).max(0.);
-        let cadre = [796. - 6. * coup, -14. - 4. * coup, 184., 184.];
+        // Une ombre plus grande que lui, puis le visage, trop grand pour la case. Un coup le tasse et le repousse.
+        let grand = [742., -70., 300., 300.];
+        ui.forme(&l, &Matiere::image(c.portrait, grand).silhouette(ombre(c.couleur, 1.)));
+        let souffle = 1.5 * (self.n * 0.05).sin();
+        let cadre = [782. + 10. * coup, -34. + souffle + 9. * coup, 214. - 6. * coup, 214. - 14. * coup];
         let m = Matiere::image(c.portrait, cadre);
-        ui.forme(&l, &if coup > 0.4 { m.silhouette(teinte(OS)) } else { m })
+        ui.forme(&l, &if coup > 0.6 { m.silhouette(teinte(OS)) } else { m });
+        // Les manches gagnées : des griffures dans le coin du portrait.
+        for k in 0..self.manches.min(c.manches) {
+            let x = 906. + 27. * k as f32;
+            let g = [vec2(x + 26., 74.), vec2(x + 34., 78.), vec2(x + 12., 122.), vec2(x - 8., 150.), vec2(x + 2., 116.)];
+            ui.forme_large(&g, 5., &encre());
+            ui.forme(&g, &os())
+        }
     }
 
     fn serie(&self, ui: &mut Ui, i: usize) {
@@ -300,8 +293,8 @@ impl Affiche {
             ui.texte(&n, 0., 0., &st);
             let pied = Style { cale: st.cale, epais: 0.08, ..titre(52., OS) };
             ui.texte("COUPS", -s * (l + 16.), gros * 0.71 - 40., &pied);
-            let st = Style { cale: st.cale, epais: 0.07, ..mot(34., OS) };
-            ui.texte(&format!("{} dégâts", c.degats), 0., gros * 0.71 + 30., &st)
+            let st = Style { cale: st.cale, epais: 0.08, ecart: 0.03, ..titre(36., OS) };
+            ui.texte(&format!("{} DÉGÂTS", c.degats), 0., gros * 0.71 + 30., &st)
         })
     }
 }

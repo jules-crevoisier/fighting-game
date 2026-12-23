@@ -1,3 +1,12 @@
 //! Les écrans du jeu.
 
+pub mod betes;
 pub mod charte;
+pub mod choix;
+pub mod titre;
+pub mod annonces;
+pub mod bilan;
+pub mod duel;
+pub mod menu;
+pub mod options;
+pub mod pause;

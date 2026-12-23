@@ -19,12 +19,29 @@ fn affiche() -> Affiche {
         grise: 1.,
         perte: 1.,
         crans: [0, 4],
+        style: if portrait == 0 { "CADENCE" } else { "CONTRE" }.into(),
         serie_vue: 999.,
         serie_change: 999.,
         touche: 999.,
         ..Default::default()
     };
     Affiche { c: [camp("ILSE", 0x2fd9a8, 0), camp("BASTIEN", 0xffc043, 1)], crocs: [3., 3.], voyages: vec![], temps: Some(99), manches: 2, n: 100., entree: 1. }
+}
+
+fn fiches() -> Vec<charte::Fiche> {
+    [
+        ("ILSE", "LA MURÈNE", "Elle s’enroule, tire et mord de loin.", 0x2fd9a8, 0, [3, 4, 5]),
+        ("BASTIEN", "LE DOGUE", "Il encaisse, avance, écrase.", 0xffc043, 1, [5, 2, 3]),
+        ("GÉANTE", "LE BÉLIER", "Lente et lourde.", 0xd9573a, 2, [5, 1, 4]),
+        ("NINJA", "LE HÉRON", "Vive, jamais là où on frappe.", 0x7fb8d8, 3, [2, 5, 3]),
+        ("ARTIFICIÈRE", "LE CRAPAUD", "Elle pose ses charges et choisit le moment.", 0xe88a3a, 4, [4, 3, 4]),
+        ("LUTTEUR", "LE HIBOU", "S’il t’attrape, c’est fini.", 0x4aa7b0, 5, [5, 2, 2]),
+    ]
+    .map(|(n, s, m, c, p, k)| charte::Fiche { nom: n.into(), surnom: s.into(), mot: m.into(), couleur: teinte(c), portrait: p, notes: k, bete: if p % 2 == 0 { ecrans::betes::Bete::Murene } else { ecrans::betes::Bete::Dogue } })
+    .to_vec()
+}
+fn choix() -> ecrans::choix::Choix {
+    ecrans::choix::Choix { fiches: fiches(), qui: [0, 1], etape: 0, niveau: "NORMAL".into(), t: 9., bouge: [9.; 2], choisi: [99.; 2], manette: false }
 }
 
 fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
@@ -47,6 +64,29 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         a.c[1] = Camp { vie: 0.55, grise: 0.55, perte: 0.55, manches: 1, crans: [3, 3], oeil: Oeil::Ouvert, shift: 0.6, combo: 14, degats: 527, serie_vue: 0., serie_change: 3., ..a.c[1].clone() };
         a.dessiner(ui)
     })));
+    l.push(("choix", Box::new(|ui| ecrans::choix::dessiner(&choix(), ui))));
+    l.push(("choix-2", Box::new(|ui| {
+        let c = ecrans::choix::Choix { etape: 1, qui: [0, 1], choisi: [9., 99.], ..choix() };
+        ecrans::choix::dessiner(&c, ui)
+    })));
+    l.push(("titre", Box::new(|ui| ecrans::titre::dessiner(ui, 3., teinte(0x2fd9a8), false))));
+    l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, &fiches()[0], 0, 9., 9., false))));
+    l.push(("duel", Box::new(|ui| { let f = fiches(); ecrans::duel::dessiner(ui, [&f[0], &f[1]], 1.2) })));
+    l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, 1, 9., 9., teinte(0x2fd9a8), true) })));
+    for (n, m, t) in [("annonce-round", "ROUND 1", 0.5), ("annonce-combat", "COMBAT !", 0.3), ("annonce-ko", "K.O.", 0.6)] {
+        l.push((n, Box::new(move |ui| { affiche().dessiner(ui); ecrans::annonces::dessiner(ui, m, t, 9., teinte(0x2fd9a8)) })));
+    }
+    l.push(("bilan", Box::new(|ui| {
+        let b = ecrans::bilan::Bilan { fiche: fiches()[0].clone(), gagne: true, chiffres: [("Dégâts", 842), ("Meilleure série", 14), ("Crocs pris", 11), ("Secondes", 68)].map(|(a, b)| (a.to_string(), b)).to_vec(), note: "A".into() };
+        ecrans::bilan::dessiner(ui, &b, 0, 9., 9., false)
+    })));
+    l.push(("options", Box::new(|ui| {
+        use ecrans::options::*;
+        let m = |n: &str, a: &str, v: &str| Ligne { nom: n.into(), aide: a.into(), valeur: Valeur::Mot(v.into()) };
+        let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO", "", "OUI"), Ligne { nom: "FINESSE".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("BORDS LISSÉS", "", "X 4"), m("OMBRES", "", "FINES")];
+        dessiner(ui, &fiches()[0], &Options { onglets: &["IMAGE", "SON", "JEU"], onglet: 0, lignes: &l, ici: 2, t: 9., bouge: 9., tourne: 9., manette: false })
+    })));
+    l.push(("commandes", Box::new(|ui| ecrans::options::commandes(ui, &fiches()[0], &[("BOUGER", "Flèches", "Stick"), ("LÉGER", "J", "X"), ("LOURD", "K", "Y"), ("SPÉCIAL", "L", "RB"), ("DASH", "Espace", "LB"), ("SAUTER", "Haut", "A"), ("PAUSE", "Échap", "Start")], 9., false))));
     for (n, f) in [("machoire-1", 0.45), ("machoire-2", 0.8), ("machoire-3", 1.)] {
         l.push((n, Box::new(move |ui| charte::machoire(ui, f, teinte(0x2fd9a8)))));
     }
@@ -73,12 +113,12 @@ fn main() {
             dessin.portrait(&q, i, &im.crop_imm(x, y, c, c).resize_exact(IMAGE, IMAGE, image::imageops::FilterType::CatmullRom).to_rgba8())
         }
     }
-    let fond = a.get(5).map(|p| {
+    let lire = |p: &str| {
         let im = image::open(p).unwrap().to_rgba8();
         let t = texture(im.width(), im.height(), TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST);
         q.write_texture(t.as_image_copy(), &im, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(im.width() * 4), rows_per_image: None }, t.size());
-        dessin.poser_vue(&d, t.create_view(&Default::default()));
-    });
+        t.create_view(&Default::default())
+    };
     let cible = texture(w, h, TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC);
     let vue = cible.create_view(&Default::default());
     let voulue = a.get(4).filter(|s| *s != "-");
@@ -88,7 +128,11 @@ fn main() {
         }
         let mut ui = dessin.liste();
         ui.vider([w, h]);
-        if fond.is_some() {
+        // Un fond de combat, ou des corps détourés dont l'écran se sert lui-même.
+        let detoure = format!("/tmp/vues/{}.png", nom.split('-').next().unwrap());
+        let fond = !std::path::Path::new(&detoure).exists();
+        dessin.poser_vue(&d, lire(if fond { a.get(5).map_or("/tmp/photos/fond-84.png", |s| s) } else { &detoure }));
+        if fond {
             let r = [0., 0., w as f32, h as f32];
             ui.forme(&rect(r[0], r[1], r[2], r[3]), &Matiere::vue(r))
         }

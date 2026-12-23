@@ -40,7 +40,7 @@ pub struct Lettres {
     monte: [f32; 2],
 }
 /// Par police : fichier, hauteur dans l'atlas, marge autour de la lettre, finesse du tracé avant mesure.
-const POLICES: [(Police, &str, f32, i32, i32); 2] = [(Police::Titre, "Croc.ttf", 156., 22, 2), (Police::Texte, "BarlowCondensed-SemiBold.ttf", 72., 12, 4)];
+const POLICES: [(Police, &str, f32, i32, i32); 2] = [(Police::Titre, "Croc.ttf", 156., 22, 4), (Police::Texte, "BarlowCondensed-SemiBold.ttf", 72., 12, 4)];
 const ATLAS: u32 = 2048;
 /// Côté et nombre des images carrées (portraits).
 pub const IMAGE: u32 = 512;
@@ -114,6 +114,13 @@ impl Matiere {
     pub fn gravure(self, sombre: Vec4, clair: Vec4) -> Self {
         Matiere { t: sombre, c: clair, b: 2., ..self }
     }
+    /// Un croc d'ivoire vu dans son repère (racine en haut) : `encre` coule jusqu'à la part `plein` de sa longueur.
+    pub fn ivoire(c: Vec4, encre: Vec4, plein: f32, graine: f32, cadre: [f32; 4]) -> Self {
+        Matiere { c, t: encre, genre: 7., a: plein, b: graine, cadre }
+    }
+    pub fn os(c: Vec4, cadre: [f32; 4]) -> Self {
+        Matiere { c, genre: 8., cadre, ..Self::UN }
+    }
     pub fn alpha(mut self, a: f32) -> Self {
         self.c.w *= a;
         self
@@ -156,6 +163,22 @@ pub fn croc(a: Vec2, b: Vec2, w: f32, courbe: f32) -> Vec<Vec2> {
     let mut r: Vec<Vec2> = bord(1.).collect();
     r.push(b);
     r.extend(bord(-1.).collect::<Vec<_>>().into_iter().rev());
+    r
+}
+/// Une ligne souple qui passe par tous les points ; un point donné deux fois de suite fait un angle.
+pub fn souple(l: &[Vec2]) -> Vec<Vec2> {
+    let n = l.len();
+    let mut r = Vec::with_capacity(n * 5);
+    for i in 0..n {
+        let [a, b, c, d] = [(i + n - 1) % n, i, (i + 1) % n, (i + 2) % n].map(|i| l[i]);
+        let pas = ((c - b).length() / 14.).clamp(1., 7.) as i32;
+        for k in 0..pas {
+            let t = k as f32 / pas as f32;
+            let (m0, m1) = (if a == b { c - b } else { (c - a) / 2. }, if c == d { c - b } else { (d - b) / 2. });
+            let (t2, t3) = (t * t, t * t * t);
+            r.push(b * (2. * t3 - 3. * t2 + 1.) + m0 * (t3 - 2. * t2 + t) + c * (3. * t2 - 2. * t3) + m1 * (t3 - t2))
+        }
+    }
     r
 }
 pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Vec<Vec2> {
@@ -447,7 +470,7 @@ fn tracer(police: &fontdue::Font, k: usize, c: char) -> Option<Trace> {
 impl Dessin {
     pub fn nouveau(d: &Device, q: &Queue, sortie: TextureFormat, polices: &Path) -> Result<Self, String> {
         let signes = |p: Police| -> Vec<char> {
-            (' '..='~').chain("ÀÂÇÈÉÊËÎÏÔÙÛŒàâçèéêëîïôùûœ«»’·…°×–".chars()).filter(|c| p == Police::Texte || !c.is_lowercase()).collect()
+            (' '..='~').chain("ÀÂÇÈÉÊËÎÏÔÙÛŒàâçèéêëîïôùûœ«»’·…°×–←↑→↓".chars()).filter(|c| p == Police::Texte || !c.is_lowercase()).collect()
         };
         let mut traces = vec![];
         let mut monte = [0.; 2];

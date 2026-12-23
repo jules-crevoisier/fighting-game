@@ -73,17 +73,37 @@ pub fn feuille(ui: &mut Ui, l: &[Vec2], m: &Matiere, tranche: Option<Vec4>, grai
     ui.forme(&dechire(l, 3.2, 14., graine), m)
 }
 
-/// Un croc plein : trait d'encre, couleur, et le côté qui prend la lumière.
-pub fn dent(ui: &mut Ui, a: Vec2, b: Vec2, w: f32, courbe: f32, c: Vec4, contour: f32) {
-    let l = croc(a, b, w, courbe);
-    if contour > 0. {
-        ui.forme_large(&l, contour, &encre())
+/// Un croc d'ivoire, de la racine `a` à la pointe `b`. `plein` : jusqu'où sa couleur a coulé.
+#[derive(Clone, Copy)]
+pub struct Dent {
+    pub a: Vec2,
+    pub b: Vec2,
+    pub w: f32,
+    pub courbe: f32,
+    pub c: Vec4,
+    pub plein: f32,
+    pub ivoire: Vec4,
+    pub contour: f32,
+    pub bord: Vec4,
+    pub graine: f32,
+}
+impl Dent {
+    pub fn nouvelle(a: Vec2, b: Vec2, w: f32, c: Vec4) -> Self {
+        Dent { a, b, w, courbe: 0.08, c, plein: 1., ivoire: teinte(OS), contour: 5., bord: teinte(ENCRE), graine: 1. }
     }
-    ui.forme(&l, &papier(ton(c, -0.34)));
-    // La face éclairée : le même croc, plus mince, collé à un bord.
-    let cote = (b - a).perp().normalize_or_zero();
-    ui.forme(&croc(a + cote * w * 0.13, b, w * 0.72, courbe * 1.02), &papier(c));
-    ui.forme(&croc(a.lerp(b, 0.1) + cote * w * 0.27, a.lerp(b, 0.72) + cote * w * 0.05, w * 0.13, courbe), &papier(ton(c, 0.62)))
+    pub fn dessiner(&self, ui: &mut Ui) {
+        let d = self.b - self.a;
+        let long = d.length();
+        // Dans son repère, le croc descend toujours : la matière suit sa longueur.
+        let pose = Affine2::from_angle_translation(d.to_angle() - std::f32::consts::FRAC_PI_2, self.a);
+        ui.sous(pose, |ui| {
+            let l = croc(Vec2::ZERO, vec2(0., long), self.w, self.courbe);
+            if self.contour > 0. {
+                ui.forme_large(&l, self.contour, &papier(self.bord))
+            }
+            ui.forme(&l, &Matiere::ivoire(self.ivoire, self.c, self.plein, self.graine, [-self.w * 0.56, 0., self.w * 1.12, long]))
+        })
+    }
 }
 
 /// Deux rangées de crocs qui se referment sur l'écran ; `f` : 0 ouvert, 1 fermé.
@@ -115,4 +135,191 @@ pub fn machoire(ui: &mut Ui, f: f32, c: Vec4) {
             dents(ui, 0., &encre())
         }
     })
+}
+
+/// Un titre fendu : une ligne le traverse et ses deux moitiés glissent de `e` points.
+pub fn fendu(ui: &mut Ui, t: &str, x: f32, y: f32, s: &Style, e: f32, pente: f32) {
+    for sens in [1., -1.] {
+        moitie(ui, t, x, y, s, e, pente, sens)
+    }
+}
+/// Une seule moitié d'un titre fendu : `sens` 1 pour le bas, -1 pour le haut.
+pub fn moitie(ui: &mut Ui, t: &str, x: f32, y: f32, s: &Style, e: f32, pente: f32, sens: f32) {
+    let l = ui.largeur(t, s);
+    let dir = Vec2::from_angle(s.angle + pente);
+    let milieu = vec2(x, y) + Vec2::from_angle(s.angle).rotate(vec2(l * (0.5 - s.cale), s.taille * 0.36));
+    let avant = ui.coupe;
+    let n = dir.perp() * sens;
+    let pose = ui.pose;
+    let (o, d) = (pose.transform_point2(milieu + n * s.taille * 0.012 * e.abs().min(1.)), pose.transform_vector2(n).normalize_or_zero());
+    ui.coupe = Some([o, d]);
+    ui.sous(Affine2::from_translation(dir * e * sens), |ui| ui.texte(t, x, y, s));
+    ui.coupe = avant
+}
+
+/// Ce que les écrans disent d'un combattant.
+#[derive(Clone, Default)]
+pub struct Fiche {
+    pub nom: String,
+    /// Le nom de sa bête, ou de son style.
+    pub surnom: String,
+    pub mot: String,
+    pub couleur: Vec4,
+    pub portrait: usize,
+    pub bete: super::betes::Bete,
+    /// Force, vitesse, allonge, de 1 à 5.
+    pub notes: [i32; 3],
+}
+
+/// Une dent qui porte un portrait, accrochée en haut. Allumée : elle s'allonge et prend ses couleurs.
+pub fn dent_portrait(ui: &mut Ui, f: &Fiche, x: f32, w: f32, long: f32, allume: f32, graine: u32) {
+    let y0 = -40.;
+    let r = w / 2.;
+    let l = [
+        vec2(x - r, y0),
+        vec2(x + r, y0),
+        vec2(x + r * 1.02, long * 0.42),
+        vec2(x + r * 0.9, long * 0.66),
+        vec2(x + r * 0.52, long * 0.86),
+        vec2(x + r * 0.08, long),
+        vec2(x - r * 0.45, long * 0.88),
+        vec2(x - r * 0.88, long * 0.67),
+        vec2(x - r * 1.02, long * 0.42),
+    ];
+    let l = dechire(&l, 1.8, 24., graine);
+    ui.forme_large(&l, 9., &encre());
+    let c = ton(f.couleur, -0.3).lerp(teinte(0x57605c), 1. - allume);
+    ui.forme(&l, &papier(c));
+    let s = w * (1.16 + 0.12 * allume);
+    let im = Matiere::image(f.portrait, [x - s / 2., long - s * 0.98 - w * 0.13, s, s]);
+    ui.forme(&l, &if allume > 0.5 { im } else { im.gravure(teinte(ENCRE), teinte(0xb9b3a4)) })
+}
+
+/// Une note de 1 à 5, en coups de griffe.
+pub fn griffes(ui: &mut Ui, x: f32, y: f32, n: i32, c: Vec4, vide: Vec4, t: f32) {
+    for k in 0..5 {
+        let a = vient(t, 0.04 * k as f32, 0.18);
+        let q = vec2(x + 24. * k as f32, y);
+        let l = [q + vec2(9., -2.), q + vec2(17., 0.), q + vec2(17. - 16. * a, 26. * a), q + vec2(9. - 14. * a, 31. * a)];
+        ui.forme(&l, &papier(if k < n { c } else { vide }))
+    }
+}
+
+/// Les touches utiles, en bas de l'écran. Clavier ou manette : on montre ce que la main tient.
+pub fn touches(ui: &mut Ui, x: f32, y: f32, cale: f32, l: &[(&str, &str, &str)], manette: bool, c: u32, fond: u32) {
+    let (st, tc) = (mot(30., c), mot(27., fond));
+    // Les flèches sont dessinées, pas écrites : aucune police n'en a d'assez franches.
+    let fleche = |k: &str| k.chars().next().is_some_and(|c| "←→↑↓".contains(c));
+    let large = |ui: &Ui, k: &str| if fleche(k) { 14. + 26. * k.chars().filter(|c| *c != ' ').count() as f32 } else { (ui.largeur(k, &tc) + 22.).max(40.) };
+    let total: f32 = l.iter().map(|(k, m, s)| large(ui, if manette { m } else { k }) + 12. + ui.largeur(s, &st) + 36.).sum::<f32>() - 36.;
+    let mut x = x - total * cale;
+    for (i, (k, m, s)) in l.iter().enumerate() {
+        let k = if manette { m } else { k };
+        let w = large(ui, k);
+        let q = [vec2(x, y - 9.), vec2(x + w, y - 11.), vec2(x + w - 2., y + 30.), vec2(x + 2., y + 31.)];
+        ui.forme(&dechire(&q, 1.2, 12., i as u32 + 60), &papier(teinte(c)));
+        if fleche(k) {
+            for (j, c) in k.chars().filter(|c| *c != ' ').enumerate() {
+                let a = match c {
+                    '→' => 0.,
+                    '↓' => 1.,
+                    '←' => 2.,
+                    _ => 3.,
+                } * std::f32::consts::FRAC_PI_2;
+                let o = vec2(x + 20. + 26. * j as f32, y + 10.);
+                let l = [vec2(9.5, 0.), vec2(-6., 9.5), vec2(-3., 0.), vec2(-6., -9.5)].map(|p| o + Vec2::from_angle(a).rotate(p));
+                ui.forme(&l, &Matiere::uni(tc.couleur))
+            }
+        } else {
+            ui.texte(k, x + w / 2., y, &Style { cale: 0.5, ..tc })
+        }
+        ui.texte(s, x + w + 12., y, &st);
+        x += w + 12. + ui.largeur(s, &st) + 36.
+    }
+}
+
+/// Toute la page, jusqu'aux bords d'un écran d'une autre forme.
+pub fn toute(ui: &Ui) -> [f32; 4] {
+    let d = debord(ui);
+    [-d.x - 2., -d.y - 2., 1920. + 2. * d.x + 4., 1080. + 2. * d.y + 4.]
+}
+/// L'image des corps, posée sur la maquette.
+pub fn corps() -> Matiere {
+    Matiere::vue([0., 0., 1920., 1080.])
+}
+
+/// La couleur d'un combattant dans l'ombre : plus profonde, jamais grise.
+pub fn ombre(c: Vec4, k: f32) -> Vec4 {
+    let r = c.truncate().powf(1. + k) * (1. - 0.42 * k);
+    r.max(teinte(ENCRE).truncate() * 0.9).extend(c.w)
+}
+
+/// Une page d'encre qui mord l'image depuis la gauche ; `x` : où tombe sa gencive.
+pub fn morsure(ui: &mut Ui, x: f32, f: f32, bord: Option<Vec4>) {
+    let [g, y, _, h] = toute(ui);
+    let x = g - 330. + (x - g + 330.) * f;
+    let n = (h / 150.).round() as i32;
+    let pas = h / n as f32;
+    let couche = |ui: &mut Ui, e: f32, m: &Matiere| {
+        for i in 0..n {
+            let long = 96. + 120. * hasard(i as u32 * 7 + 2);
+            let a = vec2(x - 26., y + pas * (i as f32 + 0.5));
+            ui.forme_large(&croc(a, a + vec2(long + 26., 22. - 44. * hasard(i as u32 + 40)), pas * 1.02, 0.07), e, m)
+        }
+        ui.forme_large(&[vec2(g - 20., y - 20.), vec2(x, y - 20.), vec2(x + 7., y + h * 0.5), vec2(x, y + h + 20.), vec2(g - 20., y + h + 20.)], e, m)
+    };
+    if let Some(c) = bord {
+        couche(ui, 15., &papier(c))
+    }
+    couche(ui, 0., &encre())
+}
+
+/// Un choix dans une colonne : gros, et le pinceau passe dessous quand il est pris.
+pub struct Colonne<'a> {
+    pub mots: &'a [&'a str],
+    pub ici: usize,
+    /// Secondes depuis l'entrée et depuis le dernier mouvement.
+    pub t: f32,
+    pub bouge: f32,
+    pub x: f32,
+    pub y: f32,
+    pub taille: f32,
+    pub c: Vec4,
+}
+pub fn colonne(ui: &mut Ui, l: &Colonne) {
+    let pas = l.taille * 1.0;
+    for (i, m) in l.mots.iter().enumerate() {
+        let v = vient(l.t, 0.08 + 0.035 * i as f32, 0.25);
+        let a = if i == l.ici { claque(l.bouge, 0., 0.14) } else { 0. };
+        let st = Style { couleur: if i == l.ici { teinte(OS) } else { teinte(0x8f8c82) }, alpha: v, ..titre(l.taille * (0.78 + 0.22 * a), 0) };
+        let (x, y) = (l.x - 120. * (1. - v) + 34. * a, l.y + pas * i as f32);
+        if i == l.ici {
+            let large = ui.largeur(m, &st);
+            let fin = x + (large + 190.) * vient(l.bouge, 0., 0.16);
+            let h = l.taille * 1.02;
+            ui.pinceau(vec2(x - 70., y + h * 0.40), vec2(fin, y + h * 0.33), h, l.c, 2. + i as f32 * 3.);
+            fendu(ui, m, x + 5., y + 6., &Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.035, ..st }, 3. + 26. * (1. - vient(l.bouge, 0., 0.16)), -0.12);
+            fendu(ui, m, x, y, &st, 3. + 26. * (1. - vient(l.bouge, 0., 0.16)), -0.12)
+        } else {
+            ui.texte(m, x, y + l.taille * 0.08, &st)
+        }
+    }
+}
+/// Une petite gravure du nom du jeu.
+pub fn marque(ui: &mut Ui, x: f32, y: f32, taille: f32, c: u32) {
+    fendu(ui, "FANGSHIFT", x, y, &titre(taille, c), taille * 0.03, -0.11)
+}
+/// Le mur derrière un combattant : sa couleur et sa bête.
+pub fn mur(ui: &mut Ui, f: &Fiche, t: f32, x: f32, y: f32, k: f32, sens: f32, gueule: f32) {
+    let r = toute(ui);
+    ui.forme(&moteur::ui::rect(r[0], r[1], r[2], r[3]), &papier(f.couleur));
+    let pose = Affine2::from_translation(vec2(x, y)) * Affine2::from_scale(vec2(sens * k, k));
+    super::betes::dessiner(ui, f.bete, pose, &papier(ombre(f.couleur, 0.9)), ton(f.couleur, 0.35), t, gueule)
+}
+/// Les corps et leur ombre d'encre, décalés de `d`.
+pub fn corps_ombres(ui: &mut Ui, v: f32, d: Vec2) {
+    let r = toute(ui);
+    let r = moteur::ui::rect(r[0], r[1], r[2], r[3]);
+    ui.sous(Affine2::from_translation(d), |ui| ui.forme(&r, &corps().silhouette(teinte(ENCRE)).alpha(v)));
+    ui.forme(&r, &corps().alpha(v))
 }

@@ -61,12 +61,18 @@ fn poils(uv: vec2f, graine: f32, long_: f32) -> f32 {
             c = vec4f(mix(p.t.rgb, p.c.rgb, dedans), max(dedans * p.c.a, autour) * p.m.z);
         }
         case 2, 4: {
-            let i = select(vu, im, genre == 2);
+            var i = select(vu, im, genre == 2);
+            // Rien autour de l'image.
+            let dans = step(abs(p.uv - .5), vec2f(.5));
+            i.a *= dans.x * dans.y;
             if p.m.z > 1.5 {
-                // Gravure : deux encres, et des tailles dans les demi-tons.
+                // Gravure : encre, demi-ton, lumière, et des tailles entre les deux premiers.
                 let v = dot(i.rgb, vec3f(.3, .59, .11));
-                let taille = abs(fract((q.x + q.y * .55) / 7.) - .5) * .5;
-                c = vec4f(mix(p.t.rgb, p.c.rgb, smoothstep(-.03, .03, v - .2 - taille)), i.a * p.c.a);
+                let taille = smoothstep(.4, .6, abs(fract((q.x + q.y * .55) / 6.) - .5) * 2.);
+                let demi = mix(p.t.rgb, p.c.rgb, .52);
+                var g = mix(p.t.rgb, mix(p.t.rgb, demi, taille), smoothstep(.1, .13, v));
+                g = mix(g, demi, smoothstep(.22, .25, v));
+                c = vec4f(mix(g, p.c.rgb, smoothstep(.44, .47, v)), i.a * p.c.a);
             } else {
                 c = vec4f(mix(i.rgb * p.c.rgb, p.t.rgb, p.m.z), i.a * p.c.a);
             }
@@ -82,6 +88,29 @@ fn poils(uv: vec2f, graine: f32, long_: f32) -> f32 {
             let d = abs(fract((q.x + q.y) / pas) - .5) * 2.;
             let w = 1.6 / pas / ecran.k;
             c.a *= smoothstep(1. - p.m.z - w, 1. - p.m.z + w, d);
+        }
+        case 7: {
+            // Ivoire : strié dans la longueur, sombre à la racine, avec une encre de couleur qui coule vers la pointe.
+            let g = p.m.z;
+            let y = p.uv.y;
+            let s = bruit(vec2f(p.uv.x * 11. + g, y * 1.6)) * .6 + bruit(vec2f(p.uv.x * 34. + g, y * 3.)) * .4;
+            let nu = c.rgb * (.74 + .36 * s);
+            let bout = p.m.y * 1.12 - .3 * bruit(vec2f(p.uv.x * 6.5 + g, 1.7)) * smoothstep(0., .3, p.m.y);
+            let mouille = 1. - smoothstep(bout - .012, bout + .012, y);
+            var i = mix(nu, p.t.rgb * (.82 + .3 * s), mouille);
+            // L'ombre est franche, comme un coup d'encre.
+            i *= mix(1., .56, 1. - smoothstep(.31, .35, p.uv.x + .12 * (bruit(vec2f(y * 5., g)) - .5) - y * .1));
+            i = mix(i, i + .16, smoothstep(.8, .83, p.uv.x + y * .1) * (1. - y));
+            c = vec4f(mix(vec3f(.07, .055, .05), i, smoothstep(.02, .2, y + .16 * (s - .5))), c.a);
+        }
+        case 8: {
+            // Os : des fibres dans la longueur, quelques fentes, le dessous dans l'ombre.
+            let s = bruit(q * vec2f(.016, .42)) * .6 + bruit(q * vec2f(.05, 1.1)) * .4;
+            let fente = abs(bruit(q * vec2f(.011, .13) + 40.) - .5);
+            var o = c.rgb * (.86 + .2 * s);
+            o = mix(o * .5, o, max(smoothstep(.004, .012 + .02 * s, fente), smoothstep(.62, .55, bruit(q * .013 + 9.))));
+            o *= mix(1., .66, smoothstep(.7, .73, p.uv.y + .16 * (bruit(q * vec2f(.02, .1)) - .5)));
+            c = vec4f(o, c.a);
         }
         default: {}
     }

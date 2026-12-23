@@ -237,12 +237,18 @@ fn main() {
             return;
         }
         let voulu = std::env::var("ECRAN").ok();
-        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
+        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Menu, "menu-2", 1.5), (Lieu::Menu, "menu-3", 1.5), (Lieu::Menu, "menu-4", 1.5), (Lieu::Menu, "menu-5", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.), (Lieu::Bilan, "bilan-2", 3.)] {
             if voulu.as_ref().is_some_and(|v| v != nom) {
                 continue;
             }
-            let g = nom.ends_with('2') as usize;
+            let g = (nom == "bilan-2") as usize;
             s.ouvrir(l);
+            if l == Lieu::Menu {
+                let n: usize = nom.chars().last().and_then(|c| c.to_digit(10)).unwrap_or(1) as usize - 1;
+                while s.choix_menu() != n {
+                    s.touche(Bas)
+                }
+            }
             if l == Lieu::Bilan {
                 s.bilan = ecrans::bilan::Bilan { fiche: s.fiches[g].clone(), gagne: g == 0, vainqueur: s.fiches[g].couleur, chiffres: vec![("Dégâts".into(), 842), ("Meilleure série".into(), 14)], note: "A".into() }
             }
@@ -253,7 +259,10 @@ fn main() {
             ui.vider([w, h]);
             regler_ui(&mut ui, &s.reglages);
             s.dessiner(&mut ui);
-            Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(g)).dessiner(&mut r, &d, l, t, h);
+            let mut loge = Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(g));
+            // Une fois pour entrer, une fois à sa place.
+            loge.dessiner(&mut r, &d, l, s.choix_menu(), t, h);
+            loge.dessiner(&mut r, &d, l, s.choix_menu(), t, h);
             r.vide(&ui, &vue, [w, h]);
             prendre(nom)
         }
@@ -356,7 +365,7 @@ fn main() {
                     if !loge.as_ref().is_some_and(|l| l.sert([0, 1], fete)) {
                         loge = Some(Loge::nouvelle(&d, [0, 1], p.clone(), fete))
                     }
-                    loge.as_mut().unwrap().dessiner(&mut r, &d, s.lieu, 1. / 30., h.min(w * 9 / 16))
+                    loge.as_mut().unwrap().dessiner(&mut r, &d, s.lieu, s.choix_menu(), 1. / 30., h.min(w * 9 / 16))
                 }
                 r.vide(&ui, &vue, [w, h])
             }

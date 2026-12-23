@@ -11,7 +11,7 @@ pub const DUREE: f32 = 2.8;
 pub fn dessiner(ui: &mut Ui, f: [&Fiche; 2], t: f32) {
     let p = page(ui);
     ui.sous(p, |ui| {
-        let [g, y0, l, h] = toute(ui);
+        let [g, _, l, _] = toute(ui);
         // Les deux moitiés arrivent de côté, puis se cognent.
         let v = vient(t, 0., 0.42);
         let choc = (1. - (t - 0.42).max(0.) / 0.3).clamp(0., 1.) * (t > 0.42) as i32 as f32;
@@ -24,9 +24,9 @@ pub fn dessiner(ui: &mut Ui, f: [&Fiche; 2], t: f32) {
             let o = ui.pose.transform_point2(vec2(960., couture(960.)) - n * (choc * 26. - 3.));
             ui.coupe = Some([o, n]);
             let c = f[i].couleur;
-            ui.forme(&rect(g, y0, l, h), &papier(c));
+            fond(ui, c, t);
             let bete = Affine2::from_translation(vec2(960. - s * 1000. - s * 26. * lent, if i == 0 { -170. } else { 400. })) * Affine2::from_scale(vec2(s * -1.25, 1.25) * vec2(-1., 1.));
-            betes::dessiner(ui, f[i].bete, bete, &papier(ombre(c, 0.9)), ton(c, 0.35), betes::Vie { t, gueule: 0.45 + 0.55 * (t / 2.2).min(1.), vers: vec2(0.8, 0.) });
+            bete_en(ui, f[i], bete, betes::Vie { t, gueule: 0.45 + 0.55 * (t / 2.2).min(1.), vers: vec2(0.8, 0.) });
             ui.sous(Affine2::from_translation(vec2(s * 1500. * (1. - v) - s * 34. * lent, 0.)), |ui| {
                 // L'image des corps est rangée en deux étages de 1920 x 680, un par combattant.
                 let y = [-70., 512.][i];

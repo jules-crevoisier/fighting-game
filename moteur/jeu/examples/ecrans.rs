@@ -78,7 +78,7 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         ecrans::choix::dessiner(&c, ui)
     })));
     l.push(("titre", Box::new(|ui| ecrans::titre::dessiner(ui, 3., teinte(0x2fd9a8), false, 1.))));
-    l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, &fiches()[0], 0, 9., 9., Default::default(), false))));
+    l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, [&fiches()[0], &fiches()[1]], 0, 9., 9., Default::default(), false))));
     l.push(("duel", Box::new(|ui| { let f = fiches(); ecrans::duel::dessiner(ui, [&f[0], &f[1]], 1.2) })));
     l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, &ecrans::pause::MOTS, 1, 9., 9., teinte(0x2fd9a8), true) })));
     l.push(("pause-ecole", Box::new(|ui| ecrans::pause::dessiner(ui, &ecrans::pause::ECOLE, 2, 9., 9., teinte(0x2fd9a8), false))));

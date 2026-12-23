@@ -48,6 +48,27 @@ leger = { jab = "cross", cross = "hook", hook = "kick", kick = "percee", sweep =
 lourd = { kick = "uppercut", uppercut = "percee", sweep = "uppercut" }
 air = { air_punch = "air_kick", air_kick = "air_uppercut", air_uppercut = "air_smash" }
 
+# La charge explosive. Un combattant y a droit quand sa fiche dit « charges = true » : son spécial en lance une,
+# le même bouton la fait sauter, et le grand spécial passe sur bas + spécial.
+[charges]
+meche = 55                  # images au sol avant qu'elle explose seule
+rayon = 1.05                # portée de l'explosion
+poids = 0.011               # chute, en mètres par image au carré
+vol = 22                    # images de vol, lancée du sol
+vol_air = 16                # images de vol, lancée en l'air
+portees = [1.1, 2.0, 3.3]   # distance du lancer : en arrière, sans direction, en avant
+degats = 140
+gel = 9
+bloque = 20
+souffle = [0.022, 0.175]    # vitesse donnée au corps soufflé, en mètres par image [de côté, haut]
+degats_vol = 60             # reçue en plein vol, avant d'exploser
+gel_vol = 4
+etourdi_vol = 17
+bloque_vol = 12
+lancer = [12, 30]           # image où elle quitte la main, et durée du geste
+lancer_air = [7, 20]
+declencher = [5, 16]        # image où l'explosion est demandée, et durée du geste
+
 # Chaque coup :
 #   debut, actif, retour   images avant l'impact, où il touche, pour revenir en garde
 #   gel                    arrêt sur l'impact

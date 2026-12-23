@@ -244,11 +244,60 @@ physique! {
     degats_mini: f64,
 }
 
+/// Gestes du spécial à charges.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GesteCharge {
+    Lancer,
+    LancerAir,
+    Declencher,
+}
+/// La charge explosive, pour les combattants dont la fiche dit `charges = true`.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Charges {
+    /// Images au sol avant qu'elle explose seule.
+    pub meche: i32,
+    /// Portée de l'explosion, jusqu'au milieu du corps touché.
+    pub rayon: f64,
+    /// Chute, en mètres par image au carré.
+    pub poids: f64,
+    /// Durée du vol, lancée du sol ou en l'air.
+    pub vol: i32,
+    pub vol_air: i32,
+    /// Distance du lancer : en arrière, sans direction, en avant.
+    pub portees: [f64; 3],
+    /// L'explosion.
+    pub degats: f64,
+    pub gel: i32,
+    pub bloque: i32,
+    /// Vitesse donnée au corps soufflé : de côté, vers le haut.
+    pub souffle: [f64; 2],
+    /// Le choc de la charge reçue en plein vol.
+    pub degats_vol: f64,
+    pub gel_vol: i32,
+    pub etourdi_vol: i32,
+    pub bloque_vol: i32,
+    /// Pour chaque geste : image où il agit, et durée.
+    pub lancer: [i32; 2],
+    pub lancer_air: [i32; 2],
+    pub declencher: [i32; 2],
+}
+impl Charges {
+    pub fn geste(&self, g: GesteCharge) -> [i32; 2] {
+        match g {
+            GesteCharge::Lancer => self.lancer,
+            GesteCharge::LancerAir => self.lancer_air,
+            GesteCharge::Declencher => self.declencher,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Brut {
     physique: Physique,
     serie: Series,
+    charges: Charges,
     coups: toml::Table,
 }
 
@@ -257,12 +306,17 @@ struct Brut {
 pub struct Regles {
     pub physique: Physique,
     pub serie: Series,
+    pub charges: Charges,
     coups: toml::Table,
 }
 impl Regles {
     pub fn lire(texte: &str) -> Result<Self, String> {
         let b: Brut = toml::from_str(texte).map_err(|e| e.to_string())?;
-        let r = Regles { physique: b.physique, serie: b.serie, coups: b.coups };
+        let c = b.charges;
+        if c.vol < 1 || c.vol_air < 1 || [c.lancer, c.lancer_air, c.declencher].iter().any(|[a, f]| *a < 1 || f <= a) {
+            return Err("[charges] un vol dure au moins 1 image, et chaque geste agit avant sa fin".into());
+        }
+        let r = Regles { physique: b.physique, serie: b.serie, charges: c, coups: b.coups };
         r.table(None)?;
         Ok(r)
     }
@@ -313,4 +367,6 @@ pub struct Camp {
     pub ecarts: Portees,
     /// Vitesse de déplacement, 1 pour la normale.
     pub allure: f64,
+    /// Son spécial lance des charges ; le grand spécial passe sur bas + spécial.
+    pub charges: bool,
 }

@@ -106,7 +106,7 @@ impl Geste {
     pub fn duree(&self) -> f32 {
         (self.images - 1) as f32
     }
-    fn cle(&self, f: impl Fn(&str) -> bool) -> Option<f32> {
+    pub fn cle(&self, f: impl Fn(&str) -> bool) -> Option<f32> {
         self.cles.iter().find(|(_, l)| f(l)).map(|c| c.0)
     }
 }

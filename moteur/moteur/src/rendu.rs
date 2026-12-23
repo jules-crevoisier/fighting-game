@@ -119,7 +119,7 @@ struct Dessins {
     sol: RenderPipeline,
     mur: RenderPipeline,
     voile: RenderPipeline,
-    effets: [RenderPipeline; 6],
+    effets: [RenderPipeline; DESSINS.len()],
     lum: RenderPipeline,
     flous: [RenderPipeline; 4],
     fin: RenderPipeline,
@@ -337,10 +337,13 @@ impl Dessins {
         };
         let effet = |x: Dessin| {
             let (nom, sommet) = match x {
+                Dessin::Cercle => ("cercle", "carre"),
                 Dessin::Biseau => ("biseau", "carre"),
                 Dessin::Bouffee => ("bouffee", "carre"),
+                Dessin::Grenade => ("grenade", "carre"),
                 Dessin::Croissant => ("croissant", "ruban"),
                 Dessin::Onde => ("onde", "carre"),
+                Dessin::Boule => ("boule", "carre"),
                 Dessin::Fourche => ("fourche", "carre"),
                 Dessin::Gerbe => ("gerbe", "etincelle"),
             };

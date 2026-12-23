@@ -3,9 +3,9 @@
 
 use crate::corps::{Corps, Geste, Membre, Pose, Repere, Tissus, mix};
 use crate::donnees::{Couleurs, Donnees, Fiche, Matiere, MiseEnScene, Poids};
-use crate::effets::{Camera, Effet, Genre, Tampons, gardee, leger};
+use crate::effets::{Camera, Effet, Genre, Grenade, Tampons, gardee, leger};
 use glam::{Quat, Vec3, Vec4};
-use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, Fait, Hauteur, NB_COUPS, NomCoup, Phase, Portees, Reaction, Table};
+use regles::{COUPS, Camp, Combattant, Commande, Duel, Etat, Fait, GesteCharge, Hauteur, NB_COUPS, NomCoup, Phase, Portees, Reaction, Table};
 use std::sync::Arc;
 
 fn lisse(a: f32, b: f32, x: f32) -> f32 {
@@ -61,6 +61,14 @@ const OBLIGES: [&str; 24] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
     "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre",
 ];
+/// Le spécial à charges : lancer, lancer en l'air, déclencher.
+fn geste_charge(g: GesteCharge) -> &'static str {
+    match g {
+        GesteCharge::Lancer => "lancer",
+        GesteCharge::LancerAir => "lancerAir",
+        GesteCharge::Declencher => "declencher",
+    }
+}
 fn normale(e: &[crate::donnees::Couleur; 4]) -> [Vec4; 4] {
     e.map(|c| c.v())
 }
@@ -72,6 +80,11 @@ impl Personnage {
         let geste = |n: &str| corps.gestes.get(n).ok_or_else(|| format!("{id} : il manque le geste {n}.glb"));
         for n in OBLIGES {
             geste(n)?;
+        }
+        if fiche.charges {
+            for g in [GesteCharge::Lancer, GesteCharge::LancerAir, GesteCharge::Declencher] {
+                geste(geste_charge(g))?;
+            }
         }
         let mut pose = Pose::nouvelle(&corps);
         let mut coups = Vec::with_capacity(NB_COUPS);
@@ -185,7 +198,7 @@ impl Acteur {
     /// Les règles de ce camp face à `b` : ses coups, et ce que ses gestes atteignent sur ce corps.
     fn camp(&mut self, b: &Personnage) -> Camp {
         let (portees, ecarts) = (self.portees(b), self.ecarts(b));
-        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure }
+        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, charges: self.p.fiche.charges }
     }
     /// De combien il vole plus bas que l'autre pour que chaque coup aérien touche juste.
     fn ecarts(&mut self, b: &Personnage) -> Portees {
@@ -356,6 +369,8 @@ pub struct Scene {
     dernier: [Etat; 2],
     foulee: [i32; 2],
     pleine: [bool; 2],
+    /// Charges montrées à l'avant-dernière image et à la dernière : dans la main, en vol ou au sol.
+    grenades: [[Option<Grenade>; 2]; 2],
 }
 
 /// Pose demandée : geste, image, pieds au sol, hauteur, images de fondu, clé qui dit si c'est toujours le même mouvement.
@@ -377,7 +392,7 @@ impl Scene {
         a[1].viser(&x);
         let camps = [a[0].camp(&y), a[1].camp(&x)];
         let mut s = Scene {
-            duel: Duel::nouveau(d.regles.physique, d.regles.serie, camps, entrainement),
+            duel: Duel::nouveau(&d.regles, camps, entrainement),
             aspect: 16. / 9.,
             bruits: vec![],
             annonce: None,
@@ -401,6 +416,7 @@ impl Scene {
             dernier: [Etat::Libre; 2],
             foulee: [0; 2],
             pleine: [false; 2],
+            grenades: [[None; 2]; 2],
         };
         s.annoncer(if entrainement { "ENTRAÎNEMENT" } else { "MANCHE 1" }, 54);
         s.bruit("manche", 0., None);
@@ -422,6 +438,7 @@ impl Scene {
         self.a[1].viser(&x);
         self.duel.physique = d.regles.physique;
         self.duel.serie = d.regles.serie;
+        self.duel.reglage_charges = d.regles.charges;
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
         self.regles = d.scene.clone();
         self.peindre()
@@ -582,6 +599,14 @@ impl Scene {
                     ..b(&p.coups[q as usize].geste, self.image_coup(i, &c, q), if c.t < k.debut { 3 } else { 0 })
                 }
             }
+            Etat::Geste => {
+                let nom = geste_charge(c.geste);
+                let [agit, fin] = self.duel.reglage_charges.geste(c.geste).map(|v| v as f32);
+                let (g, d) = (p.geste(nom), p.geste(nom).duree());
+                let l = g.cle(|l| l == "lâcher" || l == "déclenche").unwrap_or(d * 0.4);
+                let im = if t < agit { l * t / agit } else { d.min(l + (t - agit) * (d - l) / (fin - agit)) };
+                Demande { sol: c.geste != GesteCharge::LancerAir, ..b(nom, im, 3) }
+            }
             Etat::Touche => {
                 let k = &self.duel.camps[1 - i].coups[c.recu.unwrap()];
                 let bas = n - self.basse[i] < 5;
@@ -682,6 +707,27 @@ impl Scene {
                     self.annoncer("TEMPS ÉCOULÉ", 110);
                     self.bruit("temps", 0., None)
                 }
+                Fait::Lancer { par, x, y } => {
+                    let p = Vec3::new(x as f32, y as f32, 0.15);
+                    let sens = Vec3::new(self.duel.c[par].face as f32 * 0.6, 0.5, 0.);
+                    self.effet(Genre::gerbe(p, self.regles.charges.feu.map(|c| c.v()), 8, sens, 2., g, 0.5), 0, 70);
+                    let cote = self.cote(self.duel.c[par].x);
+                    for s in ["allume-poing", "souffle-poing-moyen"] {
+                        self.bruit(s, cote, None)
+                    }
+                }
+                Fait::Pose { x, .. } => {
+                    self.effet(Genre::bouffee(Vec3::new(x as f32, 0., 0.1), 4, 0.14, g, 20., 1.), 0, 70);
+                    self.bruit("reception", self.cote(x), None)
+                }
+                Fait::Eteinte { x, y } => self.effet(Genre::bouffee(Vec3::new(x as f32, y as f32, 0.15), 5, 0.16, g, 24., 1.), 0, 70),
+                Fait::Renvoi { par, x, y } => {
+                    let lame = self.a[par].p.fiche.couleurs.lame.map(|c| c.v());
+                    let p = Vec3::new(x as f32, y as f32, 0.2);
+                    self.effet(Genre::fourche(p, 1.1, std::f32::consts::FRAC_PI_2, &self.regles.lames["franche"], 9., lame), 0, 20);
+                    self.bruit("coup-poing-moyen", self.cote(x), None)
+                }
+                Fait::Souffle { par, x, y, boum, touche, bloque, ko } => self.souffler(par, [x as f32, y as f32], [boum, touche, bloque, ko], g),
                 Fait::Fin(par) => self.bruit(if par == 0 { "gagne" } else { "perdu" }, 0., None),
                 Fait::GrosPlan(i)
                 | Fait::Dash(i)
@@ -886,6 +932,67 @@ impl Scene {
             self.bruit("ko", 0., None)
         }
     }
+    /// Une charge touche au passage ou explose. Renvoyée, elle garde ses couleurs : ce n'est pas le feu de celui qui la renvoie.
+    fn souffler(&mut self, par: usize, [x, y]: [f32; 2], [boum, touche, bloque, ko]: [bool; 4], g: u32) {
+        let v = Vec3::new;
+        let r = self.regles.charges;
+        let (feu, lame) = (r.feu.map(|c| c.v()), r.lame.map(|c| c.v()));
+        let p = v(x, y.max(0.25), 0.2);
+        let cote = self.cote(x as f64);
+        if touche {
+            self.debuts[1 - par] = self.n
+        }
+        if boum {
+            self.effet(Genre::Boule { p: p + Vec3::Y * 0.35, taille: 1.2, vie: 26., graine: g as f32, encres: feu, fumee: r.fumee.v() }, 0, 28);
+            self.effet(Genre::fourche(p + Vec3::Y * 0.4, 2.3, std::f32::consts::FRAC_PI_2, &self.regles.lames["grande"], 10., lame), 0, 18);
+            self.effet(Genre::gerbe(p + Vec3::Y * 0.2, feu, 46, Vec3::Y, 5.5, g, 1.2), 0, 60);
+            if y < 0.6 {
+                self.effet(Genre::onde(v(x, 0.04, 0.), feu, 0.3, 2.3, 24., v(0., 1., 0.0001), 9., 0.12), 0, 30);
+                let mut b = Genre::bouffee(v(x, 0., 0.25), 11, 0.42, g, 44., 2.2);
+                if let Genre::Bouffee { encres, .. } = &mut b {
+                    *encres = r.poussiere.map(|c| c.v())
+                }
+                self.effet(b, 2, 70)
+            }
+            self.trauma = self.trauma.max(0.07);
+            self.jouer("explosion-poing".into(), 0.8, cote, 1., 0., None)
+        } else if touche {
+            let sens = v(-signe(self.duel.c[1 - par].x as f32 - x) * 0.3, 0.6, 0.);
+            let angle = if par == 0 { 0.1 } else { std::f32::consts::PI - 0.1 };
+            self.effet(Genre::fourche(p, 0.8, angle, &self.regles.lames["legere"], 9., lame), 1, 20);
+            self.effet(Genre::gerbe(p, feu, 12, sens, 2.4, g, 0.7), 0, 70);
+            self.bruit("coup-poing-leger", cote, None)
+        }
+        if bloque {
+            self.bruits.push(Bruit::Taire(par));
+            self.jouer(format!("garde-{}-{}", self.matiere(par), if boum { "lourde" } else { "legere" }), 1., cote, 1., 0., None)
+        }
+        if touche {
+            let fort = if boum { 0.95 } else { 0.3 } * if bloque { 0.4 } else { 1. };
+            self.choc = Some(Choc { n: self.n, p, fort, par, bloque, attente: 1 })
+        }
+        if ko {
+            self.annoncer("K.O.", 110);
+            self.bruit("ko", 0., None)
+        }
+    }
+    /// Où se voit la charge d'un combattant : dans sa main avant le lancer, puis en vol ou au sol.
+    fn grenade(&self, i: usize) -> Option<Grenade> {
+        let (r, c) = (&self.duel.reglage_charges, &self.duel.c[i]);
+        let taille = self.regles.charges.taille;
+        if let Some(k) = self.duel.charges.iter().find(|k| k.par == i) {
+            let p = Vec3::new(k.x as f32, k.y as f32 + 0.03, 0.12);
+            let tour = if k.sol { 0.35 } else { -k.t as f32 * 0.32 * if k.vx < 0. { -1. } else { 1. } };
+            let reste = k.sol.then_some(if k.feu > 0 { k.feu } else { r.meche - k.t });
+            return Some(Grenade { p, tour, reste, taille });
+        }
+        if c.etat != Etat::Geste || c.geste == GesteCharge::Declencher || c.t >= r.geste(c.geste)[0] {
+            return None;
+        }
+        let a = &self.a[i];
+        let p = a.pose.lieu(a.p.corps.s.os("RightHandMiddle1")?) + Vec3::new(0., 0.05, 0.06);
+        Some(Grenade { p, tour: -0.4 * c.face as f32, reste: None, taille: taille * 0.92 })
+    }
     /// Les pas suivent la distance parcourue, comme les pieds.
     fn pas_entendus(&mut self) {
         for i in 0..2 {
@@ -1045,6 +1152,8 @@ impl Scene {
             }
         }
 
+        self.grenades = [self.grenades[1], [self.grenade(0), self.grenade(1)]];
+
         // ── Lumière et encres d'impact ──
         let pulse = 1.1 + 0.3 * (n as f32 * 0.7).sin();
         let choc = self.choc.as_ref();
@@ -1199,6 +1308,16 @@ impl Scene {
         }
         im.effets.vider();
         if im.r.plein == 0. {
+            for (a, b) in self.grenades[0].iter().zip(&self.grenades[1]) {
+                let Some(mut g) = *b else { continue };
+                if let Some(a) = a {
+                    g.p = a.p.lerp(g.p, k);
+                    if a.reste.is_some() == g.reste.is_some() {
+                        g.tour = mix(a.tour, g.tour, k)
+                    }
+                }
+                g.emettre(&self.regles.charges, self.duel.reglage_charges.rayon as f32, im.temps, &im.camera, &mut im.effets)
+            }
             for f in &self.fx {
                 let a = self.n - f.n;
                 if a >= 0 {

@@ -6,7 +6,7 @@ mod duel;
 mod ordinateur;
 mod reglages;
 
-pub use duel::{Combattant, Duel, Etat, Fait, Phase};
+pub use duel::{Charge, Combattant, Duel, Etat, Fait, Phase};
 pub use ordinateur::Ordinateur;
 pub use reglages::*;
 

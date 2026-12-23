@@ -24,6 +24,18 @@ ciel = "#22417c"
 penche = 0.3            # inclinaison du buste ajoutée pendant la course, en radians
 foulee = 12.0           # images de course par mètre
 
+# La charge explosive de l'artificière, et son explosion.
+[charges]
+taille = 0.125          # rayon de la boule, en mètres
+coque = "#ffc21e"
+ombre = "#b4560c"
+fer = "#123a44"
+alerte = "#ff3a2e"      # quand elle va sauter
+feu = ["#fffce6", "#ffe14a", "#ff9a12", "#0b3640"]
+lame = ["#ffab00", "#fff07a"]
+fumee = "#1d4a52"
+poussiere = ["#d6e6de", "#5d9a9c", "#23545c"]
+
 # Formes d'éclat : une lame = [angle, longueur, largeur].
 [lames]
 legere = [[0.05, 1, 0.17], [0.42, 0.72, 0.12], [-0.38, 0.60, 0.10], [2.7, 0.22, 0.09]]

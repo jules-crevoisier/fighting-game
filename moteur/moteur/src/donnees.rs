@@ -92,6 +92,9 @@ pub struct Fiche {
     pub mot: String,
     #[serde(default = "un")]
     pub allure: f64,
+    /// Son spécial lance des charges explosives (réglées dans `regles.toml`).
+    #[serde(default)]
+    pub charges: bool,
     pub corps: f64,
     pub matiere: Matiere,
     pub poids: Poids,
@@ -158,12 +161,27 @@ pub struct Course {
     pub penche: f32,
     pub foulee: f64,
 }
+/// La charge explosive et son explosion.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Charges {
+    pub taille: f32,
+    pub coque: Couleur,
+    pub ombre: Couleur,
+    pub fer: Couleur,
+    pub alerte: Couleur,
+    pub feu: [Couleur; 4],
+    pub lame: [Couleur; 2],
+    pub fumee: Couleur,
+    pub poussiere: [Couleur; 3],
+}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MiseEnScene {
     pub camera: Camera,
     pub lumiere: Lumiere,
     pub course: Course,
+    pub charges: Charges,
     pub lames: BTreeMap<String, Vec<[f32; 3]>>,
     eclats: toml::Table,
 }

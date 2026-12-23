@@ -77,6 +77,23 @@ const REGLE: &[Mot] = &[
     ("tampon", "Mémoire des touches", "Une touche trop tôt compte encore pendant ce nombre d'images.", 0., 30.),
     ("degressif", "Dégâts perdus par coup", "Dans une même série.", 0., 0.3),
     ("degats_mini", "Dégâts minimum", "Part gardée à la fin d'une longue série.", 0., 1.),
+    ("meche", "Mèche", "Images au sol avant que la charge explose seule.", 1., 240.),
+    ("rayon", "Portée de l'explosion", "En mètres.", 0.2, 4.),
+    ("charges.poids", "Chute de la charge", "Plus haut : le lancer fait une cloche plus haute.", 0.002, 0.04),
+    ("vol", "Durée du vol", "En images, lancée du sol.", 5., 80.),
+    ("vol_air", "Durée du vol, en l'air", "En images.", 5., 80.),
+    ("portees", "Distance du lancer", "En arrière, sans direction, en avant.", 0., 0.),
+    ("degats", "Dégâts de l'explosion", "", 0., 500.),
+    ("gel", "Arrêt à l'explosion", "Images où tout se fige.", 0., 30.),
+    ("bloque", "Bloqué par l'explosion", "Images où l'adversaire en garde ne peut rien faire.", 0., 50.),
+    ("souffle", "Projection", "Vitesse donnée au corps soufflé : de côté, puis vers le haut.", 0., 0.),
+    ("degats_vol", "Dégâts au vol", "Quand la charge touche avant d'exploser.", 0., 300.),
+    ("gel_vol", "Arrêt au vol", "", 0., 30.),
+    ("etourdi_vol", "Sonné au vol", "", 0., 60.),
+    ("bloque_vol", "Bloqué au vol", "", 0., 50.),
+    ("lancer", "Lancer", "Image où la charge part, puis durée du geste.", 0., 0.),
+    ("lancer_air", "Lancer en l'air", "Image où la charge part, puis durée du geste.", 0., 0.),
+    ("declencher", "Déclencher", "Image où l'explosion est demandée, puis durée du geste.", 0., 0.),
     ("leger", "Touche léger", "", 0., 0.),
     ("lourd", "Touche lourd", "", 0., 0.),
 ];
@@ -97,6 +114,15 @@ const IMAGE: &[Mot] = &[
     ("largeur_bord", "Largeur du liseré", "", 0., 0.03),
     ("contour", "Épaisseur du trait", "", 0., 0.01),
     ("interieur", "Traits intérieurs", "Part de l'épaisseur du trait.", 0., 1.),
+    ("taille", "Taille de la charge", "Rayon, en mètres.", 0.03, 0.5),
+    ("coque", "Coque", "", 0., 0.),
+    ("ombre", "Coque à l'ombre", "", 0., 0.),
+    ("fer", "Cerclage", "", 0., 0.),
+    ("alerte", "Prête à sauter", "", 0., 0.),
+    ("feu", "Feu", "", 0., 0.),
+    ("lame", "Éclat", "", 0., 0.),
+    ("fumee", "Fumée", "", 0., 0.),
+    ("poussiere", "Poussière", "", 0., 0.),
     ("penche", "Buste penché en course", "En radians.", 0., 1.),
     ("foulee", "Foulée", "Images de course par mètre.", 5., 25.),
 ];
@@ -105,6 +131,7 @@ const FICHE: &[Mot] = &[
     ("double", "Nom du double", "Quand les deux camps prennent le même.", 0., 0.),
     ("mot", "Présentation", "", 0., 0.),
     ("allure", "Allure", "Vitesse de déplacement : 1 est la normale.", 0.4, 2.),
+    ("charges", "Charges explosives", "Son spécial en lance une ; le grand spécial passe sur bas + spécial.", 0., 0.),
     ("corps", "Largeur du corps", "En mètres.", 0.1, 1.),
     ("matiere", "Son des coups", "", 0., 0.),
     ("poids", "Son des pas", "", 0., 0.),
@@ -136,6 +163,7 @@ const TITRES: &[(&str, &str)] = &[
     ("lumiere", "Lumière et traits"),
     ("course", "Course"),
     ("lames", "Formes des éclats"),
+    ("charges", "Charge explosive"),
     ("couleurs", "Couleurs"),
     ("victoire", "Pose de victoire"),
     ("gros_plan", "Gros plan"),
@@ -240,6 +268,8 @@ pub struct Atelier {
     pub vue: Vue,
     pub qui: usize,
     pub coup: NomCoup,
+    /// Ce coup est un spécial à charges.
+    charge: bool,
     /// Vitesse du temps, et arrêt.
     pub vitesse: f32,
     pub pause: bool,
@@ -288,6 +318,7 @@ impl Atelier {
             vue: Vue::Essai,
             qui: 0,
             coup: NomCoup::Cross,
+            charge: false,
             vitesse: 1.,
             pause: false,
             sauter: 0,
@@ -349,6 +380,7 @@ impl Atelier {
             self.gestes = noms(&d.combattant(&d.fiches[self.qui].0).join("gestes"));
             self.lames = d.scene.lames.keys().cloned().collect()
         }
+        self.charge = self.coup == NomCoup::Percee && d.fiches[self.qui].1.charges;
         let entree = self.etat.take_egui_input(f);
         let ctx = self.ctx.clone();
         let mut zone = Rect::ZERO;
@@ -493,8 +525,19 @@ impl Atelier {
             match self.page {
                 Page::Coups => {
                     let n = self.coup.nom();
-                    change.extend(self.rubrique_coup(ui, "Le coup", 0, "coups", n, COUP));
-                    change.extend(self.rubrique_coup(ui, "Ce qu'on voit", 1, "eclats", n, ECLAT))
+                    if self.charge {
+                        // Ce spécial n'est pas un coup : il lance une charge, commune à tous ceux qui en ont.
+                        for (i, mots) in [(0, REGLE), (1, IMAGE)] {
+                            ui.label(RichText::new(["La charge", "Ce qu'on voit"][i]).strong().color(ORANGE));
+                            let l = self.fichiers[i].doc["charges"].as_table_like().into_iter().flat_map(|t| t.iter());
+                            let l = l.map(|(c, _)| vec!["charges".into(), c.into()]).collect();
+                            change.extend(self.lignes(ui, i, ["charge", "charge vue"][i], mots, l));
+                            ui.add_space(8.)
+                        }
+                    } else {
+                        change.extend(self.rubrique_coup(ui, "Le coup", 0, "coups", n, COUP));
+                        change.extend(self.rubrique_coup(ui, "Ce qu'on voit", 1, "eclats", n, ECLAT))
+                    }
                 }
                 Page::Combattant => change.extend(self.tout(ui, fiche, FICHE, &["rang", "coups", "eclats"])),
                 Page::Regles => change.extend(self.tout(ui, 0, REGLE, &["coups"])),
@@ -764,7 +807,7 @@ impl Atelier {
         let p = ui.painter().clone();
         let mut x = r.min.x;
         let petit = FontId::proportional(12.);
-        for (i, (cle, nom, c)) in PHASES.into_iter().enumerate() {
+        for (i, (cle, nom, c)) in PHASES.into_iter().enumerate().take(if self.charge { 0 } else { 3 }) {
             let zone = Rect::from_min_max(pos2(x, haut), pos2(x + d[i] as f32 * pas, bas));
             p.rect_filled(zone, 3., c);
             for k in 1..d[i] {

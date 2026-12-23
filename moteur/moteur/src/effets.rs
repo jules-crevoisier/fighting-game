@@ -2,6 +2,7 @@
 //! il se dessine donc à n'importe quel instant entre deux images du combat.
 
 use crate::corps::mix;
+use crate::donnees::Charges;
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 
 #[derive(Clone, Copy, Debug)]
@@ -56,18 +57,32 @@ pub struct Trait {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(usize)]
 pub enum Dessin {
+    Cercle,
     Biseau,
     Bouffee,
+    Grenade,
     Croissant,
     Onde,
+    Boule,
     Fourche,
     Gerbe,
 }
-pub const DESSINS: [Dessin; 6] = [Dessin::Biseau, Dessin::Bouffee, Dessin::Croissant, Dessin::Onde, Dessin::Fourche, Dessin::Gerbe];
+/// Dans l'ordre où ils se peignent.
+pub const DESSINS: [Dessin; 9] = [
+    Dessin::Cercle,
+    Dessin::Biseau,
+    Dessin::Bouffee,
+    Dessin::Grenade,
+    Dessin::Croissant,
+    Dessin::Onde,
+    Dessin::Boule,
+    Dessin::Fourche,
+    Dessin::Gerbe,
+];
 /// Ce que la carte graphique reçoit pour une image : tampons réutilisés, jamais réalloués en régime établi.
 #[derive(Default)]
 pub struct Tampons {
-    pub carres: [Vec<Carre>; 5],
+    pub carres: [Vec<Carre>; DESSINS.len() - 1],
     pub traits: Vec<Trait>,
     /// Bords des traces : (point, avancée) deux par deux.
     pub rubans: Vec<Vec4>,
@@ -109,7 +124,8 @@ pub enum Genre {
     Biseau { p: Vec3, sens: f32, long: f32, graine: f32, vie: f32 },
     Onde { p: Vec3, encres: [Vec4; 4], r0: f32, r1: f32, vie: f32, q: Quat, graine: f32, epais: f32 },
     Gerbe { p: Vec3, grains: Vec<Grain> },
-    Bouffee { bulles: Vec<Bulle>, vie: f32 },
+    Bouffee { bulles: Vec<Bulle>, vie: f32, encres: [Vec4; 3] },
+    Boule { p: Vec3, taille: f32, vie: f32, graine: f32, encres: [Vec4; 4], fumee: Vec4 },
 }
 pub struct Effet {
     /// Image du combat où il naît.
@@ -170,7 +186,7 @@ impl Genre {
                 }
             })
             .collect();
-        Genre::Bouffee { bulles, vie }
+        Genre::Bouffee { bulles, vie, encres: [srgb(0xcfd6ee), srgb(0x8d96be), srgb(0x4d5384)] }
     }
     /// `chemin` : du plus ancien au contact. `pivot` : l'épaule ou la hanche. `large` : part du rayon couverte.
     pub fn croissant(chemin: &[Vec3], pivot: Vec3, large: f32, tenue: f32, fin: f32, graine: f32, encres: [Vec4; 3]) -> Self {
@@ -259,7 +275,7 @@ impl Genre {
                     })
                 }
             }
-            Genre::Bouffee { bulles, vie } if age < vie + 4. => {
+            Genre::Bouffee { bulles, vie, encres } if age < vie + 4. => {
                 for b in bulles {
                     let k = (age - b.d).max(0.) / vie;
                     if k <= 0. || k >= 1. {
@@ -273,12 +289,59 @@ impl Genre {
                         c: p.extend(k),
                         x: (dx * r).extend(b.g),
                         y: (dy * r).extend(0.),
-                        encres: [srgb(0xcfd6ee), srgb(0x8d96be), srgb(0x4d5384), Vec4::ZERO],
+                        encres: [encres[0], encres[1], encres[2], Vec4::ZERO],
                         ..Default::default()
                     })
                 }
             }
+            Genre::Boule { p, taille, vie, graine, encres, fumee } if age < *vie => {
+                let k = age / vie;
+                let r = taille * (1. + 0.18 * k);
+                let mut lames = [Vec4::ZERO; 8];
+                lames[0] = *fumee;
+                t.carres[Dessin::Boule as usize].push(Carre {
+                    c: (*p + Vec3::Y * 0.35 * k).extend(k),
+                    x: (dx * r).extend(*graine),
+                    y: (dy * r).extend(0.),
+                    encres: *encres,
+                    lames,
+                })
+            }
             _ => {}
+        }
+    }
+}
+/// Une charge explosive à un instant donné.
+#[derive(Clone, Copy, Debug)]
+pub struct Grenade {
+    pub p: Vec3,
+    pub tour: f32,
+    /// Images avant l'explosion quand elle est posée.
+    pub reste: Option<i32>,
+    pub taille: f32,
+}
+impl Grenade {
+    /// Le corps, sa mèche qui grésille, et au sol un cercle qui dit jusqu'où elle souffle.
+    pub fn emettre(&self, c: &Charges, rayon: f32, temps: f32, cam: &Camera, t: &mut Tampons) {
+        let urgent = self.reste.is_some_and(|r| r < 24);
+        let eclair = self.reste.map_or(0., |r| (r / if urgent { 3 } else { 7 } % 2) as f32);
+        // Le dessin dépasse la boule : il contient aussi le goulot et la mèche.
+        let r = self.taille * 1.9 * if urgent { 1. + 0.14 * eclair } else { 1. };
+        t.carres[Dessin::Grenade as usize].push(Carre {
+            c: self.p.extend(eclair * if urgent { 0.9 } else { 0.28 }),
+            x: (cam.q * Vec3::X * r).extend(self.tour),
+            y: (cam.q * Vec3::Y * r).extend((temps / 2.).floor()),
+            encres: [c.coque.v(), c.ombre.v(), c.fer.v(), c.alerte.v()],
+            ..Default::default()
+        });
+        if self.reste.is_some() {
+            t.carres[Dessin::Cercle as usize].push(Carre {
+                c: Vec3::new(self.p.x, 0.03, 0.).extend(urgent as u8 as f32),
+                x: (Vec3::X * rayon).extend(temps),
+                y: (Vec3::NEG_Z * rayon).extend(0.),
+                encres: [c.coque.v(), c.alerte.v(), Vec4::ZERO, Vec4::ZERO],
+                ..Default::default()
+            })
         }
     }
 }

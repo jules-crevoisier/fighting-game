@@ -544,7 +544,7 @@ impl Jeu {
             // Jusqu'où va le film : les deux corps ont fini de bouger.
             let mut d = scene.duel.clone();
             let mut total = 0;
-            while total < 260 && !d.c.iter().all(|c| matches!(c.etat, Etat::Libre)) {
+            while total < 260 && !(d.charges.is_empty() && d.c.iter().all(|c| matches!(c.etat, Etat::Libre))) {
                 d.pas([Commande::default(); 2]);
                 total += 1
             }
@@ -704,11 +704,12 @@ fn menu(ui: &mut Ui, e: Ecran, c: &Choix, d: &Donnees, gagnant: Option<usize>) {
     let aide = [
         "Entrée : valider   ·   gauche et droite : changer   ·   changer un combattant relance le combat",
         "Flèches ou ZQSD : bouger, sauter   ·   J léger   ·   K lourd   ·   L spécial   ·   Espace : dash",
+        "Artificière : L pose une charge, L la fait sauter, bas + L pour le grand spécial",
         "F1 : atelier, pour changer le jeu   ·   F3 : mesures   ·   F11 : plein écran   ·   Échap : pause",
     ];
     let st = Style::nouveau(Police::Texte, 1.9 * u, 0xfff1d6);
     for (i, t) in aide.iter().enumerate() {
-        ui.texte(t, x, h - (9. - 2.6 * i as f32) * u, &st)
+        ui.texte(t, x, h - (11.6 - 2.6 * i as f32) * u, &st)
     }
 }
 fn scene_de(p: &Option<Partie>) -> &Scene {

@@ -85,6 +85,47 @@ struct Etincelle { @builtin(position) pos: vec4f, @location(0) @interpolate(flat
     o = mix(o, e[0].rgb, smoothstep(.62, .66, l));
     return vec4f(o, smoothstep(-w, w, k) * .93);
 }
+// Boule de feu : deux encres vives qui roulent, puis une fumée sombre que le trou central ronge.
+@fragment fn boule(p: Point) -> @location(0) vec4f {
+    let u = p.u; let t = carres[p.i].c.w; let g = carres[p.i].x.w; let e = carres[p.i].e; let f = carres[p.i].l[0].rgb;
+    let r = length(u); let q = fb(u * 2.1 + vec2f(g, g - t * 2.2)); let b = fb(u * 4.3 + vec2f(-g, t * 1.6));
+    // Bord en gros bourrelets, jamais un cercle.
+    var v = .94 * (1. - pow(1. - min(1., t * 4.5), 3.)) * (.80 + .34 * (q - .5) * 2. + .05 * sin(atan2(u.y, u.x) * 7. + g)) - r;
+    v -= smoothstep(.26, .92, t) * (.10 + smoothstep(.22, .72, b) * 1.5);
+    let chaud = 1. - smoothstep(.22, .74, t + (b - .5) * .55 + r * .22);
+    let n = v * 1.25 + .10 * chaud; let a = min(fwidth(n), .08) + 1e-4; let w = fwidth(v) + 1e-4;
+    var c = mix(e[3].rgb, e[2].rgb * 1.25, smoothstep(.07 - a, .07 + a, n));
+    c = mix(c, e[1].rgb * 1.6, smoothstep(.30 - a, .30 + a, n));
+    c = mix(c, e[0].rgb * 2.4, smoothstep(.52 - a, .52 + a, n));
+    let l = (b - .5) * 1.5 + (q - .5) + u.y * .35 - u.x * .2;
+    let s = mix(mix(f * .5, f * 1.25, smoothstep(-.06, -.02, l)), f * 2.3 + .05, smoothstep(.24, .28, l));
+    return vec4f(mix(s, c, smoothstep(.45, .55, chaud)), smoothstep(-w, w, v) * mix(.94, 1., chaud));
+}
+// Une charge : boule cerclée de fer, goulot, mèche qui grésille. e : coque, ombre, fer, alerte.
+@fragment fn grenade(i: Point) -> @location(0) vec4f {
+    let k = carres[i.i].c.w; let tour = carres[i.i].x.w; let g = carres[i.i].y.w; let e = carres[i.i].e; let f = e[2].rgb;
+    let p = i.u * 1.9; let c = cos(tour); let s = sin(tour); let q = vec2f(c * p.x + s * p.y, c * p.y - s * p.x);
+    let R = length(p); let w = fwidth(R) + 1e-4;
+    let l = dot(normalize(vec3f(p, sqrt(max(0., 1. - dot(p, p))) + .001)), normalize(vec3f(-.5, .75, .5)));
+    var o = mix(e[1].rgb, e[0].rgb, smoothstep(.18, .24, l));
+    o = mix(o, vec3f(1., .97, .8) * 1.3, smoothstep(.90, .93, l));
+    o = mix(o, f * select(1., 1.6, l > .2), 1. - smoothstep(.25 - w, .25 + w, abs(q.x)));
+    o = mix(o, f * .35, smoothstep(.82 - w, .82 + w, R));
+    o = mix(o, e[3].rgb * 1.9, k * select(.4, 1., R < .82));
+    var al = 1. - smoothstep(1. - w, 1. + w, R);
+    let n = max(abs(q.x) - .24, abs(q.y - 1.08) - .16);
+    if al < .5 && n < 0. { o = f * select(1.5, .35, n > -.07); al = 1.; }
+    let z = q - vec2f(.06, 1.42); let y = .16 + .14 * h1(g) - length(z) * (1. + .5 * sin(atan2(z.y, z.x) * 5. + g * 9.));
+    if y > 0. && al < .5 { o = mix(vec3f(1., .55, .1), vec3f(1., 1., .8), smoothstep(.02, .12, y)) * 2.2; al = 1.; }
+    return vec4f(o, al);
+}
+// Au sol, jusqu'où elle souffle.
+@fragment fn cercle(p: Point) -> @location(0) vec4f {
+    let u = p.u; let k = carres[p.i].c.w; let t = carres[p.i].x.w; let R = length(u); let w = fwidth(R) + 1e-4;
+    let b = (1. - smoothstep(-w, w, abs(R - .95) - .035)) * step(.35, fract(atan2(u.y, u.x) * 1.91 + t * .02));
+    let d = (1. - smoothstep(-w, w, abs(R - .95 * fract(t / 18.)) - .02)) * .6;
+    return vec4f(mix(carres[p.i].e[0].rgb, carres[p.i].e[1].rgb, k) * 1.3, min(1., b + d + .10 * step(R, .95)));
+}
 // La rue s'assombrit, les combattants restent en pleine lumière.
 @fragment fn voile(e: Plein) -> @location(0) vec4f {
     let uv = e.u; let q = (uv - vec2f(.42, .55)) * vec2f(1.78, 1.); let r = length(q);

@@ -59,6 +59,40 @@ impl Ordinateur {
             self.repos = 4. + self.hasard() * 20. * (1. - niv);
             return c;
         }
+        // Une charge arrive : il se met en garde, la renvoie d'un coup, ou s'écarte.
+        let art = d.camps[self.i].charges;
+        let meche = d.reglage_charges.meche;
+        let debout = m.y <= 0. && matches!(m.etat, Etat::Libre | Etat::Accroupi);
+        if let Some(ch) = d.charges.iter().find(|k| k.cible == self.i).filter(|_| debout) {
+            let l = (ch.x - m.x).abs();
+            if l < 1.25 && (!ch.sol || ch.t > meche - 20) && self.hasard() < 0.15 + 0.6 * niv {
+                if !ch.sol && self.hasard() < 0.25 * niv {
+                    c.leger = true;
+                    return c;
+                }
+                self.prevoir(&[(r.avec(ar), if ch.sol { 22. } else { 12. })]);
+                return c;
+            }
+            if ch.sol && l < 1.1 && self.hasard() < 0.2 * niv {
+                self.prevoir(&[(r.avec(Haut).avec(av), 3.), (r, 10.)]);
+                return c;
+            }
+        }
+        // Avec des charges : tenir l'autre à distance, et la faire sauter quand il est dessus.
+        if art && debout {
+            let k = d.charges.iter().find(|k| k.par == self.i);
+            if k.is_some_and(|k| k.cible != self.i && k.sol && (k.x - a.x).abs() < 0.9) && self.hasard() < 0.04 + 0.14 * niv {
+                c.special = true;
+                return c;
+            }
+            if k.is_none() && dist > 1.5 && self.hasard() < 0.012 + 0.03 * niv {
+                let mut x = r.avec(Special);
+                x.mettre(av, dist > 2.7);
+                x.mettre(ar, dist < 1.7);
+                self.prevoir(&[(x, 2.), (r.avec(ar), 14.)]);
+                return c;
+            }
+        }
         let en_coup = m.etat == Etat::Coup;
         // En l'air : il frappe si le corps est à portée, sinon il ressaute ou file vers lui.
         if m.y > 0. && (matches!(m.etat, Etat::Saut | Etat::DashAir) || en_coup && m.touche) {
@@ -100,7 +134,8 @@ impl Ordinateur {
         if en_coup && m.touche {
             if d.gel > 0 && self.hasard() < 0.05 + 0.26 * niv {
                 if m.jauge >= d.physique.jauge && self.hasard() < 0.4 {
-                    c.special = true
+                    c.special = true;
+                    c.bas = art
                 } else if self.hasard() < 0.6 {
                     c.leger = true
                 } else {
@@ -153,7 +188,7 @@ impl Ordinateur {
             }
         } else {
             let x = if m.jauge >= d.physique.jauge && h < 0.12 {
-                r.avec(Special)
+                if art { r.avec(Bas).avec(Special) } else { r.avec(Special) }
             } else if h < 0.5 {
                 r.avec(Leger)
             } else if h < 0.65 {

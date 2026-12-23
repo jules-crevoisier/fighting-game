@@ -8,6 +8,7 @@ Flèches ou ZQSD : bouger, sauter, se baisser. Reculer : garde.
 J : léger    K : lourd    L : spécial    Espace ou Maj : dash
 Deux fois en avant, ou dash puis avant : courir.
 Bas + K : uppercut, puis haut pour suivre en l'air.
+Artificière : L pose une charge, L la fait sauter, bas + L pour le grand spécial.
 
 MANETTE
 Stick ou croix : bouger. A : sauter. X : léger. Y ou B : lourd. RB ou RT : spécial. LB ou LT : dash. Start : pause.

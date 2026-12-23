@@ -19,6 +19,7 @@ fn camp(r: &Regles, id: &str) -> Camp {
             NomCoup::AirSmash => -0.12,
             _ => 0.1,
         }),
+        charges: f.get("charges").is_some_and(|v| v.as_bool() == Some(true)),
         allure: f.get("allure").map_or(1., |v| v.as_float().unwrap_or_else(|| v.as_integer().unwrap() as f64)),
     }
 }
@@ -32,9 +33,9 @@ fn memes_combats_que_les_regles_d_origine() {
     for (n, l) in TEMOINS.lines().enumerate() {
         let v: Vec<&str> = l.split(' ').collect();
         if v[0] == "D" {
-            duel = Some(Duel::nouveau(r.physique, r.serie, [camp(&r, v[1]), camp(&r, v[2])], v[3] == "1"));
+            duel = Some(Duel::nouveau(&r, [camp(&r, v[1]), camp(&r, v[2])], v[3] == "1"));
             ordi = [Ordinateur::nouveau(0, 0.9), Ordinateur::nouveau(1, 0.6)];
-            deux = n < 1 || v[1] == "ninja" && v[2] == "colosse";
+            deux = v[4] == "1";
             continue;
         }
         let d = duel.as_mut().unwrap();
@@ -57,6 +58,10 @@ fn memes_combats_que_les_regles_d_origine() {
             let coup = c.coup.map_or(-1., |k| k as usize as f64);
             ici.extend([c.etat as u8 as f64, c.t as f64, coup, c.face, c.x, c.y, c.vie, c.jauge, c.combo as f64])
         }
+        for k in &d.charges {
+            ici.extend([k.par as f64, k.cible as f64, k.x, k.y, k.feu as f64])
+        }
+        assert_eq!(ici.len(), v.len() - 2, "ligne {} : pas le même nombre de charges", n + 1);
         for (k, (a, b)) in ici.iter().zip(&v[2..]).enumerate() {
             assert!((a - b).abs() < 1e-5, "ligne {} : champ {k} vaut {a} au lieu de {b}\n{ici:?}\n{:?}", n + 1, &v[2..])
         }

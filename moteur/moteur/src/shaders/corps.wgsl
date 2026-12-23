@@ -136,8 +136,8 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     } else { m.rug = clamp(mix(m.rug, me.g, .6), .06, 1.); }
     // Une étoffe blanche ne doit jamais éclairer plus que le visage : elle descend d'un ton, et des plis larges y portent une ombre bleue.
     let blanche = smoothstep(.30, .52, lu) * smoothstep(.30, .12, max(brut.r, max(brut.g, brut.b)) - min(brut.r, min(brut.g, brut.b))) * (1. - peau) * f32(genre != 2u && genre != 7u && genre != 1u);
-    let faux_pli = blanche * smoothstep(.47, .60, br(e.uv * 46.) * .65 + br(e.uv * 97. + 5.) * .35);
-    brut *= mix(vec3f(1.), mix(vec3f(.70, .71, .75), vec3f(.30, .36, .56), faux_pli), blanche);
+    let faux_pli = blanche * smoothstep(.50, .60, br(e.uv * vec2f(150., 26.)) * .7 + br(e.uv * vec2f(31., 24.) + 5.) * .3);
+    brut *= mix(vec3f(1.), mix(vec3f(.62, .64, .70), vec3f(.28, .34, .56), faux_pli), blanche);
     // L'occlusion peinte creuse les plis, davantage dans l'ombre.
     let creux = mix(1., me.r, .85); let doux = mix(1., me.r, .35); let pied = mix(.45, 1., smoothstep(0., .9, e.w.y));
     let metal = select(me.b, 1., genre == 7u) * f32(genre != 8u);
@@ -182,7 +182,8 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     c += panorama(q, m.rug) * mix(f0, vec3f(1.), fr * (1. - m.rug)) * m.miroir * 2. * creux * mix(vec3f(1.), brut * 2., metal);
     if genre == 7u { c += brut * e0 * .5 * smoothstep(.02, .10, q.y) * (1. - smoothstep(.35, .42, q.y)); }
     c += mat * m.velours * fr * (amb * 2. + e0 * .12 * po);
-    return c;
+    let fort = max(c.r, max(c.g, c.b)); let plafond = .13;
+    return mix(c, c * min(1., (plafond + max(fort - plafond, 0.) * .15) / max(fort, 1e-4)), blanche);
 }
 @fragment fn peindre(e: Trajet, @builtin(front_facing) devant: bool) -> @location(0) vec4f {
     if V.mur_t.z > .5 && e.w.y < V.eau.x { discard; }
@@ -223,7 +224,8 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     }
     // Lueur de l'effet : un second jour, coloré, avec la même limite nette.
     let d = (V.vue * vec4f(V.lieu.xyz, 1.)).xyz + e.p; let r = length(d);
-    c += (t * .9 + .09) * V.teinte.rgb * net(.12, dot(n, d / max(r, 1e-5)), .05) * V.lieu.w / (1. + r * r * 3.2);
+    let pale = smoothstep(.30, .55, min(t.r, min(t.g, t.b))) * V.mur_t.w;
+    c += (t * .9 * (1. - .75 * pale) + .09 * (1. - .6 * pale)) * V.teinte.rgb * net(.12, dot(n, d / max(r, 1e-5)), .05) * V.lieu.w / (1. + r * r * 3.2);
     // Corps électrisé : le dessin reste lisible, en quatre encres, avec un liseré brûlant.
     if C.etat.x > .001 {
         let w = dot(c, vec3f(.3, .6, .1)); let a = .02;

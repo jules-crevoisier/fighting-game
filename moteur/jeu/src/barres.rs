@@ -150,7 +150,7 @@ impl Affiche {
             if q < 0.02 && (self.n / 18.) as i32 % 2 == 0 {
                 let s = if i == 0 { -1. } else { 1. };
                 let st = Style { cale: 0.5, ..titre(26., VERMILLON) };
-                ui.texte("À NU", s * 222., 96., &Style { epais: 0.09, ..st })
+                ui.texte("SANS CROCS", s * 292., 92., &Style { epais: 0.09, ..st })
             }
         }
         if let Some(t) = self.temps {
@@ -522,7 +522,7 @@ impl Suivi {
             grise: (self.vie[i] + (d.c[i].grise / d.physique.vie) as f32).min(1.),
             crans: [d.c[i].crans, d.camps[i].bete.crans],
             style: match d.camps[i].bete.genie {
-                Trait::Cadence => "CADENCE",
+                Trait::Cadence => "RYTHME",
                 Trait::Riposteur => "RIPOSTE",
                 Trait::Aucun => "",
             }

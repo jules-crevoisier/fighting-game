@@ -409,6 +409,9 @@ pub struct Scene {
     debuts: [i32; 2],
     poses: [i32; 2],
     basse: [i32; 2],
+    /// Il garde un coup armé, bouton enfoncé : ses images de charge avancent, pas son coup.
+    tient: [bool; 2],
+    charge: [i32; 2],
     descente: [i32; 2],
     dernier: [Etat; 2],
     foulee: [i32; 2],
@@ -601,6 +604,8 @@ impl Scene {
             debuts: [0; 2],
             poses: [-99; 2],
             basse: [-99; 2],
+            tient: [false; 2],
+            charge: [0; 2],
             descente: [-99; 2],
             dernier: [Etat::Libre; 2],
             foulee: [0; 2],
@@ -1054,6 +1059,10 @@ impl Scene {
             let g = p.geste(nom);
             Demande { g, im, sol: true, y, fond, cle: (g as *const Geste as usize, 0), envol: nom == "launch" }
         };
+        if gel == 0 {
+            self.tient[i] = c.etat == Etat::Coup && c.tenue > 0 && c.tenue != self.charge[i];
+            self.charge[i] = c.tenue
+        }
         let decalage = |k: i32| ((n + i as i32 * k) % 30) as f32;
         let debut = self.debuts[i];
         let casse = matches!(c.recu, Some(NomCoup::AirPunch | NomCoup::AirKick));
@@ -1111,6 +1120,10 @@ impl Scene {
                     self.basse[i] = n
                 }
                 let k = &self.duel.camps[i].coups[q];
+                // Coup lourd tenu : il gronde sur place au lieu de se figer.
+                if self.tient[i] && p.corps.gestes.contains_key("kick_tenue") {
+                    return b("kick_tenue", (c.tenue % 16) as f32, 2);
+                }
                 Demande {
                     sol: !k.air,
                     cle: (1 + q as usize, debut),

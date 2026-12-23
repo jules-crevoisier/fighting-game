@@ -3,6 +3,7 @@
 // courts, droits et reviennent tout de suite en garde.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
+import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 import { dashDe } from './elan.ts'
@@ -21,16 +22,7 @@ export const garde = attach(brut, 'chest')
 const avant = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.016, .905, .008], pitch: 6 }, chest: { twist: -7, bend: 11, lean: 0 }, legL: { ...brut.legL, heel: 4 }, legR: { ...brut.legR, heel: 36 } }), 'chest')
 const haut = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.02, .942, -.012] }, chest: { twist: -5, bend: 9, lean: 0 }, legL: { ...brut.legL, heel: 12 }, legR: { ...brut.legR, heel: 34 } }), 'chest')
 const arriere = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.024, .908, -.03], pitch: 4 }, chest: { twist: -5, bend: 11, lean: 0 }, legL: { ...brut.legL, heel: 14 }, legR: { ...brut.legR, heel: 22 } }), 'chest')
-export const attente: Move = {
-  name: 'garde', loop: true,
-  keys: [
-    { f: 0, pose: garde, label: 'garde' },
-    { f: 8, pose: avant, label: 'appui avant', ease: 'flow', shift: { chest: 1, head: 2, armL: 2, armR: 3 } },
-    { f: 16, pose: haut, label: 'rebond', ease: 'flow', shift: { chest: 1, head: 2, armL: 2, armR: 3 } },
-    { f: 24, pose: arriere, label: 'appui arrière', ease: 'flow', shift: { chest: 1, head: 2, armL: 2, armR: 3 } },
-    { f: 32, pose: garde, label: 'garde', ease: 'flow' },
-  ],
-}
+export const attente: Move = rebondDe(brut, { temps: 9, bas: .05, haut: .03, pendule: .04, roulis: .01, epaules: 4, talons: 16, mains: .025 })
 
 // --- Jab : il part de la garde haute sans prévenir. L'épaule avant monte couvrir le menton, le poing sort droit
 // et revient par le même chemin.

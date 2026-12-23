@@ -3,6 +3,7 @@
 // traversant la cible et finissent sur une pose lisible à l'arrêt.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
+import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 
@@ -18,15 +19,7 @@ const brut: Pose = {
 export const garde = attach(brut, 'chest')
 const bas = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.03, .875, -.005], pitch: 7 }, chest: { twist: -10, bend: 12, lean: 0 }, legR: { ...brut.legR, heel: 30 } }), 'chest')
 const haut = vary(garde, { chest: { twist: -6, bend: 8, lean: 0 }, pelvis: { ...garde.pelvis, pos: [-.03, .91, -.028] } })
-export const attente: Move = {
-  name: 'garde', loop: true,
-  keys: [
-    { f: 0, pose: garde, label: 'garde' },
-    { f: 13, pose: bas, label: 'appui', ease: 'flow', shift: { chest: 2, head: 3, armL: 3, armR: 4 } },
-    { f: 27, pose: haut, label: 'souffle', ease: 'flow', shift: { chest: 2, head: 3, armL: 3, armR: 4 } },
-    { f: 40, pose: garde, label: 'garde', ease: 'flow' },
-  ],
-}
+export const attente: Move = rebondDe(brut, { temps: 10, bas: .05, haut: .025, pendule: .04, roulis: .02, epaules: 5, talons: 16, mains: .035 })
 
 // --- Jab : la main basse part de la hanche. Le corps se ramasse deux images, puis l'épaule avant plonge
 // derrière le poing et le poids passe sur la jambe avant.

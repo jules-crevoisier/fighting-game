@@ -4,6 +4,7 @@
 // traversent tout, et elle encaisse en bougeant à peine.
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
+import { rebondDe } from './rebond.ts'
 import { late, lead, type Move } from '../src/motion.ts'
 import { dashDe } from './elan.ts'
 import { ko as chuteKo, posesProjection as P, projection } from './projection.ts'
@@ -22,15 +23,7 @@ export const garde = attach(brut, 'chest')
 // Elle respire : le buste se gonfle, les poings montent d'un rien, puis tout redescend. Les pieds ne bougent pas.
 const inspire = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.03, .908, -.026] }, chest: { twist: -3, bend: 5.5, lean: 0 }, armL: { ...brut.armL, hand: [.16, 1.315, .495] } }), 'chest')
 const expire = attach(vary(brut, { pelvis: { ...brut.pelvis, pos: [-.03, .888, -.012], pitch: 4 }, chest: { twist: -5, bend: 9, lean: 0 }, armL: { ...brut.armL, hand: [.16, 1.28, .505] } }), 'chest')
-export const attente: Move = {
-  name: 'garde', loop: true,
-  keys: [
-    { f: 0, pose: garde, label: 'garde' },
-    { f: 20, pose: inspire, label: 'inspire', ease: 'flow', shift: { chest: 3, head: 5, armL: 5, armR: 6 } },
-    { f: 44, pose: expire, label: 'expire', ease: 'flow', shift: { chest: 3, head: 5, armL: 5, armR: 6 } },
-    { f: 60, pose: garde, label: 'garde', ease: 'flow' },
-  ],
-}
+export const attente: Move = rebondDe(brut, { temps: 13, bas: .045, haut: .015, pendule: .035, roulis: .02, epaules: 6, talons: 9, mains: .04, retard: 3 })
 
 // --- Jab : le poing gauche recule d'un rien puis part droit, l'épaule derrière lui. Lent pour un jab, mais long.
 const jabArme = attach(vary(brut, {

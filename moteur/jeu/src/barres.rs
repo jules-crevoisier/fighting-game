@@ -162,7 +162,7 @@ impl Affiche {
 
     /// Sous la mâchoire : un pinceau de lumière qui balaie, trois griffures qui s'effacent, puis le trait du temps qui reste.
     fn phare(&self, ui: &mut Ui, p: Phare) {
-        let (o, y) = (teinte(0xffe9b0), 196.);
+        let (o, y) = (teinte(0xffe9b0), 226.);
         let st = Style { cale: 0.5, epais: 0.08, ..titre(38., OS) };
         match p {
             Phare::Annonce(r) => {
@@ -195,9 +195,10 @@ impl Affiche {
         let (de, vers) = (vec2(-sens * (60. + 46. * v.rang as f32), 118.), vec2(sens * (52. + 50. * v.rang as f32), 100.));
         let place = |t: f32| {
             let t = t.clamp(0., 1.);
-            de.lerp(vers, t * t * (3. - 2. * t)) + vec2(0., 118. * (t * std::f32::consts::PI).sin())
+            de.lerp(vers, t * t * (3. - 2. * t)) + vec2(0., 66. * (t * std::f32::consts::PI).sin())
         };
-        // En route, il n'est à personne : noir d'encre, liseré d'os. Il se remplit en arrivant.
+        // En route, il n'est à personne : un croc d'os nu, qui traîne la couleur de celui qui l'a perdu.
+        // Il prend la couleur de l'autre en arrivant.
         let p = place(v.t);
         let trace: Vec<(Vec2, f32)> = (0..9).map(|k| (place(v.t - k as f32 * 0.045), 23. * (1. - k as f32 / 9.))).collect();
         let bord = |s: f32| (0..trace.len()).map(move |k| (k, s));
@@ -207,11 +208,11 @@ impl Affiche {
         };
         let mut l: Vec<Vec2> = bord(1.).map(point).collect();
         l.extend(bord(-1.).rev().map(point));
-        ui.forme(&l, &encre());
+        ui.forme_large(&l, 5., &encre());
+        ui.forme(&l, &papier(self.c[1 - v.vers].couleur));
         let d = Vec2::from_angle(v.t * std::f32::consts::TAU * sens + std::f32::consts::FRAC_PI_2) * 42.;
         let arrive = ((v.t - 0.72) / 0.28).clamp(0., 1.);
-        let ivoire = teinte(ENCRE).lerp(teinte(OS), arrive);
-        Dent { plein: arrive, ivoire, bord: teinte(OS), contour: 3.5, ..Dent::nouvelle(p - d * 0.8, p + d, 44., self.c[v.vers].couleur) }.dessiner(ui)
+        Dent { plein: arrive, ivoire: teinte(OS), contour: 5., ..Dent::nouvelle(p - d * 0.8, p + d, 44., self.c[v.vers].couleur) }.dessiner(ui)
     }
 
     fn vie(&self, ui: &mut Ui, i: usize) {

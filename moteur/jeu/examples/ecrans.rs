@@ -67,6 +67,12 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         a.c[1] = Camp { vie: 0.55, grise: 0.55, perte: 0.55, manches: 1, crans: [3, 3], oeil: Oeil::Ouvert, shift: 0.6, combo: 14, degats: 527, serie_vue: 0., serie_change: 3., ..a.c[1].clone() };
         a.dessiner(ui)
     })));
+    for (n, p) in [("combat-phare-1", barres::Phare::Annonce(0.6)), ("combat-phare-2", barres::Phare::Passage(1.))] {
+        l.push((n, Box::new(move |ui| {
+            Affiche { phare: Some(p), voyages: vec![barres::Voyage { vers: 0, t: 0.35, rang: 0 }, barres::Voyage { vers: 0, t: 0.7, rang: 1 }], crocs: [3., 1.], ..affiche() }.dessiner(ui);
+            ecrans::annonces::bref(ui, "CONTRE", 620., 420., 0.2, teinte(0x2fd9a8))
+        })));
+    }
     l.push(("choix", Box::new(|ui| ecrans::choix::dessiner(&choix(), ui))));
     l.push(("choix-2", Box::new(|ui| {
         let c = ecrans::choix::Choix { etape: 1, qui: [0, 1], choisi: [9., 99.], ..choix() };

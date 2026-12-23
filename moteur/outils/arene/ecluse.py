@@ -317,6 +317,52 @@ def objets():
         b.tour((s * 5.7, 0, 3.6), [(0.19, 0), (0.18, 2.9), (0.0, 3.0)], 18); b.tube(chainette((s * 5.7, 1.7, 3.6), (s * 7.2, 2.3, 1.0), 0.5, 18), 0.035, 8)
     b.donner("bittes", "bois_noir", lisse=40)
 
+def tentures():
+    """Longues toiles de fête pendues aux garde-corps, le long des quais, avec bouées, échelle et lanternes : les murs de côté racontent aussi la soirée."""
+    T_ = random.Random(3); OCRE, SARCELLE, OSSE, NUIT = (0.95, 0.50, 0.13), (0.13, 0.46, 0.41), (0.98, 0.90, 0.74), (0.13, 0.21, 0.20)
+    def mur(s, k, sort=0.0):
+        A, C = Vector((s * (PORTE_X + 1.1), 0, -6.3)), Vector((s * 7.4, 0, 5.5)); d = (C - A).normalized(); return A + d * k + Vector((-s * d.z, 0, abs(d.x))) * (0.54 + sort), d, Vector((-s * d.z, 0, abs(d.x)))
+    n = 0
+    for s, L in ((1, ((3.9, 1.05, 2.0, OCRE, OSSE), (5.6, 0.8, 1.55, SARCELLE, OCRE), (8.2, 1.15, 2.05, OSSE, SARCELLE))), (-1, ((5.2, 0.95, 1.9, SARCELLE, OSSE), (7.3, 1.1, 2.05, OCRE, NUIT)))):
+        for k, l, h, fond, motif in L:
+            t = Tas(); bande = {}; N, V = 36, 18; ph = T_.uniform(0, 6); an = []
+            o, d, no = mur(s, k); B0 = Vector((o.x, QUAI - 0.02, o.z))
+            def pt(i, j, e=0.0):
+                u, v = i / N - 0.5, j / V; pli = (0.05 * math.sin(u * 15 + ph) + 0.022 * math.sin(u * 37 + ph * 2)) * (0.35 + 0.65 * v) + 0.07 + 0.05 * v
+                bas = h * (1 + 0.012 * math.sin(u * 60 + ph) + (0.10 * (0.5 - abs(u)) if j == V else 0)); return B0 + d * (u * l * (1 - 0.05 * math.sin(v * 3))) + no * (pli + e) - Vector((0, v * bas, 0))
+            for i in range(N):  # bandes verticales et ourlet sombre en bas
+                for j in range(V):
+                    u, v = (i + 0.5) / N, (j + 0.5) / V; te = fond
+                    if u < 0.11 or u > 0.89: te = motif
+                    if v > 0.90: te = NUIT
+                    te = tuple(c * bande.setdefault(i, T_.uniform(0.93, 1.0)) * (1 - 0.35 * max(0, v - 0.6)) for c in te); t.loft([[pt(i, j), pt(i, j + 1)], [pt(i + 1, j), pt(i + 1, j + 1)]], ferme=False, teinte=te)
+            def rond(a, R): return pt((R * math.cos(a) / l + 0.5) * N, (R * math.sin(a) / h + 0.42) * V, 0.022)
+            for r0, r1, pas in ((0.0, 0.17 * l, 4), (0.225 * l, 0.26 * l, 2)):  # soleil de la fête, cousu sur la toile : il en suit les plis
+                for q in range(48):
+                    a0, a1 = q * math.tau / 48, (q + 1) * math.tau / 48
+                    for m in range(pas): R0, R1 = r0 + (r1 - r0) * m / pas, r0 + (r1 - r0) * (m + 1) / pas; t.loft([[rond(a0, max(R0, 0.002)), rond(a0, R1)], [rond(a1, max(R0, 0.002)), rond(a1, R1)]], ferme=False, teinte=motif)
+            for q in range(12):  # rayons
+                a = q * math.tau / 12; t.loft([[rond(a - 0.13, 0.29 * l), rond(a - 0.01, 0.37 * l)], [rond(a + 0.13, 0.29 * l), rond(a + 0.01, 0.37 * l)]], ferme=False, teinte=motif)
+            bmesh.ops.remove_doubles(t.b, verts=t.b.verts, dist=0.0005); pivoter(t.donner(f"vent_tenture_{n}", "toile", "vent", 80), tuple(B0)); n += 1
+    for s, k, y in ((1, 2.75, 1.45), (1, 6.95, 1.6), (-1, 6.2, 1.5)):
+        o, d, no = mur(s, k, 0.05); modele("lifebuoy", o.x, y, o.z, -s * (90 - math.degrees(math.atan2(abs(d.x), abs(d.z)))), 0.95)
+    c = Tas()
+    for s, k0, k1 in ((1, 2.4, 3.2), (1, 4.6, 5.1), (1, 6.1, 7.5), (-1, 5.8, 6.7)):
+        a, _, _ = mur(s, k0, 0.03); b, _, _ = mur(s, k1, 0.03); c.tube(chainette((a.x, 2.3, a.z), (b.x, 2.3, b.z), 0.55, 16), 0.018, 6)
+    c.donner("amarres_murs", "corde", lisse=50)
+
+def fanions():
+    """Fanions de la fête, tendus au-dessus de l'écluse : les seules couleurs franches du décor, toujours hors de la bande des corps."""
+    c = Tas(); T_ = random.Random(9); n = 0; M = {}
+    for i, t in enumerate(((0.55, 0.30, 0.06), (0.06, 0.30, 0.27), (0.62, 0.56, 0.42), (0.10, 0.16, 0.15))):
+        m = matiere(f"fanion_{i}"); b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*t, 1); b.inputs["Roughness"].default_value = 0.9
+        me = bpy.data.meshes.new(f"fanion_{i}"); me.from_pydata([B(-0.13, 0, 0), B(0.13, 0, 0), B(0.09, -0.16, 0.012), B(-0.05, -0.17, 0.02), B(0.01, -0.36, 0.0)], [], [(0, 1, 2, 3), (3, 2, 4)]); me.uv_layers.new(name="UVMap"); me.materials.append(m); M[i] = me
+    for a, b, creux, k in (((-5.4, 5.3, -6.4), (5.4, 5.35, -6.4), 0.55, 26), ((-5.5, 5.5, -5.6), (6.9, 6.3, 0.6), 0.6, 30), ((5.5, 5.5, -5.6), (-6.9, 6.3, 0.6), 0.6, 30), ((5.35, QUAI + 1.75, -6.2), (7.0, QUAI + 1.9, 1.2), 0.35, 20), ((-5.35, QUAI + 1.75, -6.2), (-7.0, QUAI + 1.9, 1.2), 0.35, 20)):
+        pts = chainette(a, b, creux, 60); c.tube(pts, 0.006, 4); cap = math.atan2(-(b[2] - a[2]), b[0] - a[0])
+        for i in range(1, k):
+            f = i * 60 / k; j = int(f); p = pts[j].lerp(pts[min(j + 1, 60)], f - j); o = objet(f"vent_fanion_{n}", M[T_.choice((0, 0, 1, 1, 2, 3))], None, "vent"); o.location = B(p); o.rotation_euler = (T_.uniform(-0.12, 0.12), 0, cap + T_.uniform(-0.2, 0.2)); n += 1
+    c.donner("cordes_fanions", "corde", "vent", 50); print("fanions", n)
+
 def jets():
     """Nappes d'eau qui jaillissent de la porte. Le moteur les fait couler ; ici, seulement leur forme. teinte rouge : 0 filet d'un joint, 1 nappe du bas."""
     m = matiere("jet"); m.surface_render_method = "BLENDED"; m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.5
@@ -362,7 +408,7 @@ def foule():
             if r.random() < 0.55: P.append((s * (5.62 + 2.13 * k + 1.0 + r.uniform(0, 0.5)), QUAI, -6.1 + 11.3 * k, DEBOUT))
         for _ in range(5): P.append((s * r.uniform(5.7, 7.6), QUAI, r.uniform(-8.3, -6.9), DEBOUT))
     h = QUAI / 14
-    P += [(-5.3, QUAI - 4 * h - 0.004, -6.2 + 3.55 * .27, ASSIS), (-4.75, QUAI - 7 * h - 0.004, -6.2 + 6.55 * .27, ASSIS), (-5.35, QUAI - 9 * h - 0.004, -6.2 + 8.55 * .27, ASSIS)]
+    P += [(-4.95, QUAI - 4 * h + 0.29, -6.2 + 3.95 * .27, ASSIS), (-4.75, QUAI - 7 * h + 0.29, -6.2 + 6.95 * .27, ASSIS), (-4.98, QUAI - 9 * h + 0.29, -6.2 + 9.35 * .27, ASSIS)]
     P += [(s * 4.8, QUAI + 0.2, -6.35, ASSIS) for s in (-1, 1)]
     avant = []; L = []
     for i, (x, y, z, G_) in enumerate(P):
@@ -409,7 +455,7 @@ if __name__ == "__main__":
     porte(); tetes(); bajoyers(); escalier(); sol(); chaland(); garde_corps(); ville(); objets(); delaver()
     placer(barque("barque", 5.2, 1.9, 0.8), 5.55, 0.10, -4.15, cap=38, roulis=-27)
     P = lampions()
-    foule(); jets()
+    fanions(); foule(); tentures(); jets()
     bpy.context.scene.render.fps = 30
     habiller(sys.argv[1] + "/cartes")
     bpy.context.scene["lampions"] = [c for p in P for c in p]

@@ -22,7 +22,7 @@ def decouper(o, pas):
 def preparer():
     s = bpy.context.scene; S = []
     for o in list(s.objects):
-        if o.type != "MESH" or o.name.startswith(("foule_", "jet_")): continue
+        if o.type != "MESH" or o.name.startswith(("foule_", "jet_", "vent_fanion")): continue
         if o.data.materials and o.data.materials[0].name in IGNORES: continue
         if o.name in CARTES:
             g, w, h = CARTES[o.name]; o["lumiere"] = g; me = o.data; u = me.uv_layers.new(name="lumiere"); a = np.zeros(len(me.loops) * 2, "f4"); me.uv_layers[0].data.foreach_get("uv", a); u.data.foreach_set("uv", a); continue
@@ -77,9 +77,9 @@ if __name__ == "__main__":
     bpy.ops.wm.open_mainfile(filepath=a[1]); s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.max_bounces = 4; s.cycles.use_denoising = False; s.cycles.sample_clamp_indirect = 4
     S = preparer(); dire("sommets", sum(len(x.data.vertices) for x in S), "objets", len(S))
     for x in s.objects:
-        if x.name.startswith("vent_lampions"): x.visible_shadow = False
+        if x.name.startswith(("vent_lampions", "vent_fanion", "cordes_f")): x.visible_shadow = False
     f = d + "/../passes.npz"
-    if o.get("garder") and os.path.exists(f): z = np.load(f, allow_pickle=True); V, I = z["V"].item(), z["I"].item()
+    if o.get("garder") == "1" and os.path.exists(f): z = np.load(f, allow_pickle=True); V, I = z["V"].item(), z["I"].item()
     else: V, I = cuire(S, q, lumieres.PASSES); np.savez(f, V=np.array(V, dtype=object), I=np.array(I, dtype=object))
     for n in R:
         m = lumieres.melange(n)

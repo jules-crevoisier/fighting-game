@@ -76,6 +76,8 @@ fn catalogue() -> Vec<Fiche> {
     un("objet", 3, Box::new(lieu::objet));
     un("porte", 4, Box::new(|h| lieu::porte(false, h)));
     un("porte-lourde", 3, Box::new(|h| lieu::porte(true, h)));
+    un("rupture", 2, Box::new(lieu::rupture));
+    un("trombe", 2, Box::new(lieu::trombe));
     un("corne", 2, Box::new(lieu::corne));
     un("phare", 2, Box::new(lieu::phare));
     un("fete", 2, Box::new(lieu::fete));

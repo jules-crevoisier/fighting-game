@@ -9,6 +9,8 @@ import {SAUT,RELEVE,Duel,Ordinateur,COUPS,GROS_PLAN,CHARGE,VIE,JAUGE,lisse,rien,
 import {PERSOS,FEU,type Montre,type Id} from './persos'
 import {Son} from './son'
 import {Ecran} from './ecran'
+import {Lobby,type Choix,type Fiche} from './lobby'
+import {Vitrine,type Montre as Exposee} from './vitrine'
 
 const rad=Math.PI/180,V=(x:number,y:number,z=0)=>new T.Vector3(x,y,z),mix=(a:number,b:number,t:number)=>a+(b-a)*t,Z=V(0,0,1),Y=V(0,1,0)
 /** Ce que chaque coup montre : os qui frappe, angle de l'éclat, traînée [ouverture, axe, part du rayon]. */
@@ -33,16 +35,16 @@ type Repere={C:number,E:number,P?:number,V?:number,fin:number}
 /** Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés. */
 type Allonge={m:Membre,dir:T.Vector3,angle:number,buste:number,/** Degrés de buste en plus, pour frapper plus bas que soi. */penche?:number}
 const OUVERTURE:Record<NomCoup,number>={jab:175,cross:176,hook:140,kick:174,uppercut:168,sweep:174,super:174,airPunch:174,airKick:174}
-type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,/** Longueur de la garde en boucle, en images. */finGarde:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
+type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,/** Longueur de la garde en boucle, en images. */finGarde:number,o:Combattant,/** Ce que montre la sélection, tiré des règles et des gestes. */fiche:Fiche,/** Porte son autre tenue. */double:boolean,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
 
 const page=(window as any).page as {fichiers:Record<string,string>,persos:Id[],test?:boolean}
 T.DefaultLoadingManager.setURLModifier(u=>page.fichiers[u]??u)
 const attendre=()=>new Promise(r=>setTimeout(r,0))
 
 export async function demarrer(){
-  const ecran=new Ecran(),son=new Son(),telephone=matchMedia('(pointer:coarse)').matches
+  const portraits=Object.fromEntries(page.persos.map(p=>[p,page.fichiers[`/${p}/portrait`]])),ecran=new Ecran(),lobby=new Lobby(page.persos,portraits),son=new Son(),telephone=matchMedia('(pointer:coarse)').matches
   const r=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:!!page.test});r.setPixelRatio(1);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.NoToneMapping
-  document.body.prepend(r.domElement);r.domElement.id='vue'
+  document.querySelector('#amorce')?.remove();document.body.prepend(r.domElement);r.domElement.id='vue'
   const sc=new Scene('match'),W=sc.scene,K=sc.camera;reglages.contour.value=.0024;if(telephone)reglages.creux.value=0
   W.add(sc.lumiere.target);await attendre()
   // ── Combattants : chacun est chargé une fois, avec ses gestes et ses repères ──
@@ -67,12 +69,16 @@ export async function demarrer(){
         const a=membre(c==='Left'?'Right':'Left',j);if(!j&&o.lieu(a.fin).distanceTo(o.lieu(m.fin))<.35){l[0].buste=.3;l.push({m:a,dir:o.visee(a),angle:OUVERTURE[n],buste:0})}
         return [n,l]})) as Record<NomCoup,Allonge[]>
       const base=Object.fromEntries(Object.entries(allonges).map(([n,l])=>[n,l[0].dir.clone()])) as Record<NomCoup,T.Vector3>
-      return {id,allonges,base,R,vue,finKo,finGarde,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
+      // La fiche : dégâts moyens, allure et vitesse du jab, distance du poing ou du pied le plus lointain.
+      const st=PERSOS[id].style,l=(Object.keys(COUPS) as NomCoup[]).map(n=>({...COUPS[n],...st?.coups?.[n]})),note=(x:number,a:number,b:number)=>Math.max(1,Math.min(5,Math.round(1+4*(x-a)/(b-a))))
+      const loin=Math.max(...(['cross','kick'] as const).map(n=>{o.poserPret(CLIP(n),R[n].C);for(const a of allonges[n])o.tendre(a.m,a.dir,a.angle,1,a.buste);o.root.updateMatrixWorld(true);return o.lieu(vue[n].os).z}))
+      const fiche={force:note(l.reduce((t,k)=>t+k.degats,0)/l.length,60,150),vitesse:note((st?.allure??1)-.06*((st?.coups?.jab?.debut??COUPS.jab.debut)-COUPS.jab.debut),.65,1.15),allonge:note(loin,.6,1.5)};if(page.test)console.log('fiche',id,JSON.stringify(fiche),loin.toFixed(2),l.reduce((t,k)=>t+k.degats,0)/l.length)
+      return {id,allonges,base,R,vue,finKo,finGarde,o,fiche,double:couleurs==='B',cle:'',de:new Map(),depuis:0,fond:0} as Vue
     })());return p
   }
   const vues=[] as unknown as [Vue,Vue],recents=new Map<string,Vue>()
   const voile=new Voile();W.add(voile.o)
-  const sortie=new Sortie(r,8,8);let w=8,h=8
+  const sortie=new Sortie(r,8,8),vitrine=new Vitrine(sc,sortie,voile);let w=8,h=8
   const etat=(o:Combattant)=>new Map([...o.os].map(([k,b])=>[k,b.quaternion.clone()]))
   const fondre=(v:Vue,k:number)=>{if(k>=1||!v.de.size)return;for(const [n,b] of v.o.os)b.quaternion.copy(v.de.get(n)!.clone().slerp(b.quaternion,k));v.o.root.updateMatrixWorld(true)}
   const plier=(o:Combattant,n:string,axe:T.Vector3,a:number)=>{const b=o.os.get(n)!,q=b.parent!.getWorldQuaternion(new T.Quaternion()),t=new T.Quaternion().setFromAxisAngle(axe,a);b.quaternion.premultiply(q.clone().invert().multiply(t).multiply(q));b.updateMatrixWorld(true)}
@@ -103,21 +109,21 @@ export async function demarrer(){
   }
   let portees=[] as unknown as [Record<NomCoup,number>,Record<NomCoup,number>]
   /** Met deux combattants dans la rue. Le même des deux côtés : celui d'en face porte ses autres couleurs. */
-  const installer=async(a:Id,b:Id)=>{
-    const [x,y]=await Promise.all([prendre(a,'A'),prendre(b,a===b?'B':'A')]);for(const v of vues)v.o.root.removeFromParent()
+  const tenue=(c:Choix)=>c.double?'B':'A',plafond=telephone?4:6
+  /** Au-delà du plafond, les combattants vus il y a le plus longtemps rendent leur mémoire. */
+  const garder=(k:string,v:Vue)=>{recents.delete(k);recents.set(k,v);for(const [c,x] of recents){if(recents.size<=plafond)break;if(vues.includes(x)||vitrine.montres.some(m=>m?.o===x.o)||x===v)continue;recents.delete(c);prets.delete(c);x.o.liberer()}}
+  const installer=async(ca:Choix,cb:Choix)=>{
+    const a=ca.id,b=cb.id,[x,y]=await Promise.all([prendre(a,tenue(ca)),prendre(b,tenue(cb))]);for(const v of vues)v.o.root.removeFromParent()
     vues[0]=x;vues[1]=y;for(const v of vues){v.cle='';v.o.root.visible=true;W.add(v.o.root)}
     viser(x,y);viser(y,x);portees=[mesurer(x,y),mesurer(y,x)]
-    // Quatre combattants en mémoire au plus : les plus anciens rendent la leur.
-    for(const [k,v] of [[a+'A',x],[b+(a===b?'B':'A'),y]] as const){recents.delete(k);recents.set(k,v)}
-    for(const [k,v] of recents){if(recents.size<=4)break;recents.delete(k);prets.delete(k);v.o.liberer()}
-    ecran.noms(PERSOS[a].nom,a===b?PERSOS[b].double:PERSOS[b].nom)
+    garder(a+tenue(ca),x);garder(b+tenue(cb),y);const nom=(c:Choix)=>c.double?PERSOS[c.id].double:PERSOS[c.id].nom;ecran.noms(nom(ca),nom(cb))
   }
-  ecran.avance(.3);await installer(page.persos[0],page.persos[1]??page.persos[0])
-  ecran.avance(.92);await attendre()
+  lobby.avance(.15);await installer(...lobby.choisis)
+  lobby.avance(.5);await attendre()
 
   // ── Commandes ──
   const touches=new Set<string>(),CLAVIER:Record<string,Bouton>={ArrowLeft:'gauche',KeyA:'gauche',KeyQ:'gauche',ArrowRight:'droite',KeyD:'droite',ArrowUp:'haut',KeyW:'haut',KeyZ:'haut',ArrowDown:'bas',KeyS:'bas',KeyJ:'leger',KeyK:'lourd',KeyL:'special',Space:'dash',ShiftLeft:'dash'}
-  addEventListener('keydown',e=>{if(e.code==='Escape'){pause=!pause;ecran.pause(pause);return}if(CLAVIER[e.code]){e.preventDefault();if(!e.repeat)appuyer(CLAVIER[e.code]);touches.add(e.code)}son.reveiller()});addEventListener('keyup',e=>touches.delete(e.code));addEventListener('blur',()=>touches.clear())
+  addEventListener('keydown',e=>{if(lobby.ouvert){son.reveiller();return}if(e.code==='Escape'){suspendre();return}if(CLAVIER[e.code]){e.preventDefault();if(!e.repeat)appuyer(CLAVIER[e.code]);touches.add(e.code)}son.reveiller()});addEventListener('keyup',e=>touches.delete(e.code));addEventListener('blur',()=>touches.clear());addEventListener('pointerdown',()=>son.reveiller())
   // Chaque appui compte, même plus court qu'une image ou répété très vite : il attend ici son tour.
   const appuis=new Map<Bouton,number>(),appuyer=(b:Bouton)=>{if(lance&&!pause)appuis.set(b,Math.min(2,(appuis.get(b)??0)+1))};let tenu=rien()
   ecran.surTouche=appuyer
@@ -134,11 +140,20 @@ export async function demarrer(){
   }
   const styles=()=>vues.map(v=>PERSOS[v.id].style??{}) as [Style,Style]
   let duel=new Duel(portees,false,styles()),ordi=new Ordinateur(1),pause=false,n=0,mode:'combat'|'entrainement'='combat',lance=false
-  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54)}
-  // Le menu peut changer les combattants : on attend qu'ils soient là avant de commencer.
-  let attente:Promise<void>=Promise.resolve()
-  ecran.surChoix=(a,b)=>{ecran.occupe(true);attente=attente.then(async()=>{await installer(a,b);lance=false;duel=new Duel(portees,false,styles());choc=null;coupe=true;for(const f of fx)jeter(f.o);fx.length=0;ecran.occupe(false)})}
-  ecran.surLancer=(m,niveau)=>{attente.then(()=>nouveau(m,niveau))};ecran.surPause=()=>{pause=!pause;ecran.pause(pause)}
+  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;vitrine.fermer();appuis.clear();touches.clear();ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54)}
+  // ── Le lobby : il montre les combattants dans la vitrine, puis rend la rue au combat ──
+  const suspendre=()=>{if(lobby.ouvert||!lance||duel.phase==='fini')return;pause=true;ecran.montrer(true,false);lobby.pause()}
+  const vitrineSeule=()=>{if(!lance)return;lance=false;pause=false;choc=null;trauma=0;for(const f of fx)jeter(f.o);fx.length=0;ecran.montrer(false);for(const v of vues){v.o.root.removeFromParent();v.cle=''}}
+  const exposer=(v:Vue):Exposee=>({id:v.id,o:v.o,finGarde:v.finGarde,double:v.double}),demandes=[0,0]
+  lobby.surPlan=(p,fondu)=>{vitrineSeule();vitrine.aller(p,fondu)}
+  // Chaque combattant visé arrive dès qu'il est prêt ; s'il faut le charger, on attend que le curseur se pose.
+  lobby.surVise=async(i,c)=>{
+    const m=++demandes[i],k=c.id+tenue(c);if(!recents.has(k)){lobby.attend(i,c.id);vitrine.vider(i);await new Promise(r=>setTimeout(r,160));if(m!==demandes[i])return}
+    const v=await prendre(c.id,tenue(c));garder(k,v);if(m!==demandes[i]||lance)return;vitrine.montrer(i,exposer(v));lobby.arrive(i)}
+  lobby.surChoisi=(i,oui)=>vitrine.choisir(i,oui);lobby.surCote=i=>{vitrine.cote=i;if(!i){demandes[1]++;vitrine.vider(1);lobby.arrive(1)}};lobby.fiche=id=>recents.get(id+'A')?.fiche??recents.get(id+'B')?.fiche
+  lobby.surPreparer=async(a,b)=>{demandes[0]++;demandes[1]++;await installer(a,b);vitrine.montrer(0,exposer(vues[0]));vitrine.montrer(1,exposer(vues[1]))}
+  lobby.surCombat=(m,niveau)=>nouveau(m,niveau);lobby.surSon=()=>son.basculer();lobby.surPause=p=>{pause=p;if(!p){ecran.montrer(true);touches.clear();appuis.clear()}}
+  lobby.bruit=b=>(son as {menu?:(b:string)=>void}).menu?.(b);ecran.surPause=suspendre
 
   // ── Effets en cours : chacun connaît son âge et disparaît tout seul ──
   type Effet={o:T.Object3D,maj:(a:number,k:T.Camera)=>void};const fx:{o:T.Object3D,n:number,vie:number,m:(a:number)=>void}[]=[]
@@ -218,7 +233,7 @@ export async function demarrer(){
       else if(f.type==='combat'){ecran.annonce('COMBAT !',32);son.cloche()}
       else if(f.type==='manche'){ecran.annonce('MANCHE '+duel.manche,44);coupe=true;choc=null}
       else if(f.type==='temps')ecran.annonce('TEMPS ÉCOULÉ',110)
-      else if(f.type==='fin')ecran.fin(f.par===0)
+      else if(f.type==='fin'){ecran.montrer(false);lobby.fin(f.par===0)}
       else if(f.type==='impact'){
         const k=duel.coups[f.par][f.coup],v=vues[f.par],u=v.vue[f.coup],at=f.bloque?1:u.attente;debuts[1-f.par]=n
         // Pose exacte de l'impact : c'est elle qui donne le point touché et la traînée.
@@ -298,22 +313,26 @@ export async function demarrer(){
   {const p=V(0,1,0);for(const e of [new Fourche(1,0,GRANDE,9,...FEU.lame),new Gerbe(FEU.gerbe,4,p,V(1,0),2,1),new Bouffee(p,3,.2,1),new Biseau(p,1,1,1,20),new Onde(FEU.gerbe,.3,1,20,V(0,1,.0001),1,.12),new Croissant([p,V(1,1),V(1,2)],p,.4,5,8,1,...FEU.arc)])suivre(e,0,3);for(const v of vues)v.o.flammes(1,0);n=1;peindre(1);
     // Gardés sans être montrés : tant qu'un exemplaire de chaque effet existe, la carte graphique ne recompile rien pendant le combat.
     for(const f of fx)f.o.removeFromParent();fx.length=0}
-  ecran.pret()
+  vitrine.montrer(0,exposer(vues[0]));vitrine.montrer(1,exposer(vues[1]));vitrine.aller('titre');vitrine.peindre(w/h,1)
   // Banc d'essai : on dessine pour de bon quelques images et on descend jusqu'à tenir 60 images par seconde, avec de la marge.
   const gl=r.getContext() as WebGL2RenderingContext,un=new Uint8Array(4),attendreCarte=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,un)
   const chrono=()=>{peindre(1);attendreCarte();const t=performance.now();for(let i=0;i<4;i++)peindre(1);attendreCarte();return (performance.now()-t)/4}
   let cout=0;if(!page.test)for(;;){cout=chrono();if(cout<10||niveau===3)break;niveau++;ajuster();await attendre()}
   const info=gl.getExtension('WEBGL_debug_renderer_info'),puce=String(info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)),logiciel=/swiftshader|llvmpipe|basic render|software/i.test(puce)
-  const etatCarte=(ips?:number)=>ecran.carte(`${puce.replace(/^ANGLE \((.*)\)$/,'$1').replace(/ Direct3D.*$/,'').replace(/\(0x[^)]*\)/g,'').trim()} · ${ips?ips+' images par seconde':cout.toFixed(1)+' ms par image'} · dessin ${['complet','allégé','léger','minimal'][niveau]}`,logiciel);etatCarte()
+  const etatCarte=(ips?:number)=>lobby.carte(`${puce.replace(/^ANGLE \((.*)\)$/,'$1').replace(/ Direct3D.*$/,'').replace(/\(0x[^)]*\)/g,'').trim()} · ${ips?ips+' images par seconde':cout.toFixed(1)+' ms par image'} · dessin ${['complet','allégé','léger','minimal'][niveau]}`,logiciel);etatCarte()
+  // Les autres combattants arrivent avant l'entrée : la sélection n'attend plus rien, tant que la mémoire suffit.
+  if(!page.test)for(const [i,p] of page.persos.slice(0,plafond).entries()){lobby.avance(.6+.4*i/page.persos.length);await attendre();const k=p+'A';if(!recents.has(k))garder(k,await prendre(p,'A'))}
+  vitrine.montrer(0,exposer(vues[0]));lobby.accueillir()
   let avant=performance.now(),reste=0,lents=0,mesures=0,debutMesure=avant
   const image=(t:number)=>{
     requestAnimationFrame(image);if(perdu){avant=t;return}const dt=Math.min(100,t-avant);avant=t
     // Sur une machine trop lente, l'image baisse de définition plutôt que de ralentir le combat.
     if(lance&&!pause&&dt<100){if(!mesures)debutMesure=t-dt;mesures++;if(dt>21)lents++;if(mesures>=90){if(lents>40&&niveau<3){niveau++;ajuster()}etatCarte(Math.round(mesures*1000/(t-debutMesure)));mesures=lents=0}}else mesures=lents=0
-    if(!lance){n++;peindre(1);return}if(pause)return
+    lobby.manette(t);if(!lance){n++;vitrine.peindre(w/h,Math.min(4,dt*.06));return}if(pause)return
+    for(const g of navigator.getGamepads?.()??[])if(g?.buttons[9]?.pressed&&!lobby.ouvert&&duel.age>20){suspendre();return}
     // Un écran à 60, 120 ou 30 images par seconde n'est jamais tout à fait régulier : on arrondit, sinon le combat saute ou répète une image.
     let f=dt*.06;for(const m of [.5,1,2,3])if(Math.abs(f-m)<m*.12)f=m;reste+=f;let k=0;while(reste>=1&&k<6){reste--;k++;tic(lire(),mode==='entrainement'?rien():ordi.jouer(duel))}if(reste>6)reste=0;if(k)peindre(k)
   }
-  if(page.test)Object.assign(window,{essai:{nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,infos:()=>r.info.memory,compter:()=>n},pret:true});else requestAnimationFrame(image)
+  if(page.test)Object.assign(window,{essai:{lobby,vitrine,montrerVitrine:(k:number)=>vitrine.peindre(w/h,k),portrait:async(id:Id,g:number,vide:boolean)=>{const v=await prendre(id,'A');for(const x of vues)x.o.root.visible=false;vitrine.portrait(exposer(v),g,vide,w/h)},nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,infos:()=>r.info.memory,compter:()=>n},pret:true});else requestAnimationFrame(image)
 }
 demarrer().catch(e=>{document.body.insertAdjacentHTML('beforeend',`<p style="position:fixed;inset:40% 10%;color:#fff;font:18px sans-serif">Le jeu n'a pas pu démarrer : ${String(e?.message??e)}</p>`);throw e})

@@ -19,5 +19,8 @@ Lignes de vitesse et image d'impact sont gardées pour le spécial. Les gestes o
 
 ## Jeu jouable (à côté du jeu actuel, qui n'est pas touché)
 - `duel.ts` : les règles, sans rendu (60 images par seconde, mètres) : coups, garde, chutes, jauge, manches, adversaire.
-- `persos.ts` : les combattants du jeu. `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, menu, tactile ; `son.ts` : sons synthétisés.
+- `persos.ts` : les combattants du jeu. `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, annonces, tactile ; `son.ts` : sons synthétisés.
 - `node combat/jeu.mjs <sortie.html> --combattant bagarreuse,rig.glb,a.webp,b.webp,<clips> [--combattant boxeur,...] [--test]` fabrique une seule page qui s'ouvre d'un double clic. La page contient les modèles : ne jamais la committer. `--test` expose `window.essai` pour avancer image par image.
+- `lobby.ts` (style dans `lobby-style.ts`, touches dans `commandes.ts`) : écran titre, lobby, sélection, face à face, pause, fin. `vitrine.ts` : les combattants en 3D derrière ces écrans.
+- Ajouter un combattant : une entrée dans `PERSOS` (dont `mot`, sa phrase) et un `--combattant`. La sélection et ses notes (force, vitesse, allonge, tirées des règles et des gestes) suivent toutes seules.
+- Portraits : construire une page `--test`, puis `node combat/portraits.mjs page.html dossier`, puis reconstruire avec `--portraits dossier`. Sans portrait, la case montre l'initiale.

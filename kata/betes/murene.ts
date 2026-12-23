@@ -19,7 +19,7 @@ function corps(p: Pose, t: number, vitesse = 1): Image {
   const tourne = (ang: number, len: number): P2 => { const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [tete[0] + (ux * c - uy * s) * len, tete[1] + (uy * c + ux * s) * len] }
   // nageoire dorsale : un ruban continu sur le dos, de la base à la nuque, qui ondule avec un temps de retard
   const dos = [] as P2[], rd = [] as number[]
-  for (let k = 3; k <= N - 4; k += 2) { const n = normale(o, k), u = k / (N - 1), h = (rayon(k) * e + .2 + .08 * Math.sin(u * 14 - t * .11 * vitesse - 1)); dos.push([o[k][0] + n[0] * h, o[k][1] + n[1] * h]); rd.push(.05 + .16 * Math.sin(Math.PI * (k - 3) / (N - 7))) }
+  for (let k = 3; k <= N - 4; k += 2) { const n = normale(o, k), u = k / (N - 1), cr = .1 + .2 * Math.sin(Math.PI * (k - 3) / (N - 7)) + .05 * Math.sin(u * 14 - t * .11 * vitesse - 1), h = rayon(k) * e + cr * .45; dos.push([o[k][0] + n[0] * h, o[k][1] + n[1] * h]); rd.push(cr) }   // sa base reste dans le corps, seule la crête dépasse
   const chaines: Chaine[] = [
     { nom: 'corps', pts: o, r: o.map((_, k) => rayon(k) * e) },
     { nom: 'nageoire', pts: dos, r: rd },
@@ -32,21 +32,24 @@ function corps(p: Pose, t: number, vitesse = 1): Image {
 }
 // Poses : onze points de contrôle, de la queue à la tête, en mètres à pleine taille (six crocs). La queue traîne au
 // sol loin derrière Ilse, le corps fait une boucle complète, le cou se dresse et la tête passe au-dessus d'elle.
-const B: P2[] = [[-5.4, .1], [-3.6, .2], [-2.1, .8], [-2.3, 2.2], [-3.6, 2.3], [-3.7, 1.0], [-2.5, .9]]      // queue et boucle, communes aux poses dressées
+const B: P2[] = [[-6.2, .1], [-4.0, .2], [-2.0, .7], [-2.1, 2.9], [-4.3, 3.1], [-4.6, 1.0], [-2.9, .75]]      // queue et boucle, communes aux poses dressées
 const guetA: Pose = { c: [...B, [-1.7, 2.7], [-1.7, 4.7], [-.3, 5.7], [1.3, 5.0]], gueule: 16, onde: 1 }
 const guetB: Pose = { c: [...B, [-1.8, 2.8], [-1.9, 4.9], [-.6, 6.0], [1.0, 5.6]], gueule: 26, onde: 1 }
-const arme: Pose = { c: [[-5.4, .1], [-3.7, .2], [-2.3, .8], [-2.5, 2.2], [-3.8, 2.3], [-3.9, 1.0], [-2.7, .9], [-2.3, 2.7], [-3.3, 4.4], [-2.4, 5.8], [-1.0, 5.2]], gueule: 58, onde: .4 }   // le cou se replie en arrière, gueule grande ouverte
-const mord: Pose = { c: [[-5.0, .1], [-3.4, .2], [-2.2, .7], [-2.2, 1.7], [-3.0, 1.9], [-3.1, 1.0], [-2.0, .9], [-.6, 1.9], [1.5, 2.4], [3.6, 2.3], [5.6, 1.9]], gueule: 60, onde: 0, epais: .9 }  // détente : le cou devient une ligne
+const arme: Pose = { c: [[-6.2, .1], [-4.1, .2], [-2.2, .7], [-2.3, 2.9], [-4.5, 3.1], [-4.8, 1.0], [-3.1, .75], [-2.3, 2.7], [-3.3, 4.4], [-2.4, 5.8], [-1.0, 5.2]], gueule: 58, onde: .4 }   // le cou se replie en arrière, gueule grande ouverte
+const mord: Pose = { c: [[-5.6, .1], [-3.7, .2], [-1.9, .7], [-1.9, 2.6], [-3.8, 2.8], [-4.1, 1.0], [-2.5, .75], [-.6, 1.9], [1.5, 2.4], [3.6, 2.3], [5.6, 1.9]], gueule: 60, onde: 0, epais: .9 }  // détente : le cou devient une ligne
 const ferme: Pose = { ...mord, c: [...mord.c.slice(0, 9), [3.6, 2.2], [5.5, 1.7]], gueule: 0 }
-const vieux = (c: P2[]): P2[] => courbe(c.map(q => [q[0] * 1.5, q[1] * 1.5] as P2), 11)      // poses écrites à six points, à l'ancienne taille
-const boucle: Pose = { c: vieux([[-2.1, 0.05], [-.5, .6], [1.6, .7], [3.4, 1.2], [3.5, 2.5], [2.4, 2.6]]), gueule: 50, onde: .2 }               // elle passe derrière l'adversaire
-const serre: Pose = { c: vieux([[-2.1, 0.05], [-.3, .6], [1.6, .6], [3.1, 1.0], [3.1, 2.0], [2.2, 1.7]]), gueule: 4, onde: 0, epais: 1.05 }
-const tire: Pose = { c: vieux([[-2.4, 0.05], [-1.3, .7], [-.2, .8], [1.3, 1.1], [1.6, 1.9], [.9, 1.5]]), gueule: 4, onde: 0, epais: 1.1 }       // tout revient vers Ilse : l'autre est tiré de 2 m
-const couchee: Pose = { c: vieux([[-2.6, 0], [-1.8, .1], [-.9, .08], [0, .12], [.8, .1], [1.5, .2]]), gueule: 4, onde: .5, epais: .7 }
-const couchee2: Pose = { c: vieux([[-2.6, 0], [-1.8, .08], [-.9, .12], [0, .08], [.8, .14], [1.55, .28]]), gueule: 10, onde: .5, epais: .7 }
-const jaillit: Pose = { c: vieux([[-2.3, 0], [-1.2, .1], [-.1, .25], [1.0, .9], [1.8, 1.8], [2.5, 2.7]]), gueule: 60, onde: 0, epais: .9 }
-const touchee: Pose = { c: vieux([[-2.4, 0], [-1.6, .8], [-2.7, 1.5], [-2.9, 2.6], [-2.3, 3.0], [-1.7, 2.3]]), gueule: 52, onde: 1.7, epais: .9 }  // rejetée en arrière, elle se tord
-const tasse: Pose = { c: vieux([[-2.3, 0], [-1.2, .5], [-2.0, 1.2], [-1.4, 2.1], [-.6, 2.5], [.2, 2.2]]), gueule: 12, onde: 1.3, epais: .92 }
+const vieux = (c: P2[]): P2[] => courbe(c.map(q => [q[0] * 1.5, q[1] * 1.5] as P2), 11)
+// Les autres gestes gardent le même corps : même longueur (16 m à pleine taille), queue qui traîne loin derrière Ilse.
+const recule = (dx: number): P2[] => B.map(q => [q[0] + dx, q[1]] as P2)
+const Q: P2[] = [[-6.2, .1], [-4.0, .2], [-2.0, .5], [-.5, .9], [1.0, .8]]                                  // elle se déroule : la boucle part dans la frappe
+const boucle: Pose = { c: [...Q, [2.6, .7], [4.4, .9], [5.5, 2.0], [5.1, 3.6], [3.7, 4.0], [2.8, 3.0]], gueule: 50, onde: .2 }                // elle passe derrière l'adversaire
+const serre: Pose = { c: [...Q, [2.4, .6], [4.0, .8], [4.7, 1.8], [4.2, 2.9], [3.0, 2.8], [2.5, 2.0]], gueule: 4, onde: 0, epais: 1.05 }
+const tire: Pose = { c: [[-6.2, .1], [-4.6, .3], [-3.3, 1.3], [-4.6, 2.5], [-3.0, 3.0], [-1.6, 1.5], [-.2, .8], [1.3, 1.1], [1.9, 2.2], [1.2, 3.1], [.1, 2.4]], gueule: 4, onde: 0, epais: 1.1 }   // tout revient vers Ilse : l'autre est tiré de 2 m
+const couchee: Pose = { c: [[-2.0, .1], [-4.0, .1], [-6.0, .15], [-6.4, .6], [-4.6, .75], [-2.6, .7], [-1.1, .5], [0, .3], [1.0, .25], [1.8, .3], [2.6, .4]], gueule: 4, onde: .5, epais: .7 }   // repliée à plat
+const couchee2: Pose = { c: [[-2.0, .1], [-4.0, .12], [-6.0, .15], [-6.4, .65], [-4.6, .8], [-2.6, .72], [-1.1, .55], [0, .32], [1.0, .3], [1.8, .38], [2.65, .55]], gueule: 10, onde: .5, epais: .7 }
+const jaillit: Pose = { c: [[-6.2, .1], [-4.6, .15], [-3.2, .2], [-1.9, .2], [-.7, .22], [.3, .35], [1.1, .8], [1.8, 1.4], [2.5, 2.0], [3.1, 2.4], [3.8, 2.7]], gueule: 60, onde: 0, epais: .9 }
+const touchee: Pose = { c: [...recule(-.4), [-2.6, 2.8], [-2.9, 4.6], [-3.8, 5.8], [-4.9, 6.3]], gueule: 52, onde: 1.7, epais: .95 }     // rejetée en arrière, elle se tord
+const tasse: Pose = { c: [...recule(-.2), [-2.1, 2.4], [-2.8, 3.6], [-1.7, 4.3], [-.5, 3.7]], gueule: 12, onde: 1.3, epais: .97 }
 const rentree: Pose = { c: vieux([[-.8, 0], [-.6, .02], [-.4, .01], [-.2, .02], [0, .01], [.15, .02]]), gueule: 0, onde: 0, epais: .3 }          // elle redevient l'ombre d'Ilse
 
 const geste = (nom: string, images: number, cles: { f: number, nom: string, v: Pose, e?: keyof typeof ease }[], o: Partial<Geste> & { vitesse?: (t: number) => number } = {}): Geste => {

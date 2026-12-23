@@ -9,6 +9,11 @@ import { couche as coucheCommune } from './projection.ts'
 type V3 = [number, number, number]
 export type Reglages = {
   vitesse?: number            // marche, m/s
+  quart?: number              // marche : images par quart de cycle (4 = boucle de 16 images)
+  leve?: number               // marche : hauteur du pied levé (m)
+  ondule?: number             // marche : glissement latéral du bassin, épaules à l'opposé (m)
+  ecrase?: number             // marche : descente du bassin quand le pied avant se pose (m)
+  rase?: boolean              // marche : le pied rase le sol ; il se lève et se pose à la verticale (clés ajoutées autour des appuis)
   accroupi?: number           // hauteur du bassin accroupi
   genoux?: number             // ouverture des genoux vers l'extérieur dans le relevé (corps épais)
   portee?: number             // z du pied au balayage
@@ -53,18 +58,51 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
   const pose = (p: Partial<Pose>) => attach(vary(brut, p), 'chest')
 
   // --- Marche avant et arrière (boucles de 16 images)
-  const VM = o.vitesse ?? 1.8, PM = VM / 60 * 4, zm = Math.min(zl, .38) - .04
+  const VM = o.vitesse ?? 1.8, Q = o.quart ?? 4, LV = o.leve ?? .09, OND = o.ondule ?? 0, EC = o.ecrase ?? .045, PM = VM / 60 * Q, zm = Math.min(zl, .38) - .04
   const pL = (z: number, y = 0, heel = hl0) => ({ ...brut.legL, ball: [xl, y, z] as V3, heel })
   const pR = (z: number, y = 0, heel = hr0) => ({ ...brut.legR, ball: [xr, y, z] as V3, heel })
-  const marche = (dy: number, legL: Pose['legL'], legR: Pose['legR'], db = 0) => pose({ pelvis: pv(0, dy, -bz, 0, brut.pelvis.pitch + 1), chest: ch(0, brut.chest.bend + db), legL, legR })
+  const marche = (dy: number, legL: Pose['legL'], legR: Pose['legR'], db = 0, ond = 0) => pose({ pelvis: pv(ond * OND, dy, -bz, ond * OND * 60, brut.pelvis.pitch + 1, ond * OND * 70), chest: ch(-ond * OND * 120, brut.chest.bend + db, brut.chest.lean - ond * OND * 110), legL, legR })
   const jm = { legL: 'linear', legR: 'linear', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine' } as const
   const m0 = marche(0, pL(zm - PM, 0, hl0 + 18), pR(-zm + PM, 0, Math.max(hr0 - 4, 14)))
-  const m1 = marche(.012, pL(zm, .09, hl0 + 5), pR(-zm, 0, hr0 + 6), .5)
-  const m2 = marche(-.045, pL(zm + PM, 0, hl0), pR(-zm - PM, 0, hr0 + 16), 2)
-  const m3 = marche(.012, pL(zm, 0, hl0 + 9), pR(-zm, .08, hr0 + 10), .5)
-  const pas = (noms: [Pose, string][]): Move['keys'] => [{ f: 0, pose: m0, label: 'pieds rapprochés' }, ...noms.map(([q, label], i) => ({ f: 4 * (i + 1), pose: q, label, ease: jm })), { f: 16, pose: m0, label: 'pieds rapprochés', ease: jm }]
-  const walk: Move = { name: 'walk', loop: true, travel: VM, keys: pas([[m1, 'pied avant en l\'air'], [m2, 'pied avant posé'], [m3, 'pied arrière en l\'air']]) }
-  const back: Move = { name: 'back', loop: true, travel: -VM, keys: pas([[m3, 'pied arrière en l\'air'], [m2, 'pied arrière posé'], [m1, 'pied avant en l\'air']]) }
+  const m1 = marche(.012, pL(zm, LV, hl0 + 5), pR(-zm, 0, hr0 + 6), .5, 1)
+  const m2 = marche(-EC, pL(zm + PM, 0, hl0), pR(-zm - PM, 0, hr0 + 16), 2 + (EC - .045) * 100)
+  const m3 = marche(.012, pL(zm, 0, hl0 + 9), pR(-zm, LV * .9, hr0 + 10), .5, -1)
+  const pas = (noms: [Pose, string][]): Move['keys'] => [{ f: 0, pose: m0, label: 'pieds rapprochés' }, ...noms.map(([q, label], i) => ({ f: Q * (i + 1), pose: q, label, ease: jm })), { f: 4 * Q, pose: m0, label: 'pieds rapprochés', ease: jm }]
+  // Pas qui rase le sol : sans clé de plus, le pied avancerait encore au ras du sol sur l'image qui précède la pose.
+  // On ajoute une clé une image après chaque lever et une image avant chaque pose : le pied y est à l'aplomb de son appui.
+  const es = (u: number) => (1 - Math.cos(Math.PI * u)) / 2, mx = (a: number, b: number, u: number) => a + (b - a) * u, pq = PM / Q
+  type PK = { dy: number, db: number, ond: number, L: [number, number, number], R: [number, number, number] }
+  const PKS: PK[] = [
+    { dy: 0, db: 0, ond: 0, L: [zm - PM, 0, hl0 + 18], R: [-zm + PM, 0, Math.max(hr0 - 4, 14)] },
+    { dy: .012, db: .5, ond: 1, L: [zm, LV, hl0 + 5], R: [-zm, 0, hr0 + 6] },
+    { dy: -EC, db: 2 + (EC - .045) * 100, ond: 0, L: [zm + PM, 0, hl0], R: [-zm - PM, 0, hr0 + 16] },
+    { dy: .012, db: .5, ond: -1, L: [zm, 0, hl0 + 9], R: [-zm, LV * .9, hr0 + 10] },
+  ]
+  const entre = (i: number, u: number, pied: 'L' | 'R', z: number): Pose => {
+    const a = PKS[i], b = PKS[(i + 1) % 4], e = es(u), l = (x: [number, number, number], y: [number, number, number]) => [mx(x[0], y[0], u), mx(x[1], y[1], u), mx(x[2], y[2], u)] as [number, number, number]
+    const L = l(a.L, b.L), R = l(a.R, b.R), f = pied === 'L' ? L : R
+    f[0] = z; f[1] = Math.min(LV, .022)
+    return marche(mx(a.dy, b.dy, e), pL(...L), pR(...R), mx(a.db, b.db, e), mx(a.ond, b.ond, e))
+  }
+  const ras = (sens: 1 | -1): Move['keys'] => {
+    const k = [m0, m1, m2, m3], noms = ['pieds rapprochés', 'pied avant en l\'air', 'pied avant posé', 'pied arrière en l\'air']
+    const ord = sens === 1 ? [0, 1, 2, 3] : [0, 3, 2, 1], out: Move['keys'] = []
+    ord.forEach((i, n) => {
+      out.push({ f: n * Q, pose: k[i], label: noms[i], ...(n ? { ease: jm } : {}) })
+      const j = ord[(n + 1) % 4], lo = Math.min(i, j) === 0 && Math.max(i, j) === 3 ? 3 : Math.min(i, j)      // segment lo -> lo+1 du cycle avant
+      const u1 = sens === 1 ? 1 / Q : 1 - 1 / Q, u2 = sens === 1 ? 1 - 1 / Q : 1 / Q
+      // pied en l'air sur ce segment : L sur 0-1 et 1-2, R sur 2-3 et 3-0
+      const pied = lo < 2 ? 'L' : 'R', A = PKS[lo][pied][0], Bz = PKS[(lo + 1) % 4][pied][0]
+      const leve = PKS[lo][pied][1] === 0, pose = PKS[(lo + 1) % 4][pied][1] === 0                          // ce segment commence par un lever / finit par une pose (sens avant)
+      const debut = sens === 1 ? leve : pose, fin = sens === 1 ? pose : leve
+      if (debut) out.push({ f: n * Q + 1, pose: entre(lo, u1, pied, (sens === 1 ? A : Bz) - pq * sens), label: '', ease: jm })
+      if (fin) out.push({ f: (n + 1) * Q - 1, pose: entre(lo, u2, pied, (sens === 1 ? Bz : A) + pq * sens), label: '', ease: jm })
+    })
+    out.push({ f: 4 * Q, pose: m0, label: 'pieds rapprochés', ease: jm })
+    return out
+  }
+  const walk: Move = { name: 'walk', loop: true, travel: VM, keys: o.rase ? ras(1) : pas([[m1, 'pied avant en l\'air'], [m2, 'pied avant posé'], [m3, 'pied arrière en l\'air']]) }
+  const back: Move = { name: 'back', loop: true, travel: -VM, keys: o.rase ? ras(-1) : pas([[m3, 'pied arrière en l\'air'], [m2, 'pied arrière posé'], [m1, 'pied avant en l\'air']]) }
 
   // --- Garde haute et choc
   const epaule = by + .56

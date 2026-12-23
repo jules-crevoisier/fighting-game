@@ -42,7 +42,7 @@ export const attente: Move = {
     { f: 56, pose: garde, label: 'garde', ease: 'flow' },
   ],
 }
-const serie = serieDe(brut, garde, { vitesse: 2 })
-export const { walk } = serie
+const serie = serieDe(brut, garde, { vitesse: 1.7, quart: 5, leve: .05, ondule: .045, rase: true })   // elle glisse en crabe, le bassin ondule
+export const { walk, back } = serie
 // Elle encaisse en roulant avec le coup : grand rejet, grand recul.
 export const { hitHautFort, hitVentreFort } = reactionsDe(brut, garde, { recul: .35, bas: 1.2, cambre: 1.04, visse: .6, pied: .16 })

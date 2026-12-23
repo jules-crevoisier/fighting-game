@@ -398,6 +398,8 @@ pub struct Scene {
     visages: [Visage; 2],
     /// Lampe et mur de l'arène en volume.
     lampe: (Vec3, f32, f32),
+    /// Jusqu'où les têtes des bêtes s'écartent du centre du mur.
+    tetes: f32,
     /// Taille des bêtes imposée, pour les essais.
     pub crocs: Option<[f32; 2]>,
     /// La bête a pris le corps de ce camp, depuis cette image.
@@ -499,7 +501,7 @@ impl Ombre {
         v.oeil = Vec4::ZERO;
         v.tri.clear();
         if let Some(b) = &p.bete {
-            let tete = (mix(1.7, 2.75, lisse(0., 3., crocs)) + 0.35 * lisse(3., 6., crocs)).min(haut);
+            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs)).min(haut);
             let e = tete / b.oeil.y;
             let large = e * (1. + 0.4 * lisse(3., 6., crocs));
             let proie = self.proie + (self.proie - cam) * 0.9;
@@ -558,6 +560,7 @@ impl Scene {
             grenades: [[None; 2]; 2],
             ombres: [Ombre::nouvelle(&x, -1.), Ombre::nouvelle(&y, 1.)],
             lampe: Self::lampe(d),
+            tetes: d.decor.lieux.first().map_or(99., |l| l.mur.tetes),
             bascule: None,
             reflux: None,
             foule: -1000,
@@ -728,6 +731,7 @@ impl Scene {
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
         self.regles = Self::mise_en_scene(d);
         self.lampe = Self::lampe(d);
+        self.tetes = d.decor.lieux.first().map_or(99., |l| l.mur.tetes);
         self.phare = Self::phare(d);
         self.ombres = [Ombre::nouvelle(&x, self.duel.c[0].x as f32), Ombre::nouvelle(&y, self.duel.c[1].x as f32)];
         self.peindre()
@@ -1695,6 +1699,8 @@ impl Scene {
                 x = [x[0] - faces[0] * trop / 2., x[1] - faces[1] * trop / 2.]
             }
         }
+        // La porte est leur écran : même loin de leur combattant, les têtes y restent.
+        x = x.map(|x| x.clamp(-self.tetes, self.tetes));
         for i in 0..2 {
             self.ombres[i].voir(&self.a[i].p, k, faces[i], x[i], im.r.cam[0], 3.15, &mut im.betes[i])
         }

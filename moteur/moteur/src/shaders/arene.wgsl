@@ -75,7 +75,7 @@ fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
         // Une fente couchée, un halo qui bave dans l'encre.
         let d = (w.xy - o.xy) / o.z; let e = length(vec2f(d.x, d.y * 1.9 + d.x * .25 * V.voix[i].w));
         if d_autre[1 - i] < 0. && i32(V.eau_c.w) != i { continue; }
-        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * vec3f(1., .82, .8) * o.w * .20 * exp(-length(d) * 1.25);
+        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * mix(vec3f(1.), vec3f(1.25, .50, .25), step(.5, V.voix[i].r)) * o.w * .20 * exp(-length(d) * 1.25);
     }
     return c;
 }

@@ -386,4 +386,4 @@ export const kick: Move = {
 export const run = courseDe(brut, { cycle: 42, appui: 9, pose: .39, lever: .26, hauteur: .92, ecart: .9, bras: .7, talon: 12 })
 
 // Gestes aériens (combat vertical) : voir airs.ts.
-export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { ecart: -.04, fouet: 1, plonge: .14, choc: 0, cambre: .7, replie: 1, arme: .6 })
+export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(brut, serie.sautSommet, { ecart: -.04, ouvreTouche: .02, fouet: 1, plonge: .14, choc: 0, cambre: .7, replie: 1, arme: .6 })

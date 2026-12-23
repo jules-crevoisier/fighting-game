@@ -188,10 +188,11 @@ const superMonde = extend(vary(brut, {
   armR: { space: 'world', hand: [-.02, 1.14, 1.1], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [6, 6], fingers: HAND.fist },
   armL: { space: 'world', hand: [.24, 1.06, .26], elbow: [.6, -.6, -.5], palm: [-.8, -.4, -.2], clav: [0, -6], fingers: HAND.fist },
   legR: { ...brut.legR, yaw: -10, heel: 66 },
+  legL: { ...brut.legL, knee: [.7, .2, 1] },
 }), 'R', .985)
 const superImpact = attach(superMonde, 'chest', 'L')
-const superTenue = vary(superImpact, { pelvis: { pos: [.002, .717, .222], yaw: 11, pitch: 17.4, roll: 0 }, chest: { twist: 31, bend: 25, lean: 4.2 }, legR: { ...brut.legR, yaw: -9, heel: 68 } })
-const superTraverse = vary(superImpact, { pelvis: { pos: [.006, .705, .27], yaw: 15, pitch: 19, roll: 0 }, chest: { twist: 34, bend: 27, lean: 5 }, legR: { ...brut.legR, yaw: -5, heel: 74 } })
+const superTenue = vary(superImpact, { pelvis: { pos: [.002, .717, .222], yaw: 11, pitch: 17.4, roll: 0 }, chest: { twist: 31, bend: 20, lean: 4.2 }, legR: { ...brut.legR, yaw: -9, heel: 68 } })
+const superTraverse = vary(superImpact, { pelvis: { pos: [.006, .705, .27], yaw: 15, pitch: 19, roll: 0 }, chest: { twist: 34, bend: 21, lean: 5 }, legR: { ...brut.legR, yaw: -5, heel: 74 } })
 export const superMove: Move = {
   name: 'super',
   data: { startup: 21, active: 3, recovery: 23, limb: 'armR', power: true, straight: true },
@@ -245,7 +246,7 @@ export const win: Move = {
 }
 
 // --- Déplacements : la série commune (voir serie.ts), sur sa garde basse et de profil.
-const serie = serieDe(brut, garde, { groupe: .15, leveAv: 0, replieAr: .26, reculAr: -.13, tourAr: -50, tourAir: 22, genouAr: [-1, -.4, .2], hautAir: .7, pencheAir: -26, porteeAir: .8, coude: .11, releve: .66, portee: .8, assise: -30, piedsReleve: .14, armeBalai: .15, tourBalai: 0, piedBalai: 0 })
+const serie = serieDe(brut, garde, { groupe: .15, brasAir: .04, leveAv: 0, replieAr: .26, reculAr: -.13, tourAr: -50, tourAir: 22, genouAr: [-1, -.4, .2], hautAir: .7, pencheAir: -26, porteeAir: .8, coude: .11, releve: .66, portee: .8, assise: -30, piedsReleve: .14, armeBalai: .15, tourBalai: 0, piedBalai: 0 })
 export const { walk, back, guard, block, jump, crouchIn, crouch, crouchOut, lowGuard, blockLow, hitLow, rise, sweep, jumpKick, jumpPunch, backdash } = serie
 // --- K.-O. : voir projection.ts.
 export const ko = chuteKo(garde, touchHaut, .0, .1)

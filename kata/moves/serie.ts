@@ -21,6 +21,7 @@ export type Reglages = {
   arKick?: [number, number]   // pied arrière au coup de pied sauté : hauteur et recul en plus (m)
   genouKick?: [number, number, number]  // direction du genou arrière au coup de pied sauté
   tourAir?: number            // rotation du bassin vers l'avant à l'impact du coup de pied sauté (°)
+  brasAir?: number            // bras de garde tenu plus loin du buste au poing sauté (m)
   hautAir?: number            // hauteur du pied à l'impact du coup de pied sauté (m)
   pencheAir?: number          // bascule du bassin à l'impact du coup de pied sauté (°, négatif = en arrière)
   ecart?: number              // écarte le pied qui fauche (cuisses épaisses)
@@ -183,7 +184,7 @@ export const serieDe = (brut: Pose, garde: Pose, o: Reglages = {}) => {
     { f: 19, pose: sautSommet, label: 'sommet', ease: 'inOut' },
   ])
   const poingArme = pose({ pelvis: pv(0, 0, -bz, -8, 3), chest: ch(-6, Math.max(brut.chest.bend - 4, 4)), head: hd(-4, brut.head.pitch - 3), armL: mL(.03, -.08, -.06), armR: { space: 'world', hand: [B[0] - .13, by + .71, B[2] - .26], elbow: [-.8, .2, -.6], palm: [.6, -.2, .8], clav: [8, -8], fingers: HAND.fist }, legL: { ball: [xl, gl + .03, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, gr - .05, -.18 + dzr], yaw: yr + 10 + yrA, heel: 40, knee: kr([-.4, .4, 1]) } })
-  const poingMonde = extend(vary(brut, { pelvis: pv(0, 0, -bz, 26, 15), chest: ch(30, 20), head: hd(0, brut.head.pitch + 5), armL: mL(.1, -.2, -.26), armR: { space: 'world', hand: [.02, by + .11, .9], elbow: [-.7, .5, -.4], palm: [0, -1, .2], clav: [-2, 14], fingers: HAND.fist }, legL: { ball: [xl, gl - .07, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, gr + .03, -.22 + dzr], yaw: yr + 13 + yrA, heel: 50, knee: kr([-.4, .3, 1]) } }), 'R', .99)
+  const poingMonde = extend(vary(brut, { pelvis: pv(0, 0, -bz, 26, 15), chest: ch(30, 20), head: hd(0, brut.head.pitch + 5), armL: mL(.1 + (o.brasAir ?? 0), -.2, -.26 + (o.brasAir ?? 0) * 1.5), armR: { space: 'world', hand: [.02, by + .11, .9], elbow: [-.7, .5, -.4], palm: [0, -1, .2], clav: [-2, 14], fingers: HAND.fist }, legL: { ball: [xl, gl - .07, .3], yaw: yl, heel: 20, knee: [.2, .5, 1] }, legR: { ball: [xr, gr + .03, -.22 + dzr], yaw: yr + 13 + yrA, heel: 50, knee: kr([-.4, .3, 1]) } }), 'R', .99)
   const poingImpact = attach(poingMonde, 'chest', ['armL'])
   const poingTenue = between(poingImpact, vary(poingImpact, { pelvis: pv(0, 0, -bz, 28, 16), chest: ch(31, 21) }), .4)
   const jumpPunch = air('jump_punch', { startup: 5, active: 4, recovery: 10, limb: 'armR', straight: true }, [

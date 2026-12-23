@@ -7,6 +7,7 @@ import { late, lead, type Move } from '../src/motion.ts'
 
 type V3 = [number, number, number]
 export type Airs = {
+  ouvreTouche?: number     // jambes plus écartées quand elle est touchée en l'air (m, par jambe)
   jambeAr?: Pose['legR']   // jambe arrière dépliée de départ, si le sommet la tient repliée
   groupe?: number     // montée des pieds quand elle se groupe (m) : moins pour des cuisses courtes ou épaisses
   cambre?: number     // part de la cambrure (0 à 1) : un buste épais se cambre moins
@@ -38,6 +39,7 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   const sh = py + .5   // hauteur des épaules, à peu près
   const pose = (p: Partial<Pose>) => attach(vary(brut, { legL: L, legR: R, ...p }), 'chest')
   // corps renversé : les mains, posées dans le monde, sont ramenées à portée avant d'être confiées au buste
+  const large = <T extends Pose['legL']>(j: T, c: number): T => ({ ...j, ball: [j.ball[0] + c * (o.ouvreTouche ?? 0), j.ball[1], j.ball[2]] })
   const ouverte = (p: Partial<Pose>) => attach(within(within(vary(brut, { legL: L, legR: R, ...p }), 'L', .93), 'R', .93), 'chest')
 
   // --- Coup montant en l'air (20 images) : elle se visse, puis tout le corps se détend vers le haut derrière le poing
@@ -102,10 +104,10 @@ export function airsDe(brut: Pose, sommet: Pose, o: Airs = {}) {
   // elle reste suspendue, ouverte. Le clip finit sur cette pose tenue.
   const touchee = ouverte({ pelvis: pv(-.06, -6, -14 * cambre), chest: { twist: T - 6, bend: B - 10 * cambre, lean: 0 }, head: hd(-8, -12),
     armL: gL(.08, .02, -.02), armR: gR(-.06, .04, -.04),
-    legL: jL(.02 * choc, .12 * choc), legR: jR2(.04 * choc, .16 * choc) })
+    legL: large(jL(.02 * choc, .12 * choc), 1), legR: large(jR2(.04 * choc, .16 * choc), -1) })
   const casse = ouverte({ pelvis: pv(-.1, -8, -20 * cambre), chest: { twist: T - 8, bend: B - 12 * cambre, lean: 0 }, head: hd(-10, -16),
     armL: gL(.12, .08, -.04), armR: gR(-.1, .1, -.06),
-    legL: jL(-.04 * choc, .22 * choc), legR: jR2(0, .26 * choc) })
+    legL: large(jL(-.04 * choc, .22 * choc), 1), legR: large(jR2(0, .26 * choc), -1) })
   const casseTenue = vary(casse, { pelvis: pv(-.106, -8, -20 * cambre) })
   const airHit: Move = {
     name: 'air_hit', air: true, react: true,

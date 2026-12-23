@@ -4,7 +4,7 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { late, lead, type Move } from '../src/motion.ts'
-import { couche, projection } from './projection.ts'
+import { couche, ko as chuteKo, projection } from './projection.ts'
 
 const brut: Pose = {
   pelvis: { pos: [-.03, .9, -.02], yaw: -50, pitch: 5, roll: 0 },
@@ -867,3 +867,6 @@ export const backdash: Move = {
     { f: 16, pose: garde, label: 'garde', ease: 'out' },
   ],
 }
+
+// --- K.-O. : voir projection.ts. La chute commence par la pose « touché en haut ».
+export const ko = chuteKo(garde, touchHaut)

@@ -2,6 +2,7 @@
 // une main basse qui provoque, une main haute qui protège. Les coups prennent un vrai élan, frappent en
 // traversant la cible et finissent sur une pose lisible à l'arrêt.
 import { HAND, type Pose } from '../src/pose.ts'
+import { reactionsDe } from './reactions.ts'
 import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
@@ -873,3 +874,6 @@ export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(bru
 export const priseSubie = priseSubi(garde)
 export const priseDosSubie = priseSubi(garde, { nom: 'prise_dos_subi', derriere: true })
 export const priseCourseSubie = priseSubi(garde, { nom: 'prise_course_subi', depart: 9, haut: 1.34, porte: .5, chute: .9 })
+
+// Réactions aux gros coups (voir reactions.ts).
+export const { hitHautFort, hitVentreFort } = reactionsDe(brut, garde)

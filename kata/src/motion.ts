@@ -43,6 +43,7 @@ export type Move = {
   react?: boolean                             // le personnage subit (projeté, chute, KO) : ni équilibre ni regard à tenir
   pose?: boolean                              // hors combat (victoire) : le regard est libre
   free?: ('legL' | 'legR')[]                  // pieds qui glissent volontairement au sol (balayage, glissade)
+  visage?: { nom: 'cri' | 'douleur' | 'effort', de: number, a: number }[]   // repères d'expression, lus par le moteur (formes du visage)
   note?: string
 }
 

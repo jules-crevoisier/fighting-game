@@ -2,6 +2,7 @@
 // la Bagarreuse, les deux poings hauts près du menton, menton rentré. Il rebondit en permanence, ses coups sont
 // courts, droits et reviennent tout de suite en garde.
 import { HAND, type Pose } from '../src/pose.ts'
+import { reactionsDe } from './reactions.ts'
 import { priseSubi } from './prises.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { courseDe } from './course.ts'
@@ -778,3 +779,6 @@ export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(bru
 export const priseSubie = priseSubi(garde)
 export const priseDosSubie = priseSubi(garde, { nom: 'prise_dos_subi', derriere: true })
 export const priseCourseSubie = priseSubi(garde, { nom: 'prise_course_subi', depart: 9, haut: 1.34, porte: .5, chute: .9 })
+
+// Réactions aux gros coups (voir reactions.ts).
+export const { hitHautFort, hitVentreFort } = reactionsDe(brut, garde)

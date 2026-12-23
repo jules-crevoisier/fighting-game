@@ -72,6 +72,7 @@ export function exportJson(rig: Rig, bk: Baked, out: string) {
     ...(d ? { contact: d.startup, startup: d.startup, active: d.active, recovery: d.recovery, limb: d.limb } : {}),
     air: move.air ?? false, travel: move.travel ? bk.frames.map((_, t) => r(travel(t))) : null,
     keys: move.keys.map(k => ({ f: k.f, label: k.label })),
+    visage: move.visage ?? [],
     joints: rig.joints.map(j => j.name),
     pos: bk.frames.map(f => f.P.flatMap(p => [r(p.x), r(p.y - rig.floor), r(p.z)])),
     rot: Object.fromEntries(ends.map(n => [n, bk.frames.map(f => { const q = f.D[rig.idx.get(n)!]; return [r(q.x), r(q.y), r(q.z), r(q.w)] })])),

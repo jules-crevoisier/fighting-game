@@ -8,6 +8,9 @@ MODELES = {  # nom : définition
     "lifebuoy": "1k", "ocean_buoy": "1k", "wine_barrel_01": "2k", "wooden_crate_01": "1k", "wooden_crate_02": "1k", "wooden_barrels_01": "1k",
     "Barrel_02": "1k", "coast_rocks_01": "1k", "modular_wooden_pier": "2k", "wooden_ladder": "1k", "wooden_bucket_01": "1k",
     "industrial_wall_lamp": "1k", "street_lamp_01": "1k", "rock_moss_set_01": "2k", "fern_02": "1k", "wicker_basket_01": "1k", "old_tyre": "1k",
+    # ce qui traîne au pied de la porte et le long des murs
+    "plastic_crate_01": "1k", "plastic_crate_02": "1k", "plastic_crate_03": "1k", "vintage_oil_lamp": "1k", "wine_bottles_01": "1k", "hand_truck": "1k", "portable_generator": "1k", "metal_jerrycan": "1k",
+    "life_jacket": "1k", "can_rusted": "1k", "rubber_boots": "1k", "wooden_broom": "1k", "cardboard_box_01": "1k", "small_wooden_table_01": "1k", "wooden_bucket_02": "1k", "oil_tin": "1k", "WetFloorSign_01": "1k",
 }
 TEXTURES = {
     "medieval_blocks_02": "2k", "medieval_blocks_05": "2k", "mossy_stone_wall": "2k", "large_sandstone_blocks": "2k", "slab_tiles": "4k",

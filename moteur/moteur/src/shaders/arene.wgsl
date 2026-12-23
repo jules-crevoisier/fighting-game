@@ -31,13 +31,27 @@ fn danser(s: i32, retard: f32) -> vec3f {
     if j > 0. && j < m { p = mix(p, pas_de_danse(s, b.z + j), smoothstep(0., 5., j) * smoothstep(m, m - 12., j)); }
     return p * M.danse.x;
 }
+// Le premier plan se tient aux bords de l'image, à deux mètres et demi de l'objectif. Il glisse quand la caméra bouge, s'écarte devant
+// un combattant qui vient à ce bord, et sort tout à fait quand on serre sur un visage.
+fn au_cadre(p: vec3f) -> vec4f {
+    let s = sign(p.x); let loin = 2.6; let haut = loin / V.proj[1][1]; let demi = loin / V.proj[0][0]; let t = V.mur_t.y;
+    var bord = -.2;
+    for (var i = 0; i < 8; i++) { if V.pieds[i].y < 5. { let q = V.vp * vec4f(V.pieds[i].xyz, 1.); bord = max(bord, s * q.x / q.w); } }
+    let serre = smoothstep(2.9, 2.3, 2. * V.oeil.z / V.proj[1][1]);
+    var x = abs(p.x) - 9.94 + .75 * smoothstep(.62, .92, bord) + .9 * serre - s * .035 * V.oeil.x;
+    x += (sin(t * .55 + s) * .012 + sin(t * 1.27 + s * 2.) * .005) * p.y * p.y;
+    return V.proj * vec4f(s * (demi + x * haut), (1. + p.y) * haut, -loin, 1.);
+}
 @vertex fn batir(@builtin(instance_index) i: u32, @location(0) p: vec3f, @location(1) n: vec2f, @location(2) uv: vec2f, @location(3) uv1: vec2f, @location(4) plus: vec4f, @location(5) lum: u32) -> Coin {
     let m = places[i].m; var q = p;
     if M.danse.x > 0. { q += danser(i32(round(uv1.x * 65535.)), places[i].plus.x); }
     var w = vec4f(q, 1.) * m; let t = V.mur_t.y;
+    if u32(M.plus.x) == 8u { return Coin(select(au_cadre(w), vec4f(2., 2., 2., 1.), V.mur_t.z > .5), w, vec3f(0., 0., 1.), uv, uv1, vec3f(0.), vec3f(sign(w.x), 0., 0.)); }
     if u32(M.plus.x) == 3u { w = vec3f(mix(V.sol_r.x, V.sol_r.z, p.x), V.eau.x, mix(V.sol_r.y, V.sol_r.w, p.z)); }
     // Le public recule d'un pas quand la porte lâche, chacun à son rythme.
     if M.danse.x > 0. && V.rompt.y > 0. { let k = V.rompt.y - places[i].plus.x * .004; w.z -= .34 * smoothstep(0., .22, k) * smoothstep(2.6, 1.4, k); }
+    // La tôle qui s'abat écrase ce qui traînait dessous : l'eau l'emporte à l'instant où elle le couvre.
+    if u32(M.plus.x) == 7u && V.rompt.y > 0. { let x = w.x * V.rompt.x; w.y -= 1.6 * smoothstep(V.panneau.z - .22, V.panneau.z, V.rompt.y) * f32(x > 1.05 && x < 3.45 && w.z < -3.2); }
     // Le vent : deux ondes lentes qui traversent la place.
     w += plus.x * vec3f(sin(t * 1.3 + w.x * .9 + w.y * .7) * .6 + sin(t * 2.9 + w.x * 2.3) * .25, 0., cos(t * 1.1 + w.x * .7) * .5) * .09;
     return Coin(V.vp * vec4f(w, 1.), w, vec4f(direction(n), 0.) * m, uv, uv1, partage(lum), plus.yzw);
@@ -165,10 +179,16 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
 @fragment fn eclairer(e: Coin) -> @location(0) vec4f {
     let role = u32(M.plus.x);
     if V.mur_t.z > .5 && (e.w.y < V.eau.x + .004 || role == 2u || role == 3u) { discard; }
+    if role == 8u {
+        // Presque noir, un fil de lune sur les arêtes. Au SHIFT, de l'encre.
+        let t = textureSample(couleurs, fine, e.uv); if t.a < .004 { discard; }
+        let l = dot(t.rgb, vec3f(.3, .6, .1)); let c = mix(vec3f(.0022, .0050, .0125), vec3f(.075, .150, .330), smoothstep(.004, .11, l));
+        return vec4f(select(c, vec3f(.0033, .0052, .0080), V.shift.w > 0.), t.a);
+    }
     let v = normalize(V.oeil.xyz - e.w);
     // SHIFT : le lieu n'est plus qu'une affiche. La porte est d'os, tout le reste est d'encre, seule la bête s'y découpe.
     if V.shift.w > 0. {
-        if role == 6u { discard; }
+        if role == 6u || (role == 7u && M.plus.z > .5) { discard; }
         let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.939, .905, .838); var c = encre;
         if role == 1u {
             let d = encre_ici(e, role); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;
@@ -283,6 +303,13 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         c += vec3f(1., .42, .11) * .21 * smoothstep(.25, .85, n.y) * pow(1. - max(dot(n, v), 0.), 3.) * smoothstep(.15, .6, me.r);
     }
     c += em;
+    if role == 7u {
+        // Posé devant une bête : sa lumière passe par derrière, elle détoure l'objet et lèche ce qu'il a de rond.
+        let z = lire_encre(au_mur(e.w)).xy; let ras = pow(1. - max(dot(n, v), 0.), 2.5);
+        for (var i = 0; i < 2; i++) { c += V.voix[i].rgb * (ras * .55 + diffus * (.22 * max(-n.z, 0.) + .10 * max(n.y, 0.)) + .003) * exp(-max(z[i], 0.) / .55) * smoothstep(-1., -4., e.w.z) * me.r; }
+    }
+    // L'air du port : plus c'est loin derrière la porte, plus la nuit bleue l'éclaircit. Les grues et les toits s'y découpent.
+    if role != 4u && e.w.z < -11. { let k = 1. - exp((e.w.z + 11.) * .045); c = mix(c, vec3f(.012, .042, .135) * (2.3 - 1.5 * smoothstep(3., 15., e.w.y)), k * .85) + em * k * 1.2; }
     if recoit(e.w, role) {
         // Une lumière ne s'arrête pas au public : elle passe sur lui, un peu moins forte, et la bête reste entière au-dessus de la porte.
         let p = au_mur(e.w).xy; var z = encre_ici(e, role).xy; let dev = u32(V.eau_c.w); let arr = 1u - dev;

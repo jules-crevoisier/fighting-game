@@ -182,7 +182,7 @@ const aImpact = attach(vary(brut, {
   pelvis: { pos: [0, .76, .2], yaw: 12, pitch: 17, roll: 2 },
   chest: { twist: 30, bend: 22, lean: 5 },
   head: { yaw: 22, pitch: -6, roll: -3 },
-  armR: { space: 'world', hand: [.02, 1.24, 1.12], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [4, 12], fingers: HAND.fist },
+  armR: { space: 'world', hand: [.02, 1.24, 1.12], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [4, 10], fingers: HAND.fist },
   armL: { space: 'world', hand: [.27, 1.2, .52], elbow: [.6, -.9, -.1], palm: [-.9, -.2, -.2], clav: [-2, -5], fingers: HAND.fist },
   legL: { ...brut.legL, ball: PB },
   legR: { ...brut.legR, yaw: -16, heel: 62 },

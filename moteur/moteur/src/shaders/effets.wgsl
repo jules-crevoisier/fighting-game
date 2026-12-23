@@ -61,7 +61,7 @@ fn p_ombre(a: f32, b: f32) -> f32 { return .34 * (1. - smoothstep(.010, .030, ma
 // L'encre arrachée au mur : une langue large au départ, qui file s'effiler vers la victime, puis se rompt.
 @fragment fn jet(p: Point) -> @location(0) vec4f {
     let u = p.u; let t = carres[p.i].c.w; let g = carres[p.i].x.w; let e = carres[p.i].e;
-    let x = u.x * .5 + .5; let tete = min(1., .35 + t * 5.); let fil = br(vec2f(x * 3. + g, u.y * 9.)); let gros = br(vec2f(x * 7. - t * 4., g));
+    let x = u.x * .5 + .5; let tete = 1.; let fil = br(vec2f(x * 3. + g, u.y * 9.)); let gros = br(vec2f(x * 7. - t * 4., g));
     // Large sur la bête, étranglée au milieu, elle s'évase dans la mâchoire.
     var v = .34 + .50 * (2. * x - 1.) * (2. * x - 1.) - (1. - smoothstep(0., .10, x)) * .5 * fil - abs(u.y - .30 * sin(x * 3.1)) - .30 * fil - .10 * gros;
     v = min(v, (tete - x) * 3. + (fil - .5) * .5) - smoothstep(.35, 1., t) * (.30 + 1.2 * fil);
@@ -70,13 +70,16 @@ fn p_ombre(a: f32, b: f32) -> f32 { return .34 * (1. - smoothstep(.010, .030, ma
 }
 // La gueule d'encre claque sur la victime, puis l'encre s'effiloche et seules restent les entailles des crocs.
 @fragment fn machoire(p: Point) -> @location(0) vec4f {
-    let u = p.u; let t = carres[p.i].c.w; let g = carres[p.i].x.w; let ferme = carres[p.i].y.w; let e = carres[p.i].e;
+    let u = p.u * 1.225 - vec2f(.225, 0.); let t = carres[p.i].c.w; let g = carres[p.i].x.w; let ferme = carres[p.i].y.w; let e = carres[p.i].e;
     let a = mix(.66, .19, ferme * ferme) + smoothstep(.40, .80, t) * .20; let c = cos(a); let s = sin(a);
     let o = vec2f(-1., 0.); let q = u - o;
     let h = mandibule(vec2f(c * q.x + s * q.y, c * q.y - s * q.x) + o, g, 0.);
     let b = mandibule(vec2f(c * q.x - s * q.y, -c * q.y - s * q.x) + o, g + 17., .5);
     let ronge = smoothstep(.30, .72, t) * (.03 + .42 * br(u * vec2f(5., 11.) + g)); let grain = br(u * vec2f(19., 27.) + g);
-    let chair = max(h.x, b.x) - ronge; let dent = max(h.y, b.y) - ronge * .6;
+    
+    // Vers le mur, la nuque se déchire en longs fils.
+    let nuque = select(-1., .40 * smoothstep(-1.46, -.92, u.x) - abs(u.y) - .42 * br(vec2f(u.x * 2.5 + g, u.y * 15.)) * (1. - smoothstep(-1.15, -.80, u.x)), u.x < -.72);
+    let chair = max(max(h.x, b.x), nuque) - ronge; let dent = max(h.y, b.y) - ronge * .6;
     let w = min(fwidth(chair), .02) + 1e-4; let z = min(fwidth(dent), .02) + 1e-4;
     var o4 = vec4f(mix(e[0].rgb * 1.1, vec3f(.010, .013, .017), smoothstep(.026 * grain - w, .026 * grain + w, chair)), smoothstep(-w, w, chair));
     let d = smoothstep(-z, z, dent) * (1. - o4.a);

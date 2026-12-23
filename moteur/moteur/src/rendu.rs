@@ -485,7 +485,7 @@ impl Dessins {
                 tampons: &[],
                 bande: true,
                 melange: true,
-                prof: Some((!matches!(x, Dessin::Fourche | Dessin::Machoire), false)),
+                prof: Some((x != Dessin::Fourche, false)),
                 ..base
             }
             .faire(d)

@@ -241,11 +241,14 @@ impl Genre {
             }
             Genre::Machoire { p, taille, sens, angle, graine, vie, encres } if age < *vie => {
                 let (s, c) = angle.sin_cos();
+                // L'arrière reste au fond, derrière celui qui attaque ; le bout passe devant la victime. Le dessin déborde
+                // d'un quart vers l'arrière, pour l'encre qui s'étire.
+                let x = (dx * c + dy * s) * taille * sens + Vec3::Z * 0.8 * *taille;
                 t.carres[Dessin::Machoire as usize].push(Carre {
-                    c: p.extend(age / vie),
-                    x: ((dx * c + dy * s) * taille * sens).extend(*graine),
+                    c: (*p - x * 0.225).extend(age / vie),
+                    x: (x * 1.225).extend(*graine),
                     // Elle claque en trois images, quelle que soit sa durée.
-                    y: ((dy * c - dx * s) * taille).extend((age / 3.).min(1.)),
+                    y: ((dy * c - dx * s) * taille * 1.225).extend((age / 3.).min(1.)),
                     encres: [encres[0], encres[1], Vec4::ZERO, Vec4::ZERO],
                     ..Default::default()
                 })

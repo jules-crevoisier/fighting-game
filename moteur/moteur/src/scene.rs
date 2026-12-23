@@ -1072,7 +1072,7 @@ impl Scene {
                 Fait::Souffle { par, x, y, boum, touche, bloque, ko } => self.souffler(par, [x as f32, y as f32], [boum, touche, bloque, ko], g),
                 Fait::Morsure { par, x, y, bloque, ko, .. } => {
                     self.debuts[1 - par] = n;
-                    let p = Vec3::new(self.duel.c[1 - par].x as f32, y as f32 + 1.05, 0.25);
+                    let p = Vec3::new(self.duel.c[1 - par].x as f32, y as f32 + 1.05, 0.35);
                     let (cote, crocs) = (self.cote(x), self.duel.crocs[par] as f32);
                     self.mordre(par, p, if bloque { 0.42 } else { 0.62 + 0.07 * crocs }, bloque, g);
                     self.choc = Some(Choc { n, p, fort: if bloque { 0.2 } else { 0.7 }, par, bloque, attente: 0 });
@@ -1362,11 +1362,15 @@ impl Scene {
         let encres = self.a[i].p.fiche.couleurs.lame.map(|c| c.v());
         let graine = (self.n % 97) as f32;
         let taille = 0.62 + 0.07 * self.duel.crocs[i] as f32;
-        let hanche = vers - Vec3::new(taille * 0.8 * sens, 0., 0.05);
-        self.effet(Genre::Jet { de, vers: hanche, large: 0.42, graine, vie: 7., encre: encres[0] }, 0, 8);
-        for (q, k) in [0.25, 0.7].into_iter().enumerate() {
+        // La traînée tient à la gueule : une forme par image, de plus en plus mince, sans rien laisser derrière elle.
+        for (q, k) in [0.25, 0.7, 1.].into_iter().enumerate() {
             let p = de.lerp(vers, k);
-            self.effet(Genre::Machoire { p, taille: taille * (0.5 + 0.4 * k), sens, angle: -0.3 * sens, graine, vie: 26., encres }, q as i32, 0)
+            let gueule = taille * (0.5 + 0.4 * k);
+            let nuque = p - Vec3::new(gueule * 1.1 * sens, 0., 0.8 * gueule);
+            self.effet(Genre::Jet { de: de.lerp(nuque, 0.3 * q as f32), vers: nuque, large: 0.42 - 0.15 * q as f32, graine, vie: 30., encre: encres[0] }, q as i32, 0);
+            if q < 2 {
+                self.effet(Genre::Machoire { p, taille: gueule, sens, angle: -0.3 * sens, graine, vie: 26., encres }, q as i32, 0)
+            }
         }
     }
     /// La gueule de la bête claque sur la victime : de l'encre et des traces de crocs, jamais l'étoile d'un coup.

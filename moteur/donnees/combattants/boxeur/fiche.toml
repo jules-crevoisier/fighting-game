@@ -2,7 +2,8 @@ rang = 2
 nom = "BOXEUR"
 double = "RIVAL"
 mot = "Des poings droits et francs."
-allure = 1.0
+bete = "dogue"
+allure = 0.88
 corps = 0.33
 matiere = "gant"
 poids = "normal"
@@ -25,3 +26,17 @@ decalage = -0.08
 recul = 1.0
 cote = 0.17
 descente = 1.0
+
+# Lent et lourd : chaque ouverture coûte cher à l'autre. Le coup lourd se charge en gardant le bouton enfoncé.
+[coups]
+jab = { debut = 5, degats = 48, retour = 10 }
+cross = { debut = 8, degats = 75, etourdi = 23 }
+hook = { debut = 11, degats = 105, gel = 9 }
+kick = { debut = 13, degats = 120, tenue = 26, gel = 9 }
+uppercut = { debut = 11, degats = 125 }
+petit_bas = { debut = 6 }
+plongeant = { debut = 23, degats = 100 }
+percee = { avance = 1.2, degats = 125 }
+contre_leger = { degats = 75 }
+contre_lourd = { degats = 135 }
+assaut = { degats = 130 }

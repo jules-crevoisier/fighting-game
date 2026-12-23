@@ -1,6 +1,7 @@
 //! Un duel : deux corps, leurs commandes, et ce qui leur arrive.
 
-use crate::{BOUTONS, Bouton, Camp, Charges, Commande, GesteCharge, Hauteur, NomCoup, Physique, Portees, Reaction, Regles, Series, Suite, lisse};
+use crate::ombre::{Echo, NomOrdre, Ombre, Voyage};
+use crate::{BOUTONS, Bouton, Camp, Charges, Commande, Coup, Crocs, GesteCharge, Hauteur, NomCoup, Phare, Physique, Portees, Reaction, Regles, Rupture, Series, Shift, Suite, Trait, lisse};
 use NomCoup::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +25,19 @@ pub enum Etat {
     Releve,
     Ko,
     Victoire,
+    /// Le buste passe sous le coup ; un contre peut en partir.
+    Esquive,
+    /// Tend les bras pour saisir ; `t` avant, pendant et après la saisie.
+    Prise,
+    /// Tient l'autre, ou est tenu : la projection dure `prise_duree` images.
+    Tient,
+    Tenu,
+    /// Les deux se repoussent.
+    Echappe,
+    /// Souffle qui repousse celui qui frappait.
+    Rupture,
+    /// Vient de prendre la place de son ombre.
+    Permute,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -52,7 +66,29 @@ pub struct Combattant {
     /// Distance visée par le lancer.
     pub lancee: f64,
     pub vie: f64,
-    pub jauge: f64,
+    /// Vie perdue mais récupérable en frappant : elle s'ajoute à `vie` sur la barre.
+    pub grise: f64,
+    /// Images de SHIFT restantes.
+    pub shift: i32,
+    /// Crans du génie propre au combattant, et images depuis le dernier.
+    pub crans: i32,
+    pub age_crans: i32,
+    /// Le coup en cours est une frappe juste ; il porte ce bonus de dégâts ; il a été chargé tant d'images.
+    pub juste: bool,
+    pub bonus: f64,
+    pub tenue: i32,
+    /// L'élan a déjà encaissé un coup.
+    pub encaisse: bool,
+    /// Images pendant lesquelles il ne peut pas être saisi.
+    pub sauf_prise: i32,
+    /// Une volte par garde adverse : il faut la laisser respirer avant de pouvoir recommencer.
+    pub volte_en_garde: bool,
+    /// Prise vers l'arrière : les côtés s'échangent.
+    pub dos: bool,
+    /// Sens de la roulade au relevé.
+    pub roule: f64,
+    /// Morsures reçues dans la série en cours.
+    pub mordu: i32,
     /// Dernier coup reçu, et images d'immobilité restantes.
     pub recu: Option<NomCoup>,
     pub reste: i32,
@@ -95,7 +131,19 @@ impl Combattant {
             geste: GesteCharge::Lancer,
             lancee: 0.,
             vie: p.vie,
-            jauge: p.jauge_depart,
+            grise: 0.,
+            shift: 0,
+            crans: 0,
+            age_crans: 0,
+            juste: false,
+            bonus: 1.,
+            tenue: 0,
+            encaisse: false,
+            sauf_prise: 0,
+            volte_en_garde: false,
+            dos: false,
+            roule: 0.,
+            mordu: 0,
             recu: None,
             reste: 0,
             recul: 0.,
@@ -116,7 +164,7 @@ impl Combattant {
             manches: 0,
         }
     }
-    fn poser(&mut self, e: Etat) {
+    pub(crate) fn poser(&mut self, e: Etat) {
         self.etat = e;
         self.t = 0;
         if e != Etat::Coup {
@@ -124,10 +172,10 @@ impl Combattant {
         }
         self.marche = 0.;
     }
-    fn avant(&self, c: &Commande) -> bool {
+    pub(crate) fn avant(&self, c: &Commande) -> bool {
         if self.face > 0. { c.droite } else { c.gauche }
     }
-    fn arriere(&self, c: &Commande) -> bool {
+    pub(crate) fn arriere(&self, c: &Commande) -> bool {
         if self.face > 0. { c.gauche } else { c.droite }
     }
 }
@@ -177,10 +225,53 @@ pub enum Fait {
     Renvoi { par: usize, x: f64, y: f64 },
     /// La charge touche au passage, ou explose (`boum`).
     Souffle { par: usize, x: f64, y: f64, boum: bool, touche: bool, bloque: bool, ko: bool },
+    /// Dépense, vol ou gain de crocs.
+    Croc { vers: usize, combien: f64 },
+    /// Coup demandé sans les crocs qu'il faut.
+    Refus(usize),
+    /// Coup reçu pendant l'élan, ou pendant le retour.
+    Contre(usize),
+    Punition(usize),
+    /// Deux coups se heurtent.
+    Choc,
+    FrappeJuste(usize),
+    GardeJuste(usize),
+    GardeBrisee(usize),
+    /// Un coup est passé à côté.
+    Esquive(usize),
+    Blindage(usize),
+    Saisie(usize),
+    Projection(usize),
+    Echappee,
+    Riposte(usize),
+    Rupture(usize),
+    Volte(usize),
+    Permutation { par: usize, de: f64, vers: f64 },
+    Shift(usize),
+    FinShift(usize),
+    /// Écho de la bête pendant le SHIFT.
+    Echo { par: usize, bloque: bool, ko: bool },
+    /// L'ombre reçoit un ordre, mord, rentre, est blessée.
+    Ordre { par: usize, ordre: NomOrdre },
+    Morsure { par: usize, ordre: NomOrdre, x: f64, y: f64, bloque: bool, ko: bool },
+    Rentree(usize),
+    Blessure { par: usize, x: f64 },
+    PhareAnnonce,
+    Phare,
     Manche,
     Combat,
     Temps,
     Fin(usize),
+}
+/// Comptes tenus pour les essais : ce que deviennent les boutons pressés.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Appuis {
+    pub presses: u32,
+    /// Périmés sans avoir servi alors que le combattant pouvait agir.
+    pub perdus: u32,
+    pub servis: u32,
+    pub attente: u32,
+    pub attente_max: i32,
 }
 
 /// Ce qu'une position permet de couper, quand aucun coup n'est demandé.
@@ -191,12 +282,20 @@ struct Droits {
     marche: bool,
 }
 #[derive(Clone, Copy, Default)]
-struct Memoire {
-    avant: Commande,
+pub(crate) struct Memoire {
+    pub avant: Commande,
     /// Moment du dernier appui sur chaque bouton, s'il n'a pas encore servi.
-    tampon: [Option<i32>; 8],
+    pub tampon: [Option<i32>; 8],
+    /// Moment où chaque bouton s'est enfoncé pour de bon : le tenir ne le rajeunit pas.
+    pub presse: [i32; 8],
     /// Directions tenues au moment de l'appui : bas + lourd reste un uppercut même si bas est relâché aussitôt.
-    sens: [Option<Commande>; 8],
+    pub sens: [Option<Commande>; 8],
+    /// Image du dernier appui vers l'arrière, et du précédent ; appuis pendant l'arrêt sur l'impact.
+    pub recule: [i32; 2],
+    pub juste: [i32; 2],
+    libre: [bool; 8],
+    /// Appuis faits pendant une action à soi : ils l'attendent jusqu'au bout.
+    longue: [bool; 8],
     tape_sens: i32,
     tape_n: i32,
     /// Dernière image où bas était tenu, pour le grand saut.
@@ -207,18 +306,18 @@ struct Memoire {
 }
 impl Memoire {
     fn neuve() -> Self {
-        Memoire { tape_n: -99, accroupie: -99, ..Default::default() }
+        Memoire { tape_n: -99, accroupie: -99, recule: [-99; 2], juste: [0; 2], ..Default::default() }
     }
 }
 
-const D: f64 = 1. / 60.;
+pub(crate) const D: f64 = 1. / 60.;
 /// Hauteur d'une charge posée.
 const SOL_CHARGE: f64 = 0.1;
 fn freine(t: f64) -> f64 {
     let u = 1. - t.clamp(0., 1.);
     1. - u * u * u
 }
-fn signe(x: f64) -> f64 {
+pub(crate) fn signe(x: f64) -> f64 {
     if x > 0. {
         1.
     } else if x < 0. {
@@ -227,7 +326,7 @@ fn signe(x: f64) -> f64 {
         0.
     }
 }
-fn arrondi(x: f64) -> f64 {
+pub(crate) fn arrondi(x: f64) -> f64 {
     (x + 0.5).floor()
 }
 fn sens(c: &Commande) -> f64 {
@@ -256,9 +355,21 @@ pub struct Duel {
     pub entrainement: bool,
     pub faits: Vec<Fait>,
     pub charges: Vec<Charge>,
+    pub reglage_crocs: Crocs,
+    pub reglage_shift: Shift,
+    pub reglage_rupture: Rupture,
+    pub reglage_phare: Phare,
+    /// Les crocs de chaque ombre. Avec ceux qui voyagent, il y en a toujours six.
+    pub crocs: [f64; 2],
+    pub voyages: Vec<Voyage>,
+    pub ombres: [Ombre; 2],
+    pub echos: Vec<Echo>,
+    /// Images écoulées depuis le début de la manche, pour le phare.
+    pub phare: i32,
+    pub appuis: [Appuis; 2],
     /// Horloge des touches : elle s'arrête avec l'image, une touche tapée pendant l'arrêt n'est donc jamais perdue.
-    h: i32,
-    m: [Memoire; 2],
+    pub(crate) h: i32,
+    pub(crate) m: [Memoire; 2],
 }
 
 impl Duel {
@@ -283,6 +394,16 @@ impl Duel {
             entrainement,
             faits: Vec::with_capacity(16),
             charges: Vec::with_capacity(2),
+            reglage_crocs: regles.crocs,
+            reglage_shift: regles.shift,
+            reglage_rupture: regles.rupture,
+            reglage_phare: regles.phare,
+            crocs: [regles.crocs.depart; 2],
+            voyages: Vec::with_capacity(8),
+            ombres: [Ombre::neuve(-physique.depart), Ombre::neuve(physique.depart)],
+            echos: Vec::with_capacity(8),
+            phare: 0,
+            appuis: [Appuis::default(); 2],
             h: 0,
             m: [Memoire::neuve(); 2],
         }
@@ -312,13 +433,30 @@ impl Duel {
         self.age += 1;
         self.derouler();
         let actif = self.phase == Phase::Combat;
+        if actif {
+            self.crocs_vivre();
+            for i in 0..2 {
+                self.commander(i, &cmd[i])
+            }
+        }
         for i in 0..2 {
-            self.bouger(i, if actif { cmd[i] } else { Commande::default() }, actif)
+            self.c[i].volte_en_garde &= self.c[1 - i].etat == Etat::Bloque
+        }
+        // Aucun côté ne passe toujours le premier : l'ordre s'inverse à chaque image.
+        let ordre = if self.n % 2 == 0 { [0, 1] } else { [1, 0] };
+        for i in ordre {
+            self.bouger(i, if actif { cmd[i] } else { Commande::default() }, cmd[1 - i], actif)
         }
         self.separer();
-        for i in 0..2 {
-            self.frapper(i, cmd[1 - i])
+        if !self.choquer() {
+            for i in ordre {
+                self.frapper(i, cmd[1 - i])
+            }
         }
+        for i in ordre {
+            self.saisir(i)
+        }
+        self.ombres_vivre(cmd, actif);
         self.mener(cmd, actif);
         self.retenir(cmd)
     }
@@ -366,9 +504,24 @@ impl Duel {
     /// Une touche enfoncée un peu trop tôt compte quand même : elle est gardée quelques images.
     fn lire(&mut self, i: usize, c: &Commande) {
         let (h, n) = (self.h, self.n);
+        let (gel, fige) = (self.gel, self.gel > 0 && self.c[i].etat == Etat::Coup && self.c[i].touche);
+        let depuis = self.gel_total - gel;
+        let j = self.physique;
+        let maitre = self.phase == Phase::Combat && !matches!(self.c[i].etat, Etat::Touche | Etat::Bloque | Etat::Envol | Etat::Couche | Etat::Releve | Etat::Tenu | Etat::Ko | Etat::Victoire);
+        let recule = self.c[i].arriere(c) && !self.c[i].arriere(&self.m[i].avant);
+        let occupe = self.occupe(i);
+        let compte = &mut self.appuis[i];
         let m = &mut self.m[i];
+        if recule {
+            m.recule = [n, m.recule[0]]
+        }
         if c.bas {
             m.accroupie = h
+        }
+        // Frappé avant d'avoir pu agir : ce n'est pas un ordre refusé.
+        if !maitre {
+            m.libre = Default::default();
+            m.longue = Default::default()
         }
         // Tant qu'elle reste enfoncée et n'a pas servi, elle ne se périme pas.
         for b in [Bouton::Leger, Bouton::Lourd, Bouton::Special, Bouton::Dash] {
@@ -379,7 +532,22 @@ impl Duel {
         for b in BOUTONS {
             if c.tient(b) && !m.avant.tient(b) {
                 m.tampon[b as usize] = Some(h);
-                m.sens[b as usize] = Some(*c)
+                m.sens[b as usize] = Some(*c);
+                m.presse[b as usize] = h;
+                m.libre[b as usize] = maitre;
+                m.longue[b as usize] = occupe;
+                if matches!(b, Bouton::Leger | Bouton::Lourd | Bouton::Special | Bouton::Dash) {
+                    compte.presses += 1
+                }
+                if fige && matches!(b, Bouton::Leger | Bouton::Lourd) {
+                    m.juste[if depuis >= j.juste_debut && depuis <= j.juste_fin { 0 } else { 1 }] += 1
+                }
+            }
+        }
+        for b in [Bouton::Leger, Bouton::Lourd, Bouton::Special, Bouton::Dash] {
+            if m.tampon[b as usize].is_some_and(|t| h - t > if m.longue[b as usize] || occupe { j.tampon_long } else { j.tampon }) {
+                m.tampon[b as usize] = None;
+                compte.perdus += (m.libre[b as usize] && maitre) as u32
             }
         }
         // Deux appuis rapides dans la même direction font un dash.
@@ -395,18 +563,38 @@ impl Duel {
             }
         }
     }
-    fn demande(&self, i: usize, b: Bouton) -> bool {
-        self.m[i].tampon[b as usize].is_some_and(|n| self.h - n <= self.physique.tampon)
+    /// Le corps est lancé dans une action choisie par le joueur.
+    fn occupe(&self, i: usize) -> bool {
+        matches!(self.c[i].etat, Etat::Coup | Etat::Geste | Etat::Prise | Etat::Esquive | Etat::Saut | Etat::DashAir | Etat::Dash | Etat::Bond | Etat::Permute | Etat::Tient | Etat::Rupture | Etat::Echappe)
     }
-    fn prendre(&mut self, i: usize, b: Bouton) -> bool {
+    pub(crate) fn demande(&self, i: usize, b: Bouton) -> bool {
+        let long = self.m[i].longue[b as usize] || self.occupe(i);
+        self.m[i].tampon[b as usize].is_some_and(|n| self.h - n <= if long { self.physique.tampon_long } else { self.physique.tampon })
+    }
+    pub(crate) fn prendre(&mut self, i: usize, b: Bouton) -> bool {
         let ok = self.demande(i, b);
         if ok {
-            self.m[i].tampon[b as usize] = None
+            self.oublier(i, b)
         }
         ok
     }
+    /// Le bouton a servi.
+    pub(crate) fn oublier(&mut self, i: usize, b: Bouton) {
+        if let Some(t) = self.m[i].tampon[b as usize].take()
+            && !matches!(b, Bouton::Gauche | Bouton::Droite | Bouton::Haut | Bouton::Bas)
+        {
+            let (a, n) = (&mut self.appuis[i], self.h - t);
+            a.servis += 1;
+            a.attente += n as u32;
+            a.attente_max = a.attente_max.max(n)
+        }
+    }
     fn relancer(&mut self) {
         self.charges.clear();
+        self.voyages.clear();
+        self.echos.clear();
+        self.crocs = [self.reglage_crocs.depart; 2];
+        self.phare = 0;
         self.manche += 1;
         self.phase = Phase::Annonce;
         self.age = 0;
@@ -414,11 +602,12 @@ impl Duel {
         self.gagnant = None;
         for i in 0..2 {
             let (s, c) = ([-1., 1.][i], self.c[i]);
-            self.c[i] = Combattant { manches: c.manches, jauge: c.jauge, ..Combattant::naitre(s * self.physique.depart, -s, &self.physique) }
+            self.c[i] = Combattant { manches: c.manches, ..Combattant::naitre(s * self.physique.depart, -s, &self.physique) };
+            self.ombres[i] = Ombre::neuve(s * self.physique.depart)
         }
         self.faits.push(Fait::Manche)
     }
-    fn finir(&mut self, g: Option<usize>) {
+    pub(crate) fn finir(&mut self, g: Option<usize>) {
         self.phase = Phase::Ko;
         self.age = 0;
         self.gagnant = g
@@ -429,31 +618,33 @@ impl Duel {
         let m = &self.c[i];
         let air = m.y > 0.;
         let la = |b: Bouton| self.m[i].sens[b as usize].unwrap_or(*c);
-        if self.demande(i, Bouton::Special) {
-            return Some(if air {
-                AirSmash
-            } else if m.jauge >= self.physique.jauge && (!self.camps[i].charges || la(Bouton::Special).bas) {
-                Super
-            } else {
-                Percee
-            });
+        // L'ombre a pu servir ce bouton avant ; sinon c'est le corps qui répond.
+        if self.demande(i, Bouton::Special) && self.accord_passe(i, Bouton::Special) {
+            return Some(if air { AirSmash } else { Percee });
         }
+        let sorti = m.etat == Etat::Esquive;
         if self.demande(i, Bouton::Leger) {
+            if sorti {
+                return Some(ContreLeger);
+            }
             let l = la(Bouton::Leger);
             return Some(match (air, l.bas) {
                 (true, true) => AirUppercut,
                 (true, false) => self.serie.air.apres(apres).unwrap_or(AirPunch),
                 (false, true) => {
-                    if apres == Some(Sweep) {
-                        Uppercut
-                    } else {
-                        Sweep
+                    match apres {
+                        Some(Sweep) => Uppercut,
+                        Some(_) => Sweep,
+                        None => PetitBas,
                     }
                 }
                 (false, false) => self.serie.leger.apres(apres).unwrap_or(Jab),
             });
         }
         if self.demande(i, Bouton::Lourd) {
+            if sorti {
+                return Some(ContreLourd);
+            }
             let l = la(Bouton::Lourd);
             return Some(if air {
                 if l.bas || apres == Some(AirKick) {
@@ -465,8 +656,10 @@ impl Duel {
                 }
             } else if l.bas {
                 Uppercut
+            } else if m.etat == Etat::Course {
+                Percee
             } else if m.avant(&l) && apres.is_none() {
-                Hook
+                Plongeant
             } else {
                 self.serie.lourd.apres(apres).unwrap_or(Kick)
             });
@@ -474,19 +667,43 @@ impl Duel {
         None
     }
     /// suite : enchaîné depuis un autre coup, l'élan est déjà en partie pris.
-    fn lancer(&mut self, i: usize, n: NomCoup, suite: bool) {
+    pub(crate) fn lancer(&mut self, i: usize, n: NomCoup, suite: bool) {
         let special = self.m[i].tampon[Bouton::Special as usize].is_some();
+        // Au bout de la série légère, la bête mord d'elle-même : un débutant la voit agir sans la commander.
+        let auto = suite && n == Kick && self.c[i].coup == Some(Hook) && self.m[i].tampon[Bouton::Lourd as usize].is_none();
         for b in [Bouton::Leger, Bouton::Lourd, Bouton::Special] {
-            self.m[i].tampon[b as usize] = None
+            self.oublier(i, b)
+        }
+        let justes = std::mem::take(&mut self.m[i].juste);
+        if auto {
+            self.ordonner(i, NomOrdre::Morsure);
         }
         if self.camps[i].charges && (n == Percee || n == AirSmash && special) {
             return self.charger(i, special);
         }
-        let k = &self.camps[i].coups[n];
+        let (k, genie) = (&self.camps[i].coups[n], self.camps[i].bete);
+        let k_tenue = k.tenue;
         let m = &mut self.c[i];
         m.poser(Etat::Coup);
         m.coup = Some(n);
         m.touche = false;
+        m.encaisse = false;
+        m.tenue = 0;
+        m.bonus = 1.;
+        // Un seul appui, au bon moment de l'arrêt : marteler le bouton ne suffit pas.
+        m.juste = suite && justes == [1, 0];
+        if m.juste {
+            m.bonus = self.physique.juste;
+            self.faits.push(Fait::FrappeJuste(i));
+            if genie.genie == Trait::Cadence {
+                m.crans = (m.crans + 1).min(genie.crans);
+                m.age_crans = 0
+            }
+        }
+        if genie.genie == Trait::Riposteur && m.crans > 0 && matches!(n, Kick | Uppercut | Hook | Plongeant | ContreLourd | Percee) {
+            m.bonus *= 1. + 0.15 * m.crans as f64;
+            m.crans = 0
+        }
         m.suite = suite;
         if suite {
             m.t = ((k.debut as f64 * 0.35).floor() as i32).min(k.debut - k.pas - 1).max(0)
@@ -495,7 +712,10 @@ impl Duel {
             self.regarder(i)
         }
         if n == Super {
-            self.c[i].jauge = 0.
+            self.finir_shift(i)
+        }
+        if k_tenue > 0 {
+            self.c[i].tenue = -1
         }
         self.faits.push(Fait::Elan { par: i, coup: n })
     }
@@ -510,7 +730,7 @@ impl Duel {
         for (q, s) in [(i, -1.), (j, 1.)] {
             self.c[q].x = s * d / 2.;
             self.c[q].face = -s;
-            self.c[q].jauge = self.physique.jauge
+            self.crocs = [self.reglage_crocs.depart; 2];
         }
         if air {
             // Les deux corps en vol : l'adversaire vient d'être projeté.
@@ -629,7 +849,7 @@ impl Duel {
                 return true;
             }
         }
-        if !ch.sol && !ch.touche && (ch.x - a.x).abs() < 0.42 && ch.y > a.y - 0.05 && ch.y < a.y + haut && self.vulnerable(&a) {
+        if !ch.sol && !ch.touche && (ch.x - a.x).abs() < 0.42 && ch.y > a.y - 0.05 && ch.y < a.y + haut && self.vulnerable(ch.cible) {
             ch.touche = true;
             self.souffler(ch, &cmd[ch.cible], false);
             ch.vx *= -0.2;
@@ -644,10 +864,12 @@ impl Duel {
         }
         true
     }
-    fn vulnerable(&self, a: &Combattant) -> bool {
-        !(matches!(a.etat, Etat::Couche | Etat::Releve | Etat::Ko | Etat::Victoire)
+    pub(crate) fn vulnerable(&self, i: usize) -> bool {
+        let a = &self.c[i];
+        !(self.intouchable(i) || matches!(a.etat, Etat::Couche | Etat::Releve | Etat::Ko | Etat::Victoire | Etat::Tient | Etat::Tenu | Etat::Echappe | Etat::Rupture | Etat::Permute)
             || a.vie <= 0.
             || a.etat == Etat::Bond && a.t < 8
+            || self.esquive(a)
             || a.etat == Etat::Envol && a.envols >= self.physique.envols)
     }
     /// La charge touche au passage, ou explose (`boum`).
@@ -661,7 +883,7 @@ impl Duel {
             if s.faits.len() == rang { s.faits.push(f) } else { s.faits[rang] = f }
         };
         dire(self, false, false, false);
-        if boum && ((a.x - ch.x).abs() > r.rayon || a.y > ch.y + 1.6 || a.y < ch.y - 1.9 || !self.vulnerable(&a)) {
+        if boum && ((a.x - ch.x).abs() > r.rayon || a.y > ch.y + 1.6 || a.y < ch.y - 1.9 || !self.vulnerable(j)) {
             return;
         }
         let ou = |x: f64| if x == 0. { m.face } else { signe(x) };
@@ -686,7 +908,6 @@ impl Duel {
         let part = p.degats_mini.max(1. - p.degressif * (m.combo - 1) as f64);
         let dg = arrondi(if boum { r.degats } else { r.degats_vol } * part).max(1.);
         m.degats_combo += dg;
-        m.jauge = p.jauge.min(m.jauge + if boum { 13. } else { 6. });
         let a = &mut self.c[j];
         a.vie = (a.vie - dg).max(0.);
         a.combo = 0;
@@ -720,7 +941,7 @@ impl Duel {
         }
     }
     /// Touché, un combattant perd sa charge, sauf celle qui le touche.
-    fn eteindre(&mut self, i: usize, sauf: Option<usize>) {
+    pub(crate) fn eteindre(&mut self, i: usize, sauf: Option<usize>) {
         if sauf != Some(i)
             && let Some(k) = self.charges.iter().position(|k| k.par == i)
         {
@@ -740,7 +961,7 @@ impl Duel {
             None
         }
     }
-    fn regarder(&mut self, i: usize) {
+    pub(crate) fn regarder(&mut self, i: usize) {
         let d = self.c[1 - i].x - self.c[i].x;
         if d.abs() > 0.02 {
             self.c[i].face = if d > 0. { 1. } else { -1. }
@@ -748,11 +969,19 @@ impl Duel {
     }
     /// Toute action qui peut couper ce que le combattant est en train de faire. Rend vrai si une action est partie.
     fn agir(&mut self, i: usize, c: &Commande, o: Droits) -> bool {
+        if self.accorder(i, true) {
+            return true;
+        }
         if let Some(k) = self.choisir(i, c, None) {
             self.lancer(i, k, false);
             return true;
         }
         let (avant, arriere) = (self.c[i].avant(c), self.c[i].arriere(c));
+        if self.demande(i, Bouton::Dash) && self.m[i].sens[Bouton::Dash as usize].unwrap_or(*c).bas {
+            self.oublier(i, Bouton::Dash);
+            self.c[i].poser(Etat::Esquive);
+            return true;
+        }
         if self.prendre(i, Bouton::Dash) {
             self.c[i].poser(if arriere { Etat::Bond } else { Etat::Dash });
             self.faits.push(if arriere { Fait::Bond(i) } else { Fait::Dash(i) });
@@ -831,7 +1060,7 @@ impl Duel {
         false
     }
 
-    fn bouger(&mut self, i: usize, c: Commande, actif: bool) {
+    fn bouger(&mut self, i: usize, c: Commande, a_cmd: Commande, actif: bool) {
         let p = self.physique;
         let c = &c;
         let j = 1 - i;
@@ -840,6 +1069,11 @@ impl Duel {
             m.t += 1;
             m.age_recul += 1;
             m.vrille += 1;
+            m.age_crans += 1;
+            m.sauf_prise = (m.sauf_prise - 1).max(0);
+            if m.age_crans > 300 {
+                m.crans = 0
+            }
             if m.y <= 0. && m.etat != Etat::Appel {
                 m.sauts = p.sauts_en_air;
                 m.dashs = p.dashs_en_air
@@ -857,7 +1091,7 @@ impl Duel {
             self.c[i].garde = false;
         }
         let a = self.c[j];
-        let allure = self.camps[i].allure;
+        let allure = self.camps[i].allure * if self.c[i].shift > 0 { self.reglage_shift.allure } else { 1. };
         match self.c[i].etat {
             Etat::Libre | Etat::Accroupi => self.debout(i, c, actif),
             Etat::Appel => {
@@ -942,6 +1176,37 @@ impl Duel {
                 }
             }
             Etat::Coup => self.porter(i, c),
+            Etat::Esquive => {
+                let t = self.c[i].t;
+                if t >= p.esquive_coupe && (self.demande(i, Bouton::Leger) || self.demande(i, Bouton::Lourd)) {
+                    if let Some(n) = self.choisir(i, c, None) {
+                        self.lancer(i, n, false)
+                    }
+                } else if t >= p.esquive_coupe + 4 && self.agir(i, c, Droits { garde: true, ..Default::default() }) {
+                } else if t >= p.esquive {
+                    self.c[i].poser(Etat::Libre)
+                }
+            }
+            Etat::Prise => {
+                if self.c[i].t >= p.prise + p.prise_actif + p.prise_ratee {
+                    self.c[i].poser(Etat::Libre)
+                }
+            }
+            Etat::Tient | Etat::Tenu | Etat::Echappe => self.empoigner(i, j),
+            Etat::Rupture => self.rompre(i, j, a_cmd),
+            Etat::Permute => {
+                if self.c[i].y > 0. {
+                    self.tomber(i)
+                }
+                if self.c[i].etat == Etat::Permute && self.c[i].t >= 7 {
+                    let air = self.c[i].y > 0.;
+                    if !if air { self.agir_en_air(i, c, None, None) } else { self.agir(i, c, Droits { garde: true, ..Default::default() }) }
+                        && self.c[i].t >= 12
+                    {
+                        self.c[i].poser(if air { Etat::Saut } else { Etat::Libre })
+                    }
+                }
+            }
             Etat::Geste => {
                 let r = self.reglage_charges;
                 let [agit, fin] = r.geste(self.c[i].geste);
@@ -990,6 +1255,9 @@ impl Duel {
                 }
             }
             Etat::Touche | Etat::Bloque => {
+                if self.secours(i) {
+                    return self.apres(i);
+                }
                 if self.c[i].y > 0. {
                     self.tomber(i)
                 }
@@ -997,10 +1265,15 @@ impl Duel {
                 m.reste -= 1;
                 if m.reste <= 0 && m.y <= 0. {
                     m.poser(Etat::Libre);
+                    m.sauf_prise = p.sauf_prise;
                     self.fin_serie(j)
                 }
             }
-            Etat::Envol => self.voler(i, c, actif),
+            Etat::Envol => {
+                if !(actif && self.secours(i)) {
+                    self.voler(i, c, actif)
+                }
+            }
             Etat::Couche => {
                 if self.c[i].t >= p.couche {
                     self.c[i].poser(Etat::Releve);
@@ -1010,7 +1283,18 @@ impl Duel {
             }
             Etat::Releve => {
                 let m = &mut self.c[i];
+                // Une direction tenue en se relevant fait rouler de ce côté.
+                if m.t == 1 {
+                    m.roule = sens(c)
+                }
+                let f = p.releve as f64;
+                m.x += m.roule * p.roulade * (lisse(0., f, m.t as f64) - lisse(0., f, (m.t - 1) as f64));
+                if m.t >= p.releve - 2 && self.secours(i) {
+                    return self.apres(i);
+                }
+                let m = &mut self.c[i];
                 if m.t >= p.releve {
+                    m.sauf_prise = p.sauf_prise;
                     m.poser(Etat::Libre);
                     m.envols = 0;
                     m.rebonds = 0
@@ -1025,13 +1309,18 @@ impl Duel {
         let m = &mut self.c[i];
         if self.entrainement && m.etat == Etat::Libre && m.t > 40 {
             m.vie = p.vie.min(m.vie + 12.);
-            m.jauge = p.jauge
+            m.grise = 0.;
+            if self.voyages.is_empty() {
+                self.crocs = [self.reglage_crocs.depart; 2]
+            }
         }
+        let m = &mut self.c[i];
         m.x = m.x.clamp(-p.mur, p.mur)
     }
-    fn fin_serie(&mut self, i: usize) {
+    pub(crate) fn fin_serie(&mut self, i: usize) {
         self.c[i].combo = 0;
-        self.c[i].degats_combo = 0.
+        self.c[i].degats_combo = 0.;
+        self.c[1 - i].mordu = 0
     }
     fn debout(&mut self, i: usize, c: &Commande, actif: bool) {
         self.regarder(i);
@@ -1050,7 +1339,7 @@ impl Duel {
         if self.agir(i, c, Droits::default()) {
             return;
         }
-        let al = self.camps[i].allure;
+        let al = self.camps[i].allure * if self.c[i].shift > 0 { self.reglage_shift.allure } else { 1. };
         let m = &mut self.c[i];
         m.garde = menace && arriere;
         if c.bas {
@@ -1075,11 +1364,18 @@ impl Duel {
             m.pas = 0.
         }
         m.pas += v.abs();
-        m.x += v * m.face
+        m.x += v * m.face;
+        if v < 0. {
+            self.arracher(1 - i, self.reglage_crocs.fuite * D, false)
+        }
     }
     /// Un coup en cours, de l'élan au retour en garde.
     fn porter(&mut self, i: usize, c: &Commande) {
         let a = self.c[1 - i];
+        // Deux boutons presque ensemble : le premier était déjà parti, on le change en ce que l'accord demande.
+        if self.c[i].t <= 4 && !self.c[i].touche && self.convertir(i) {
+            return;
+        }
         let n = self.c[i].coup.unwrap();
         let p = self.physique;
         let k = &self.camps[i].coups[n];
@@ -1106,7 +1402,7 @@ impl Duel {
             if touche && t > debut && self.agir_en_air(i, c, Some(n), Some(suite)) {
                 return;
             }
-            if !touche && t as f64 >= (debut + actif) as f64 + retour as f64 * p.coupe_retour && self.agir_en_air(i, c, None, None) {
+            if t as f64 >= (debut + actif) as f64 + retour as f64 * p.coupe_retour && self.agir_en_air(i, c, None, None) {
                 return;
             }
             if t > debut + actif + retour {
@@ -1118,6 +1414,22 @@ impl Duel {
             self.plan = p.gros_plan;
             self.auteur = i;
             self.faits.push(Fait::GrosPlan(i))
+        }
+        // Coup chargé : l'armé tient tant que le bouton reste enfoncé. Un dash l'annule, c'est une feinte.
+        if self.c[i].tenue != 0 && self.c[i].t == debut - pas {
+            let max = self.camps[i].coups[n].tenue;
+            let m = &mut self.c[i];
+            if c.lourd && m.tenue < max {
+                m.tenue = m.tenue.max(0) + 1;
+                m.t -= 1;
+                if self.demande(i, Bouton::Dash) {
+                    self.c[i].poser(Etat::Libre);
+                    self.agir(i, c, Droits::default());
+                }
+                return;
+            }
+            m.bonus *= 1. + 0.45 * m.tenue.max(0) as f64 / max as f64;
+            m.tenue = m.tenue.max(0)
         }
         // Pas d'approche : tout le déplacement se fait pendant que le pied avant est levé.
         let m = &mut self.c[i];
@@ -1131,14 +1443,25 @@ impl Duel {
         }
         // Une fois le coup porté, il peut être coupé par le suivant.
         if m.touche && m.t > debut {
+            if self.accorder(i, false) {
+                return;
+            }
+            let bloque = a.etat == Etat::Bloque;
             if let Some(s) = self.choisir(i, c, Some(n)).or_else(|| self.tenir(i, c, n))
                 && suite.coup(s)
             {
                 return self.lancer(i, s, true);
             }
-            if suite.dash() && self.prendre(i, Bouton::Dash) {
-                self.c[i].poser(Etat::Dash);
-                return self.faits.push(Fait::Dash(i));
+            if self.demande(i, Bouton::Dash) && n != Super {
+                // Offert par quelques coups quand ils touchent ; sinon l'ombre prête son élan contre un croc.
+                let offert = suite.dash() && !bloque;
+                if offert || !(bloque && self.c[i].volte_en_garde) && self.ombres[i].chez_elle() && self.depenser(i, self.reglage_crocs.volte) {
+                    self.c[i].volte_en_garde |= bloque;
+                    self.oublier(i, Bouton::Dash);
+                    let recule = self.c[i].arriere(c);
+                    self.c[i].poser(if recule { Etat::Bond } else { Etat::Dash });
+                    return self.faits.push(if !offert { Fait::Volte(i) } else if recule { Fait::Bond(i) } else { Fait::Dash(i) });
+                }
             }
             if suite.saut() && (c.haut || self.demande(i, Bouton::Haut)) && matches!(a.etat, Etat::Envol | Etat::Touche) {
                 return self.sauter(i, c, 1., true);
@@ -1147,10 +1470,9 @@ impl Duel {
         // La fin du retour appartient au joueur : la première action demandée la coupe, un déplacement un peu plus tard qu'un coup.
         let u = (self.c[i].t - debut - actif) as f64;
         let r = retour as f64;
-        if n != Super
-            && u >= r * p.coupe_retour
-            && self.agir(i, c, Droits { course: false, garde: u >= r * 0.5, marche: u >= r * 0.6 })
-        {
+        // Touché, le joueur reprend la main très tôt ; bloqué ou dans le vide, il en paie un peu plus.
+        let coupe = if self.c[i].touche && a.etat != Etat::Bloque { p.coupe_retour } else { p.coupe_retour_rate };
+        if n != Super && u >= r * coupe && self.agir(i, c, Droits { course: false, garde: u >= r * coupe.max(0.5), marche: u >= r * coupe.max(0.6) }) {
             return;
         }
         if self.c[i].t >= debut + actif + retour {
@@ -1208,7 +1530,7 @@ impl Duel {
             }
         }
     }
-    fn tomber(&mut self, i: usize) {
+    pub(crate) fn tomber(&mut self, i: usize) {
         let m = &mut self.c[i];
         m.vy -= self.physique.pesanteur / 3600.;
         m.y += m.vy;
@@ -1246,6 +1568,31 @@ impl Duel {
             }
         }
     }
+    /// Une esquive en cours fait passer les coups à côté, sauf les bas.
+    pub(crate) fn esquive(&self, a: &Combattant) -> bool {
+        a.etat == Etat::Esquive && a.t >= self.physique.esquive_debut && a.t <= self.physique.esquive_fin
+    }
+    /// Deux coups qui porteraient à la même image se heurtent : personne n'est blessé, et chacun peut enchaîner.
+    fn choquer(&mut self) -> bool {
+        let porte = |i: usize| {
+            let m = &self.c[i];
+            m.etat == Etat::Coup && !m.touche && {
+                let n = m.coup.unwrap();
+                let k = &self.camps[i].coups[n];
+                m.t >= k.debut && m.t < k.debut + k.actif && self.atteint(i, self.camps[i].portees[n as usize], k)
+            }
+        };
+        if !(porte(0) && porte(1)) {
+            return false;
+        }
+        for m in &mut self.c {
+            m.touche = true
+        }
+        self.gel = 10;
+        self.gel_total = 10;
+        self.faits.push(Fait::Choc);
+        true
+    }
     fn frapper(&mut self, i: usize, cmd: Commande) {
         let j = 1 - i;
         let (m, a) = (self.c[i], self.c[j]);
@@ -1258,27 +1605,43 @@ impl Duel {
         if m.t < k.debut || m.t >= k.debut + k.actif {
             return;
         }
-        let d = (a.x - m.x) * m.face;
         let portee = self.camps[i].portees[n as usize];
-        let ecart = self.camps[i].ecarts[n as usize];
-        // L'uppercut au sol ne craint pas les coups qui viennent d'en haut.
-        let up = &self.camps[j].coups[Uppercut];
-        if k.air && m.y > 0.25 && a.etat == Etat::Coup && a.coup == Some(Uppercut) && a.t >= 3 && a.t < up.debut + up.actif {
+        if !self.atteint(i, portee, &k) {
+            // Le corps est hors d'atteinte, mais l'ombre de l'autre est peut-être sous le poing.
+            if self.blesser(j, m.x, m.face, m.y, portee) {
+                self.c[i].touche = true
+            }
             return;
         }
-        if matches!(a.etat, Etat::Couche | Etat::Releve | Etat::Ko | Etat::Victoire)
-            || a.vie <= 0. && a.etat != Etat::Envol
-            || a.etat == Etat::Bond && a.t < 8
-            || a.etat == Etat::Envol && a.envols >= p.envols
+        let d = (a.x - m.x) * m.face;
+        // Le coup passe à côté : l'esquive est réussie dès qu'il l'aurait touché.
+        if self.esquive(&a) && k.hauteur != Hauteur::Bas {
+            if a.t < 90 {
+                self.recompenser(j, self.reglage_crocs.esquive);
+                self.c[j].t = self.c[j].t.max(p.esquive_coupe);
+                self.c[i].touche = false;
+                self.c[i].t = k.debut + k.actif;
+                self.faits.push(Fait::Esquive(j))
+            }
+            return;
+        }
+        // Un élan blindé encaisse le premier coup sans s'arrêter.
+        if a.etat == Etat::Coup
+            && !a.encaisse
+            && !matches!(n, Super | Assaut)
+            && self.camps[j].coups[a.coup.unwrap()].blinde.is_some_and(|[u, v]| a.t >= u && a.t <= v)
         {
-            return;
-        }
-        if d < if k.air { -0.4 } else { -0.15 } || d > portee + if k.air && a.y > 0. { 0.45 } else { 0.20 } {
-            return;
-        }
-        let e = a.y - m.y;
-        if if k.air { e > k.plafond || e < -1.35 } else { a.y > k.plafond } {
-            return;
+            self.c[i].touche = true;
+            let x = &mut self.c[j];
+            x.encaisse = true;
+            let dg = arrondi(k.degats * 0.5);
+            let perte = dg.min(x.vie - 1.);
+            x.vie -= perte;
+            x.grise += perte;
+            self.gel = 8;
+            self.gel_total = 8;
+            self.recompenser(j, 0.);
+            return self.faits.push(Fait::Blindage(j));
         }
         let special = matches!(n, Super | Percee);
         {
@@ -1301,53 +1664,74 @@ impl Duel {
                 a.y = 0.4
             }
         }
-        let peut = matches!(a.etat, Etat::Libre | Etat::Accroupi | Etat::Bloque | Etat::Saut);
-        let bloque = peut
-            && a.arriere(&cmd)
-            && (self.c[j].y > 0. || k.hauteur == Hauteur::Milieu || (k.hauteur == Hauteur::Bas) == cmd.bas);
+        let charge = m.tenue > 0 && m.tenue >= k.tenue;
+        let bloque = self.pare(j, &cmd, k.hauteur);
         let face = m.face;
         self.gel_total = if bloque { arrondi(k.gel as f64 * if k.fort > 1. { 0.5 } else { 0.8 }) as i32 } else { k.gel };
         self.gel = self.gel_total;
-        let a = &mut self.c[j];
-        a.recu = Some(n);
-        a.age_recul = 0;
+        self.c[j].recu = Some(n);
+        self.c[j].age_recul = 0;
         if bloque {
+            let juste = self.garde_juste(j);
+            self.arracher(i, self.reglage_crocs.pression * (0.5 + k.fort), false);
+            if n == Assaut {
+                self.arracher(i, 0.5, true)
+            }
+            let brise = charge && !juste;
+            let a = &mut self.c[j];
             a.poser(Etat::Bloque);
             a.garde = true;
-            a.reste = k.bloque;
+            a.reste = if juste { (k.bloque + 1) / 2 } else { k.bloque + if brise { 16 } else { 0 } };
             if a.y > 0. {
                 a.vx = face * 0.02;
                 a.vy = a.vy.max(0.02)
             }
             a.recul = face * (k.recul * 1.1).min(if k.fort >= 2. { 1.2 } else { 0.65 }).max(0.35);
-            a.vie = (a.vie - arrondi(k.degats * if k.fort >= 1. { 0.12 } else { 0.04 })).max(1.);
-            self.c[i].jauge = p.jauge.min(self.c[i].jauge + k.degats * 0.05);
+            if !juste {
+                let perte = arrondi(k.degats * if k.fort >= 1. { 0.12 } else { 0.04 }).min(a.vie - 1.).max(0.);
+                a.vie -= perte;
+                a.grise += perte
+            }
+            if brise {
+                self.faits.push(Fait::GardeBrisee(j))
+            }
+            self.echo(i, k.degats, true);
             return self.faits.push(Fait::Impact { par: i, coup: n, bloque: true, ko: false });
         }
-        let combo = m.combo + 1;
-        let dg = arrondi(k.degats * p.degats_mini.max(1. - p.degressif * (combo - 1) as f64)).max(1.);
-        a.vie = (a.vie - dg).max(0.);
-        a.jauge = p.jauge.min(a.jauge + k.degats * 0.07);
-        a.combo = 0;
-        self.eteindre(j, None);
-        let ko = self.c[j].vie <= 0. && self.phase == Phase::Combat;
-        {
-            let m = &mut self.c[i];
-            m.combo = combo;
-            m.degats_combo += dg;
-            if n != Super {
-                m.jauge = p.jauge.min(m.jauge + k.degats * 0.13)
-            }
+        // Surpris dans son élan, ou puni pendant son retour.
+        let pris = matches!(a.etat, Etat::Coup | Etat::Prise) && m.combo == 0;
+        let contre = pris
+            && !a.touche
+            && match a.coup {
+                Some(q) => a.t < self.camps[j].coups[q].debut + self.camps[j].coups[q].actif,
+                None => a.t < p.prise + p.prise_actif,
+            };
+        let (fois, plus) = if contre {
+            (p.contre, p.contre_etourdi)
+        } else if pris || a.etat == Etat::Rupture {
+            (p.punition, p.punition_etourdi)
+        } else {
+            (1., 0)
+        };
+        if contre {
+            self.arracher(i, self.reglage_crocs.contre, true);
+            self.faits.push(Fait::Contre(j))
+        } else if pris {
+            self.faits.push(Fait::Punition(j))
         }
+        let ko = self.blesser_corps(i, k.degats * m.bonus * fois);
+        self.eteindre(j, None);
         let (gauche, droite) = self.c.split_at_mut(1);
         let (m, a) = if i == 0 { (&mut gauche[0], &mut droite[0]) } else { (&mut droite[0], &mut gauche[0]) };
-        if matches!(k.reaction, Reaction::Envol | Reaction::Fauche) || a.y > 0. || a.etat == Etat::Envol {
+        let fini = m.combo >= p.serie_max;
+        if matches!(k.reaction, Reaction::Envol | Reaction::Fauche) || a.y > 0. || a.etat == Etat::Envol || fini {
             a.envols = if a.etat == Etat::Envol { a.envols + 1 } else { 1 };
             a.poser(Etat::Envol);
             a.recul = 0.;
             let v = a.envols as f64;
             let [vx, vy] = k.lance.unwrap_or([0.026, 0.095 - 0.008 * v]);
-            a.vy = vy;
+            // Un corps relancé plusieurs fois monte de moins en moins : aucune série ne dure toujours.
+            a.vy = vy * (1. - 0.09 * (v - 1.)).max(0.4);
             a.vx = face * vx;
             a.y = a.y.max(0.02);
             a.ecrase = 0;
@@ -1359,6 +1743,7 @@ impl Duel {
             }
             if k.air {
                 // Les deux corps restent ensemble en l'air : celui qui frappe flotte, celui qui reçoit est tenu à hauteur du coup.
+                let ecart = self.camps[i].ecarts[n as usize];
                 let h = (1. - 0.07 * v).max(0.3);
                 let e = m.y + ecart - a.y;
                 m.vy = m.vy.max(0.05 * h);
@@ -1378,9 +1763,14 @@ impl Duel {
                     a.vy = 0.058 * h + (e / 16.).min(0.03).max(-0.03)
                 }
             }
+            // Série trop longue : le corps échappe à tout jusqu'au sol.
+            if fini {
+                a.envols = p.envols
+            }
         } else {
             a.poser(Etat::Touche);
-            a.reste = (k.etourdi - (m.combo - 4).max(0) * 2).max(9);
+            let usure = arrondi(p.usure * (m.combo - 3).max(0) as f64) as i32;
+            a.reste = (k.etourdi + plus + if charge { 10 } else { 0 } - usure).max(p.etourdi_mini);
             a.recul = face * k.recul
         }
         if ko {
@@ -1391,7 +1781,92 @@ impl Duel {
                 a.recul = face * (k.recul * 0.6).max(0.3)
             }
             self.finir(Some(i))
+        } else {
+            self.echo(i, k.degats, false)
         }
         self.faits.push(Fait::Impact { par: i, coup: n, bloque: false, ko })
+    }
+    /// Le coup est actif : le corps de l'autre est-il à sa portée, et peut-il le recevoir ?
+    fn atteint(&self, i: usize, portee: f64, k: &Coup) -> bool {
+        let (m, a) = (&self.c[i], &self.c[1 - i]);
+        // L'uppercut au sol ne craint pas les coups qui viennent d'en haut.
+        let up = &self.camps[1 - i].coups[Uppercut];
+        if k.air && m.y > 0.25 && a.etat == Etat::Coup && a.coup == Some(Uppercut) && a.t >= 3 && a.t < up.debut + up.actif {
+            return false;
+        }
+        if matches!(a.etat, Etat::Couche | Etat::Releve | Etat::Ko | Etat::Victoire | Etat::Tient | Etat::Tenu | Etat::Echappe | Etat::Permute)
+            || a.etat == Etat::Rupture && a.t < self.reglage_rupture.debut + 3
+            || a.vie <= 0. && a.etat != Etat::Envol
+            || a.etat == Etat::Bond && a.t < 8
+            || a.etat == Etat::Envol && a.envols >= self.physique.envols
+        {
+            return false;
+        }
+        if self.intouchable(1 - i) {
+            return false;
+        }
+        let d = (a.x - m.x) * m.face;
+        if d < if k.air { -0.4 } else { -0.15 } || d > portee + if k.air && a.y > 0. { 0.45 } else { 0.20 } {
+            return false;
+        }
+        let e = a.y - m.y;
+        if k.air { e <= k.plafond && e >= -1.35 } else { a.y <= k.plafond }
+    }
+    /// Les premières images de certains coups ne craignent rien.
+    pub(crate) fn intouchable(&self, i: usize) -> bool {
+        let a = &self.c[i];
+        a.coup.is_some_and(|n| self.camps[i].coups[n].intouchable.is_some_and(|[u, v]| a.t >= u && a.t <= v))
+    }
+    /// Vrai si le combattant pare un coup de cette hauteur avec les touches tenues.
+    pub(crate) fn pare(&self, j: usize, cmd: &Commande, h: Hauteur) -> bool {
+        let a = &self.c[j];
+        matches!(a.etat, Etat::Libre | Etat::Accroupi | Etat::Bloque | Etat::Saut)
+            && a.arriere(cmd)
+            && (a.y > 0. || h == Hauteur::Milieu || (h == Hauteur::Bas) == cmd.bas)
+    }
+    /// Garde prise au dernier moment. Appuyer sans arrêt ne marche pas : il faut avoir laissé la touche un moment.
+    pub(crate) fn garde_juste(&mut self, j: usize) -> bool {
+        let p = self.physique;
+        let [r, avant] = self.m[j].recule;
+        if self.n - r > p.garde_juste || r - avant < p.garde_juste_repos {
+            return false;
+        }
+        self.m[j].recule[1] = r;
+        self.m[j].recule[0] = -99;
+        self.recompenser(j, self.reglage_crocs.garde_juste);
+        self.faits.push(Fait::GardeJuste(j));
+        true
+    }
+    /// Une défense réussie : elle arrache des crocs, et arme les combattants qui vivent de ça.
+    pub(crate) fn recompenser(&mut self, j: usize, crocs: f64) {
+        self.arracher(j, crocs, true);
+        let b = self.camps[j].bete;
+        if b.genie == Trait::Riposteur {
+            self.c[j].crans = (self.c[j].crans + 1).min(b.crans);
+            self.c[j].age_crans = 0
+        }
+    }
+    /// Dégâts d'un coup de `i` sur l'autre : série, dos au mur, part récupérable, crocs de la douleur. Rend vrai s'il en tombe.
+    pub(crate) fn blesser_corps(&mut self, i: usize, degats: f64) -> bool {
+        let (p, j) = (self.physique, 1 - i);
+        let m = &mut self.c[i];
+        m.combo += 1;
+        let serie = p.degats_mini.max(1. - p.degressif * (m.combo - 1) as f64);
+        let mur = if self.c[j].vie < p.dos_au_mur * p.vie { p.cran } else { 1. };
+        // Plus une série a déjà fait mal, moins elle peut encore en faire : elle tend vers le plafond sans le dépasser.
+        let plafond = if self.c[i].shift > 0 { p.plafond_shift } else { p.plafond_serie };
+        let reste = (1. - self.c[i].degats_combo / plafond).max(0.);
+        let dg = arrondi(degats * serie * mur * reste).max(1.);
+        let m = &mut self.c[i];
+        m.degats_combo += dg;
+        let rendu = (dg * p.regain).min(m.grise);
+        m.grise -= rendu;
+        m.vie += rendu;
+        let a = &mut self.c[j];
+        a.vie = (a.vie - dg).max(0.);
+        a.grise = arrondi(dg * p.grise);
+        a.combo = 0;
+        self.arracher(j, dg / 100. * self.reglage_crocs.douleur, false);
+        self.c[j].vie <= 0. && self.phase == Phase::Combat
     }
 }

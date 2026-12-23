@@ -3,9 +3,7 @@
 # Le jeu relit ce fichier dès qu'il est enregistré. Une erreur est affichée à l'écran et l'ancien réglage reste en place.
 
 [physique]
-vie = 1000
-jauge = 100
-jauge_depart = 50
+vie = 1200
 mur = 4.7              # demi-longueur de la rue
 largeur = 0.62         # écart minimal entre deux corps debout
 depart = 1.05          # distance de chacun au centre au début d'une manche
@@ -34,18 +32,131 @@ dash_coupe = 2
 bond = 15              # bond arrière
 bond_longueur = 1.05
 bond_coupe = 6
-coupe_retour = 0.35    # part du retour d'un coup après laquelle toute action le coupe
+coupe_retour = 0.35    # part du retour d'un coup après laquelle toute action le coupe, s'il a touché
+coupe_retour_rate = 0.75  # la même part, s'il a été bloqué ou s'il a raté
 couche = 20
 releve = 20
-envols = 9             # fois qu'un corps en l'air peut être retouché
+envols = 8             # fois qu'un corps en l'air peut être retouché
 tampon = 16            # une touche enfoncée trop tôt compte encore pendant ce nombre d'images
+tampon_long = 30       # la même chose pendant une action à soi
 degressif = 0.09       # dégâts perdus à chaque coup d'une série
-degats_mini = 0.25
+degats_mini = 0.2
+serie_max = 18         # au-delà de ce nombre de coups, le corps échappe à tout jusqu'au sol
+plafond_serie = 430    # dégâts qu'une série ne peut pas dépasser, hors SHIFT puis pendant
+plafond_shift = 620
+usure = 1.6            # images d'étourdissement perdues par coup d'une série, après le troisième
+etourdi_mini = 10
+contre = 1.2           # coup reçu pendant son propre élan : dégâts, puis images d'étourdissement en plus
+contre_etourdi = 8
+punition = 1.1         # coup reçu pendant son retour
+punition_etourdi = 4
+juste_debut = 3        # frappe juste : un seul appui, entre ces deux images de l'arrêt sur l'impact
+juste_fin = 5
+juste = 1.15           # dégâts d'une frappe juste
+garde_juste = 7        # garde prise moins de tant d'images avant le choc
+garde_juste_repos = 20 # images à attendre avant de pouvoir réessayer
+grise = 0.2            # part des dégâts récupérable, et part des dégâts infligés qui la rend
+regain = 0.5
+dos_au_mur = 0.3       # sous cette part de vie, les dégâts reçus sont multipliés par `cran`
+cran = 0.82
+esquive = 24           # bas + dash : durée, images protégées, première image où un contre part
+esquive_debut = 3
+esquive_fin = 14
+esquive_coupe = 12
+prise = 5              # léger + lourd : départ, images actives, images perdues si elle rate
+prise_actif = 3
+prise_ratee = 24
+prise_portee = 1.05
+prise_degats = 120
+prise_duree = 34
+echappee = 10          # images pour s'échapper avec les mêmes boutons
+sauf_prise = 6         # images sans prise possible après un coup reçu ou bloqué
+roulade = 1.1          # mètres roulés en se relevant avec une direction tenue
+
+# Six crocs en tout, partagés entre les deux ombres. Un croc dépensé passe à l'autre ombre après un court voyage.
+# La taille et la portée d'une bête suivent ses crocs.
+[crocs]
+total = 6
+depart = 3
+voyage = 40            # images
+assaut = 1             # ce que coûte chaque action
+riposte = 1
+volte = 1
+permutation = 1
+rupture = 2
+shift = 3
+blessure = 1           # ce qu'on arrache à l'autre : bête blessée, coup en contre, prise, garde juste, esquive, coup bloqué
+contre = 0.4
+prise = 0.5
+garde_juste = 0.4
+esquive = 0.3
+pression = 0.03
+douleur = 0.4         # crocs gagnés pour cent points de vie perdus
+fuite = 0.35           # crocs perdus par seconde de marche arrière
+
+# Léger + ombre : la bête prend le corps et répète chaque coup. Les crocs payés n'arrivent chez l'autre qu'à la fin.
+[shift]
+arret = 30
+duree = 330
+duree_pleine = 450     # si les six crocs étaient à lui
+retard = 9
+part = 0.65
+etourdi = 8
+gel = 3
+allure = 1.12
+
+# Lourd + ombre quand on est frappé.
+[rupture]
+debut = 9
+duree = 30
+rayon = 1.7
+etourdi = 24
+recul = 1.7
+
+# Le phare allonge les ombres des deux combattants.
+[phare]
+periode = 1500
+annonce = 180
+duree = 300
+portee = 1.5
+
+# Les bêtes. Un ordre : debut, actif, retour, puis comme un coup.
+#   portee     part de la portée de la bête ; largeur : demi-largeur touchée ; plafond : hauteur touchée
+#   court      elle part du corps et traverse le terrain ; sinon elle surgit sous l'adversaire
+#   tire       distance à laquelle elle ramène l'adversaire (0 : non)
+#   genie      cadence : les frappes justes montent des crans ; riposteur : les défenses réussies montent des crans
+[betes.murene]
+portee = 1.5
+portee_croc = 0.42
+resistance = 1
+repos = 70
+blessee = 210
+guet = 260
+par_serie = 2
+genie = "cadence"
+crans = 4
+morsure = { debut = 24, actif = 4, retour = 24, degats = 60, gel = 7, etourdi = 32, bloque = 20, recul = 0.25, portee = 1.0, largeur = 0.5, plafond = 1.9, lance = [0, 0], court = false, tire = 0 }
+propre = { debut = 27, actif = 5, retour = 26, degats = 50, gel = 8, etourdi = 34, bloque = 18, recul = 0, portee = 1.15, largeur = 0.5, plafond = 1.3, lance = [0, 0], court = false, tire = 0.95 }
+embuscade = { debut = 10, actif = 5, retour = 24, degats = 70, gel = 8, etourdi = 0, bloque = 18, recul = 0.3, portee = 0.6, largeur = 0.6, plafond = 2.4, lance = [0.0, 0.19], court = false, tire = 0 }
+
+[betes.dogue]
+portee = 1.1
+portee_croc = 0.34
+resistance = 2
+repos = 80
+blessee = 210
+guet = 420
+par_serie = 2
+genie = "riposteur"
+crans = 3
+morsure = { debut = 26, actif = 4, retour = 26, degats = 80, gel = 9, etourdi = 34, bloque = 22, recul = 0.3, portee = 1.0, largeur = 0.55, plafond = 1.6, lance = [0, 0], court = false, tire = 0 }
+propre = { debut = 22, actif = 14, retour = 26, degats = 80, gel = 9, etourdi = 30, bloque = 24, recul = 1.1, portee = 1.35, largeur = 0.55, plafond = 0.9, lance = [0, 0], court = true, tire = 0 }
+embuscade = { debut = 9, actif = 5, retour = 24, degats = 95, gel = 10, etourdi = 40, bloque = 22, recul = 0.1, portee = 0.45, largeur = 0.65, plafond = 1.4, lance = [0, 0], court = false, tire = 0 }
 
 # Le même bouton répété déroule une série : après jab vient cross, puis hook...
 [serie]
-leger = { jab = "cross", cross = "hook", hook = "kick", kick = "percee", sweep = "kick", uppercut = "percee" }
-lourd = { kick = "uppercut", uppercut = "percee", sweep = "uppercut" }
+leger = { jab = "cross", cross = "hook", hook = "kick", kick = "percee", sweep = "kick", uppercut = "percee", petit_bas = "cross", plongeant = "hook", contre_leger = "hook", contre_lourd = "percee", riposte = "percee" }
+lourd = { kick = "uppercut", uppercut = "percee", sweep = "uppercut", plongeant = "uppercut", contre_leger = "contre_lourd", contre_lourd = "percee" }
 air = { air_punch = "air_kick", air_kick = "air_uppercut", air_uppercut = "air_smash" }
 
 # La charge explosive. Un combattant y a droit quand sa fiche dit « charges = true » : son spécial en lance une,
@@ -81,6 +192,8 @@ declencher = [5, 16]        # image où l'explosion est demandée, et durée du 
 #   lance                  vitesse donnée au corps projeté, en mètres par image [avant, haut]
 #   plafond                hauteur maximale de l'adversaire pour être touché
 #   marteau                écrase au sol au lieu de projeter
+#   tenue                  images pendant lesquelles le bouton gardé enfoncé charge le coup
+#   blinde, intouchable    images de l'élan où il encaisse un coup, où rien ne le touche : [première, dernière]
 
 [coups.jab]
 debut = 4
@@ -89,13 +202,13 @@ retour = 9
 degats = 40
 gel = 5
 etourdi = 17
-bloque = 11
+bloque = 10
 recul = 0.22
 avance = 0.22
 pas = 3
 reaction = "haut"
 hauteur = "milieu"
-suite = ["jab", "cross", "hook", "kick", "sweep", "uppercut", "percee", "super"]
+suite = ["cross", "hook", "kick", "sweep", "uppercut", "percee", "super"]
 fort = 0.2
 plafond = 1.25
 
@@ -106,7 +219,7 @@ retour = 13
 degats = 60
 gel = 6
 etourdi = 21
-bloque = 14
+bloque = 12
 recul = 0.28
 avance = 0.5
 pas = 3
@@ -123,7 +236,7 @@ retour = 16
 degats = 85
 gel = 8
 etourdi = 25
-bloque = 17
+bloque = 13
 recul = 0.38
 avance = 0.55
 pas = 4
@@ -140,7 +253,7 @@ retour = 19
 degats = 100
 gel = 8
 etourdi = 34
-bloque = 18
+bloque = 14
 recul = 0.75
 avance = 0.45
 pas = 8
@@ -158,7 +271,7 @@ retour = 22
 degats = 110
 gel = 10
 etourdi = 0
-bloque = 18
+bloque = 11
 recul = 0.3
 avance = 0.75
 pas = 4
@@ -176,7 +289,7 @@ retour = 15
 degats = 70
 gel = 7
 etourdi = 0
-bloque = 14
+bloque = 9
 recul = 0.3
 avance = 0.2
 pas = 4
@@ -192,10 +305,10 @@ plafond = 0.25
 debut = 14
 actif = 4
 retour = 22
-degats = 120
+degats = 110
 gel = 10
 etourdi = 0
-bloque = 17
+bloque = 13
 recul = 0.8
 avance = 1.5
 pas = 6
@@ -210,10 +323,10 @@ plafond = 1.7
 debut = 20
 actif = 4
 retour = 24
-degats = 320
+degats = 240
 gel = 16
 etourdi = 0
-bloque = 26
+bloque = 18
 recul = 3.4
 avance = 1.3
 pas = 6
@@ -296,3 +409,114 @@ suite = []
 fort = 1
 air = true
 plafond = 1.05
+
+# Petit coup bas : le plus court chemin sous une garde haute.
+[coups.petit_bas]
+debut = 5
+actif = 3
+retour = 10
+degats = 35
+gel = 5
+etourdi = 17
+bloque = 10
+recul = 0.24
+avance = 0.15
+pas = 3
+reaction = "ventre"
+hauteur = "bas"
+suite = ["petit_bas", "cross", "hook", "kick", "sweep", "uppercut", "percee", "super"]
+fort = 0.2
+plafond = 0.6
+
+# Avant + lourd : descend sur la tête, passe la garde accroupie. Lent, il se voit venir.
+[coups.plongeant]
+debut = 21
+actif = 3
+retour = 18
+degats = 80
+gel = 9
+etourdi = 26
+bloque = 14
+recul = 0.35
+avance = 0.55
+pas = 6
+reaction = "haut"
+hauteur = "haut"
+suite = ["hook", "kick", "uppercut", "percee", "super"]
+fort = 0.8
+plafond = 1.4
+
+# Lourd + ombre, un croc : la bête encaisse un coup à sa place. Une prise ou une esquive le bat.
+[coups.assaut]
+debut = 22
+actif = 4
+retour = 26
+degats = 110
+gel = 12
+etourdi = 44
+bloque = 24
+recul = 0.7
+avance = 1.1
+pas = 8
+reaction = "ventre"
+hauteur = "milieu"
+suite = ["super"]
+fort = 1.3
+plafond = 1.6
+blinde = [2, 21]
+
+# Lourd + ombre en garde ou au relevé, un croc : rien ne le touche au départ.
+[coups.riposte]
+debut = 8
+actif = 4
+retour = 30
+degats = 70
+gel = 9
+etourdi = 0
+bloque = 10
+recul = 0.6
+avance = 0.5
+pas = 4
+reaction = "envol"
+hauteur = "milieu"
+suite = []
+fort = 0.9
+lance = [0.075, 0.075]
+plafond = 1.6
+intouchable = [0, 9]
+
+# Les deux coups qui sortent d'une esquive.
+[coups.contre_leger]
+debut = 6
+actif = 3
+retour = 14
+degats = 60
+gel = 8
+etourdi = 25
+bloque = 12
+recul = 0.2
+avance = 0.5
+pas = 4
+reaction = "ventre"
+hauteur = "milieu"
+suite = ["hook", "kick", "sweep", "uppercut", "contre_lourd", "percee", "super"]
+fort = 0.6
+plafond = 1.25
+
+[coups.contre_lourd]
+debut = 11
+actif = 3
+retour = 22
+degats = 110
+gel = 11
+etourdi = 0
+bloque = 13
+recul = 0.4
+avance = 0.7
+pas = 5
+reaction = "envol"
+hauteur = "milieu"
+suite = ["percee", "super", "saut"]
+fort = 1.1
+lance = [0.02, 0.17]
+plafond = 2.0

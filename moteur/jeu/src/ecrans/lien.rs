@@ -55,5 +55,5 @@ pub fn bilan(s: &Suivi, scene: &Scene, f: &[Fiche], qui: [usize; 2]) -> Bilan {
     let gagne = scene.duel.gagnant == Some(0);
     let i = if gagne { 0 } else { 1 };
     let chiffres = [("Dégâts", s.donnes[0] as i32), ("Meilleure série", s.meilleure[0]), ("Crocs pris", s.crocs[0].round() as i32), ("Secondes", s.duree / 60)];
-    Bilan { fiche: f[qui[i]].clone(), gagne, chiffres: chiffres.map(|(n, v)| (n.to_string(), v)).to_vec(), note: s.note(0, gagne).into() }
+    Bilan { fiche: f[qui[i]].clone(), gagne, vainqueur: f[qui[i]].couleur, chiffres: chiffres.map(|(n, v)| (n.to_string(), v)).to_vec(), note: s.note(0, gagne).into() }
 }

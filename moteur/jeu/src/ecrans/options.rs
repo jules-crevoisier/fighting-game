@@ -1,5 +1,6 @@
 //! Options et commandes : une grande feuille d'os, écrite à l'encre, arrachée sur le côté du combattant.
 
+use super::betes::Vie;
 use super::charte::*;
 use glam::{Affine2, Vec2, vec2};
 use moteur::ui::{Matiere, Style, Ui, dechire, teinte};
@@ -25,13 +26,14 @@ pub struct Options<'a> {
     pub bouge: f32,
     /// Depuis le dernier changement d'onglet.
     pub tourne: f32,
+    pub vie: Vie,
     pub manette: bool,
 }
 const GRIS: u32 = 0x6a665c;
 
-fn feuille_os(ui: &mut Ui, f: &Fiche, t: f32, titre_: &str) -> f32 {
+fn feuille_os(ui: &mut Ui, f: &Fiche, t: f32, vie: Vie, titre_: &str) -> f32 {
     let d = debord(ui);
-    mur(ui, f, t, 860. + d.x * 0.5, 90., 1.08, 1., 0.4);
+    mur(ui, f, 860. + d.x * 0.5, 90., 1.08, 1., vie);
     let v = vient(t, 0.04, 0.25);
     ui.sous(Affine2::from_translation(vec2(330., 0.)), |ui| corps_ombres(ui, v, vec2(-26., 14.)));
     let x = -1500. * (1. - vient(t, 0., 0.28));
@@ -46,7 +48,7 @@ fn feuille_os(ui: &mut Ui, f: &Fiche, t: f32, titre_: &str) -> f32 {
 pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Options) {
     let (p, d) = (page(ui), debord(ui));
     ui.sous(p, |ui| {
-        let glisse = feuille_os(ui, f, o.t, "OPTIONS");
+        let glisse = feuille_os(ui, f, o.t, o.vie, "OPTIONS");
         ui.sous(Affine2::from_translation(vec2(glisse - d.x, 0.)), |ui| {
             // Les onglets : l'encre passe sous celui qui est ouvert.
             let mut x = 630.;
@@ -104,10 +106,10 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Options) {
 }
 
 /// Les touches : ce qu'on fait, au clavier, à la manette.
-pub fn commandes(ui: &mut Ui, f: &Fiche, l: &[(&str, &str, &str)], t: f32, manette: bool) {
+pub fn commandes(ui: &mut Ui, f: &Fiche, l: &[(&str, &str, &str)], t: f32, vie: Vie, manette: bool) {
     let (p, d) = (page(ui), debord(ui));
     ui.sous(p, |ui| {
-        let glisse = feuille_os(ui, f, t, "COMMANDES");
+        let glisse = feuille_os(ui, f, t, vie, "COMMANDES");
         ui.sous(Affine2::from_translation(vec2(glisse - d.x, 0.)), |ui| {
             let pas = (640. / l.len() as f32).min(74.);
             for (x, m, a) in [(640., "CLAVIER", !manette), (980., "MANETTE", manette)] {

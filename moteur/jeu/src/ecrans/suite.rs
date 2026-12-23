@@ -1,6 +1,7 @@
 //! La suite des écrans : lequel est ouvert, ce que chaque touche y fait, et la mâchoire qui passe de l'un à l'autre.
 //! Rien ici ne connaît la fenêtre ni la carte : les ordres sortent par `ordres`, les sons par `sons`.
 
+use super::betes::Vie;
 use super::bilan::Bilan;
 use super::charte::*;
 use super::options::{Ligne, Valeur};
@@ -83,10 +84,26 @@ const COMMANDES: [(&str, &str, &str); 7] = [
     ("PAUSE", "Échap", "Start"),
 ];
 
-// La mâchoire : elle se ferme, reste noire le temps de changer d'écran, puis s'ouvre.
-const FERME: f32 = 0.20;
-const NOIR: f32 = 0.08;
-const OUVRE: f32 = 0.30;
+/// Un passage d'un écran à l'autre. La mâchoire garde les grands moments, l'entrée au combat et le bilan ;
+/// ailleurs, un trait d'encre balaie l'écran.
+#[derive(Clone, Copy)]
+struct Passage {
+    /// Pas encore ouvert.
+    vers: Option<Lieu>,
+    t: f32,
+    grand: bool,
+    c: [glam::Vec4; 2],
+}
+impl Passage {
+    /// Temps pour couvrir l'écran, le garder noir, le découvrir.
+    fn temps(&self) -> [f32; 3] {
+        if self.grand { [0.20, 0.08, 0.30] } else { [0.15, 0.03, 0.17] }
+    }
+    fn noir(&self) -> f32 {
+        let [a, b, _] = self.temps();
+        a + b
+    }
+}
 
 pub struct Suite {
     pub fiches: Vec<Fiche>,
@@ -95,14 +112,17 @@ pub struct Suite {
     retour: Lieu,
     /// Secondes depuis l'ouverture de l'écran, depuis le dernier déplacement, depuis le dernier changement d'onglet.
     t: f32,
+    /// Secondes depuis le lancement : la bête ne sursaute pas d'un écran à l'autre.
+    heure: f32,
     bouge: f32,
     tourne: f32,
     ici: usize,
     /// Où l'on était dans le menu et dans la pause.
     garde: [usize; 2],
     onglet: usize,
-    /// La mâchoire en route : vers quel écran, et depuis combien de temps.
-    passage: Option<(Option<Lieu>, f32)>,
+    passage: Option<Passage>,
+    /// Hauteur que la bête du menu suit des yeux, de -1 à 1.
+    regard: f32,
     pub qui: [usize; 2],
     pub entrainement: bool,
     etape: usize,
@@ -124,12 +144,14 @@ impl Suite {
             lieu: Lieu::Titre,
             retour: Lieu::Menu,
             t: 0.,
+            heure: 0.,
             bouge: 9.,
             tourne: 9.,
             ici: 0,
             garde: [0; 2],
             onglet: 0,
             passage: None,
+            regard: 0.,
             qui,
             entrainement: false,
             etape: 0,
@@ -145,7 +167,7 @@ impl Suite {
     }
     /// Le combat avance : aucun écran devant, et la mâchoire assez ouverte pour qu'on le voie.
     pub fn en_combat(&self) -> bool {
-        self.lieu == Lieu::Combat && self.passage.is_none_or(|(vers, t)| vers.is_none() && t > FERME + NOIR + OUVRE * 0.5)
+        self.lieu == Lieu::Combat && self.passage.is_none_or(|p| p.vers.is_none() && p.t > p.noir() + 0.1)
     }
     /// L'image du combat se voit : pendant le combat, et derrière la pause.
     pub fn combat_visible(&self) -> bool {
@@ -185,9 +207,14 @@ impl Suite {
     }
     /// Passe à un autre écran derrière la mâchoire.
     pub fn passer(&mut self, l: Lieu) {
-        if self.passage.is_none_or(|(vers, _)| vers.is_none()) {
-            self.passage = Some((Some(l), 0.));
-            self.sons.push("croc-ferme")
+        if self.passage.is_none_or(|p| p.vers.is_none()) {
+            let grand = matches!(l, Lieu::Combat | Lieu::Bilan);
+            // Chacun sa mâchoire à l'entrée au combat ; au bilan, les deux sont au vainqueur.
+            let c = if l == Lieu::Bilan { [self.bilan.vainqueur; 2] } else { self.qui.map(|i| self.fiches[i].couleur) };
+            self.passage = Some(Passage { vers: Some(l), t: 0., grand, c });
+            if grand {
+                self.sons.push("croc-ferme")
+            }
         }
     }
     /// Revient au combat sans passage : l'atelier vient de s'ouvrir par-dessus.
@@ -213,26 +240,36 @@ impl Suite {
     pub fn tic(&mut self, dt: f32) {
         // Une image très longue (chargement, fenêtre déplacée) ne saute jamais une animation.
         let dt = dt.min(0.05);
-        for t in [&mut self.t, &mut self.bouge, &mut self.tourne].into_iter().chain(&mut self.vu).chain(&mut self.choisi) {
+        for t in [&mut self.t, &mut self.heure, &mut self.bouge, &mut self.tourne].into_iter().chain(&mut self.vu).chain(&mut self.choisi) {
             *t += dt
         }
-        if let Some((vers, t)) = &mut self.passage {
-            *t += dt;
-            if *t > FERME + NOIR * 0.5
-                && let Some(l) = vers.take()
+        let vise = match self.lieu {
+            Lieu::Menu => self.ici as f32 / 2. - 0.9,
+            Lieu::Options => self.ici as f32 / 3. - 0.8,
+            _ => 0.1 * (self.t * 0.8).sin(),
+        };
+        self.regard += (vise - self.regard) * (1. - (-11. * dt).exp());
+        if let Some(p) = &mut self.passage {
+            p.t += dt;
+            if p.t > p.noir() - 0.03
+                && let Some(l) = p.vers.take()
             {
+                let grand = p.grand;
                 self.ouvrir(l);
-                self.sons.push("croc-ouvre")
+                if grand {
+                    self.sons.push("croc-ouvre")
+                }
             }
         }
-        if let Some((None, t)) = self.passage
-            && t < FERME + NOIR
+        if let Some(p) = self.passage
+            && p.vers.is_none()
+            && p.t < p.noir()
         {
             // L'écran neuf ne commence qu'à l'ouverture.
             self.t = 0.;
             self.vu = self.vu.map(|v| v.min(0.))
         }
-        if self.passage.is_some_and(|(_, t)| t > FERME + NOIR + OUVRE) {
+        if self.passage.is_some_and(|p| p.t > p.noir() + p.temps()[2]) {
             self.passage = None
         }
         if self.lieu == Lieu::Duel && self.t > duel::DUREE {
@@ -255,8 +292,8 @@ impl Suite {
     }
     /// Une touche de menu.
     pub fn touche(&mut self, m: Menu) {
-        // Les crocs se ferment : le choix est fait.
-        if matches!(self.passage, Some((Some(_), _))) {
+        // L'écran se ferme : le choix est fait.
+        if self.passage.is_some_and(|p| p.vers.is_some()) {
             return;
         }
         match self.lieu {
@@ -499,6 +536,9 @@ impl Suite {
     pub fn dessiner(&self, ui: &mut Ui) {
         let (t, b, m) = (self.t, self.bouge, self.manette);
         let f = &self.fiches[self.qui[0]];
+        // La bête suit la ligne choisie, et referme la gueule quand on valide.
+        let ferme = self.passage.map_or(1., |p| if p.vers.is_some() { 1. - vient(p.t, 0., 0.09) } else { 1. });
+        let vie = Vie { t: self.heure, gueule: (0.55 + 0.16 * (self.heure * 1.1).sin()) * ferme, vers: glam::vec2(-0.9, self.regard) };
         if !self.combat_visible() {
             let p = page(ui);
             ui.sous(p, |ui| {
@@ -508,7 +548,7 @@ impl Suite {
         }
         match self.lieu {
             Lieu::Titre => titre::dessiner(ui, t, f.couleur, m, self.charge),
-            Lieu::Menu => menu::dessiner(ui, f, self.ici, t, b, m),
+            Lieu::Menu => menu::dessiner(ui, f, self.ici, t, b, vie, m),
             Lieu::Choix => {
                 let c = choix::Choix {
                     fiches: self.fiches.clone(),
@@ -527,14 +567,18 @@ impl Suite {
             Lieu::Pause => pause::dessiner(ui, self.ici, t, b, f.couleur, m),
             Lieu::Options => {
                 let l: Vec<_> = PAGES[self.onglet].iter().map(|r| self.ligne(*r)).collect();
-                options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, manette: m })
+                options::dessiner(ui, f, &options::Options { onglets: &ONGLETS, onglet: self.onglet, lignes: &l, ici: self.ici, t, bouge: b, tourne: self.tourne, vie, manette: m })
             }
-            Lieu::Commandes => options::commandes(ui, f, &COMMANDES, t, m),
+            Lieu::Commandes => options::commandes(ui, f, &COMMANDES, t, vie, m),
             Lieu::Bilan => bilan::dessiner(ui, &self.bilan, self.ici, t, b, m),
         }
-        if let Some((_, t)) = self.passage {
-            let k = if t < FERME { part(t, 0., FERME) } else { 1. - vient(t, FERME + NOIR, OUVRE) };
-            machoire(ui, k, f.couleur)
+        if let Some(p) = self.passage {
+            let ([a, _, o], t) = (p.temps(), p.t);
+            if p.grand {
+                machoire(ui, if t < a { part(t, 0., a) } else { 1. - vient(t, p.noir(), o) }, p.c)
+            } else {
+                balai(ui, (t / a).min(1.) + ((t - p.noir()) / o).clamp(0., 1.))
+            }
         }
     }
 }

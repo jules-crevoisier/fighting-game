@@ -47,7 +47,7 @@ pub fn dessiner(c: &Choix, ui: &mut Ui) {
                 let v = vient(c.bouge[i], 0.02, 0.3);
                 let gueule = 0.45 + 0.55 * vient(c.choisi[i], 0., 0.12) * (c.choisi[i] < 50.) as i32 as f32;
                 let pose = Affine2::from_translation(vec2(960. + s * (1010. - 60. * v), 150. + 90. * (1. - v))) * Affine2::from_scale(vec2(-s, 1.));
-                betes::dessiner(ui, f[i].bete, pose, &papier(ombre(coul, 0.9)), ton(coul, 0.25), c.t + 3. * i as f32, gueule);
+                betes::dessiner(ui, f[i].bete, pose, &papier(ombre(coul, 0.9)), ton(coul, 0.25), betes::Vie { t: c.t + 3. * i as f32, gueule, vers: vec2(0.6, -0.5 + 0.4 * (c.t * 0.5 + i as f32).sin()) });
                 let trait_ = Matiere::hachures(voile(teinte(ENCRE), 0.16), 13., 0.3);
                 let q = [vec2(loin, y1), vec2(loin, 330.), vec2(960. + s * 420., y1)];
                 ui.forme(&q, &trait_)

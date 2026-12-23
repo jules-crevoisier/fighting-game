@@ -277,6 +277,7 @@ impl Jeu {
         scene.doubles = [false, double];
         scene.secousses = self.suite.reglages.secousses;
         self.son.silence();
+        self.son.voix(c.qui.map(|i| self.prets[i].p.id.as_str()));
         let image = scene.image();
         self.partie = Some(Partie { image, scene, ordi: Ordinateur::nouveau(1, NIVEAUX[c.niveau].1), suivi: Suivi::nouveau() });
         self.fini = false;

@@ -1,0 +1,393 @@
+"""L'Écluse : construit l'arène du premier duel dans Blender (module bpy).
+usage : python3 ecluse.py <dossier des sources> <sortie.blend>"""
+import bpy, bmesh, json, math, os, sys
+from mathutils import Vector, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import formes
+from formes import verdir, B, Tas, chainette, mur_pierres, objet, matiere, alea, pivoter
+
+QUAI, PORTE_Z, PORTE_X, PORTE_H = 2.7, -7.0, 4.2, 3.65
+CARTES = None
+
+def deplier(o, x0, x1, y0, y1):
+    """UV unique : le plan x, y du mur sur toute l'image."""
+    me = o.data; u = me.uv_layers[0].data
+    for l in me.loops:
+        p = me.vertices[l.vertex_index].co
+        u[l.index].uv = ((p.x - x0) / (x1 - x0), (p.z - y0) / (y1 - y0))
+
+def porte():
+    """Porte levante : tôles rivées passées à la chaux, couvre-joints peu saillants, poutre basse, passerelle de service où la foule s'accoude."""
+    X = PORTE_X; larg, haut = 1.4, 1.5; Y = [0.35, 1.85, 3.35, PORTE_H]
+    t = Tas()
+    for i in range(6):
+        for y0, y1 in zip([0.0] + Y, Y):
+            if y1 == y0: continue
+            x0 = -X + i * larg; e = alea.uniform(-0.007, 0.007)
+            t.boite(x0 + 0.003, x0 + larg - 0.003, y0 + 0.003, y1 - 0.003, PORTE_Z - 0.1, PORTE_Z + e, 0.006, 0.003)
+    a = t.donner("mur_porte", "tole_chaulee", "mur")
+    t = Tas()
+    for y in Y[:3]: t.boite(-X, X, y - 0.06, y + 0.06, PORTE_Z - 0.05, PORTE_Z + 0.022, 0.006)
+    for i in range(7):
+        x = -X + i * larg; t.boite(max(x - 0.05, -X), min(x + 0.05, X), 0.0, PORTE_H, PORTE_Z - 0.05, PORTE_Z + 0.016, 0.005)
+    for y in Y[:3]:
+        for i in range(int(2 * X / 0.14)):
+            for d in (-0.035, 0.035): t.tour((-X + 0.07 + i * 0.14, y + d, PORTE_Z + 0.02), [(0.014, 0), (0.012, 0.008), (0.004, 0.012)], 7, (0, 0, 1))
+    b = t.donner("mur_porte_joints", "tole_chaulee", "mur", 35)
+    for o in (a, b): deplier(o, -X, X, 0, PORTE_H)
+    f = Tas(); f.boite(-X, X, 0.0, 0.10, PORTE_Z - 0.2, PORTE_Z + 0.10, 0.03, 0.01)
+    f.boite(-X - 0.1, X + 0.1, PORTE_H - 0.02, PORTE_H + 0.16, PORTE_Z - 0.1, PORTE_Z + 0.2, 0.02)  # tête de la porte
+    for i in range(13):
+        x = -X + i * 0.7
+        f.loft([[(x - 0.03, PORTE_H - 0.02, PORTE_Z), (x + 0.03, PORTE_H - 0.02, PORTE_Z), (x + 0.03, PORTE_H - 0.02, PORTE_Z + 0.28), (x - 0.03, PORTE_H - 0.02, PORTE_Z + 0.28)], [(x - 0.03, PORTE_H - 0.30, PORTE_Z), (x + 0.03, PORTE_H - 0.30, PORTE_Z), (x + 0.03, PORTE_H - 0.26, PORTE_Z + 0.03), (x - 0.03, PORTE_H - 0.26, PORTE_Z + 0.03)]])
+        f.tube([(x, PORTE_H + 0.05, PORTE_Z - 0.12), (x, PORTE_H + 1.1, PORTE_Z - 0.12)], 0.018, 7)
+    for h, r in ((1.1, 0.024), (0.6, 0.014)): f.tube([(-X - 0.2, PORTE_H + h, PORTE_Z - 0.12), (X + 0.2, PORTE_H + h, PORTE_Z - 0.12)], r, 8)
+    f.donner("ferrures_porte", "fer", lisse=35)
+    p = Tas(); x = -X - 0.2
+    while x < X + 0.2:
+        w = alea.uniform(0.17, 0.24); p.boite(x, x + w - 0.012, PORTE_H + 0.12, PORTE_H + 0.17, PORTE_Z - 1.9, PORTE_Z + 0.32, 0.006, 0.004, teinte=alea.uniform(0.75, 1.1)); x += w
+    p.donner("passerelle", "bois_noir")
+
+def tetes():
+    """Les deux têtes de l'écluse : piles de pierre, glissières de fer, tours de levage au-dessus du quai."""
+    t = Tas(); f = Tas()
+    for s in (-1, 1):
+        x0, x1 = s * PORTE_X, s * (PORTE_X + 1.15)
+        a, b = (min(x0, x1), max(x0, x1))
+        for i in range(6):
+            y0 = i * QUAI / 6
+            c = alea.uniform(0.35, 0.75)
+            for u0, u1 in ((a, a + c), (a + c, b)):
+                t.boite(u0 + 0.005, u1 - 0.005, y0 + 0.005, y0 + QUAI / 6 - 0.005, -8.2, -6.25 + alea.uniform(-0.02, 0.02), 0.03, 0.01, teinte=alea.uniform(0.85, 1.1), segments=2)
+        t.boite(a - 0.06, b + 0.06, QUAI, QUAI + 0.2, -8.3, -6.15, 0.035, 0.008, segments=2)
+        g = s * (PORTE_X - 0.02)  # glissière en U
+        f.boite(g - 0.05, g + 0.05, 0, 7.6, PORTE_Z + 0.03, PORTE_Z + 0.32, 0.01)
+        f.boite(min(g, g + s * 0.3), max(g, g + s * 0.3), 0, 7.6, PORTE_Z + 0.3, PORTE_Z + 0.36, 0.01)
+        c = s * (PORTE_X + 0.62)  # tour en treillis
+        coins = [(c + i * 0.42, -7.2 + k * 0.42) for i in (-1, 1) for k in (-1, 1)]
+        for x, z in coins:
+            f.boite(x - 0.05, x + 0.05, QUAI + 0.2, 8, z - 0.05, z + 0.05, 0.006)
+        for k in range(4):
+            y0, y1 = QUAI + 0.25 + k * 1.2, QUAI + 0.25 + (k + 1) * 1.2
+            for (p, q) in ((0, 1), (2, 3), (0, 2), (1, 3)):
+                (xa, za), (xb, zb) = coins[p], coins[q]
+                f.tube([(xa, y0, za), (xb, y1, zb)], 0.022, 5); f.tube([(xb, y0, zb), (xa, y1, za)], 0.022, 5); f.tube([(xa, y0, za), (xb, y0, zb)], 0.03, 5)
+        # crémaillère et chaîne de levage
+        f.boite(s * (PORTE_X - 0.25) - 0.06, s * (PORTE_X - 0.25) + 0.06, 3.4, 7.8, PORTE_Z + 0.03, PORTE_Z + 0.12, 0.01)
+    f.boite(-PORTE_X - 1.3, PORTE_X + 1.3, 7.6, 8.1, -7.6, -6.6, 0.03)
+    verdir(t.donner("tetes", "granit")); f.donner("treuils", "fer")
+
+def bajoyers():
+    """Murs de côté, qui s'ouvrent vers la caméra, couronnés de grandes dalles."""
+    t = Tas()
+    for s in (-1, 1):
+        A, C = (s * (PORTE_X + 1.1), -6.3), (s * 7.4, 5.5)
+        if s < 0: mur_pierres(t, C, A, 0, QUAI - 0.24, dedans=1)
+        else: mur_pierres(t, A, C, 0, QUAI - 0.24, dedans=1)
+        L = math.hypot(C[0] - A[0], C[1] - A[1]); n = round(L / 1.25)
+        for i in range(n):  # couronnement
+            m = (i + 0.5) / n; x, z = A[0] + (C[0] - A[0]) * m, A[1] + (C[1] - A[1]) * m
+            an = math.atan2(-(C[1] - A[1]), C[0] - A[0])
+            x += s * 0.42; w = L / n - 0.015
+            t.boite(x - w / 2, x + w / 2, QUAI - 0.235, QUAI + 0.02, z - 0.5, z + 0.5, 0.035, 0.008, Matrix.Rotation(an, 3, "Z"), teinte=alea.uniform(0.95, 1.15), segments=2)
+    verdir(t.donner("bajoyers", "granit"))
+    q = Tas()  # dessus des quais
+    for s in (-1, 1):
+        q.loft([[(s * 5.7, QUAI, -6.3), (s * 7.9, QUAI, 5.5)], [(s * 26, QUAI, -6.3), (s * 26, QUAI, 5.5)]], ferme=False)
+        q.loft([[(s * 5.3, QUAI, -6.3), (s * 26, QUAI, -6.3)], [(s * 5.3, QUAI, -15), (s * 26, QUAI, -15)]], ferme=False)
+    q.donner("quais", "paves")
+
+def escalier():
+    """Escalier de pierre, à gauche, du quai à la dalle."""
+    t = Tas(); n = 14; h = QUAI / n; g = 0.27
+    for i in range(n):
+        z1 = -6.2 + (i + 1) * g; y = QUAI - i * h
+        t.boite(-5.75, -4.35, y - h * 1.02 if i < n - 1 else 0, y - 0.004, z1 - g - 0.03, z1, 0.025, 0.006, teinte=alea.uniform(0.92, 1.12), segments=2)
+        t.boite(-5.7, -4.4, 0, y - h, z1 - g, z1 - 0.03, 0.0)
+    verdir(t.donner("escalier", "granit"), haut=0.7)
+    f = Tas()
+    for i in (0, 4, 9, 13):
+        y, z = QUAI - i * h, -6.05 + i * g
+        f.tube([(-4.42, y, z), (-4.42, y + 0.9, z)], 0.02, 8)
+    f.tube([(-4.42, QUAI + 0.9, -6.05), (-4.42, QUAI - 13 * h + 0.9, -6.05 + 13 * g)], 0.024, 8)
+    f.donner("rampe", "fer", lisse=40)
+
+def barque(nom, long=4.6, larg=1.75, creux=0.85):
+    """Barque de pêche à clins. Renvoie l'objet, quille le long de x, posée à y=0."""
+    t = Tas(); bo = Tas(); n = 26; clins = 8
+    def section(u):
+        k = (1 - abs(2 * u - 1) ** 2.4); k = max(k, 0.0)
+        av = 0.55 * max(0, (u - 0.55) / 0.45) ** 2 + 0.28 * max(0, (0.3 - u) / 0.3) ** 2
+        w = larg / 2 * (k ** 0.62) * (1 if u > 0.5 else 0.80 + 0.2 * u * 2) + 0.03
+        return w, av
+    for cote in (-1, 1):
+        for c in range(clins):
+            an = []
+            for i in range(n + 1):
+                u = i / n; w, av = section(u); P = []
+                for a in (c / clins, (c + 1.12) / clins):
+                    f = math.sin(min(a, 1) * math.pi / 2) ** 0.8; y = 0.08 + av * (0.35 + 0.65 * a) + (creux) * (1 - math.cos(min(a, 1.1) * math.pi / 2)) ** 0.9
+                    out = 0.022 if a == c / clins else 0.0
+                    P.append(((u - 0.5) * long * (0.9 + 0.1 * a), y, cote * (w * f + out)))
+                (p, q) = P; e = 0.02 * cote
+                an.append([p, q, (q[0], q[1], q[2] - e), (p[0], p[1], p[2] - e)])
+            te = alea.uniform(0.85, 1.08); t.loft(an, teinte=(te * 0.5, te * 0.55, te * 0.55) if c < 3 else te)
+        # plat-bord
+        an = []
+        for i in range(n + 1):
+            u = i / n; w, av = section(u); y = 0.08 + av + creux * 1.06; x = (u - 0.5) * long
+            an.append([(x, y, cote * (w - 0.05)), (x, y, cote * (w + 0.05)), (x, y + 0.045, cote * (w + 0.05)), (x, y + 0.045, cote * (w - 0.05))])
+        bo.loft(an, teinte=0.95)
+    an = []
+    for i in range(n + 1):  # quille, étrave
+        u = i / n; w, av = section(u); y0 = 0.02 + av * 0.35
+        an.append([((u - 0.5) * long * 0.92, y0 - 0.05, -0.035), ((u - 0.5) * long * 0.92, y0 - 0.05, 0.035), ((u - 0.5) * long * 0.92, y0 + 0.12, 0.035), ((u - 0.5) * long * 0.92, y0 + 0.12, -0.035)])
+    t.loft(an, teinte=0.7)
+    for u in (0.28, 0.5, 0.72):  # bancs
+        w, av = section(u); x = (u - 0.5) * long; bo.boite(x - 0.13, x + 0.13, 0.62 + av, 0.655 + av, -w * 0.93, w * 0.93, 0.008, teinte=0.95)
+    for i in range(3, n - 2, 2):  # membrures
+        u = i / n; w, av = section(u); x = (u - 0.5) * long; pts = []
+        for k in range(-7, 8):
+            a = abs(k) / 7; f = math.sin(a * math.pi / 2) ** 0.8; y = 0.12 + av * (0.35 + 0.65 * a) + creux * (1 - math.cos(a * math.pi / 2)) ** 0.9
+            pts.append((x, y, math.copysign(max(w * f - 0.04, 0), k)))
+        bo.tube(pts, 0.022, 5, teinte=0.8)
+    o = t.donner(nom, "bois_peint", lisse=35); q = bo.donner(nom + "_bords", "bois_use", lisse=35); q.parent = o
+    return o
+
+def placer(o, x, y, z, cap=0, roulis=0, tangage=0, e=1):
+    o.matrix_world = Matrix.Translation(B(x, y, z)) @ Matrix.Rotation(math.radians(cap), 4, "Z") @ Matrix.Rotation(math.radians(roulis), 4, "X") @ Matrix.Rotation(math.radians(tangage), 4, "Y") @ Matrix.Scale(e, 4)
+    return o
+
+def sol():
+    t = Tas(); t.loft([[(-9, 0, -7.2), (-9, 0, 6.5)], [(9, 0, -7.2), (9, 0, 6.5)]], ferme=False)
+    o = t.donner("sol_dalle", "dalle", "sol")
+    me = o.data
+    for l in me.loops:
+        p = me.vertices[l.vertex_index].co; me.uv_layers[0].data[l.index].uv = ((p.x + 9) / 18, (6.5 + p.y) / 13.7 if False else 1 - (-p.y + 7.2) / 13.7)
+
+def lampions():
+    """Guirlandes tendues d'un quai à l'autre, haut dans le cadre."""
+    c = Tas(); P = []; r = 0.10; l = Tas()
+    l.tour((0, -0.07 - r * 1.05, 0), [(0.05, -r), (r * 0.72, -r * 0.8), (r, -r * 0.3), (r, r * 0.3), (r * 0.72, r * 0.8), (0.05, r)], 14, teinte=1)
+    un = l.donner("vent_lampions", "lampion", "vent", 60); k = 0
+    for (a, b, creux, n) in (((-6.3, 6.0, -10.3), (-2.1, 5.95, -10.3), 0.55, 9), ((-2.1, 5.95, -10.3), (2.1, 6.0, -10.3), 0.6, 9), ((2.1, 6.0, -10.3), (6.3, 5.95, -10.3), 0.55, 9), ((-7, 6.0, 1.4), (-5.6, 5.55, -6), 0.5, 7), ((7, 6.0, 1.2), (5.9, 5.6, -5.6), 0.5, 7), ((-13, 5.8, -9.5), (-5.6, 5.5, -6.2), 0.6, 8), ((13, 5.8, -9.5), (5.9, 5.5, -6.2), 0.6, 8)):
+        pts = chainette(a, b, creux, 40); c.tube(pts, 0.008, 5)
+        for i in range(1, n):
+            p = pts[round(i * 40 / n)]
+            c.tube([p, p - Vector((0, 0.07, 0))], 0.004, 4)
+            q = p - Vector((0, 0.07 + r * 1.05, 0)); P.append(q)
+            o = objet(f"vent_lampions_{k}", un.data, None, "vent") if k else un; o.location = B(p); k += 1
+    for s in (-1, 1):
+        for z in ((-6, -2.2, 1.4) if s < 0 else (-5.2, -3.4, 1.2)):
+            x = s * (5.75 if z < -5 else 6.6 if z < -2 else 7.1)
+            c.tube([(x, QUAI, z), (x, 6.6, z)], [0.05, 0.035], 8)
+    c.donner("cables", "corde", "vent", 50)
+    return P
+
+GRADINS = ((-10.8, 3.6), (-12.2, 4.0), (-13.6, 4.4))
+def chaland():
+    """Un chaland amarré derrière la porte, côté bassin plein : la moitié du port est montée dessus pour voir."""
+    c = Tas(); b = Tas(); f = Tas()
+    c.loft([[(x, 1.2, z0), (x, 3.2, z0 + 0.25), (x, 3.2, -15), (x, 1.2, -15)] for x, z0 in ((-7.4, -11.4), (-6.2, -10.4), (0, -10.15), (6.2, -10.4), (7.4, -11.4))], teinte=0.6)
+    for z, y in GRADINS: b.boite(-6.3, 6.3, y - 0.12, y, z - 0.75, z + 0.65, 0.01, teinte=0.8)
+    for x in (-6.3, -2.1, 2.1, 6.3): f.tube([(x, 3.2, -10.35), (x, 6.6, -10.35)], [0.05, 0.03], 8)
+    c.donner("chaland", "bois_noir"); b.donner("gradins", "bois_noir"); f.donner("mats", "bois_noir", lisse=40)
+
+def garde_corps():
+    f = Tas(); s_ = []
+    for s in (-1, 1):
+        A, C = (s * 5.62, -6.1), (s * 7.75, 5.2)
+        n = 9
+        pts = [(A[0] + (C[0] - A[0]) * i / n, A[1] + (C[1] - A[1]) * i / n) for i in range(n + 1)]
+        for x, z in pts:
+            f.tour((x, QUAI, z), [(0.09, 0), (0.09, 0.04), (0.035, 0.08), (0.03, 0.85), (0.055, 0.9), (0.055, 0.96), (0.01, 1.0)], 10)
+        for h, r in ((0.45, 0.018), (0.88, 0.024)):
+            for (xa, za), (xb, zb) in zip(pts, pts[1:]):
+                f.tube(chainette((xa, QUAI + h, za), (xb, QUAI + h, zb), 0.09, 8), r * 0.7, 6)
+    f.donner("garde_corps", "fer", lisse=40)
+
+def ville():
+    """Maisons du port derrière les quais, bateaux de l'autre côté de la porte, phare, ciel : grandes masses sombres."""
+    t = Tas(); f = Tas(); c = Tas()
+    for s, xs, z0 in ((-1, (6.6, 9.6, 13.0, 16.2, 20.5), -13), (1, (8.6, 11.0, 15.0, 18.6, 23), -16), (-1, (-9, -5.2, -1.5, 2.2, 5.5), -40), (1, (5.0, 9.5, 13), -42)):
+        for i, (a, b) in enumerate(zip(xs, xs[1:])):
+            z = z0 - i * 0.6; loin = z0 < -30; h = alea.uniform(4.2, 6.4) + (4.5 if loin else 0); x0, x1 = sorted((s * a, s * b)); q = QUAI
+            te = alea.choice(((1, .95, .8), (.8, 1, .95), (1.1, .9, .7), (.75, .9, .95)))
+            t.boite(x0, x1 - 0.05, q, q + h, z - 5, z, 0.02, teinte=te)
+            c.loft([[(x0 - 0.15, q + h, z + 0.3), (x1 + 0.1, q + h, z + 0.3), (x1 + 0.1, q + h + 0.12, z + 0.3), (x0 - 0.15, q + h + 0.12, z + 0.3)], [(x0 - 0.15, q + h + 2.0, z - 2.5), (x1 + 0.1, q + h + 2.0, z - 2.5), (x1 + 0.1, q + h + 2.12, z - 2.5), (x0 - 0.15, q + h + 2.12, z - 2.5)]])
+            c.boite(x0 + 0.5, x0 + 1.1, q + h, q + h + 2.4, z - 2.2, z - 1.5, 0.02)
+            m = max(2, round((x1 - x0) / 1.25))
+            for k in range(int(h / 1.9)):
+                for w in range(m):
+                    cx = x0 + (x1 - x0) * (w + 0.5) / m; y = q + 0.95 + k * 1.9; al = alea.random() < 0.34; te2 = alea.uniform(0.5, 1.2)
+                    if al: f.boite(cx - 0.27, cx + 0.27, y, y + 1.0, z, z + 0.02, teinte=te2)
+                    c.boite(cx - 0.34, cx + 0.34, y - 0.08, y, z, z + 0.1); c.boite(cx - 0.02, cx + 0.02, y, y + 1.0, z, z + 0.05); c.boite(cx - 0.3, cx + 0.3, y + 0.5, y + 0.54, z, z + 0.05)
+                    for v in (-1, 1): c.boite(cx + v * 0.3, cx + v * 0.6, y - 0.02, y + 1.02, z, z + 0.05)
+    t.donner("maisons", "enduit"); f.donner("fenetres", "fenetre"); c.donner("toits", "tuile")
+    p = Tas(); x, z = 14.5, -34
+    p.tour((x, -1, z), [(2.6, 0), (2.4, 3.5), (1.25, 3.6), (1.1, 5), (0.92, 8.2), (1.35, 8.4), (1.35, 8.55), (0.7, 8.6), (0.7, 9.7), (1.0, 9.75), (0.0, 10.6)], 28)
+    p.donner("phare", "phare", lisse=40)
+    g = Tas(); g.tour((x, 0, z), [(0.5, 7.75), (0.5, 8.55)], 12); g.donner("fanal", "fanal")
+    e = Tas(); e.loft([[(-60, 1.6, -9), (60, 1.6, -9)], [(-60, 1.6, -70), (60, 1.6, -70)]], ferme=False); e.donner("bassin", "bassin")
+    d = Tas(); R_ = 75; n = 40
+    d.loft([[(R_ * math.sin(a), h, -R_ * math.cos(a)) for a in [math.radians(-100 + 200 * i / n) for i in range(n + 1)]] for h in (-4, 46)], ferme=False)
+    o = d.donner("ciel", "ciel"); me = o.data
+    for l in me.loops:
+        q = me.vertices[l.vertex_index].co; me.uv_layers[0].data[l.index].uv = ((math.degrees(math.atan2(q.x, q.y)) + 100) / 200, (q.z + 4) / 50)
+
+SOURCES = None
+def modele(nom, x, y, z, cap=0, e=1, groupe="decor", teinte=None, alleger=None, roulis=0, tangage=0, pieces=None):
+    """Objet Poly Haven (CC0). Les copies partagent leur maillage."""
+    cle = f"{nom}"; r = []
+    if cle not in modele.cache:
+        a = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f"{SOURCES}/modeles/{nom}/{nom}.gltf"); n = [o for o in set(bpy.data.objects) - a]
+        bpy.context.view_layer.update(); P = []
+        for o in n:
+            if o.type == "MESH": o.data.transform(o.matrix_world); P.append((o.name, o.data))
+        for o in n: bpy.data.objects.remove(o)
+        for k, me in P:
+            if alleger and len(me.polygons) > alleger:
+                t = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(t); m = t.modifiers.new("d", "DECIMATE"); m.ratio = alleger / len(me.polygons); bpy.context.view_layer.update()
+                me2 = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t); P[P.index((k, me))] = (k, me2)
+        modele.cache[cle] = sorted(P)
+    for k, (nm, me) in enumerate(modele.cache[cle]):
+        if pieces is not None and k not in pieces: continue
+        o = objet(f"{nom}_{k}", me, None, groupe); placer(o, x, y, z, cap, roulis, tangage, e); r.append(o)
+    return r
+modele.cache = {}
+def delaver():
+    """Aucun rouge vif dans le décor : bouées et accessoires passent à l'ocre éteint."""
+    import numpy as np
+    for m in bpy.data.materials:
+        if not any(k in m.name.lower() for k in ("buoy", "bucket", "tyre")): continue
+        for n in m.node_tree.nodes:
+            if n.type == "TEX_IMAGE" and n.image and "diff" in n.image.name:
+                a = np.zeros(n.image.size[0] * n.image.size[1] * 4, "f4"); n.image.pixels.foreach_get(a); a = a.reshape(-1, 4); g = a[:, :3] @ np.array([.4, .5, .1], "f4"); k = np.clip((a[:, 0] - a[:, 1]) * 2.5, 0, 0.85)[:, None]
+                a[:, :3] = a[:, :3] * (1 - k) + (g[:, None] * np.array([1.15, .82, .42], "f4")) * k; n.image.pixels.foreach_set(a.ravel()); n.image.pack()
+
+def sursaut(nom, L, haut, angle, sens=1, eau=False):
+    """Un objet que le choc soulève : il part, retombe, rebondit deux fois plus bas et s'immobilise. Animation jouée par le moteur à chaque choc."""
+    from mathutils import Quaternion
+    o = L[0]; o.name = "reac_" + nom; o.rotation_mode = "QUATERNION"; p0 = o.location.copy(); q0 = o.rotation_quaternion.copy(); t = 0; g = 9.81; h = haut; a = angle
+    def cle(t, y, an): o.location = p0 + Vector((0, 0, y)); o.rotation_quaternion = Quaternion((0, 1, 0), math.radians(an) * sens) @ q0; o.keyframe_insert("location", frame=t); o.keyframe_insert("rotation_quaternion", frame=t)
+    while h > 0.004:
+        n = max(2, round(2 * math.sqrt(2 * h / g) * 30))
+        for i in range(n): u = i / n; cle(t + i, 4 * h * u * (1 - u), a * math.sin(math.pi * u))
+        t += n; h *= 0.28; a *= -0.45
+    cle(t, 0, 0); o.location = p0; o.rotation_quaternion = q0; o.animation_data.action.name = o.name; REACTIONS.append((o.name, t / 30)); return o
+REACTIONS = []
+
+def objets():
+    """Ce que la fête et la marée ont laissé."""
+    modele("dutch_ship_medium", -7.5, -0.4, -21, 28, 1, "loin", alleger=9000); modele("dutch_ship_large_01", 6.5, -0.6, -30, -18, 1, "loin", alleger=12000)
+    M = modele
+    for x, z, c in ((-6.3, -2.0, 10), (-5.75, -1.6, 60), (-6.05, -1.15, 130)): M("wine_barrel_01", x, 0, z, c)
+    M("wooden_crate_01", 6.35, 0, -1.7, 80, 1.25); M("wooden_crate_02", 6.6, 0, -0.9, 12, 1.1); M("wooden_crate_01", 6.4, 0.44, -1.6, 66, 1.2)
+    sursaut("bouee", M("ocean_buoy", 6.1, 0.1, -5.9, 30, 0.8, roulis=62), 0.06, 9); M("old_tyre", -3.75, 0, -6.4, 0, 1.1, tangage=8); M("old_tyre", -3.35, 0.02, -6.25, 40, 1.1, roulis=90)
+    for s, z in ((-1, 0.6), (1, -2.2), (1, 1.4)): M("old_tyre", s * (6.45 if z < 0 else 6.95), 1.3, z, 90 + s * 9, 1.25)
+    M("lifebuoy", 5.05, 1.55, -6.17, 0, 0.9); M("wooden_barrels_01", 9.2, QUAI, -8.5, 20); sursaut("seau", M("wooden_bucket_01", -4.05, 0, -3.1, 40), 0.10, 16)
+    sursaut("caisse", M("wooden_crate_02", 3.62, 0, -5.95, 8, 0.95), 0.05, 5); sursaut("cageot", M("wooden_crate_01", 3.66, 0.41, -5.98, -14, 0.8), 0.13, -11); sursaut("panier", M("wicker_basket_01", -3.72, 0, -4.7, 25, 1.25), 0.12, 13)
+    M("street_lamp_01", -6.5, QUAI, -8.6, 30, 1.05); M("street_lamp_01", 7.0, QUAI, -8.9, -30, 1.05)
+    M("wicker_basket_01", 5.75, 0, -2.0, 0, 1.6)
+    # chaînes le long des murs, maillon par maillon ; chacune pend à son anneau
+    for n, (x, z, y1, y0) in enumerate(((-4.75, -6.15, 2.4, 0.1), (4.62, -6.15, 2.5, 0.05), (6.0, -4.6, 2.3, 0.4), (-6.65, -0.6, 2.3, 0.2))):
+        c = Tas(); y = y1; k = 0
+        while y > y0:
+            an = [(0.045 * math.cos(a), 0.075 * math.sin(a)) for a in [2 * math.pi * i / 12 for i in range(13)]]
+            c.tube([(x + (u if k % 2 else 0), y + v, z + (0 if k % 2 else u) + 0.05) for u, v in an], 0.013, 6, bouts=False); y -= 0.118; k += 1
+        pivoter(c.donner(f"vent_chaines_{n}", "fer", "vent", 60), (x, y1 + 0.07, z + 0.05))
+    f = Tas()  # échelle de fer et anneaux d'amarrage
+    for i in range(9): y = 0.25 + i * 0.29; f.tube([(5.35, y, -6.2), (5.35, y, -6.06), (5.72, y, -6.0), (5.75, y, -6.14)], 0.016, 6)
+    f.donner("echelons", "fer", lisse=50)
+    n = Tas()  # filet jeté sur le bord du quai, à droite
+    for i in range(15):
+        u = i / 14; x = 5.95 + u * 1.1 * 0.18; z = -4.9 + u * 2.3
+        n.tube([(x + 0.55, QUAI + 0.06, z), (x + 0.02, QUAI + 0.05, z), (x - 0.09, QUAI - 0.35, z + 0.05 * math.sin(i)), (x - 0.10, QUAI - 0.75 - 0.25 * math.sin(u * 3.1), z + 0.09 * math.sin(i * 2.1))], 0.007, 4)
+    for k in range(8):
+        n.tube([(5.95 + (i / 24) * 0.2 - 0.095, QUAI - 0.12 - k * 0.09 - (0.035 * k) * math.sin(i / 24 * 3.1), -4.9 + i / 24 * 2.3) for i in range(25)], 0.006, 4)
+    pivoter(n.donner("vent_filet", "corde", "vent", 60), (6.4, QUAI + 0.05, -3.8))
+    b = Tas()  # premier plan : bittes et amarre
+    for s in (-1, 1):
+        b.tour((s * 6.6, 0, 2.1), [(0.26, 0), (0.24, 0.1), (0.17, 0.16), (0.15, 0.62), (0.24, 0.7), (0.24, 0.8), (0.12, 0.86), (0.0, 0.87)], 24)
+    b.tour((1.02, 0, 5.2), [(0.17, 0), (0.12, 0.1), (0.12, 0.54), (0.145, 0.57), (0.145, 0.63), (0.08, 0.67), (0.0, 0.68)], 24); b.tube(chainette((1.0, 0.6, 5.2), (3.4, 0.55, 5.0), 0.25, 18), 0.03, 8)
+    for k in range(3): b.tour((1.02, 0.34 + k * 0.055, 5.2), [(0.1, 0), (0.16, 0.012), (0.17, 0.028), (0.16, 0.044), (0.1, 0.056)], 24)
+    for s in (-1, 1):
+        b.tour((s * 5.7, 0, 3.6), [(0.19, 0), (0.18, 2.9), (0.0, 3.0)], 18); b.tube(chainette((s * 5.7, 1.7, 3.6), (s * 7.2, 2.3, 1.0), 0.5, 18), 0.035, 8)
+    b.donner("bittes", "bois_noir", lisse=40)
+
+def adoucir(im, k_=1.0):
+    """Éteint les rouges vifs et rapproche les habits de la nuit verte : la foule ne doit jamais attirer l'œil."""
+    import numpy as np
+    a = np.zeros(im.size[0] * im.size[1] * 4, "f4"); im.pixels.foreach_get(a); a = a.reshape(-1, 4); g = a[:, :3] @ np.array([.3, .59, .11], "f4"); sat = a[:, :3].max(1) - a[:, :3].min(1)
+    rouge = np.clip((a[:, 0] - np.maximum(a[:, 1], a[:, 2] * 1.05) * 1.75) * 9, 0, 0.8); k = np.clip(np.maximum((sat - 0.30) * 2.2, rouge), 0, 0.8)[:, None] + 0.15; a[:, :3] = (a[:, :3] * (1 - k) + g[:, None] * k) * np.array([.92, .97, .9]); v = a[:, :3].max(1, keepdims=True); a[:, :3] *= k_ * 0.72 / (1 + 0.9 * np.maximum(v - 0.25, 0)); im.pixels.foreach_set(a.ravel())
+
+def foule():
+    """Quarante spectateurs : aux garde-corps, sur la passerelle de la porte, dans l'escalier."""
+    import numpy as np
+    d = SOURCES + "/foule/pret"; G = {}
+    for n in range(1, 23):
+        q = np.load(f"{d}/{n}.npz"); m = matiere(f"foule_{n}"); a = m.node_tree; b = a.nodes["Principled BSDF"]
+        t = a.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(f"{d}/{n}.png"); t.image.scale(1024, 1024); adoucir(t.image, 0.5 if n in (1, 3, 5, 6, 8, 11, 12, 16, 17, 18, 22) else 0.85); t.image.pack(); a.links.new(t.outputs[0], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.85; G[n] = (q, m)
+    P = []; r = alea; DEBOUT, ASSIS, DEVANT = (1, 3, 5, 6, 8, 11, 12, 16, 17, 18, 22), (10, 2, 15, 9, 4, 13, 7, 14, 19, 21, 20), (2, 10, 15, 13, 21, 14)
+    x = -3.9
+    while x < 3.95:  # assis au bord de la porte, jambes dans le vide
+        P.append((x, PORTE_H + 0.17, PORTE_Z + 0.30, ASSIS)); x += r.choice((r.uniform(0.62, 0.8), r.uniform(0.62, 0.8), r.uniform(1.0, 1.5)))
+    for z, y in GRADINS:  # debout sur le chaland, têtes au-dessus de la porte
+        x = -5.6 + r.uniform(0, 0.4)
+        while x < 5.7: P.append((x, y, z + r.uniform(-0.2, 0.2), DEBOUT)); x += r.uniform(0.5, 0.95)
+    for x in (-3.9, -3.35, -2.5, -2.0, -1.08, -0.62, 0.42, 2.3, 2.85, 3.9): P.append((x + r.uniform(-0.15, 0.15), 0.70 - r.uniform(0, 0.09), 5.25 + r.uniform(0, 0.15), DEVANT))  # les parieurs, au bord de la dalle, de dos
+    for s in (-1, 1):
+        k = 0.03
+        while k < 0.62:
+            P.append((s * (5.62 + 2.13 * k + 0.34), QUAI, -6.1 + 11.3 * k, DEBOUT)); k += r.uniform(0.05, 0.085)
+            if r.random() < 0.55: P.append((s * (5.62 + 2.13 * k + 1.0 + r.uniform(0, 0.5)), QUAI, -6.1 + 11.3 * k, DEBOUT))
+        for _ in range(5): P.append((s * r.uniform(5.7, 7.6), QUAI, r.uniform(-8.3, -6.9), DEBOUT))
+    h = QUAI / 14
+    P += [(-5.3, QUAI - 4 * h - 0.004, -6.2 + 3.55 * .27, ASSIS), (-4.75, QUAI - 7 * h - 0.004, -6.2 + 6.55 * .27, ASSIS), (-5.35, QUAI - 9 * h - 0.004, -6.2 + 8.55 * .27, ASSIS)]
+    P += [(s * 4.8, QUAI + 0.2, -6.35, ASSIS) for s in (-1, 1)]
+    avant = []; L = []
+    for i, (x, y, z, G_) in enumerate(P):
+        n = G_[(i - sum(p[3] is not ASSIS for p in P[:i])) % len(G_)] if G_ is ASSIS else r.choice([k for k in G_ if k not in avant]); avant = (avant + [n])[-4:]; q, m = G[n]; im = r.randrange(int(q["coupes"][0])); y -= q["x"][im][:, 1].max() if G_ is DEVANT else 0; cap = (math.degrees(math.atan2(-x * 0.9, 1.5 - z)) + r.uniform(-16, 16)) * (0.35 if G_ is ASSIS else 1); e = r.uniform(0.96, 1.05)
+        L.append((n, x, y, z, cap, e, im)); X = q["x"][im]; me = bpy.data.meshes.new(f"foule_{n}_{i}"); me.from_pydata(np.c_[X[:, 0], -X[:, 2], X[:, 1]].tolist(), [], q["f"].tolist())
+        u = me.uv_layers.new(name="UVMap"); uv = q["uv"][q["f"].ravel()]; u.data.foreach_set("uv", np.c_[uv[:, 0], 1 - uv[:, 1]].astype("f4").ravel()); me.shade_smooth(); me.materials.append(m)
+        placer(objet(f"foule_{n}_{i}", me, None, "foule"), x, y, z, cap, e=e)
+    bpy.context.scene["foule"] = [float(v) for l in L for v in l]; print("foule", len(L))
+
+ECHELLE = {"granit": 2.2, "paves": 1.6, "bois_noir": 1.8, "bois_use": 1.8, "bois_peint": 2.4, "fer": 1.2, "enduit": 3.0, "tuile": 2.0, "toile": 0.7, "tole_chaulee": 1, "dalle": 1, "ciel": 1}
+LUEURS = {"lampion": ((1.0, 0.33, 0.05), 0.75), "fenetre": ((1.0, 0.45, 0.14), 0.9), "fanal": ((0.95, 0.93, 0.8), 14.0)}
+UNIS = {"corde": (0.05, 0.05, 0.045), "phare": (0.32, 0.36, 0.33), "lampion": (0.75, 0.42, 0.16), "fenetre": (0.02, 0.04, 0.045), "fanal": (0.8, 0.8, 0.7), "bassin": (0.012, 0.03, 0.03)}
+def habiller(cartes):
+    """Branche les cartes peintes sur les matières, sous une forme que glTF sait écrire."""
+    for m in bpy.data.materials:
+        a = m.node_tree; b = a.nodes.get("Principled BSDF")
+        if not b or m.name not in ECHELLE and m.name not in UNIS: continue
+        L = a.links.new
+        if m.name in UNIS:
+            b.inputs["Base Color"].default_value = (*UNIS[m.name], 1); b.inputs["Roughness"].default_value = 0.7
+            if m.name in LUEURS: c, f = LUEURS[m.name]; b.inputs["Emission Color"].default_value = (*c, 1); b.inputs["Emission Strength"].default_value = f
+            continue
+        uv = a.nodes.new("ShaderNodeUVMap"); uv.uv_map = "UVMap"; ma = a.nodes.new("ShaderNodeMapping"); e = 1 / ECHELLE[m.name]; ma.inputs["Scale"].default_value = (e, e, e); L(uv.outputs[0], ma.inputs[0])
+        def image(c, brut):
+            t = a.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(f"{cartes}/{m.name}-{c}.jpg", check_existing=True); t.interpolation = "Linear"
+            if brut: t.image.colorspace_settings.name = "Non-Color"
+            L(ma.outputs[0], t.inputs[0]); return t
+        c = image("couleur", False); v = a.nodes.new("ShaderNodeVertexColor"); v.layer_name = "teinte"; x = a.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1
+        L(c.outputs[0], x.inputs[6]); L(v.outputs[0], x.inputs[7]); L(x.outputs[2], b.inputs["Base Color"])
+        o = image("orm", True); sp = a.nodes.new("ShaderNodeSeparateColor"); L(o.outputs[0], sp.inputs[0]); L(sp.outputs[1], b.inputs["Roughness"]); L(sp.outputs[2], b.inputs["Metallic"])
+        if m.name == "ciel":
+            L(c.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1; b.inputs["Base Color"].default_value = (0, 0, 0, 1)
+            for k in list(b.inputs["Base Color"].links): a.links.remove(k)
+            continue
+        n = a.nodes.new("ShaderNodeNormalMap"); L(image("relief", True).outputs[0], n.inputs["Color"]); L(n.outputs[0], b.inputs["Normal"])
+
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    SOURCES = sys.argv[1]
+    porte(); tetes(); bajoyers(); escalier(); sol(); chaland(); garde_corps(); ville(); objets(); delaver()
+    placer(barque("barque", 5.2, 1.9, 0.8), 5.55, 0.10, -4.15, cap=38, roulis=-27)
+    P = lampions()
+    foule()
+    habiller(sys.argv[1] + "/cartes")
+    bpy.context.scene["lampions"] = [c for p in P for c in p]
+    bpy.context.scene["reactions"] = json.dumps(REACTIONS); print(REACTIONS); n = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"); print("faces", n)
+    bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])

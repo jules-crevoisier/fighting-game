@@ -20,16 +20,16 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
     }
     if ko {
         // Deux rangées de crocs entrent dans l'image, sans la fermer.
-        machoire(ui, 0.40 * vient(t, 0., 0.12) * (1. - part(t, duree - 0.25, 0.25)), teinte(VERMILLON))
+        machoire(ui, 0.40 * vient(t, 0., 0.12) * (1. - part(t, duree - 0.25, 0.25)), [teinte(VERMILLON); 2])
     }
     ui.sous(p, |ui| {
         let frappe = vient(t, 0., 0.11);
-        let taille = if ko { 330. } else if combat { 330. } else { 270. };
+        let taille = if ko { 330. } else if combat { 280. } else { 230. };
         let mut st = Style { cale: 0.5, epais: 0.03, ..titre(taille, OS) };
         st.taille *= (1500. / ui.largeur(texte, &st)).min(1.);
         let y = 400. - st.taille * 0.36;
         let secousse = (1. - t / 0.25).max(0.) * 12. * if ko { 2. } else { 1. };
-        let pose = Affine2::from_translation(vec2(960. + (t * 90.).sin() * secousse, if ko { 250. } else { 372. } + (t * 77.).cos() * secousse)) * Affine2::from_scale_angle_translation(Vec2::splat(1.9 - 0.9 * frappe), -0.055, Vec2::ZERO);
+        let pose = Affine2::from_translation(vec2(960. + (t * 90.).sin() * secousse, 250. + (t * 77.).cos() * secousse)) * Affine2::from_scale_angle_translation(Vec2::splat(1.9 - 0.9 * frappe), -0.055, Vec2::ZERO);
         // À la sortie, la fente s'ouvre et les deux moitiés s'en vont.
         let e = st.taille * 0.03 + 34. * (1. - vient(t, 0.08, 0.3)) + 1500. * k;
         ui.sous(pose, |ui| {

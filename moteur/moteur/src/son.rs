@@ -4,7 +4,7 @@
 use crate::melange::{BUS, Bus, Echantillon, GROUPES, Melange, Mixage, Note, Ordre, PLACES, SR, Salle};
 use crate::scene::Bruit;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use regles::{Duel, Phase};
+use regles::{Duel, Fait, NomCoup, Phase};
 use rtrb::{Producer, RingBuffer};
 use serde::Deserialize;
 use std::collections::{HashMap, VecDeque};
@@ -42,10 +42,12 @@ struct Match {
     danger: f64,
     public: f32,
     silence: f32,
+    calme: f32,
+    creux: f32,
 }
 impl Default for Match {
     fn default() -> Self {
-        Match { danger: 0.28, public: 1., silence: 0.2 }
+        Match { danger: 0.28, public: 1., silence: 0.2, calme: 0.5, creux: 0.075 }
     }
 }
 /// Ce qu'on entend d'un décor quand personne ne se bat : `[lieu]`, ou le `son.toml` du décor.
@@ -67,10 +69,18 @@ struct Reglages {
     #[serde(rename = "match")]
     partie: Match,
     lieu: Lieu,
+    voix: HashMap<String, Gorges>,
+}
+/// La voix d'un combattant et celle de sa bête : noms pris dans les sons `voix-…` et `bete-…`.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Gorges {
+    voix: String,
+    bete: String,
 }
 impl Default for Reglages {
     fn default() -> Self {
-        Reglages { pousse: 4., volumes: ParBus::tout(0.8), echo: ParBus::tout(0.), baisse: ParBus::tout(0.), compagnons: HashMap::new(), partie: Match::default(), lieu: Lieu::default() }
+        Reglages { pousse: 4., volumes: ParBus::tout(0.8), echo: ParBus::tout(0.), baisse: ParBus::tout(0.), compagnons: HashMap::new(), partie: Match::default(), lieu: Lieu::default(), voix: HashMap::new() }
     }
 }
 /// Un fichier abîmé ne coupe pas le son : le journal dit pourquoi, et le reste joue.
@@ -90,7 +100,8 @@ pub struct Volumes {
 // ── Familles et boucles ────────────────────────────────────────────────────
 /// Où va un son, et son rang quand il n'y a plus de place.
 fn famille(nom: &str) -> (Bus, u8) {
-    const TETES: [(&str, Bus, u8); 24] = [
+    const TETES: [(&str, Bus, u8); 25] = [
+        ("voix-", Bus::Bete, 6),
         ("coup-", Bus::Impact, 6),
         ("explosion-", Bus::Impact, 7),
         ("garde-", Bus::Impact, 5),
@@ -142,6 +153,10 @@ const BOUCLES: [(&str, usize, Bus); 13] = [
     ("cataracte", 6, Bus::Ambiance),
 ];
 const _: () = assert!(BOUCLES.len() <= PLACES && GROUPES >= 7);
+/// Voies 0 et 1 : les coups de chacun. Les suivantes : sa bouche.
+const BOUCHES: usize = 2;
+/// Puis celle de sa bête.
+const GUEULES: usize = 4;
 const COMBAT: usize = 0;
 const MENU: usize = 6;
 /// Longueur d'une mesure, en images de son.
@@ -267,6 +282,7 @@ pub struct Son {
     /// Gain voulu de chaque boucle : on n'envoie que ce qui change.
     gains: [f32; PLACES],
     voile: f32,
+    fond: f32,
     // Le match.
     temps: f32,
     n: i32,
@@ -274,6 +290,14 @@ pub struct Son {
     /// Ardeur du public, de 0 à 1 : les coups la font monter, le calme la fait retomber.
     chaleur: f32,
     cri: f32,
+    /// Le nom de voix de chaque combattant, et l'heure de son prochain cri possible.
+    qui: [String; 2],
+    gorge: [f32; 2],
+    betes: [String; 2],
+    /// Heure où chaque bête peut reprendre la parole.
+    gueule: [f32; 2],
+    /// Dernier échange de coups.
+    echange: f32,
     corne: f32,
 }
 impl Son {
@@ -309,11 +333,17 @@ impl Son {
             moment: Moment::Menu,
             gains: [0.; PLACES],
             voile: 1.,
+            fond: 1.,
             temps: 0.,
             n: 0,
             manche: 0,
             chaleur: 0.,
             cri: 0.,
+            qui: Default::default(),
+            gorge: [0.; 2],
+            betes: Default::default(),
+            gueule: [0.; 2],
+            echange: -9.,
             corne: 20.,
         };
         s.relire(decor);
@@ -403,6 +433,7 @@ impl Son {
         self.relever();
         match b {
             Bruit::Taire(i) => self.envoyer(Ordre::Taire(i)),
+            Bruit::Jouer { nom, .. } if nom == "shift" => self.shift(),
             Bruit::Jouer { nom, vol, cote, ton, retard, voie } => {
                 self.note(&nom, vol, cote, ton, retard, voie);
                 self.autour(&nom, cote, retard)
@@ -412,6 +443,15 @@ impl Son {
     /// Ce qu'un son entraîne : l'os sous le poing, l'eau sous le pied, la porte qui gémit, le public qui crie.
     fn autour(&mut self, nom: &str, cote: f32, retard: f32) {
         let eau = self.eau();
+        if nom.starts_with("coup-") || nom.starts_with("garde-") || nom == "parade" {
+            self.echange = self.temps
+        }
+        // Le vide finit à l'instant de l'impact, là où l'air du coup passe.
+        let passe = if nom.starts_with("charge-") { 0.70 } else if nom.starts_with("souffle-") && nom.ends_with("-special") { 0.222 } else if nom.starts_with("souffle-") && nom.ends_with("-lourd") { 0.162 } else { 0. };
+        let c = self.r.partie.creux;
+        if passe > 0. && c > 0. {
+            self.envoyer(Ordre::Creux((retard + passe - c).max(0.), c))
+        }
         let force = nom.strip_prefix("coup-").and_then(|n| n.rsplit_once('-')).map(|(_, f)| f);
         if let Some(f) = force {
             for (s, v, chance) in self.r.compagnons.get(f).cloned().unwrap_or_default() {
@@ -506,6 +546,12 @@ impl Son {
             self.envoyer(Ordre::Voile(v))
         }
     }
+    fn presence(&mut self, v: f32) {
+        if self.fond != v {
+            self.fond = v;
+            self.envoyer(Ordre::Fond(v))
+        }
+    }
     /// Règle les fonds du lieu selon le moment, l'eau et l'ardeur du public.
     fn fonds(&mut self, temps: f32) {
         let part = match self.moment {
@@ -538,6 +584,7 @@ impl Son {
             return;
         }
         self.moment = m;
+        self.presence(1.);
         match m {
             Moment::Menu | Moment::Selection => {
                 if self.gains[MENU] == 0. {
@@ -560,6 +607,97 @@ impl Son {
         }
         self.fonds(0.6)
     }
+    /// Qui se bat : `[voix]` de son.toml dit quelle gorge et quelle bête vont à qui. Un nom absent reste muet.
+    pub fn voix(&mut self, qui: [&str; 2]) {
+        let g = qui.map(|q| self.r.voix.get(q).cloned().unwrap_or_default());
+        self.betes = g.each_ref().map(|g| g.bete.clone());
+        self.qui = g.map(|g| g.voix)
+    }
+    /// Une bête parle peu : son cri doit rester un événement.
+    fn grogner(&mut self, i: usize, geste: &str, vol: f32, pause: f32, retard: f32, cote: f32) {
+        if self.betes[i].is_empty() || self.temps < self.gueule[i] {
+            return;
+        }
+        self.gueule[i] = self.temps + pause;
+        self.note(&format!("bete-{}-{geste}", self.betes[i]), vol, cote, 1., retard, Some(GUEULES + i))
+    }
+    /// Un combattant n'a qu'une bouche : `fort` coupe ce qu'il disait, sinon il faut qu'elle soit libre.
+    fn dire(&mut self, i: usize, geste: &str, fort: bool, chance: f32, pause: f32, retard: f32, cote: f32) {
+        if self.qui[i].is_empty() || !fort && self.temps < self.gorge[i] || self.alea() > chance {
+            return;
+        }
+        let voie = Some(BOUCHES + i);
+        if fort {
+            self.envoyer(Ordre::Taire(BOUCHES + i))
+        }
+        self.gorge[i] = self.temps + pause + retard;
+        self.note(&format!("voix-{}-{geste}", self.qui[i]), 1., cote, 1., retard, voie)
+    }
+    fn gorges(&mut self, d: &Duel) {
+        let cote = d.c.each_ref().map(|c| (c.x / 6.) as f32);
+        for f in &d.faits {
+            match *f {
+                // L'effort sort juste avant l'impact, comme l'air du corps.
+                Fait::Elan { par, coup } => {
+                    let k = &d.camps[par].coups[coup];
+                    let avant = ((k.debut - d.c[par].t) as f32 / 60. - 0.06).max(0.);
+                    let (g, fort, chance) = if coup == NomCoup::Super {
+                        ("grand-coup", true, 1.)
+                    } else if k.fort >= 0.7 || coup == NomCoup::Percee {
+                        ("gros-effort", true, 0.85)
+                    } else {
+                        ("effort", false, 0.45)
+                    };
+                    self.dire(par, g, fort, chance, 0.22, avant, cote[par]);
+                    if coup == NomCoup::Super {
+                        // L'ombre se décolle du mur, 24 images avant de frapper.
+                        self.note("ombre-encre", 1., cote[par], 1., (avant + 0.06 - 0.40).max(0.), None);
+                        self.gueule[par] = 0.
+                    } else if k.fort >= 0.7 {
+                        self.grogner(par, "sortie", 0.6, 0.25, avant * 0.5, cote[par])
+                    }
+                }
+                Fait::Impact { par, coup, bloque: false, ko } => {
+                    let (i, fort) = (1 - par, d.camps[par].coups[coup].fort >= 0.7);
+                    if coup == NomCoup::Super {
+                        self.grogner(par, "prise", 1., 2., 0., cote[par]);
+                        self.note("ombre-touche", 1., cote[i], 1., 0.02, None)
+                    } else if fort {
+                        // Les dents se ferment avec le poing ; une fois sur trois, la bête d'en face a mal aussi.
+                        self.grogner(par, "morsure", 0.8, 1.1, 0.02, cote[par]);
+                        if self.alea() < 0.35 {
+                            self.grogner(i, "blessure", 0.6, 1.4, 0.12, cote[i])
+                        }
+                    }
+                    if ko {
+                        self.dire(i, "ko", true, 1., 9., 0.05, cote[i])
+                    } else {
+                        // Dans un long enchaînement, le corps n'a plus d'air : il crie de moins en moins.
+                        let c = 1. / (1. + d.c[i].combo as f32 * 0.15);
+                        self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, c, 0.35, 0.03, cote[i])
+                    }
+                }
+                Fait::Saut(i) | Fait::SuperSaut(i) => self.dire(i, "effort", false, 0.25, 0.3, 0., cote[i]),
+                Fait::Fin(par) => {
+                    self.dire(par, "victoire", true, 1., 9., 1.1, cote[par]);
+                    self.gueule[par] = 0.;
+                    self.grogner(par, "victoire", 0.8, 9., 1.6, cote[par])
+                }
+                _ => {}
+            }
+        }
+        // Au calme, on entend celui qui n'en peut plus.
+        for i in 0..2 {
+            if d.phase == Phase::Combat && d.c[i].vie < d.physique.vie * 0.45 && self.temps - self.echange > 0.5 {
+                self.dire(i, "souffle", false, 1., 2.4, 0., cote[i])
+            }
+            if d.phase == Phase::Combat && self.temps - self.echange > 0.7 {
+                // Personne ne frappe : on entend les deux ombres respirer sur le mur.
+                let p = 4. + 3. * self.alea();
+                self.grogner(i, "attente", 1., p, 0., cote[i])
+            }
+        }
+    }
     /// Suit le match : à appeler une fois par image pendant le combat.
     pub fn suivre(&mut self, d: &Duel) {
         self.relever();
@@ -570,6 +708,7 @@ impl Son {
         self.n = d.n;
         self.temps += dt;
         self.chaleur *= (-dt / 7.).exp();
+        self.gorges(d);
         if d.manche != self.manche {
             // Nouvelle manche : l'eau a monté, la musique repart du début.
             self.manche = d.manche;
@@ -591,6 +730,9 @@ impl Son {
             // Le coup de grâce coupe l'orchestre.
             Phase::Ko | Phase::Victoire | Phase::Fini => self.musique([0.; 6], [0.; 2], 0.12, false),
         }
+        // On se tourne autour : la musique et le port reculent. Un coup part : tout revient.
+        let calme = d.phase == Phase::Combat && self.temps - self.echange > 0.45;
+        self.presence(if calme { self.r.partie.calme } else { 1. });
         if let Some([a, b]) = self.lieu.corne
             && self.temps > self.corne
             && d.phase == Phase::Combat

@@ -1,13 +1,15 @@
 //! Le résultat : l'affiche du gagnant, les chiffres du duel et une note gravée dans un croc.
 
+use super::betes::Vie;
 use super::charte::*;
-use glam::{Affine2, Vec2, vec2};
+use glam::{Affine2, Vec2, Vec4, vec2};
 use moteur::ui::{Style, Ui, teinte};
 
 #[derive(Clone, Default)]
 pub struct Bilan {
     pub fiche: Fiche,
     pub gagne: bool,
+    pub vainqueur: Vec4,
     /// Nom et valeur ; les chiffres défilent.
     pub chiffres: Vec<(String, i32)>,
     pub note: String,
@@ -18,7 +20,8 @@ pub fn dessiner(ui: &mut Ui, b: &Bilan, ici: usize, t: f32, bouge: f32, manette:
     let (p, d) = (page(ui), debord(ui));
     let c = b.fiche.couleur;
     ui.sous(p, |ui| {
-        mur(ui, &b.fiche, t, 40. - d.x, 60., 1.25, 1., 0.9);
+        let vie = Vie { t, gueule: 0.75 + 0.25 * (t * 1.1).sin(), vers: vec2(0.7, 0.55 * (ici as f32 - 0.2)) };
+        mur(ui, &b.fiche, 40. - d.x, 60., 1.25, 1., vie);
         let v = vient(t, 0., 0.3);
         ui.sous(Affine2::from_translation(vec2(-90. * (1. - v), 0.)), |ui| corps_ombres(ui, v, vec2(-30., 16.)));
         // La page d'encre mord depuis la droite.

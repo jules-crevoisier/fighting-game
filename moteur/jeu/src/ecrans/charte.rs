@@ -105,8 +105,32 @@ impl Dent {
     }
 }
 
-/// Deux rangées de crocs qui se referment sur l'écran ; `f` : 0 ouvert, 1 fermé.
-pub fn machoire(ui: &mut Ui, f: f32, c: Vec4) {
+/// Un trait d'encre qui balaie l'écran : `f` va de 0 à 1 pour le couvrir, puis de 1 à 2 pour le découvrir.
+pub fn balai(ui: &mut Ui, f: f32) {
+    let (page, d) = (page(ui), debord(ui));
+    let (g, l, h) = (-d.x, 1920. + 2. * d.x, 1080. + 2. * d.y);
+    ui.sous(page, |ui| {
+        let n = 5;
+        let pas = h / n as f32;
+        for i in 0..n {
+            // Les bandes ne partent pas ensemble : la main passe en biais.
+            let r = 0.22 * hasard(i * 3 + 5);
+            let va = |f: f32| ((f * 1.22 - r).clamp(0., 1.)).powf(1.4);
+            let (de, a) = (va(f - 1.), va(f));
+            if a <= 0. || de >= 1. {
+                continue;
+            }
+            let y = -d.y + pas * (i as f32 + 0.5);
+            let long = l + 900.;
+            ui.pinceau(vec2(g - 260. + long * de, y + 24.), vec2(g - 260. + long * a.max(de + 0.02), y - 34.), pas * 1.62, teinte(ENCRE), 30. + i as f32)
+        }
+        if (f - 1.).abs() < 0.02 {
+            ui.forme(&moteur::ui::rect(g - 2., -d.y - 2., l + 4., h + 4.), &Matiere::uni(teinte(ENCRE)))
+        }
+    })
+}
+/// Deux rangées de crocs qui se referment sur l'écran ; `f` : 0 ouvert, 1 fermé. Une couleur pour le haut, une pour le bas.
+pub fn machoire(ui: &mut Ui, f: f32, c: [Vec4; 2]) {
     if f <= 0. {
         return;
     }
@@ -134,7 +158,7 @@ pub fn machoire(ui: &mut Ui, f: f32, c: Vec4) {
                 let (y0, y1) = (bord - s * 400., gencive - s * recul);
                 ui.forme(&[vec2(g - 40., y0), vec2(g + l + 40., y0), vec2(g + l + 40., y1), vec2(g - 40., y1)], m)
             };
-            dents(ui, -26., &papier(c));
+            dents(ui, -26., &papier(c[bas as usize]));
             dents(ui, 0., &encre())
         }
     })
@@ -312,11 +336,11 @@ pub fn marque(ui: &mut Ui, x: f32, y: f32, taille: f32, c: u32) {
     fendu(ui, "FANGSHIFT", x, y, &titre(taille, c), taille * 0.03, -0.11)
 }
 /// Le mur derrière un combattant : sa couleur et sa bête.
-pub fn mur(ui: &mut Ui, f: &Fiche, t: f32, x: f32, y: f32, k: f32, sens: f32, gueule: f32) {
+pub fn mur(ui: &mut Ui, f: &Fiche, x: f32, y: f32, k: f32, sens: f32, vie: super::betes::Vie) {
     let r = toute(ui);
     ui.forme(&moteur::ui::rect(r[0], r[1], r[2], r[3]), &papier(f.couleur));
     let pose = Affine2::from_translation(vec2(x, y)) * Affine2::from_scale(vec2(sens * k, k));
-    super::betes::dessiner(ui, f.bete, pose, &papier(ombre(f.couleur, 0.9)), ton(f.couleur, 0.35), t, gueule)
+    super::betes::dessiner(ui, f.bete, pose, &papier(ombre(f.couleur, 0.9)), ton(f.couleur, 0.35), vie)
 }
 /// Les corps et leur ombre d'encre, décalés de `d`.
 pub fn corps_ombres(ui: &mut Ui, v: f32, d: Vec2) {

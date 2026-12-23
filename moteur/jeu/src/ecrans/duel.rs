@@ -26,7 +26,7 @@ pub fn dessiner(ui: &mut Ui, f: [&Fiche; 2], t: f32) {
             let c = f[i].couleur;
             ui.forme(&rect(g, y0, l, h), &papier(c));
             let bete = Affine2::from_translation(vec2(960. - s * 1000. - s * 26. * lent, if i == 0 { -170. } else { 400. })) * Affine2::from_scale(vec2(s * -1.25, 1.25) * vec2(-1., 1.));
-            betes::dessiner(ui, f[i].bete, bete, &papier(ombre(c, 0.9)), ton(c, 0.35), t, 0.8);
+            betes::dessiner(ui, f[i].bete, bete, &papier(ombre(c, 0.9)), ton(c, 0.35), betes::Vie { t, gueule: 0.45 + 0.55 * (t / 2.2).min(1.), vers: vec2(0.8, 0.) });
             ui.sous(Affine2::from_translation(vec2(s * 1500. * (1. - v) - s * 34. * lent, 0.)), |ui| {
                 // L'image des corps est rangée en deux étages de 1920 x 680, un par combattant.
                 let y = [-70., 512.][i];

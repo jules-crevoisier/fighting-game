@@ -28,7 +28,7 @@ fn affiche() -> Affiche {
         touche: 999.,
         ..Default::default()
     };
-    Affiche { c: [camp("ILSE", 0x2fd9a8, 0), camp("BASTIEN", 0xffc043, 1)], crocs: [3., 3.], voyages: vec![], temps: Some(99), manches: 2, n: 100., entree: 1. }
+    Affiche { c: [camp("ILSE", 0x2fd9a8, 0), camp("BASTIEN", 0xffc043, 1)], crocs: [3., 3.], phare: None, voyages: vec![], temps: Some(99), manches: 2, n: 100., entree: 1. }
 }
 
 fn fiches() -> Vec<charte::Fiche> {
@@ -73,25 +73,28 @@ fn scenes() -> Vec<(&'static str, Box<dyn Fn(&mut Ui)>)> {
         ecrans::choix::dessiner(&c, ui)
     })));
     l.push(("titre", Box::new(|ui| ecrans::titre::dessiner(ui, 3., teinte(0x2fd9a8), false, 1.))));
-    l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, &fiches()[0], 0, 9., 9., false))));
+    l.push(("menu", Box::new(|ui| ecrans::menu::dessiner(ui, &fiches()[0], 0, 9., 9., Default::default(), false))));
     l.push(("duel", Box::new(|ui| { let f = fiches(); ecrans::duel::dessiner(ui, [&f[0], &f[1]], 1.2) })));
     l.push(("pause", Box::new(|ui| { affiche().dessiner(ui); ecrans::pause::dessiner(ui, 1, 9., 9., teinte(0x2fd9a8), true) })));
     for (n, m, t) in [("annonce-round", "ROUND 1", 0.5), ("annonce-combat", "COMBAT !", 0.3), ("annonce-ko", "K.O.", 1.1)] {
         l.push((n, Box::new(move |ui| { affiche().dessiner(ui); ecrans::annonces::dessiner(ui, m, t, 9., None) })));
     }
     l.push(("bilan", Box::new(|ui| {
-        let b = ecrans::bilan::Bilan { fiche: fiches()[0].clone(), gagne: true, chiffres: [("Dégâts", 842), ("Meilleure série", 14), ("Crocs pris", 11), ("Secondes", 68)].map(|(a, b)| (a.to_string(), b)).to_vec(), note: "A".into() };
+        let b = ecrans::bilan::Bilan { fiche: fiches()[0].clone(), gagne: true, vainqueur: teinte(0x2fd9a8), chiffres: [("Dégâts", 842), ("Meilleure série", 14), ("Crocs pris", 11), ("Secondes", 68)].map(|(a, b)| (a.to_string(), b)).to_vec(), note: "A".into() };
         ecrans::bilan::dessiner(ui, &b, 0, 9., 9., false)
     })));
     l.push(("options", Box::new(|ui| {
         use ecrans::options::*;
         let m = |n: &str, a: &str, v: &str| Ligne { nom: n.into(), aide: a.into(), valeur: Valeur::Mot(v.into()) };
         let l = [m("PLEIN ÉCRAN", "Le jeu prend tout l’écran.", "OUI"), m("SYNCHRO", "", "OUI"), Ligne { nom: "FINESSE".into(), aide: "Part de la définition de l’écran. Moins, c’est plus rapide.".into(), valeur: Valeur::Part(0.75) }, m("BORDS LISSÉS", "", "X 4"), m("OMBRES", "", "FINES")];
-        dessiner(ui, &fiches()[0], &Options { onglets: &["IMAGE", "SON", "JEU"], onglet: 0, lignes: &l, ici: 2, t: 9., bouge: 9., tourne: 9., manette: false })
+        dessiner(ui, &fiches()[0], &Options { onglets: &["IMAGE", "SON", "JEU"], onglet: 0, lignes: &l, ici: 2, t: 9., bouge: 9., tourne: 9., vie: Default::default(), manette: false })
     })));
-    l.push(("commandes", Box::new(|ui| ecrans::options::commandes(ui, &fiches()[0], &[("BOUGER", "Flèches", "Stick"), ("LÉGER", "J", "X"), ("LOURD", "K", "Y"), ("SPÉCIAL", "L", "RB"), ("DASH", "Espace", "LB"), ("SAUTER", "Haut", "A"), ("PAUSE", "Échap", "Start")], 9., false))));
+    l.push(("commandes", Box::new(|ui| ecrans::options::commandes(ui, &fiches()[0], &[("BOUGER", "Flèches", "Stick"), ("LÉGER", "J", "X"), ("LOURD", "K", "Y"), ("SPÉCIAL", "L", "RB"), ("DASH", "Espace", "LB"), ("SAUTER", "Haut", "A"), ("PAUSE", "Échap", "Start")], 9., Default::default(), false))));
     for (n, f) in [("machoire-1", 0.45), ("machoire-2", 0.8), ("machoire-3", 1.)] {
-        l.push((n, Box::new(move |ui| charte::machoire(ui, f, teinte(0x2fd9a8)))));
+        l.push((n, Box::new(move |ui| charte::machoire(ui, f, [teinte(0x2fd9a8), teinte(0xffc043)]))));
+    }
+    for (n, f) in [("balai-1", 0.5), ("balai-2", 0.85), ("balai-3", 1.4)] {
+        l.push((n, Box::new(move |ui| charte::balai(ui, f))));
     }
     l
 }

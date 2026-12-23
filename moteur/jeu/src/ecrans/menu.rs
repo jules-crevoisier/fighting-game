@@ -1,5 +1,6 @@
 //! Le menu : une page d'encre mord le mur où se tiennent le combattant et sa bête.
 
+use super::betes::Vie;
 use super::charte::*;
 use glam::{Affine2, Vec2, vec2};
 use moteur::ui::{Style, Ui};
@@ -13,10 +14,10 @@ const AIDES: [&str; 5] = [
     "Fermer Fangshift.",
 ];
 
-pub fn dessiner(ui: &mut Ui, f: &Fiche, ici: usize, t: f32, bouge: f32, manette: bool) {
+pub fn dessiner(ui: &mut Ui, f: &Fiche, ici: usize, t: f32, bouge: f32, vie: Vie, manette: bool) {
     let (p, d) = (page(ui), debord(ui));
     ui.sous(p, |ui| {
-        mur(ui, f, t, 640. + d.x * 0.5, 80., 1.12, 1., 0.55 + 0.1 * (t * 0.7).sin());
+        mur(ui, f, 640. + d.x * 0.5, 80., 1.12, 1., vie);
         let v = vient(t, 0.05, 0.3);
         ui.sous(Affine2::from_translation(vec2(120. * (1. - v), 0.)), |ui| corps_ombres(ui, v, vec2(-26., 14.)));
         morsure(ui, 640., vient(t, 0., 0.26), None);

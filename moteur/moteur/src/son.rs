@@ -4,7 +4,7 @@
 use crate::melange::{BUS, Bus, Echantillon, GROUPES, Melange, Mixage, Note, Ordre, PLACES, SR, Salle};
 use crate::scene::Bruit;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use regles::{Duel, Fait, NomCoup, Phase};
+use regles::{Duel, Fait, NomCoup, NomOrdre, Phase};
 use rtrb::{Producer, RingBuffer};
 use serde::Deserialize;
 use std::collections::{HashMap, VecDeque};
@@ -41,13 +41,15 @@ impl Default for ParBus {
 struct Match {
     danger: f64,
     public: f32,
+    /// Volume des cris des combattants : ils portent sans couvrir les coups.
+    cris: f32,
     silence: f32,
     calme: f32,
     creux: f32,
 }
 impl Default for Match {
     fn default() -> Self {
-        Match { danger: 0.28, public: 1., silence: 0.2, calme: 0.5, creux: 0.075 }
+        Match { danger: 0.28, public: 1., cris: 0.55, silence: 0.2, calme: 0.5, creux: 0.075 }
     }
 }
 /// Ce qu'on entend d'un décor quand personne ne se bat : `[lieu]`, ou le `son.toml` du décor.
@@ -631,7 +633,34 @@ impl Son {
             self.envoyer(Ordre::Taire(BOUCHES + i))
         }
         self.gorge[i] = self.temps + pause + retard;
-        self.note(&format!("voix-{}-{geste}", self.qui[i]), 1., cote, 1., retard, voie)
+        self.note(&format!("voix-{}-{geste}", self.qui[i]), self.r.partie.cris, cote, 1., retard, voie)
+    }
+    /// Un son né d'un fait des règles, avec tout ce qu'il entraîne autour.
+    fn entendre(&mut self, nom: &str, cote: f32) {
+        self.note(nom, 1., cote, 1., 0., None);
+        self.autour(nom, cote, 0.)
+    }
+    /// La bête coupe ce qu'elle disait : elle agit.
+    fn rugir(&mut self, i: usize, geste: &str, vol: f32, cote: f32) {
+        self.envoyer(Ordre::Taire(GUEULES + i));
+        self.gueule[i] = 0.;
+        self.grogner(i, geste, vol, 0.5, 0., cote)
+    }
+    /// L'ombre quitte le mur et touchera dans `avant` secondes : l'encre monte jusqu'à l'impact, plus vite s'il est proche.
+    fn sortir(&mut self, i: usize, avant: f32, cote: f32) {
+        let (encre, cri) = (0.40, 0.33);
+        self.note("ombre-encre", 1., cote, (encre / avant.max(0.1)).clamp(1., 2.4), (avant - encre).max(0.), None);
+        self.envoyer(Ordre::Taire(GUEULES + i));
+        self.gueule[i] = 0.;
+        self.grogner(i, "sortie", 0.7, 0.2, (avant - cri).max(0.), cote)
+    }
+    fn souffrir(&mut self, d: &Duel, i: usize, fort: bool, ko: bool, cote: f32) {
+        if ko {
+            return self.dire(i, "ko", true, 1., 9., 0.05, cote);
+        }
+        // Dans un long enchaînement, le corps n'a plus d'air : il crie de moins en moins.
+        let c = 1. / (1. + d.c[i].combo as f32 * 0.15);
+        self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, c, 0.35, 0.03, cote)
     }
     fn gorges(&mut self, d: &Duel) {
         let cote = d.c.each_ref().map(|c| (c.x / 6.) as f32);
@@ -650,33 +679,75 @@ impl Son {
                     };
                     self.dire(par, g, fort, chance, 0.22, avant, cote[par]);
                     if coup == NomCoup::Super {
-                        // L'ombre se décolle du mur, 24 images avant de frapper.
-                        self.note("ombre-encre", 1., cote[par], 1., (avant + 0.06 - 0.40).max(0.), None);
-                        self.gueule[par] = 0.
-                    } else if k.fort >= 0.7 {
-                        self.grogner(par, "sortie", 0.6, 0.25, avant * 0.5, cote[par])
+                        // Mise à mort : l'ombre se décolle du mur avec le corps.
+                        self.sortir(par, avant + 0.06, cote[par])
                     }
                 }
                 Fait::Impact { par, coup, bloque: false, ko } => {
                     let (i, fort) = (1 - par, d.camps[par].coups[coup].fort >= 0.7);
                     if coup == NomCoup::Super {
-                        self.grogner(par, "prise", 1., 2., 0., cote[par]);
+                        self.rugir(par, "prise", 1., cote[par]);
                         self.note("ombre-touche", 1., cote[i], 1., 0.02, None)
-                    } else if fort {
-                        // Les dents se ferment avec le poing ; une fois sur trois, la bête d'en face a mal aussi.
-                        self.grogner(par, "morsure", 0.8, 1.1, 0.02, cote[par]);
-                        if self.alea() < 0.35 {
-                            self.grogner(i, "blessure", 0.6, 1.4, 0.12, cote[i])
-                        }
                     }
-                    if ko {
-                        self.dire(i, "ko", true, 1., 9., 0.05, cote[i])
-                    } else {
-                        // Dans un long enchaînement, le corps n'a plus d'air : il crie de moins en moins.
-                        let c = 1. / (1. + d.c[i].combo as f32 * 0.15);
-                        self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, c, 0.35, 0.03, cote[i])
+                    self.souffrir(d, i, fort, ko, cote[i])
+                }
+                Fait::Ordre { par, avant, .. } => {
+                    self.sortir(par, avant as f32 / 60., cote[par]);
+                    self.echange = self.temps
+                }
+                Fait::Guet(i) => self.rugir(i, "menace", 0.7, cote[i]),
+                Fait::Morsure { par, ordre, x, bloque, ko, .. } => {
+                    let (i, c) = (1 - par, (x / 6.) as f32);
+                    self.rugir(par, if ordre == NomOrdre::Propre && !bloque { "prise" } else { "morsure" }, if bloque { 0.7 } else { 1. }, c);
+                    self.echange = self.temps;
+                    if !bloque {
+                        self.note("ombre-touche", 0.9, c, 1., 0., None);
+                        self.chaleur = (self.chaleur + 0.10).min(1.);
+                        self.crier("foule-oh", 0.35, 0.16);
+                        self.souffrir(d, i, ordre == NomOrdre::Propre, ko, cote[i])
                     }
                 }
+                // Les mâchoires se referment dans le vide.
+                Fait::Manquee { par, x, .. } => self.rugir(par, "morsure", 0.45, (x / 6.) as f32),
+                Fait::Blessure { par, x } => {
+                    let c = (x / 6.) as f32;
+                    self.rugir(1 - par, "blessure", 1., c);
+                    self.note("ombre-touche", 0.8, c, 1.12, 0., None);
+                    self.crier("foule-ouh", 1., 0.2)
+                }
+                Fait::Rentree(i) => self.grogner(i, "retrait", 0.45, 1., 0., cote[i]),
+                // Un croc arraché claque tout de suite ; un croc payé claque en arrivant chez l'autre, 40 images plus tard.
+                Fait::Croc { vers, combien, paye } if combien >= 0.99 => self.note("croc-ferme", 0.7, cote[vers], 1., if paye { 40. / 60. } else { 0.04 }, None),
+                Fait::GardeJuste(i) => self.entendre("parade", cote[i]),
+                Fait::Saisie(i) => self.entendre("saisie", cote[i]),
+                Fait::Echappee => self.note("reprise", 1., 0., 1., 0., None),
+                Fait::GardeBrisee(i) => {
+                    self.note("garde-metal-lourde", 1., cote[i], 0.8, 0., None);
+                    self.crier("foule-ouh", 0.8, 0.2)
+                }
+                Fait::Blindage(i) => self.note("garde-metal-lourde", 0.7, cote[i], 0.85, 0., None),
+                Fait::Riposte(i) | Fait::Rupture(i) => {
+                    self.rugir(i, "prise", 1., cote[i]);
+                    self.note("ombre-touche", 1., cote[i], 0.85, 0., None);
+                    self.dire(i, "gros-effort", true, 1., 0.3, 0., cote[i]);
+                    self.crier("foule-oh", 1., 0.2)
+                }
+                // Le corps et l'ombre échangent leur place : l'encre coule deux fois plus vite.
+                Fait::Permutation { de, vers, .. } => {
+                    self.note("ombre-encre", 0.8, (de / 6.) as f32, 2., 0., None);
+                    self.note("ombre-encre", 0.8, (vers / 6.) as f32, 2.4, 0.05, None)
+                }
+                Fait::Echo { par, bloque: false, ko } => {
+                    let i = 1 - par;
+                    self.rugir(par, "morsure", 0.8, cote[i]);
+                    self.note("ombre-touche", 0.7, cote[i], 1., 0., None);
+                    if ko {
+                        self.souffrir(d, i, true, true, cote[i])
+                    }
+                }
+                // Le monde se tait ; la première chose qui revient, c'est la bête.
+                Fait::Shift(i) => self.rugir(i, "victoire", 1., cote[i]),
+                Fait::FinShift(i) => self.rugir(i, "retrait", 1., cote[i]),
                 Fait::Saut(i) | Fait::SuperSaut(i) => self.dire(i, "effort", false, 0.25, 0.3, 0., cote[i]),
                 Fait::Fin(par) => {
                     // Il a gagné, il reprend son air : ni l'un ni l'autre ne fanfaronne.

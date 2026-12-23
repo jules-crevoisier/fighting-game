@@ -150,7 +150,10 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         let jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .02;
         return vec4f(brume(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour, e.w), a);
     }
-    let g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
+    var g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
+    let facette = normalize(cross(dpdx(e.w), dpdy(e.w)));
+    // Un spectateur qui se lève n'a plus les normales de sa pose assise : là où elles mentent, on prend celle du triangle.
+    if role == 5u { let k = facette * select(-1., 1., dot(facette, v) > 0.); g = normalize(mix(k, g, smoothstep(.55, .9, dot(k, g)))); }
     var n = relief_n(g, e.w, e.uv);
     var rug = clamp(me.g * M.forces.x, .05, 1.); let metal = me.b * M.forces.y; var albedo = t.rgb; var eau = 0.;
     if role == 2u {
@@ -179,8 +182,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     c += (diffus * max(dot(n, l), 0.) + eclat(n, v, l, rug, f0) * PI * f32(role != 5u)) * jour;
     if role == 5u {
         // Le public : une masse sombre, détourée par les lampions.
-        c *= .42; let ras = pow(1. - max(dot(n, v), 0.), 3.); c += (vec3f(1., .45, .14) * .10 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .4) * ras;
-        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .22; } }
+        c *= .85; let ras = pow(1. - max(dot(n, v), 0.), 4.); c += (vec3f(1., .45, .14) * .26 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .10) * ras;
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .42; } }
     }
     if V.phare_c.w > 0. {
         var ombre = 1.; if e.w.z < -4.2 { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }

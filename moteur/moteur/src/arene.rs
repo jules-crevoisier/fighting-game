@@ -423,7 +423,7 @@ impl Arene {
         let uv1: Vec<[f32; 2]> = l.read_tex_coords(1).map(|v| v.into_f32().collect()).unwrap_or_else(|| vec![[0.; 2]; n]);
         // Attributs à nous : nombres à virgule, rangés sans trou ou non.
         let propre = |nom: &str| -> Option<(Vec<f32>, usize)> {
-            let a = prim.attributes().find(|(s, _)| matches!(s, gltf::Semantic::Extras(x) if x == nom || x.strip_prefix('_') == nom.strip_prefix('_')))?.1;
+            let a = prim.attributes().find(|(s, _)| matches!(s, gltf::Semantic::Extras(x) if x.trim_start_matches('_') == nom.trim_start_matches('_')))?.1;
             if a.data_type() != gltf::accessor::DataType::F32 {
                 return None;
             }

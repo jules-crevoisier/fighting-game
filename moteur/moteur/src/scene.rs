@@ -1609,6 +1609,12 @@ impl Scene {
             but[2] = mix(but[2], h, e)
         }
         let mut vitesse = if haut > 0.3 { k.vitesse_air } else { k.vitesse };
+        // K.O. : la caméra recule et monte, on voit le public se lever d'un bond.
+        if self.duel.phase == Phase::Ko {
+            but[1] += 0.62;
+            but[2] += 1.05;
+            vitesse = 0.05
+        }
         match self.duel.gagnant {
             Some(g) if matches!(self.duel.phase, Phase::Victoire | Phase::Fini) => {
                 let e = lisse(4., 40., if self.duel.phase == Phase::Fini { 99. } else { self.duel.age as f32 });

@@ -83,7 +83,9 @@ if __name__ == "__main__":
     for n, (corps, pose, calme, joie, teinte, miroir) in TOUS.items():
         c = Corps(f"{d}/c{corps}.glb"); X = []; coupes = []
         for mv, maxi in ((M2(calme), 5.0), (Penche(M2(calme), 24 if pose == "assis" else 14), 1.5), (M[LEVES[n]] if n in LEVES else M2(joie), 4.0)):
-            k = int(min(mv.fin, maxi) * IPS); Y = np.stack([c.poser(mv, i / IPS) for i in range(k)]); Y = Y if isinstance(mv, Penche) else boucle(Y); coupes.append(len(Y)); X.append(Y)
+            k = int(min(mv.fin, maxi) * IPS); Y = np.stack([c.poser(mv, i / IPS) for i in range(k)]); Y = Y if isinstance(mv, Penche) else boucle(Y)
+            if len(coupes) == 2: Y = np.concatenate([Y] * int(np.ceil(130 / len(Y))))[:max(130, len(Y))]  # la joie tient plus de quatre secondes : toute la fin de la manche
+            coupes.append(len(Y)); X.append(Y)
         h = np.argsort(-(c.w * np.array([1.0 if c.j["nodes"][q].get("name", "").endswith("Hips") else 0 for q in c.sk["joints"]])[c.jo]).sum(1))[:150]  # sommets du bassin
         X = np.concatenate(X).astype(np.float32); b = X[0][h].mean(0); X[..., 0] -= b[0]; X[..., 2] -= b[2]
         # debout : semelles à 0 ; assis : dessous des cuisses à 0

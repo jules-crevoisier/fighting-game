@@ -37,7 +37,7 @@ type Repere={C:number,E:number,P?:number,V?:number,fin:number}
 /** Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés. */
 type Allonge={m:Membre,dir:T.Vector3,angle:number,buste:number,/** Degrés de buste en plus, pour frapper plus bas que soi. */penche?:number}
 const OUVERTURE:Record<NomCoup,number>={jab:175,cross:176,hook:140,kick:174,uppercut:168,sweep:174,percee:175,super:174,airPunch:174,airKick:174,airUppercut:170,airSmash:175}
-type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,/** Longueur de la garde en boucle, en images. */finGarde:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
+type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,/** Longueur de la garde en boucle, en images. */finGarde:number,/** Longueur d'un cycle de course, en images. */finCourse:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
 
 const page=(window as any).page as {fichiers:Record<string,string>,persos:Id[],test?:boolean}
 T.DefaultLoadingManager.setURLModifier(u=>page.fichiers[u]??u)
@@ -64,7 +64,7 @@ export async function demarrer(){
       }
       // Coup de pied de face : la jambe se détend tout droit, sa traînée est courte.
       if(vue.kick.os.startsWith('Right')&&vue.kick.trace)vue.kick.trace=[80,vue.kick.trace[1],vue.kick.trace[2]]
-      o.aura.a.value.set(PERSOS[id].encre.aura[0]);o.aura.b.value.set(PERSOS[id].encre.aura[1]);const duree=async(g:string)=>Math.round((await clip(g,`/${id}/clips/`)).duration*60),finKo=await duree('ko'),finGarde=await duree('garde')
+      o.aura.a.value.set(PERSOS[id].encre.aura[0]);o.aura.b.value.set(PERSOS[id].encre.aura[1]);const duree=async(g:string)=>Math.round((await clip(g,`/${id}/clips/`)).duration*60),finKo=await duree('ko'),finGarde=await duree('garde'),finCourse=await duree('run')
       const allonges=Object.fromEntries((Object.keys(COUPS) as NomCoup[]).map(n=>{
         const os=vue[n].os,c=os.startsWith('Left')?'Left':'Right',j=os.includes('Toe'),m=membre(c,j);o.poserPret(CLIP(n),R[n].C,false)
         const l:Allonge[]=[{m,dir:o.visee(m),angle:OUVERTURE[n],buste:1}]
@@ -72,7 +72,7 @@ export async function demarrer(){
         const a=membre(c==='Left'?'Right':'Left',j);if(!j&&o.lieu(a.fin).distanceTo(o.lieu(m.fin))<.35){l[0].buste=.3;l.push({m:a,dir:o.visee(a),angle:OUVERTURE[n],buste:0})}
         return [n,l]})) as Record<NomCoup,Allonge[]>
       const base=Object.fromEntries(Object.entries(allonges).map(([n,l])=>[n,l[0].dir.clone()])) as Record<NomCoup,T.Vector3>
-      return {id,allonges,base,R,vue,finKo,finGarde,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
+      return {id,allonges,base,R,vue,finKo,finGarde,finCourse,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
     })());return p
   }
   const vues=[] as unknown as [Vue,Vue],recents=new Map<string,Vue>()
@@ -187,8 +187,8 @@ export async function demarrer(){
       case 'saut':return c.garde?b('guard',(n+i*13)%30,4,false):c.vrille<22?b('jump',17,3,false):b('jump',mix(5,29,Math.min(1,Math.max(0,(SAUT-c.vy)/(2*SAUT)))),3,false)
       case 'dash air':return b('dash',Math.min(11,3+t),2,false)
       case 'dash':return b('dash',Math.min(16,t*1.7+1),2)
-      // Course : la foulée suit la distance, le cycle entier couvre 1,33 m (5 m par seconde sur 16 images).
-      case 'course':return b('run',(c.pas/1.333*16)%16,3)
+      // Course : la foulée suit la distance. Les clips avancent de 5 m par seconde, quelle que soit la longueur du cycle.
+      case 'course':return b('run',(c.pas*12)%vues[i].finCourse,3)
       case 'bond':return b('backdash',Math.min(16,t),2,false)
       case 'coup':if(c.coup==='sweep')basse[i]=n
         return b(CLIP(c.coup!),imageCoup(i,c,gel),c.t<duel.coups[i][c.coup!].debut?3:0,!COUPS[c.coup!].air,c.y,c.coup!+'#'+debuts[i])

@@ -22,7 +22,7 @@ const VUE:Record<NomCoup,{os:string,pivot:string,angle:number,taille:number,lame
   airPunch:{os:'RightHandMiddle1',pivot:'RightArm',angle:-.5,taille:.8,lames:LEGERE,attente:2},
   airKick:{os:'RightToeBase',pivot:'RightUpLeg',angle:-.4,taille:1.2,lames:FRANCHE,attente:2},
 }
-const GESTES=['garde','walk','back','crouch','guard','lowGuard','block','dash','backdash','jump','fall','launch','down','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS)]
+const GESTES=['garde','walk','back','crouch_in','crouch','crouch_out','guard','lowGuard','block','dash','backdash','jump','launch','rise','ko','win','hit_haut','hit_ventre',...Object.keys(COUPS)]
 const LAME:[string,string]=['#ff7a1e','#ffd23c'],ARC:[string,string,string]=['#fff3dc','#ff5a48','#2a0a30'],GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 /** Pose de chaque image d'un coup : élan tenu, pas d'approche, impact en une image, geste qui traverse, retour. */
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
@@ -99,26 +99,33 @@ export async function demarrer(){
     const c=duel.c[i],t=c.t,b=(clip:string,im:number,fond=6,sol=true,y=c.y,cle=clip):Pose=>({clip,im,sol,y,fond,cle})
     switch(c.etat){
       // Un cycle de marche fait 16 images et 48 cm : la foulée suit la distance, les pieds ne glissent pas.
-      case 'libre':return c.garde?b('guard',(n+i*13)%30,4):c.marche>0?b('walk',(c.pas/.48*16)%16,5):c.marche<0?b('back',(c.pas/.48*16)%16,5):n-poses[i]<6?b('jump',30+n-poses[i],2):b('garde',(n*.8+i*17)%40,9)
-      case 'accroupi':return c.garde?b('lowGuard',(n+i*9)%36,4):b('crouch',(n*.7)%40,6)
+      case 'libre':return c.garde?b('guard',(n+i*13)%30,4):c.marche>0?b('walk',(c.pas/.48*16)%16,5):c.marche<0?b('back',(c.pas/.48*16)%16,5):n-poses[i]<6?b('jump',30+n-poses[i],2):n-basse[i]<8?b('crouch_out',n-basse[i],2):b('garde',(n*.8+i*17)%40,9)
+      case 'accroupi':{
+        // Elle ne redescend pas si elle sort d'un balayage : elle est déjà en bas.
+        if(n-basse[i]>2)descente[i]=n;basse[i]=n;const d=n-descente[i]
+        return c.garde?b('lowGuard',(n+i*9)%30,4):d<7?b('crouch_in',d,2):b('crouch',(d-7)%32,2)}
       case 'appel':return b('jump',t*1.2,3)
       case 'saut':return b('jump',mix(5,29,Math.min(1,Math.max(0,(SAUT-c.vy)/(2*SAUT)))),3,false)
       case 'dash':return b('dash',Math.min(16,t+1),2)
       case 'bond':return b('backdash',Math.min(12,t*.8),2)
-      case 'coup':return b(c.coup!,imageCoup(c,gel),c.t<COUPS[c.coup!].debut?3:0,!COUPS[c.coup!].air,c.y,c.coup!+'#'+debuts[i])
+      case 'coup':if(c.coup==='sweep')basse[i]=n
+        return b(c.coup!,imageCoup(c,gel),c.t<COUPS[c.coup!].debut?3:0,!COUPS[c.coup!].air,c.y,c.coup!+'#'+debuts[i])
       case 'touche':{const k=COUPS[c.recu!],g=gel>0&&t===0;return b(k.reaction==='ventre'?'hit_ventre':'hit_haut',g?5:Math.min(28,5+t*(20/Math.max(16,k.etourdi))),0,true,c.y,'touche#'+debuts[i])}
-      case 'bloque':return COUPS[c.recu!].hauteur==='bas'?b('lowGuard',0,2):b('block',gel>0&&t===0?3:Math.min(14,3+t*.8),0,true,c.y,'bloque#'+debuts[i])
+      case 'bloque':{
+        // Accroupie, elle bloque sans se relever.
+        const bas=COUPS[c.recu!].hauteur==='bas'||n-basse[i]<5;if(bas)basse[i]=n
+        return bas?b('lowGuard',0,2):b('block',gel>0&&t===0?3:Math.min(14,3+t*.8),0,true,c.y,'bloque#'+debuts[i])}
       case 'envol':{
         const leve=gel>0&&t===0&&c.recu==='uppercut'?.16*lisse(0,6,duel.gelTotal-gel):0
         const v=c.vy,im=gel>0&&t===0?(c.envols>1?9:4+2*lisse(0,4,duel.gelTotal-gel)):v>.05?mix(12,5,Math.min(1,(v-.05)/.08)):v>-.06?mix(17,12,(v+.06)/.11):Math.min(26,mix(17,26,Math.min(1,(-v-.06)/.08)));return b('launch',im,2,false,c.y+leve,'envol')}
       case 'couche':return b('launch',Math.min(52,27+t),0,false,0)
-      case 'releve':return t<8?b('down',t*1.4,6):b('rise',Math.min(13,(t-8)*.76),4)
+      case 'releve':return b('rise',Math.min(26,t),2)
       case 'ko':if(gel>0&&t===0&&dernier[i]!=='envol')return b(COUPS[c.recu!].reaction==='ventre'?'hit_ventre':'hit_haut',5,0)
         return duel.phase==='ko'||duel.phase==='victoire'||duel.phase==='fini'?dernier[i]==='envol'||dernier[i]==='couche'?b('launch',Math.min(52,27+t),0,false,0):b('ko',Math.min(110,t*1.1),4):b('ko',110)
       case 'victoire':return b('win',t<110?t:40+(t-40)%70,12)
     }
   }
-  const debuts=[0,0],/** Image de la dernière réception de saut. */poses=[-99,-99],dernier:[string,string]=['','']
+  const debuts=[0,0],/** Image de la dernière réception de saut. */poses=[-99,-99],/** Dernière image passée accroupie, et début de la descente. */basse=[-99,-99],descente=[-99,-99],dernier:[string,string]=['','']
   const lumiere0=sc.lumiere.position.clone()
 
   /** Traduit ce qui vient d'arriver en éclats, traînées, poussière et sons. */

@@ -100,7 +100,7 @@ pub fn dessiner(ui: &mut Ui, f: &Fiche, o: &Options) {
                 }
             }
             if let Some(l) = o.lignes.get(o.ici) {
-                ui.texte(&l.aide, 92., 930., &Style { alpha: vient(o.bouge, 0., 0.2), ..mot(34., ENCRE) })
+                ui.texte(&l.aide, 92., 930., &Style { alpha: vient(o.bouge, 0., 0.2), ..mot(38., ENCRE) })
             }
             let pied = [("← →", "← →", "Régler"), ("A E", "LB RB", "Page"), ("Échap", "B", "Retour")];
             ui.sous(Affine2::from_scale_angle_translation(Vec2::splat(0.86), 0., vec2(92., 1010.)), |ui| {

@@ -433,7 +433,7 @@ impl Jeu {
             for c in &mut p.image.r.corps {
                 c.blanc *= e
             }
-            combat(ui, &p.scene, &p.image.camera, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k, self.suite.lieu != Lieu::Combat || self.suite.en_combat() || self.tau > 1.);
+            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), p.scene.n() as f32 - 1. + k, self.suite.lieu != Lieu::Combat || self.suite.en_combat() || self.tau > 1.);
             self.suite.dessiner(ui);
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             let (x, y) = (p.scene.personnage(0).clone(), p.scene.personnage(1).clone());
@@ -642,7 +642,7 @@ impl Jeu {
         scene.composer(k, image);
         if !essai {
             let p = self.partie.as_ref().unwrap();
-            combat(ui, &p.scene, &p.image.camera, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32, true)
+            combat(ui, &p.scene, &p.suivi, self.joue.qui.map(|i| &self.suite.fiches[i]), tau as f32, true)
         }
         if let Some(e) = &self.erreur {
             erreur(ui, e)
@@ -790,7 +790,7 @@ impl ApplicationHandler for Jeu {
             Ok(c) => {
                 self.atelier = Some(Atelier::nouveau(self.fenetre.as_ref().unwrap(), &c.r.device, c.vue));
                 for (i, (id, _)) in self.d.fiches.iter().enumerate() {
-                    if let Err(e) = c.r.ui.portrait_lu(&c.r.queue, i, &self.dossier.join("portraits").join(format!("{id}.webp"))) {
+                    if let Err(e) = c.r.ui.visages(&c.r.queue, i, &self.dossier.join("portraits"), id) {
                         log::warn!("{e}")
                     }
                 }

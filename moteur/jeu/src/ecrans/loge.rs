@@ -36,7 +36,7 @@ impl Loge {
         self.qui == qui && self.fete == fete
     }
     pub fn montre(l: Lieu) -> bool {
-        matches!(l, Lieu::Titre | Lieu::Menu | Lieu::Options | Lieu::Choix | Lieu::Duel | Lieu::Bilan)
+        matches!(l, Lieu::Titre | Lieu::Menu | Lieu::Options | Lieu::Commandes | Lieu::Choix | Lieu::Duel | Lieu::Bilan)
     }
     /// Avance de `dt` secondes et dessine les corps de l'écran `lieu` dans la vue de l'interface. `h` : hauteur de l'écran.
     pub fn dessiner(&mut self, r: &mut Rendu, d: &Donnees, lieu: Lieu, dt: f32, h: u32) {
@@ -61,7 +61,8 @@ impl Loge {
             let tete = pose.lieu(p[i].corps.r.tete);
             // Les hauteurs de cadrage sont comptées depuis la tête : grand ou petit, chacun a le regard au même endroit.
             let vise = if c.metres < 1.4 { Vec3::new(tete.x, 0., tete.z) } else { Vec3::ZERO };
-            cadres[i] = Some(Cadre { vise: vise + Vec3::Y * (tete.y + c.vise.y), ..c })
+            let recul = d.fiches[self.qui[i]].1.affiche.recul;
+            cadres[i] = Some(Cadre { vise: vise + Vec3::Y * (tete.y + c.vise.y * recul), metres: c.metres * recul, ..c })
         }
         r.vitrine(&mut self.image, &d.scene.lumiere, [&p[0].corps, &p[1].corps], cadres, taille)
     }
@@ -72,7 +73,7 @@ fn cadrer(l: Lieu, i: usize, fete: Option<usize>, face: f32) -> Option<(f32, Cad
     let c = |y: f32, place: [f32; 2], metres: f32| Cadre { vise: Vec3::Y * y, place, metres, lampe: -face, ..Default::default() };
     match l {
         Lieu::Titre if i == 0 => Some((52., Cadre { plongee: -0.5, ouverture: 32., ..c(-0.62, [0.5, 0.55], 2.0) })),
-        Lieu::Menu | Lieu::Options if i == 0 => Some((40., Cadre { plongee: -0.25, ..c(-0.38, [0.70, 0.55], 1.62) })),
+        Lieu::Menu | Lieu::Options | Lieu::Commandes if i == 0 => Some((40., Cadre { plongee: -0.25, ..c(-0.38, [0.70, 0.55], 1.62) })),
         Lieu::Choix => {
             let x = [0.25, 0.75][i];
             Some((38., Cadre { plongee: -0.2, coupe: [i as f32 * 0.5, 0., 0.5 + i as f32 * 0.5, 1.], ..c(-0.30, [x, 0.46], 1.62) }))

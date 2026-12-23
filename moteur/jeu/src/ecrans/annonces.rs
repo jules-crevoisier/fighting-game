@@ -20,7 +20,7 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
     }
     if ko {
         // Deux rangées de crocs entrent dans l'image, sans la fermer.
-        machoire(ui, 0.40 * vient(t, 0., 0.12) * (1. - part(t, duree - 0.25, 0.25)), [teinte(VERMILLON); 2])
+        machoire(ui, 0.40 * vient(t, 0., 0.12) * (1. - part(t, duree - 0.25, 0.25)), [c.unwrap_or(teinte(VERMILLON)); 2])
     }
     ui.sous(p, |ui| {
         let frappe = vient(t, 0., 0.11);
@@ -36,7 +36,7 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
             let l = ui.largeur(texte, &st) / 2. + 260.;
             let passe = vient(t, 0.02, 0.2);
             // Encre pour les mots de l'arbitre : une couleur de combattant dirait que c'est son tour.
-            let bande = if ko { teinte(VERMILLON) } else { c.unwrap_or(teinte(ENCRE)) };
+            let bande = teinte(if ko { VERMILLON } else { ENCRE });
             ui.pinceau(vec2(-l, 22.), vec2(-l + 2. * l * passe, -12.), st.taille * 0.98, voile(bande, 1. - k), 21.);
             let noir = Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.045, ..st };
             fendu(ui, texte, 9., y - 400. + 13., &noir, e, -0.12);
@@ -45,19 +45,18 @@ pub fn dessiner(ui: &mut Ui, texte: &str, t: f32, duree: f32, c: Option<Vec4>) {
     })
 }
 
-/// Un mot bref près d'un corps : CONTRE, PUNITION… `x`, `y` en pixels d'écran.
-pub fn bref(ui: &mut Ui, texte: &str, x: f32, y: f32, t: f32, c: Vec4) {
-    if t > 0.75 {
+/// Un mot bref sous la barre de celui qui l'a mérité : CONTRE, PUNITION… `x`, `y` : son bord extérieur ; `s` : -1 à gauche, 1 à droite.
+pub fn bref(ui: &mut Ui, texte: &str, x: f32, y: f32, s: f32, t: f32, c: Vec4) {
+    let a = 1. - part(t, 0.75, 0.2);
+    if a <= 0. {
         return;
     }
-    let k = ui.k();
-    let a = 1. - part(t, 0.55, 0.2);
-    let s = 1.6 - 0.6 * vient(t, 0., 0.08);
-    let pose = Affine2::from_translation(vec2(x, y - 46. * k * vient(t, 0., 0.7))) * Affine2::from_scale_angle_translation(Vec2::splat(k * s), -0.07, Vec2::ZERO);
+    let coup = 1.5 - 0.5 * vient(t, 0., 0.08);
+    let pose = Affine2::from_translation(vec2(x + s * 120. * (1. - a), y)) * Affine2::from_scale_angle_translation(Vec2::splat(coup), -0.04 * s, Vec2::ZERO);
     ui.sous(pose, |ui| {
-        let st = Style { cale: 0.5, epais: 0.07, alpha: a, ..titre(62., OS) };
-        let l = ui.largeur(texte, &st) / 2. + 50.;
-        ui.pinceau(vec2(-l, 24.), vec2(-l + 2. * l * vient(t, 0., 0.12), 16.), 60., voile(c, a), 5.);
+        let st = Style { cale: s * 0.5 + 0.5, epais: 0.07, alpha: a, ..titre(56., OS) };
+        let l = ui.largeur(texte, &st) + 90.;
+        ui.pinceau(vec2(s * 34., 23.), vec2(s * 34. - s * l * vient(t, 0., 0.12), 15.), 58., voile(c, a), 5.);
         ui.texte(texte, 0., 0., &st)
     })
 }

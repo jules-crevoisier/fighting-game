@@ -102,10 +102,12 @@ pub struct Affiche {
     pub surnom: String,
     /// Force, vitesse, allonge, de 1 à 5.
     pub notes: [i32; 3],
+    /// Place qu'il prend dans les écrans : plus de 1 recule la caméra, pour les carrures larges.
+    pub recul: f32,
 }
 impl Default for Affiche {
     fn default() -> Self {
-        Affiche { couleur: "#2fd9a8".into(), bete: "murene".into(), surnom: String::new(), notes: [3; 3] }
+        Affiche { couleur: "#2fd9a8".into(), bete: "murene".into(), surnom: String::new(), notes: [3; 3], recul: 1. }
     }
 }
 /// La fiche d'un combattant (`combattants/<nom>/fiche.toml`).

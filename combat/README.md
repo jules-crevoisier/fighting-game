@@ -19,5 +19,11 @@ Lignes de vitesse et image d'impact sont gardées pour le spécial. Les gestes o
 
 ## Jeu jouable (à côté du jeu actuel, qui n'est pas touché)
 - `duel.ts` : les règles, sans rendu (60 images par seconde, mètres) : coups, garde, chutes, jauge, manches, adversaire.
-- `persos.ts` : les combattants du jeu. `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, menu, tactile ; `son.ts` : sons synthétisés.
+- `persos.ts` : les combattants du jeu. `jeu.ts` : le combat en direct avec le rendu et les effets du film ; `ecran.ts` : barres, menu, tactile .
 - `node combat/jeu.mjs <sortie.html> --combattant bagarreuse,rig.glb,a.webp,b.webp,<clips> [--combattant boxeur,...] [--test]` fabrique une seule page qui s'ouvre d'un double clic. La page contient les modèles : ne jamais la committer. `--test` expose `window.essai` pour avancer image par image.
+
+## Sons
+- `sons.ts` : les recettes, en code pur, sans navigateur ni fichier. Un coup empile claque, corps, masse, craquement, air et lieu ; `Pile.spectre` le rapproche d'un profil par octave relevé sur de vrais jeux de combat (étude seulement, aucun son copié).
+- `sons-ouvrier.ts` les calcule au chargement, à côté du jeu ; `son.ts` les joue. Pendant le combat rien n'est synthétisé. La matière et le poids de chaque combattant sont dans `VOIX` (`son.ts`) ; un nouveau venu frappe à mains nues tant qu'il n'y est pas.
+- Contrôle : `node combat/outils/sons.mjs <dossier>` écrit les WAV, `python3 combat/outils/spectre.py sortie.png a.wav b.wav` les dessine, `node combat/outils/ecoute.mjs page.html` fait une page d'écoute.
+- Le grave doit gronder (bruit) et non tenir une note : une onde pure qui dure sonne comme une boîte à rythmes.

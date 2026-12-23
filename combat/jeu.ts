@@ -125,7 +125,7 @@ export async function demarrer(){
 
   // ── Commandes ──
   const touches=new Set<string>(),CLAVIER:Record<string,Bouton>={ArrowLeft:'gauche',KeyA:'gauche',KeyQ:'gauche',ArrowRight:'droite',KeyD:'droite',ArrowUp:'haut',KeyW:'haut',KeyZ:'haut',ArrowDown:'bas',KeyS:'bas',KeyJ:'leger',KeyK:'lourd',KeyL:'special',Space:'dash',ShiftLeft:'dash'}
-  addEventListener('keydown',e=>{if(e.code==='Escape'){pause=!pause;ecran.pause(pause);return}if(CLAVIER[e.code]){e.preventDefault();if(!e.repeat)appuyer(CLAVIER[e.code]);touches.add(e.code)}son.reveiller()});addEventListener('keyup',e=>touches.delete(e.code));addEventListener('blur',()=>touches.clear())
+  addEventListener('keydown',e=>{if(e.code==='Escape'){pause=!pause;ecran.pause(pause);return}if(CLAVIER[e.code]){e.preventDefault();if(!e.repeat)appuyer(CLAVIER[e.code]);touches.add(e.code)}});addEventListener('keyup',e=>touches.delete(e.code));addEventListener('blur',()=>touches.clear())
   // Chaque appui compte, même plus court qu'une image ou répété très vite : il attend ici son tour.
   const appuis=new Map<Bouton,number>(),appuyer=(b:Bouton)=>{if(lance&&!pause)appuis.set(b,Math.min(2,(appuis.get(b)??0)+1))};let tenu=rien()
   ecran.surTouche=appuyer
@@ -142,11 +142,11 @@ export async function demarrer(){
   }
   const styles=()=>vues.map(v=>PERSOS[v.id].style??{}) as [Style,Style]
   let duel=new Duel(portees,false,styles()),ordi=new Ordinateur(1),pause=false,n=0,mode:'combat'|'entrainement'='combat',lance=false
-  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54)}
+  const nouveau=(m:'combat'|'entrainement',niveau:number)=>{mode=m;duel=new Duel(portees,m==='entrainement',styles());ordi=new Ordinateur(1,niveau);for(const f of fx)jeter(f.o);fx.length=0;trauma=0;choc=null;lance=true;pause=false;coupe=true;ecran.commencer(m);ecran.annonce(m==='entrainement'?'ENTRAÎNEMENT':'MANCHE 1',54);son.fait('manche')}
   // Le menu peut changer les combattants : on attend qu'ils soient là avant de commencer.
   let attente:Promise<void>=Promise.resolve()
-  ecran.surChoix=(a,b)=>{ecran.occupe(true);attente=attente.then(async()=>{await installer(a,b);lance=false;duel=new Duel(portees,false,styles());choc=null;coupe=true;for(const f of fx)jeter(f.o);fx.length=0;ecran.occupe(false)})}
-  ecran.surLancer=(m,niveau)=>{attente.then(()=>nouveau(m,niveau))};ecran.surPause=()=>{pause=!pause;ecran.pause(pause)}
+  ecran.surChoix=(a,b)=>{son.menu('choisi');ecran.occupe(true);attente=attente.then(async()=>{await installer(a,b);lance=false;duel=new Duel(portees,false,styles());choc=null;coupe=true;for(const f of fx)jeter(f.o);fx.length=0;ecran.occupe(false)})}
+  ecran.surLancer=(m,niveau)=>{son.menu('valide');attente.then(()=>nouveau(m,niveau))};ecran.surPause=()=>{pause=!pause;son.menu(pause?'retour':'valide');ecran.pause(pause)}
 
   // ── Effets en cours : chacun connaît son âge et disparaît tout seul ──
   type Effet={o:T.Object3D,maj:(a:number,k:T.Camera)=>void};const fx:{o:T.Object3D,n:number,vie:number,m:(a:number)=>void}[]=[]
@@ -216,22 +216,24 @@ export async function demarrer(){
   /** Traduit ce qui vient d'arriver en éclats, traînées, poussière et sons. */
   const reagir=()=>{
     for(const f of duel.faits){
-      const m=duel.c[f.par],a=duel.c[1-f.par],g=++graine,N=PERSOS[vues[f.par].id].encre
+      const m=duel.c[f.par],a=duel.c[1-f.par],g=++graine,qui=vues[f.par].id,N=PERSOS[qui].encre,cote=(m.x-cam.x)/4
       if(f.type==='reception')poses[f.par]=n
-      if(f.type==='elan'){debuts[f.par]=n;son.souffle(duel.coups[f.par][f.coup].fort,.0)}
-      else if(f.type==='dash'||f.type==='bond'){suivre(new Biseau(V(m.x-(f.type==='dash'?.5:-.5)*m.face,0,.2),m.face*(f.type==='dash'?1:-1),1.5,g,18),2);son.pas(.5)}
-      else if(f.type==='reception'){suivre(new Bouffee(V(m.x,0,.15),4,.18,g,22,1));son.pas(.6)}
-      else if(f.type==='super saut'){suivre(new Bouffee(V(m.x,0,.15),9,.3,g,30,1.9));suivre(new Onde(LEGER,.2,1.5,18,V(0,1,.0001),8,.10),0,24);fx[fx.length-1].o.position.set(m.x,.04,0);son.souffle(.8,.0)}
-      else if(f.type==='double saut'||f.type==='reprise'){suivre(new Onde(LEGER,.12,.95,16,V(-.25*(Math.sign(m.vx)||0),1,.35),8,.10),0,22);fx[fx.length-1].o.position.set(m.x,m.y+.1,.1);son.souffle(.5,.0)}
-      else if(f.type==='dash air'){suivre(new Onde(LEGER,.15,1.05,15,V(1,.05,.35),8,.11),0,22);fx[fx.length-1].o.position.set(m.x-.25*m.sensAir,m.y+.95,.05);son.souffle(.6,.0)}
-      else if(f.type==='mur'){const s=Math.sign(m.x),F=PERSOS[vues[1-f.par].id].encre;suivre(new Onde(F.gerbe,.2,1.8,22,V(1,0,.3),9,.12),0,30);fx[fx.length-1].o.position.set(m.x+.2*s,m.y+.9,0);suivre(new Gerbe(F.gerbe,30,V(m.x+.2*s,m.y+.9,.1),V(-s,.4),4,g,1));trauma=Math.max(trauma,.05);son.chute()}
-      else if(f.type==='chute'){suivre(new Bouffee(V(m.x,0,.2),9,.34,g,34,1.5));suivre(new Biseau(V(m.x-.5*m.face,0,.25),1,1.7,g,22));trauma=Math.max(trauma,.03);son.chute()}
-      else if(f.type==='marteau'){const F=PERSOS[vues[1-f.par].id].encre;suivre(new Onde(F.gerbe,.3,2.6,26,V(0,1,.0001),9,.12),0,34);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.25),14,.5,g,44,2.4));suivre(new Gerbe(F.gerbe,60,V(m.x,.1,.1),V(-.2*m.face,1),5,g,1));suivre(new Biseau(V(m.x+.8*m.face,0,.25),-m.face,2.4,g,24));trauma=Math.max(trauma,.07);son.chute()}
-      else if(f.type==='gros plan'){suivre(new Onde(N.gerbe,.3,1.9,24,V(0,1,.0001),8,.12),0,30);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.1),9,.3,g,34,1.6));son.charge()}
-      else if(f.type==='combat'){ecran.annonce('COMBAT !',32);son.cloche()}
-      else if(f.type==='manche'){ecran.annonce('MANCHE '+duel.manche,44);coupe=true;choc=null}
-      else if(f.type==='temps')ecran.annonce('TEMPS ÉCOULÉ',110)
-      else if(f.type==='fin')ecran.fin(f.par===0)
+      if(f.type==='elan'){debuts[f.par]=n;const k=duel.coups[f.par][f.coup];son.elan(f.par,qui,f.coup,k.fort,k.debut-m.t,cote)}
+      else if(f.type==='saut')son.fait('saut',cote,qui)
+      else if(f.type==='releve')son.fait('releve',cote,qui)
+      else if(f.type==='dash'||f.type==='bond'){suivre(new Biseau(V(m.x-(f.type==='dash'?.5:-.5)*m.face,0,.2),m.face*(f.type==='dash'?1:-1),1.5,g,18),2);son.fait(f.type,cote,qui)}
+      else if(f.type==='reception'){suivre(new Bouffee(V(m.x,0,.15),4,.18,g,22,1));son.fait('reception',cote,qui)}
+      else if(f.type==='super saut'){suivre(new Bouffee(V(m.x,0,.15),9,.3,g,30,1.9));suivre(new Onde(LEGER,.2,1.5,18,V(0,1,.0001),8,.10),0,24);fx[fx.length-1].o.position.set(m.x,.04,0);son.fait('super saut',cote,qui)}
+      else if(f.type==='double saut'||f.type==='reprise'){suivre(new Onde(LEGER,.12,.95,16,V(-.25*(Math.sign(m.vx)||0),1,.35),8,.10),0,22);fx[fx.length-1].o.position.set(m.x,m.y+.1,.1);son.fait('double saut',cote,qui)}
+      else if(f.type==='dash air'){suivre(new Onde(LEGER,.15,1.05,15,V(1,.05,.35),8,.11),0,22);fx[fx.length-1].o.position.set(m.x-.25*m.sensAir,m.y+.95,.05);son.fait('dash air',cote,qui)}
+      else if(f.type==='mur'){const s=Math.sign(m.x),F=PERSOS[vues[1-f.par].id].encre;suivre(new Onde(F.gerbe,.2,1.8,22,V(1,0,.3),9,.12),0,30);fx[fx.length-1].o.position.set(m.x+.2*s,m.y+.9,0);suivre(new Gerbe(F.gerbe,30,V(m.x+.2*s,m.y+.9,.1),V(-s,.4),4,g,1));trauma=Math.max(trauma,.05);son.fait('chute',cote,qui)}
+      else if(f.type==='chute'){suivre(new Bouffee(V(m.x,0,.2),9,.34,g,34,1.5));suivre(new Biseau(V(m.x-.5*m.face,0,.25),1,1.7,g,22));trauma=Math.max(trauma,.03);son.fait('chute',cote,qui)}
+      else if(f.type==='marteau'){const F=PERSOS[vues[1-f.par].id].encre;suivre(new Onde(F.gerbe,.3,2.6,26,V(0,1,.0001),9,.12),0,34);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.25),14,.5,g,44,2.4));suivre(new Gerbe(F.gerbe,60,V(m.x,.1,.1),V(-.2*m.face,1),5,g,1));suivre(new Biseau(V(m.x+.8*m.face,0,.25),-m.face,2.4,g,24));trauma=Math.max(trauma,.07);son.fait('marteau',cote)}
+      else if(f.type==='gros plan'){suivre(new Onde(N.gerbe,.3,1.9,24,V(0,1,.0001),8,.12),0,30);fx[fx.length-1].o.position.set(m.x,.04,0);suivre(new Bouffee(V(m.x,0,.1),9,.3,g,34,1.6));son.charge(f.par,qui,cote)}
+      else if(f.type==='combat'){ecran.annonce('COMBAT !',32);son.fait('combat')}
+      else if(f.type==='manche'){ecran.annonce('MANCHE '+duel.manche,44);son.fait('manche');coupe=true;choc=null}
+      else if(f.type==='temps'){ecran.annonce('TEMPS ÉCOULÉ',110);son.fait('temps')}
+      else if(f.type==='fin'){ecran.fin(f.par===0);son.fait(f.par===0?'gagne':'perdu')}
       else if(f.type==='impact'){
         const k=duel.coups[f.par][f.coup],v=vues[f.par],u=v.vue[f.coup],at=f.bloque?1:u.attente;debuts[1-f.par]=n
         // Pose exacte de l'impact : c'est elle qui donne le point touché et la traînée.
@@ -239,17 +241,17 @@ export async function demarrer(){
         if(f.coup==='super'||f.coup==='percee')p.y=Math.max(p.y,1.0);// Un grand face à une petite : l'éclat reste à hauteur du corps touché.
         else if(f.coup!=='uppercut'&&a.y<=0&&!k.air)p.y=Math.min(p.y,vues[1-f.par].o.lieu('Head').y+.04)
         p.addScaledVector(sens,.10);p.z+=.15
-        if(f.bloque){const e=new Fourche(.55+k.fort*.35,ang,LEGERE,8,...GARDEE);e.o.position.copy(p);suivre(e,at,20);suivre(new Gerbe(LEGER,5,p,sens,2,g,.35),at,40);son.garde(k.fort)}
+        if(f.bloque){const e=new Fourche(.55+k.fort*.35,ang,LEGERE,8,...GARDEE);e.o.position.copy(p);suivre(e,at,20);suivre(new Gerbe(LEGER,5,p,sens,2,g,.35),at,40);son.garde(f.par,qui,k.fort,(a.x-cam.x)/4)}
         else{
           const e=new Fourche(u.taille,ang,u.lames,k.fort>=1?14:k.fort>.5?11:9,...N.lame);e.o.position.copy(p);suivre(e,at,24);suivre(new Gerbe(N.gerbe,Math.round(5+k.fort*22),p,sens,2+k.fort*2.4,g*17+5,.35),at,60)
           if(k.fort>.5)suivre(new Biseau(V(m.x-.75*m.face,0,.25),m.face,1.7,g,20))
           if(k.fort>=1)suivre(new Bouffee(V(a.x,0,.15),6,.26,g,30),at)
-          son.coup(k.fort)
+          son.coup(f.par,qui,f.coup,k.fort,k.gel,m.combo,(a.x-cam.x)/4)
         }
         if(u.trace){const [ouv,axe0,part]=u.trace,axe=axe0.clone().normalize();if(m.face<0)axe.set(axe.x,-axe.y,-axe.z);const b=v.o.lieu(u.os).sub(o),ch=Array.from({length:15},(_,i)=>b.clone().applyAxisAngle(axe,-ouv*rad*(1-i/14)).add(o));suivre(new Croissant(ch,o,part,k.gel-2,8,g,...N.arc),0,k.gel+14)}
         if(f.coup==='super'&&!f.bloque){const a0=k.marteau?-1.1:.05,e=new Fourche(2.8,m.face>0?a0:Math.PI-a0,GRANDE,12,...N.lame);e.o.position.set(p.x,1.1,.05);suivre(e,k.gel,24);suivre(new Gerbe(N.gerbe,110,p.clone().setY(1.1),k.marteau?V(.3*m.face,1):V(m.face,.1),7,g,1),k.gel,70);if(!k.marteau){suivre(new Bouffee(V(p.x+.5*m.face,0,.2),12,.42,g,46,2.6),k.gel+1);suivre(new Bouffee(V(p.x+1.9*m.face,0,.1),10,.46,g+1,46,2.2),k.gel+4)}}
         choc={n,p,fort:f.bloque?k.fort*.3:k.fort,par:f.par,bloque:f.bloque,coup:f.coup,attente:at}
-        if(f.ko){ecran.annonce('K.O.',110);son.ko()}
+        if(f.ko){ecran.annonce('K.O.',110);son.fait('ko')}
       }
     }
     dernier[0]=duel.c[0].etat==='ko'?dernier[0]:duel.c[0].etat;dernier[1]=duel.c[1].etat==='ko'?dernier[1]:duel.c[1].etat
@@ -310,7 +312,7 @@ export async function demarrer(){
   let perdu=false
   r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();perdu=true;ecran.panne(true)})
   r.domElement.addEventListener('webglcontextrestored',()=>{perdu=false;niveau=Math.min(3,niveau+1);setTimeout(()=>{ajuster();ecran.panne(false)},50)})
-  const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();ecran.jouer(duel,VIE,JAUGE)}
+  const tic=(cmd:Commande,cmd2:Commande)=>{n++;duel.pas([cmd,cmd2]);reagir();son.suivre(duel,[vues[0].id,vues[1].id],JAUGE,cam.x);ecran.jouer(duel,VIE,JAUGE)}
 
   // Tout est dessiné une fois avant de commencer : pas d'à-coup au premier impact.
   {const p=V(0,1,0);for(const e of [new Fourche(1,0,GRANDE,9,...FEU.lame),new Gerbe(FEU.gerbe,4,p,V(1,0),2,1),new Bouffee(p,3,.2,1),new Biseau(p,1,1,1,20),new Onde(FEU.gerbe,.3,1,20,V(0,1,.0001),1,.12),new Croissant([p,V(1,1),V(1,2)],p,.4,5,8,1,...FEU.arc)])suivre(e,0,3);for(const v of vues)v.o.flammes(1,0);n=1;peindre(1);
@@ -332,6 +334,6 @@ export async function demarrer(){
     // Un écran à 60, 120 ou 30 images par seconde n'est jamais tout à fait régulier : on arrondit, sinon le combat saute ou répète une image.
     let f=dt*.06;for(const m of [.5,1,2,3])if(Math.abs(f-m)<m*.12)f=m;reste+=f;let k=0;while(reste>=1&&k<6){reste--;k++;tic(lire(),mode==='entrainement'?rien():ordi.jouer(duel))}if(reste>6)reste=0;if(k)peindre(k)
   }
-  if(page.test)Object.assign(window,{essai:{nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,infos:()=>r.info.memory,compter:()=>n},pret:true});else requestAnimationFrame(image)
+  if(page.test)Object.assign(window,{essai:{nouveau,installer,vues:()=>vues,poserCoup,tic,peindre,lire,rien,duel:()=>duel,ordi:()=>ordi,portees:()=>portees,effets:()=>fx.length,son,infos:()=>r.info.memory,compter:()=>n},pret:true});else requestAnimationFrame(image)
 }
 demarrer().catch(e=>{document.body.insertAdjacentHTML('beforeend',`<p style="position:fixed;inset:40% 10%;color:#fff;font:18px sans-serif">Le jeu n'a pas pu démarrer : ${String(e?.message??e)}</p>`);throw e})

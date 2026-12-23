@@ -42,10 +42,12 @@ struct Match {
     danger: f64,
     public: f32,
     silence: f32,
+    calme: f32,
+    creux: f32,
 }
 impl Default for Match {
     fn default() -> Self {
-        Match { danger: 0.28, public: 1., silence: 0.2 }
+        Match { danger: 0.28, public: 1., silence: 0.2, calme: 0.5, creux: 0.075 }
     }
 }
 /// Ce qu'on entend d'un décor quand personne ne se bat : `[lieu]`, ou le `son.toml` du décor.
@@ -267,6 +269,7 @@ pub struct Son {
     /// Gain voulu de chaque boucle : on n'envoie que ce qui change.
     gains: [f32; PLACES],
     voile: f32,
+    fond: f32,
     // Le match.
     temps: f32,
     n: i32,
@@ -274,6 +277,8 @@ pub struct Son {
     /// Ardeur du public, de 0 à 1 : les coups la font monter, le calme la fait retomber.
     chaleur: f32,
     cri: f32,
+    /// Dernier échange de coups.
+    echange: f32,
     corne: f32,
 }
 impl Son {
@@ -309,11 +314,13 @@ impl Son {
             moment: Moment::Menu,
             gains: [0.; PLACES],
             voile: 1.,
+            fond: 1.,
             temps: 0.,
             n: 0,
             manche: 0,
             chaleur: 0.,
             cri: 0.,
+            echange: -9.,
             corne: 20.,
         };
         s.relire(decor);
@@ -412,6 +419,15 @@ impl Son {
     /// Ce qu'un son entraîne : l'os sous le poing, l'eau sous le pied, la porte qui gémit, le public qui crie.
     fn autour(&mut self, nom: &str, cote: f32, retard: f32) {
         let eau = self.eau();
+        if nom.starts_with("coup-") || nom.starts_with("garde-") || nom == "parade" {
+            self.echange = self.temps
+        }
+        // Le vide finit à l'instant de l'impact, là où l'air du coup passe.
+        let passe = if nom.starts_with("charge-") { 0.70 } else if nom.starts_with("souffle-") && nom.ends_with("-special") { 0.222 } else if nom.starts_with("souffle-") && nom.ends_with("-lourd") { 0.162 } else { 0. };
+        let c = self.r.partie.creux;
+        if passe > 0. && c > 0. {
+            self.envoyer(Ordre::Creux((retard + passe - c).max(0.), c))
+        }
         let force = nom.strip_prefix("coup-").and_then(|n| n.rsplit_once('-')).map(|(_, f)| f);
         if let Some(f) = force {
             for (s, v, chance) in self.r.compagnons.get(f).cloned().unwrap_or_default() {
@@ -506,6 +522,12 @@ impl Son {
             self.envoyer(Ordre::Voile(v))
         }
     }
+    fn presence(&mut self, v: f32) {
+        if self.fond != v {
+            self.fond = v;
+            self.envoyer(Ordre::Fond(v))
+        }
+    }
     /// Règle les fonds du lieu selon le moment, l'eau et l'ardeur du public.
     fn fonds(&mut self, temps: f32) {
         let part = match self.moment {
@@ -538,6 +560,7 @@ impl Son {
             return;
         }
         self.moment = m;
+        self.presence(1.);
         match m {
             Moment::Menu | Moment::Selection => {
                 if self.gains[MENU] == 0. {
@@ -591,6 +614,9 @@ impl Son {
             // Le coup de grâce coupe l'orchestre.
             Phase::Ko | Phase::Victoire | Phase::Fini => self.musique([0.; 6], [0.; 2], 0.12, false),
         }
+        // On se tourne autour : la musique et le port reculent. Un coup part : tout revient.
+        let calme = d.phase == Phase::Combat && self.temps - self.echange > 0.45;
+        self.presence(if calme { self.r.partie.calme } else { 1. });
         if let Some([a, b]) = self.lieu.corne
             && self.temps > self.corne
             && d.phase == Phase::Combat

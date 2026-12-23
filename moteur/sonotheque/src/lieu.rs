@@ -290,14 +290,15 @@ pub fn corne(h: &mut Hasard) -> Stereo {
             d: 2.4,
             ton: &|s| f * (1. - 0.05 * (-s / 0.12).exp() - 0.10 * ((s - 2.) / 0.4).clamp(0., 1.)),
             force: &|s| (s / 0.18).min(1.) * (1. - ((s - 1.9) / 0.5).clamp(0., 1.)),
-            bouche: &|_| [150., 330., 620., 1100.],
+            bouche: &|_| [220., 440., 740., 1150.],
             rauque: 0.06,
             souffle: 0.12,
         }
         .chanter(h);
-        p.pose(pic(fixe(&x, Bas, 900., 0.7), v), 1., t, c);
+        p.pose(pic(fixe(&x, Bas, 1300., 0.7), v), 1., t, c);
     }
-    p.salle(0.9, 3.4, 1500., false, h).fin(-23., 1.2)
+    // La membrane est grave, mais c'est son pavillon, de 200 à 800 Hz, qu'on entend de loin.
+    p.salle(0.9, 3.4, 1700., false, h).spectre([-20., -9., -5., -4., -8., -16., -28., -40., -50.]).fin(-24., 1.2)
 }
 /// Le faisceau du phare descend : trois secondes d'annonce, le mécanisme tourne, puis il passe.
 pub fn phare(h: &mut Hasard) -> Stereo {

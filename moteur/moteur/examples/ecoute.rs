@@ -10,17 +10,15 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let duree: usize = a.get(1).map_or(60, |v| v.parse().unwrap());
     let shifts: Vec<usize> = a.iter().skip(4).map(|v| (v.parse::<f32>().unwrap() * 60.) as usize).collect();
-    let d = Donnees::charger(&Donnees::trouver().expect("dossier donnees"), "rue").unwrap();
+    let decor = std::env::var("DECOR").unwrap_or_else(|_| "rue".into());
+    let d = Donnees::charger(&Donnees::trouver().expect("dossier donnees"), &decor).unwrap();
     let t = std::time::Instant::now();
     let v = |k: &str| std::env::var(k).map_or(1., |v| v.parse().unwrap());
-    let (mut son, mut m) = Son::hors_ligne(&d.dossier, "rue", Volumes { general: 0.8, musique: v("MUSIQUE"), effets: v("EFFETS"), ambiance: v("AMBIANCE") });
+    let (mut son, mut m) = Son::hors_ligne(&d.dossier, &decor, Volumes { general: 0.8, musique: v("MUSIQUE"), effets: v("EFFETS"), ambiance: v("AMBIANCE") });
     println!("sons lus en {:?}", t.elapsed());
     let p = [a.get(2).map_or("bagarreuse", |s| s), a.get(3).map_or("boxeur", |s| s)]
         .map(|id| Arc::new(Personnage::nouveau(id, &d, Arc::new(moteur::corps::charger(&d.combattant(id)).unwrap().corps)).unwrap()));
-    // VOIX=ilse,bastien : prête une voix à qui n'en a pas encore.
-    let noms = std::env::var("VOIX").unwrap_or_else(|_| format!("{},{}", p[0].id, p[1].id));
-    let (x, y) = noms.split_once(',').expect("deux noms");
-    son.voix([x, y]);
+    son.voix([&p[0].id, &p[1].id]);
     let mut s = Scene::nouvelle(&d, p, false);
     let mut o = [Ordinateur::nouveau(0, 0.9), Ordinateur::nouveau(1, 0.85)];
     let (mut sortie, mut bloc) = (Vec::with_capacity(duree * 48000), vec![[0i16; 2]; 800]);

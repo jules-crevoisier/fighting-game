@@ -69,10 +69,18 @@ struct Reglages {
     #[serde(rename = "match")]
     partie: Match,
     lieu: Lieu,
+    voix: HashMap<String, Gorges>,
+}
+/// La voix d'un combattant et celle de sa bête : noms pris dans les sons `voix-…` et `bete-…`.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Gorges {
+    voix: String,
+    bete: String,
 }
 impl Default for Reglages {
     fn default() -> Self {
-        Reglages { pousse: 4., volumes: ParBus::tout(0.8), echo: ParBus::tout(0.), baisse: ParBus::tout(0.), compagnons: HashMap::new(), partie: Match::default(), lieu: Lieu::default() }
+        Reglages { pousse: 4., volumes: ParBus::tout(0.8), echo: ParBus::tout(0.), baisse: ParBus::tout(0.), compagnons: HashMap::new(), partie: Match::default(), lieu: Lieu::default(), voix: HashMap::new() }
     }
 }
 /// Un fichier abîmé ne coupe pas le son : le journal dit pourquoi, et le reste joue.
@@ -147,6 +155,8 @@ const BOUCLES: [(&str, usize, Bus); 13] = [
 const _: () = assert!(BOUCLES.len() <= PLACES && GROUPES >= 7);
 /// Voies 0 et 1 : les coups de chacun. Les suivantes : sa bouche.
 const BOUCHES: usize = 2;
+/// Puis celle de sa bête.
+const GUEULES: usize = 4;
 const COMBAT: usize = 0;
 const MENU: usize = 6;
 /// Longueur d'une mesure, en images de son.
@@ -283,6 +293,9 @@ pub struct Son {
     /// Le nom de voix de chaque combattant, et l'heure de son prochain cri possible.
     qui: [String; 2],
     gorge: [f32; 2],
+    betes: [String; 2],
+    /// Heure où chaque bête peut reprendre la parole.
+    gueule: [f32; 2],
     /// Dernier échange de coups.
     echange: f32,
     corne: f32,
@@ -328,6 +341,8 @@ impl Son {
             cri: 0.,
             qui: Default::default(),
             gorge: [0.; 2],
+            betes: Default::default(),
+            gueule: [0.; 2],
             echange: -9.,
             corne: 20.,
         };
@@ -418,6 +433,7 @@ impl Son {
         self.relever();
         match b {
             Bruit::Taire(i) => self.envoyer(Ordre::Taire(i)),
+            Bruit::Jouer { nom, .. } if nom == "shift" => self.shift(),
             Bruit::Jouer { nom, vol, cote, ton, retard, voie } => {
                 self.note(&nom, vol, cote, ton, retard, voie);
                 self.autour(&nom, cote, retard)
@@ -591,9 +607,19 @@ impl Son {
         }
         self.fonds(0.6)
     }
-    /// Qui se bat : les sons `voix-<nom>-…` leur donnent une gorge. Un nom sans voix reste muet.
+    /// Qui se bat : `[voix]` de son.toml dit quelle gorge et quelle bête vont à qui. Un nom absent reste muet.
     pub fn voix(&mut self, qui: [&str; 2]) {
-        self.qui = qui.map(String::from)
+        let g = qui.map(|q| self.r.voix.get(q).cloned().unwrap_or_default());
+        self.betes = g.each_ref().map(|g| g.bete.clone());
+        self.qui = g.map(|g| g.voix)
+    }
+    /// Une bête parle peu : son cri doit rester un événement.
+    fn grogner(&mut self, i: usize, geste: &str, vol: f32, pause: f32, retard: f32, cote: f32) {
+        if self.betes[i].is_empty() || self.temps < self.gueule[i] {
+            return;
+        }
+        self.gueule[i] = self.temps + pause;
+        self.note(&format!("bete-{}-{geste}", self.betes[i]), vol, cote, 1., retard, Some(GUEULES + i))
     }
     /// Un combattant n'a qu'une bouche : `fort` coupe ce qu'il disait, sinon il faut qu'elle soit libre.
     fn dire(&mut self, i: usize, geste: &str, fort: bool, chance: f32, pause: f32, retard: f32, cote: f32) {
@@ -622,10 +648,27 @@ impl Son {
                     } else {
                         ("effort", false, 0.45)
                     };
-                    self.dire(par, g, fort, chance, 0.22, avant, cote[par])
+                    self.dire(par, g, fort, chance, 0.22, avant, cote[par]);
+                    if coup == NomCoup::Super {
+                        // L'ombre se décolle du mur, 24 images avant de frapper.
+                        self.note("ombre-encre", 1., cote[par], 1., (avant + 0.06 - 0.40).max(0.), None);
+                        self.gueule[par] = 0.
+                    } else if k.fort >= 0.7 {
+                        self.grogner(par, "sortie", 0.6, 0.25, avant * 0.5, cote[par])
+                    }
                 }
                 Fait::Impact { par, coup, bloque: false, ko } => {
                     let (i, fort) = (1 - par, d.camps[par].coups[coup].fort >= 0.7);
+                    if coup == NomCoup::Super {
+                        self.grogner(par, "prise", 1., 2., 0., cote[par]);
+                        self.note("ombre-touche", 1., cote[i], 1., 0.02, None)
+                    } else if fort {
+                        // Les dents se ferment avec le poing ; une fois sur trois, la bête d'en face a mal aussi.
+                        self.grogner(par, "morsure", 0.8, 1.1, 0.02, cote[par]);
+                        if self.alea() < 0.35 {
+                            self.grogner(i, "blessure", 0.6, 1.4, 0.12, cote[i])
+                        }
+                    }
                     if ko {
                         self.dire(i, "ko", true, 1., 9., 0.05, cote[i])
                     } else {
@@ -635,7 +678,11 @@ impl Son {
                     }
                 }
                 Fait::Saut(i) | Fait::SuperSaut(i) => self.dire(i, "effort", false, 0.25, 0.3, 0., cote[i]),
-                Fait::Fin(par) => self.dire(par, "victoire", true, 1., 9., 1.1, cote[par]),
+                Fait::Fin(par) => {
+                    self.dire(par, "victoire", true, 1., 9., 1.1, cote[par]);
+                    self.gueule[par] = 0.;
+                    self.grogner(par, "victoire", 0.8, 9., 1.6, cote[par])
+                }
                 _ => {}
             }
         }
@@ -643,6 +690,11 @@ impl Son {
         for i in 0..2 {
             if d.phase == Phase::Combat && d.c[i].vie < d.physique.vie * 0.45 && self.temps - self.echange > 0.5 {
                 self.dire(i, "souffle", false, 1., 2.4, 0., cote[i])
+            }
+            if d.phase == Phase::Combat && self.temps - self.echange > 0.7 {
+                // Personne ne frappe : on entend les deux ombres respirer sur le mur.
+                let p = 4. + 3. * self.alea();
+                self.grogner(i, "attente", 1., p, 0., cote[i])
             }
         }
     }

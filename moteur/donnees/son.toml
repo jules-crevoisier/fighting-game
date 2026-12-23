@@ -47,3 +47,10 @@ corne = [45, 90]        # secondes entre deux cornes de brume
 [lieu.fonds]            # boucles toujours présentes
 nuit = 1.0
 murmure = 1.0
+
+# La gorge de chaque combattant et de sa bête : ilse ou bastien, murene ou dogue. Absent : muet.
+[voix]
+ilse = { voix = "ilse", bete = "murene" }
+bastien = { voix = "bastien", bete = "dogue" }
+bagarreuse = { voix = "ilse", bete = "murene" }
+boxeur = { voix = "bastien", bete = "dogue" }

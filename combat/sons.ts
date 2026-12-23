@@ -217,6 +217,14 @@ const marteau=(g:number):Stereo=>{
   p.large(h=>pic(chute(filtre(bruit(1.5,h),'bas',t=>130+3000*Math.exp(-t/.09),.6),.002,.42),.8),h).large(h=>pic(grains(1.7,t=>(t<.03?0:760)*Math.exp(-t/.33),160,3200,.002,.016,h),.6),h).large(h=>pic(grains(1.7,t=>90*Math.exp(-t/.6),420,1500,.008,.03,h),.3),h,1,.12)
   return p.lieu(.28,.9,h).spectre([-7.5,-7,-8,-9,-9,-10,-11,-14,-19]).fin(-9.8,2)
 }
+/** Dos contre le mur : un choc creux, la tôle du rideau qui tremble, un peu d'enduit qui tombe. */
+const mur=(g:number):Stereo=>{
+  const h=hasard(g),p=new Pile(1.1);p.pose(pic(resonne(.3,.008,[[108,.07,1],[187,.055,.9],[322,.04,.6],[610,.022,.4]],h),1)).pose(pic(filtre(chute(bruit(.1,h),.0004,.022),'bande',1500,.7),.7)).pose(pic(masse(.4,135,48,.02,.15,2),1))
+  for(let k=0;k<7;k++)p.pose(pic(resonne(.16,.006,[[418,.05,1],[733,.045,.8],[1210,.035,.7],[2370,.02,.4]],h),.30*.72**k),1,.028+k*(.030+.004*h()),k%2?.4:-.4)
+  p.large(h=>pic(forme(grains(.9,t=>380*Math.exp(-t/.25),600,3800,.001,.008,h),t=>Math.exp(-t/.35)),.28),h,1,.06);return p.lieu(.24,.5,h).spectre([-9,-7,-8,-8,-9,-10,-12,-15,-21]).fin(-12.5,1.6)
+}
+/** Rattrapage en l'air : une vrille de tissu, puis un claquement d'air net. On doit entendre qu'elle est de nouveau libre. */
+const reprise=(g:number):Stereo=>{const h=hasard(g),p=new Pile(.42);p.large(h=>pic(fendu(.3,.09,420,2700,1,h,.7),.8),h).pose(pic(chute(filtre(bruit(.1,h),'bande',1500,.8),.0006,.022),.7),1,.09).pose(pic(masse(.14,300,130,.015,.045,1.2),.5),1,.09);return p.fin(-19)}
 const releve=(g:number):Stereo=>{const h=hasard(g),p=new Pile(.42);p.large(h=>pic(etoffe(.36,.2,h),1),h).large(h=>pic(frotte(.2,.05,h),.5),h,1,.09);return p.fin(-28)}
 
 // ── Moments ────────────────────────────────────────────────────────────────
@@ -281,7 +289,7 @@ export const catalogue=():Record<string,(()=>Stereo)[]>=>{
   }
   for(const p of ['vif','normal','lourd'] as const){C[`pas ${p}`]=serie(4,g=>pas(p,false,g));C[`course ${p}`]=serie(4,g=>pas(p,true,g))}
   C.dash=serie(2,g=>dash(g+200,false));C.bond=serie(2,g=>dash(g+210,true));C['dash air']=serie(2,g=>bondAir(g+220));C.saut=serie(2,g=>saut(g+230,0));C['super saut']=[()=>saut(240,1)];C['double saut']=serie(2,g=>sautAir(g+250));C.reception=serie(3,g=>reception(g+260))
-  C.chute=serie(3,g=>tombe(g+270));C.marteau=[()=>marteau(280)];C.releve=serie(2,g=>releve(g+290))
+  C.chute=serie(3,g=>tombe(g+270));C.marteau=[()=>marteau(280)];C.releve=serie(2,g=>releve(g+290));C.mur=serie(2,g=>mur(g+300));C.reprise=serie(2,g=>reprise(g+310))
   C.manche=[manche];C.combat=[combat];C.temps=[cloche];C.ko=[ko];C.gagne=[()=>fin(true)];C.perdu=[()=>fin(false)];C.jauge=[jauge]
   return C
 }

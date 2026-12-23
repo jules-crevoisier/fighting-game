@@ -70,21 +70,21 @@ const vRedresse = debout({
 // Le col : le gant arrière monte s'accrocher au revers, près de l'épaule, puis les deux épaules montent d'un coup
 // et tout le poids retombe. Il garde son peignoir : il le remet d'aplomb, il ne le jette pas.
 const vMonte = debout({ pelvis: { pos: [-.02, .89, .05], yaw: -80, pitch: 0, roll: -1 }, chest: { twist: -10, bend: -1, lean: -2 }, head: { yaw: -40, pitch: 3, roll: 0 }, armL: gantG(.97, .5, .02),
-  armR: { space: 'world', hand: [-.14, 1.22, -.3], elbow: [-.3, .1, -1], palm: [.6, -.7, .3], clav: [2, 4], fingers: HAND.fist } })
+  armR: { space: 'world', hand: [-.16, 1.14, -.28], elbow: [-.3, -.35, -1], palm: [.7, -.4, .5], clav: [0, 2], fingers: HAND.fist } })
 const vHausse = debout({
   pelvis: { pos: [-.02, .9, .07], yaw: -76, pitch: -1, roll: 2 }, chest: { twist: 0, bend: -4, lean: 3 }, head: { yaw: -16, pitch: -4, roll: 0 },
-  armL: { ...gantG(1.02, .5, .02), clav: [14, -3] },
-  armR: { space: 'world', hand: [-.14, 1.47, .05], elbow: [-.3, .7, -1], palm: [.9, -.2, .1], clav: [16, 6], fingers: HAND.fist },
+  armL: { ...gantG(1.03, .5, .02), clav: [18, -3] },
+  armR: { space: 'world', hand: [-.25, 1.31, .0], elbow: [-.2, -.25, -1], palm: [.9, -.2, .1], clav: [18, 2], fingers: HAND.fist },
 })
 const vRetombe = debout({
   pelvis: { pos: [-.02, .865, .08], yaw: -76, pitch: 2, roll: 1 }, chest: { twist: -2, bend: 5, lean: 1 }, head: { yaw: -14, pitch: 8, roll: 0 },
   armL: gantG(.93, .5, .02),
-  armR: { space: 'world', hand: [-.14, 1.38, .05], elbow: [-.3, .55, -1], palm: [.9, -.2, .1], clav: [6, 4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.25, 1.22, .0], elbow: [-.2, -.3, -1], palm: [.9, -.2, .1], clav: [0, 0], fingers: HAND.fist },
 })
 const vMenton = debout({
   pelvis: { pos: [-.02, .895, .07], yaw: -76, pitch: -1, roll: 0 }, chest: { twist: -3, bend: -4, lean: 0 }, head: { yaw: -18, pitch: -13, roll: 0 },
   armL: gantG(.97, .5, .02),
-  armR: { space: 'world', hand: [-.14, 1.41, .04], elbow: [-.3, .75, -1], palm: [.9, -.2, .1], clav: [8, 5], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.25, 1.25, .0], elbow: [-.2, -.25, -1], palm: [.9, -.2, .1], clav: [4, 2], fingers: HAND.fist },
 })
 const vMenton2 = vary(vMenton, { pelvis: { ...vMenton.pelvis, pos: [-.02, .887, .07] }, chest: { twist: -3, bend: -2, lean: 0 } })
 export const win: Move = {
@@ -96,7 +96,7 @@ export const win: Move = {
     { f: 16, pose: vary(vRedresse, { pelvis: { ...vRedresse.pelvis, pos: [-.02, .872, .05], yaw: -64 }, legL: PG(.5, .025, -36, 0) }), label: 'pose le pied', ease: 'sine', shift: { armL: 3, armR: 2, head: 2 } },
     { f: 22, pose: vRedresse, label: 'se redresse', ease: 'sine', shift: { armL: 3, armR: 2, head: 2 } },
     { f: 40, pose: vMonte, label: 'le gant monte au col', ease: { pelvis: 'inOut', chest: 'inOut', head: 'inOut', armL: 'inOut', armR: 'in', legL: 'inOut', legR: 'inOut' }, shift: { head: 2 } },
-    { f: 45, pose: vary(between(vMonte, vRetombe, .5), { armR: { space: 'world', hand: [-.15, 1.31, -.13], elbow: [-.3, .33, -1], palm: [.7, -.2, .7], clav: [4, 4], fingers: HAND.fist } }), label: 'vers le revers', ease: 'linear' },
+    { f: 45, pose: vary(between(vMonte, vRetombe, .5), { armR: { space: 'world', hand: [-.21, 1.2, -.14], elbow: [-.25, -.3, -1], palm: [.8, -.3, .4], clav: [0, 2], fingers: HAND.fist } }), label: 'vers le revers', ease: 'linear' },
     { f: 51, pose: vRetombe, label: 'accroche le col', ease: 'out', shift: { head: 2 } },
     { f: 56, pose: vRetombe, label: 'col tenu' },
     { f: 61, pose: vHausse, label: 'hausse le col', ease: 'out', shift: { head: 1 } },
@@ -124,9 +124,9 @@ const cogne = (ec: number, y: number) => ({
   armL: { space: 'world' as const, hand: [-.3 + ec * .3, y, .16 + .08 + ec] as V3, elbow: [.5, -.5, .7] as V3, palm: [.3, 0, -1] as V3, clav: [0, -3] as [number, number], fingers: HAND.fist },
   armR: { space: 'world' as const, hand: [-.35 + ec * .2, y, .16 - .08 - ec] as V3, elbow: [-.3, -.5, -.9] as V3, palm: [.3, 0, 1] as V3, clav: [0, -3] as [number, number], fingers: HAND.fist },
 })
-const eEcarte = debout({ pelvis: { pos: [-.02, .875, .06], yaw: -72, pitch: 2, roll: 0 }, chest: { twist: -4, bend: 2, lean: 0 }, head: { yaw: -10, pitch: 4, roll: 0 }, ...cogne(.2, 1.16) })
-const eCogne = debout({ pelvis: { pos: [-.02, .865, .07], yaw: -72, pitch: 4, roll: 0 }, chest: { twist: -4, bend: 8, lean: 0 }, head: { yaw: -14, pitch: 10, roll: 0 }, ...cogne(0, 1.2) })
-const eCogne2 = debout({ pelvis: { pos: [-.02, .87, .07], yaw: -72, pitch: 3, roll: 0 }, chest: { twist: -4, bend: 6, lean: 0 }, head: { yaw: -14, pitch: 8, roll: 0 }, ...cogne(.03, 1.2) })
+const eEcarte = debout({ pelvis: { pos: [-.02, .875, .06], yaw: -72, pitch: 2, roll: 0 }, chest: { twist: -4, bend: 2, lean: 0 }, head: { yaw: -10, pitch: 4, roll: 0 }, ...cogne(.34, 1.3) })
+const eCogne = debout({ pelvis: { pos: [-.02, .865, .07], yaw: -72, pitch: 4, roll: 0 }, chest: { twist: -4, bend: 8, lean: 0 }, head: { yaw: -14, pitch: 10, roll: 0 }, ...cogne(0, 1.36) })
+const eCogne2 = debout({ pelvis: { pos: [-.02, .87, .07], yaw: -72, pitch: 3, roll: 0 }, chest: { twist: -4, bend: 6, lean: 0 }, head: { yaw: -14, pitch: 8, roll: 0 }, ...cogne(.035, 1.36) })
 const eGauche = attach(vary(brut, {
   pelvis: { pos: [-.02, .87, .02], yaw: -58, pitch: 5, roll: 0 }, chest: { twist: -8, bend: 10, lean: 0 }, head: { yaw: 0, pitch: 10, roll: 0 },
   armR: { space: 'world', hand: [-.24, 1.0, .0], elbow: [-.5, -.8, -.5], palm: [.8, -.2, .4], clav: [0, -2], fingers: HAND.fist },
@@ -141,13 +141,14 @@ export const intro: Move = {
     { f: 36, pose: vHausse, label: 'hausse le col', ease: 'out', shift: { head: 1 } },
     { f: 41, pose: vHausse, label: 'col haut' },
     { f: 47, pose: vRetombe, label: 'le poids retombe', ease: 'in' },
-    { f: 52, pose: vary(between(vRetombe, eLache, .4), { armR: { space: 'world', hand: [-.15, 1.31, -.13], elbow: [-.3, .33, -1], palm: [.7, -.2, .7], clav: [4, 4], fingers: HAND.fist } }), label: 'décroche le gant', ease: 'in' },
-    { f: 55, pose: vary(between(vRetombe, eLache, .7), { armR: { space: 'world', hand: [-.14, 1.22, -.3], elbow: [-.3, .1, -1], palm: [.6, -.7, .3], clav: [2, 4], fingers: HAND.fist } }), label: 'le gant descend', ease: 'linear' },
+    { f: 52, pose: vary(between(vRetombe, eLache, .4), { armR: { space: 'world', hand: [-.21, 1.2, -.14], elbow: [-.25, -.3, -1], palm: [.8, -.3, .4], clav: [0, 2], fingers: HAND.fist } }), label: 'décroche le gant', ease: 'in' },
+    { f: 55, pose: vary(between(vRetombe, eLache, .7), { armR: { space: 'world', hand: [-.16, 1.14, -.28], elbow: [-.3, -.35, -1], palm: [.7, -.4, .5], clav: [0, 2], fingers: HAND.fist } }), label: 'le gant descend', ease: 'linear' },
     { f: 60, pose: eLache, label: 'lâche le col', ease: 'out', shift: { head: 2 } },
     { f: 68, pose: eBas, label: 'le bras retombe', ease: 'sine' },
     { f: 78, pose: eEcarte, label: 'écarte les gants', ease: 'inOut', shift: { head: 2 } },
-    { f: 82, pose: eCogne, label: 'cogne ses gants', ease: 'in' },
-    { f: 85, pose: eCogne2, label: 'rebond', ease: 'out' },
+    { f: 82, pose: eCogne, label: 'contact des gants', ease: 'in' },
+    { f: 84, pose: eCogne, label: 'arrêt' },
+    { f: 87, pose: eCogne2, label: 'rebond', ease: 'out' },
     { f: 96, pose: eCogne2, label: 'gants joints' },
     { f: 99, pose: vary(eCogne2, { legL: PG(.5, .03, -36, 0), pelvis: { pos: [-.02, .865, .07], yaw: -70, pitch: 2, roll: 0 } }), label: 'décolle', offBalance: true, ease: 'sine' },
     { f: 106, pose: eGauche, label: 'ramène le pied, gant avant', offBalance: true, ease: 'sine' },

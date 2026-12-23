@@ -418,7 +418,7 @@ def foule():
         for _ in range(5): P.append((s * r.uniform(5.7, 7.6), QUAI, r.uniform(-8.3, -6.9), DEBOUT))
     h = QUAI / 14
     P += [(-4.95, QUAI - 4 * h + 0.29, -6.2 + 3.95 * .27, ASSIS), (-4.75, QUAI - 7 * h + 0.29, -6.2 + 6.95 * .27, ASSIS), (-4.98, QUAI - 9 * h + 0.29, -6.2 + 9.35 * .27, ASSIS)]
-    P += [(s * 4.8, QUAI + 0.2, -6.35, ASSIS) for s in (-1, 1)]
+    P += [(s * 4.6, QUAI + 0.27, -5.99, ASSIS) for s in (-1, 1)]
     avant = []; L = []
     for i, (x, y, z, G_) in enumerate(P):
         n = G_[(i - sum(p[3] is not ASSIS for p in P[:i])) % len(G_)] if G_ is ASSIS else r.choice([k for k in G_ if k not in avant]); avant = (avant + [n])[-4:]; q, m = G[n]; im = r.randrange(int(q["coupes"][0])); y -= q["x"][im][:, 1].max() if G_ is DEVANT else 0; cap = (math.degrees(math.atan2(-x * 0.9, 1.5 - z)) + r.uniform(-16, 16)) * (0.35 if G_ is ASSIS else 1); e = r.uniform(0.96, 1.05)

@@ -627,7 +627,8 @@ impl Scene {
             let (x, y) = (self.duel.c[self.perdant].x, self.duel.c[1 - self.perdant].x);
             // Contre un bord, elle lâche de l'autre côté : la bête du gagnant doit rester entière.
             let droite = if y.abs() > 1.5 { y < 0. } else { x > y };
-            self.chocs[3 + droite as usize] = n
+            self.chocs[3 + droite as usize] = n;
+            self.jouer("rupture".into(), 1., if droite { 0.5 } else { -0.5 }, 1., 0., None)
         }
         match n - self.chocs[3].max(self.chocs[4]) {
             a if a == RUPTURE => self.trauma = self.trauma.max(0.16),

@@ -459,7 +459,7 @@ impl Jeu {
             pied(ui, &mut self.m, self.suite.reglages.mesures, &c.nom, c.r.carte_ms, self.erreur.as_deref());
             if let Some(l) = &mut self.loge {
                 let h = (ecran[1] as f32).min(ecran[0] as f32 * 9. / 16.) as u32;
-                l.dessiner(&mut c.r, &self.d, self.suite.lieu, (self.tau - avant) as f32 / 60., h.max(16))
+                l.dessiner(&mut c.r, &self.d, self.suite.lieu, self.suite.choix_menu(), (self.tau - avant) as f32 / 60., h.max(16))
             }
             c.r.vide(ui, &vue, ecran)
         }

@@ -142,11 +142,15 @@ pub fn porte(gros: bool, h: &mut Hasard) -> Stereo {
     }
     p.salle(0.3, 1.8, 3400., false, h).fin(if gros { -11. } else { -17.5 }, 1.8)
 }
-/// Dernier K.O. : un tiers de la porte s'arrache. Calé sur l'image : la tôle craque, le gond saute à 26 images, la tôle frappe le fond à 47 et rebondit.
+/// Dernier K.O. : la porte s'arrache. Calé sur l'image, à 60 par seconde : le fer se déchire, le gond saute à 26, la tôle du milieu s'abat
+/// à plat dans l'eau à 71 et retombe à 98, celle du bord pend par un coin et se balance, la vague touche le vainqueur vers 140.
 pub fn rupture(h: &mut Hasard) -> Stereo {
     const GOND: f64 = 26. / 60.;
-    const FOND: f64 = 47. / 60.;
-    let mut p = Pile::neuve(3.4);
+    const PLAT: f64 = 71. / 60.;
+    const RETOMBE: f64 = 98. / 60.;
+    const VAGUE: f64 = 140. / 60.;
+    const BALANCE: f64 = 68. / 60.;
+    let mut p = Pile::neuve(4.6);
     // Elle plie : le fer se déchire de plus en plus vite, les rivets lâchent.
     let monte = |t: f64| 0.2 + 0.8 * (t / GOND).min(1.).powi(2);
     p.large(h, 0.8, 0., |h| pic(forme(sature(fixe(&tole(GOND, 1.4, 0.05, |t| 45. + 260. * (t / GOND).powi(2), h), Haut, 260., 0.6), 3.), monte), 0.8));
@@ -155,12 +159,25 @@ pub fn rupture(h: &mut Hasard) -> Stereo {
     p.pose(pic(chute(bruit(0.12, h), 0.0003, 0.035), 1.), 1., GOND, 0.);
     p.pose(pic(masse(0.4, 190., 62., 0.02, 0.10, 2.4, h), 0.9), 1., GOND, 0.);
     p.pose(pic(tole(0.5, 1.2, 0.12, |t| if t < 0.006 { 4000. } else { 60. * (-t / 0.1).exp() }, h), 0.7), 1., GOND, 0.);
-    // Des tonnes contre la pierre, puis un rebond plus court et plus clair. La tôle bat, elle ne tinte pas.
-    for (t, g, f) in [(FOND, 1., 0.8), (FOND + 0.27, 0.45, 1.05)] {
-        p.pose(pic(masse(0.9, 105., 36., 0.04, 0.3, 2.6, h), 1.1 * g), 1., t, 0.);
-        p.large(h, g, t, |h| pic(chute(fixe(&bruit(0.5, h), Bas, 4200., 0.6), 0.0006, 0.10), 1.));
-        p.large(h, g, t, |h| pic(tole(1.3, f, 0.28, |t| if t < 0.012 { 4000. } else { 220. * (-t / 0.25).exp() }, h), 0.9));
+    // Elle bascule : l'air qu'elle pousse enfle jusqu'au choc.
+    p.large(h, 0.30, GOND, |h| pic(siffle(PLAT - GOND, 0.03, 260., 1.2, 0.35, h), 1.));
+    // Des tonnes à plat dans l'eau : la claque, le fer qui bat dessous, la gerbe qui monte puis retombe en pluie.
+    for (t, g, f) in [(PLAT, 1., 0.75), (RETOMBE, 0.35, 1.05)] {
+        p.pose(pic(masse(1., 98., 33., 0.05, 0.34, 2.6, h), 1.2 * g), 1., t, 0.);
+        p.large(h, 1.1 * g, t, |h| pic(chute(fixe(&bruit(0.6, h), Bas, 3400., 0.6), 0.001, 0.13), 1.));
+        p.large(h, 0.6 * g, t, |h| pic(tole(1.1, f, 0.20, |t| if t < 0.012 { 4000. } else { 160. * (-t / 0.2).exp() }, h), 0.9));
+        p.large(h, 0.6 * g, t + 0.03, |h| pic(forme(fixe(&fixe(&bruit(1.5, h), Haut, 350., 0.6), Bas, 5200., 0.6), |t| (t / 0.12).min(1.) * (-(t - 0.12).max(0.) / 0.32).exp()), 1.));
+        p.large(h, 0.5 * g, t + 0.25, |h| pic(eau(1.4, |t| 1500. * (-t / 0.5).exp(), [500., 4200.], h), 1.));
     }
+    // L'autre tôle grince à chaque passage, surtout quand elle va vite : deux fois par balancement, amorti en deux secondes.
+    let v = |t: f64| (2. * PI * t / BALANCE).sin().abs() * (-t / 0.9).exp() * (t / 0.1).min(1.);
+    let fer = accorde(&[[214., 0.10, 0.7], [347., 0.09, 1.], [611., 0.07, 0.9], [1033., 0.05, 0.7], [1790., 0.03, 0.4]], h.entre(0.95, 1.05), 1.);
+    p.pose(pic(forme(grince(2.9, |t| 14. + 70. * v(t), &fer, h), v), 0.55), 1., GOND + 0.12, 0.35);
+    // La vague arrive aux bottes.
+    p.large(h, 0.42, VAGUE - 0.55, |h| {
+        let l = lent(2., 14., h);
+        pic(forme(fixe(&bruit(2., h), Bande, 620., 0.45).into_iter().zip(l).map(|(a, l)| a * (0.55 + 0.45 * l)).collect(), |t| (t / 0.55).min(1.).powi(2) * (-(t - 0.55).max(0.) / 0.4).exp()), 1.)
+    });
     p.salle(0.3, 1.7, 3800., false, h).spectre([-10., -8., -8., -8., -9., -9., -10., -12., -16.]).fin(-9.5, 2.)
 }
 /// Une grande tôle : des dizaines de résonances sans rapport entre elles, vite éteintes, que des chocs au hasard font battre. `chocs` : par seconde.

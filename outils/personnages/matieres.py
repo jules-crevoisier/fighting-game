@@ -33,7 +33,7 @@ M=dict(
  botte=((30,40,40),.42,0,.10,((74,88,84),.35),.45,('caout',.06)), semelle=((58,52,48),.80,0,.12,((112,100,86),.5),.5,('caout',.12)), revers=((40,58,56),.46,0,.08,((96,120,114),.4),.45,('caout',.06)), laiton=((206,158,78),.32,1,.06,((250,216,150),.5),.4,('',0)),
  cuir_ocre=((96,54,34),.52,0,.12,((176,122,78),.7),.45,('cuir',.22)), cuir_fonce=((52,36,32),.60,0,.12,((146,104,72),.7),.4,('cuir',.22)), bande=((196,184,158),.92,0,.07,((236,228,208),.3),.35,('toile',.20)), ongle=((47,217,168),.25,0,.03,None,.1,('',0)),
  cire=((214,144,36),.30,0,.035,((246,204,112),.5),.42,('cire',.015)),
- satin_creme=((176,160,128),.42,0,.03,((250,242,220),.2),.18,('satin',.012)), satin_or=((224,164,48),.32,0,.05,((255,214,120),.4),.25,('satin',.012)), satin=((120,20,40),.36,0,.02,((176,54,70),.35),.22,('satin',.008)), doublure=((166,149,115),.40,0,.05,((244,232,204),.3),.3,('pique',.0)), interieur=((96,16,34),.36,0,.05,None,.2,('satin',.008)),
+ satin_creme=((176,160,128),.42,0,.03,((250,242,220),.2),.18,('satin',.012)), satin_or=((224,164,48),.32,0,.05,((255,214,120),.4),.25,('satin',.012)), satin=((120,20,40),.52,0,.03,((176,54,70),.35),.22,('satin',.008)), doublure=((192,178,148),.95,0,.10,((188,174,146),.25),.35,('eponge',.34)), interieur=((96,16,34),.36,0,.05,None,.2,('satin',.008)),
  coton_gris=((150,147,146),.90,0,.05,((184,180,176),.3),.22,('cote',.08)), cuir_noir=((44,42,46),.48,0,.12,((112,102,96),.7),.4,('cuir',.20)), lacet=((222,206,170),.88,0,.05,None,.3,('toile',.2)), chaussette=((200,186,156),.92,0,.06,None,.3,('toile',.2)),
  gant_brun=((140,70,34),.46,0,.14,((206,140,86),.75),.45,('cuir',.24)), gant_brun2=((112,54,30),.50,0,.12,((190,126,80),.75),.45,('cuir',.24)), gant_noir=((42,38,42),.42,0,.14,((124,108,98),.8),.4,('cuir',.24)), gant_noir2=((56,46,46),.46,0,.12,((134,116,104),.8),.4,('cuir',.24)), couture=((226,190,116),.8,0,.05,None,.2,('toile',.1)),
 )
@@ -49,6 +49,7 @@ def ilots(L,noms,n,seuil=.006,garde=('lacet','laiton','ongle','semelle')):   # t
     for _ in range(3):
         m=la[A]==la[B]; C=cg.connected_components(sp.coo_matrix((np.ones(m.sum()),(A[m],B[m])),(len(F),len(F))),directed=False)[1]; S=np.bincount(C,ar); pe=(S[C]<seuil)&~np.isin(la,[noms.index(g) for g in garde if g in noms]); H=np.zeros((C.max()+1,nz))
         for a,b in((A,B),(B,A)): x=C[a]!=C[b]; np.add.at(H,(C[a[x]],la[b[x]]),ar[b[x]])
+        if 'ongle' in noms: pe|=(la==noms.index('ongle'))&np.isin(H[C].argmax(1),[noms.index('cuir_ocre'),noms.index('cuir_fonce')])   # vernis égaré sur le cuir
         nv=np.where(pe&(H[C].sum(1)>0),H[C].argmax(1),la); ch=np.where(nv!=la)[0]; tot+=len(ch)
         for f in ch:
             p=np.c_[U[f][:,0]*T,(1-U[f][:,1])*T]; x0,y0=np.maximum(np.floor(p.min(0)).astype(int)-1,0); x1,y1=np.ceil(p.max(0)).astype(int)+2; s=np.zeros((min(y1,T)-y0,min(x1,T)-x0),np.uint8); cv2.fillConvexPoly(s,np.round(p-[x0,y0]).astype(np.int32),1); s=cv2.dilate(s,np.ones((3,3),np.uint8)); r=L[y0:y0+s.shape[0],x0:x0+s.shape[1]]; r[s>0]=nv[f]
@@ -67,7 +68,7 @@ def etiquettes(n,Z,P):
         sk=(L==0); LL=cv2.medianBlur(L,5); k=nn.index('coton_noir'); L[(L==0)&(z>.345)&(z<.455)&(np.abs(x)<.185)]=k; D=cv2.GaussianBlur((L==k).astype(np.float32),(0,0),5*L.shape[0]/2048)>.22; L[D&(L==0)&(np.abs(x)<.19)&(z>.3)]=k; L[(np.abs(x)>.205)&(z>.35)]=0; print('revers z',np.percentile(z[L==nn.index('revers')],[2,50,98])); return L,nn
     if n=='ilse-gant':
         A=np.array([-.40,.77,.70]);W=np.array([.10,-.15,-.03]);a=(W-A)/np.linalg.norm(W-A); u=(P-A)@a
-        L,nn=pose([('cuir_ocre',(H>185)&(H<225)&(Sa>.5)&(Va>.2)&(u>1.1)),('cuir_fonce',(H>70)&(H<130)&(Sa>.5)&(Va>.15)&(u>1.1)),('peau_i',rouge&(Va>.4)&(u>1.3)),('bande',(Sa<.45)&(Va>.25)&(u>1.1)),('bande',u<1.12),('ongle',(Sa<.45)&(Va>.62)&(u>1.95))]); L[np.isin(L,[3,4])&(u>1.45)]=0; return L,nn
+        L,nn=pose([('cuir_ocre',(H>185)&(H<225)&(Sa>.5)&(Va>.2)&(u>1.1)),('cuir_fonce',(H>70)&(H<130)&(Sa>.5)&(Va>.15)&(u>1.1)),('peau_i',rouge&(Va>.4)&(u>1.3)),('bande',(Sa<.45)&(Va>.25)&(u>1.1)),('bande',u<1.12),('ongle',(Sa<.45)&(Va>.62)&(u>1.95))]); L[np.isin(L,[3,4])&(u>1.45)&(u<=1.92)]=0; L[np.isin(L,[3,4])&(u>1.92)]=5; return L,nn
     if n=='bastien-corps':
         L,nn=pose([('peau_b',(H>8)&(H<24)&(Va>.2)&(Va<.62)&(Sa>.6)),('coton_gris',(Sa<.35)&(Va>.5)&(z>.2)),('coton_gris',(np.abs(x)<.30)&(z>.24)&(z<.60)&(H>195)&(H<235)&(Va>.12)),('satin_creme',(H>195)&(H<235)&(Va>.12)&(z<.22)&(z>-.46)),('satin_or',(H>24)&(H<45)&(Va>.45)&(Sa>.6)&(z>-.46)&(np.abs(x)<.4)),('chaussette',(H>195)&(H<235)&(Va>.14)&(z<-.46)),('chaussette',(H>24)&(H<45)&(Va>.4)&(z<-.46)),('cuir_noir',(z<-.56)&(Va<.2)),('lacet',rouge&(Va>.38)&(z<-.5)),('semelle',z<-.915)])
         k=nn.index('coton_gris'); D=cv2.GaussianBlur((L==k).astype(np.float32),(0,0),5*L.shape[0]/2048)>.22; L[D&(L==0)&(z>.2)]=k; L[(z>.27)&(z<.66)&(np.abs(x)<.33)&(L!=0)]=k; k=nn.index('satin_creme'); zz=np.percentile(z[L==k],3); print('ourlet',zz); L[(L==k)&(z<zz+.028)]=nn.index('satin_or'); return L,nn
@@ -80,6 +81,7 @@ def etiquettes(n,Z,P):
 def grain(k,P,T):
     if k in('toile','cote'): f=1100 if k=='toile' else 700; return np.sin(P[...,2]*f)*.5+np.sin((P[...,0]+P[...,1])*f)*.5
     if k=='cuir': b=bruit(P,95,2); return -np.abs(b)*1.2
+    if k=='eponge': return bruit(P,330,2)*(1+.3*bruit(P,14,1))
     if k=='peau': return bruit(P,240,1)
     if k in('satin','cire','caout'): return bruit(P*[1,1,.35],60,2)
     return np.zeros(P.shape[:2],np.float32)
@@ -88,9 +90,21 @@ def peint(a):
     rd=lambda s:cv2.resize(cv2.imread(f'{d}-{s}.png'),(T,T),interpolation=cv2.INTER_AREA)[:,:,::-1].astype(np.float32)
     N=rd('normale')/127.5-1; ao=cv2.GaussianBlur(rd('ao')[...,0]/255,(0,0),1.2); Z=rd('zones') if os.path.exists(d+'-zones.png') else np.zeros((T,T,3),np.float32)
     mauvais=(N[...,2]<.35)|~np.isfinite(N[...,2]); N[mauvais]=(0,0,1)
-    L,noms=etiquettes(n,Z,P); L=ilots(L,noms,n,.02 if 'peignoir' in n else .006)
+    L,noms=etiquettes(n,Z,P); L=ilots(L,noms,n,.02 if 'peignoir' in n else .05 if n=='ilse-gant' else .006)
+    if n=='ilse-gant':   # vernis : seulement les vrais ongles, un amas compact entouré de peau
+        from scipy.spatial import cKDTree
+        import scipy.sparse as sp, scipy.sparse.csgraph as cg
+        on=noms.index('ongle'); pas=max(1,T//512); G=np.argwhere((L==on)&Pv); g=G[::pas]; X=P[g[:,0],g[:,1]]; tr=cKDTree(X); e=tr.query_pairs(.012,output_type='ndarray'); lb_=cg.connected_components(sp.coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(len(X),)*2),directed=False)[1]
+        S=np.argwhere((L!=on)&Pv)[::pas*pas]; Ls=L[S[:,0],S[:,1]]; ts=cKDTree(P[S[:,0],S[:,1]]); ne=np.zeros(len(X),np.uint8); pi=noms.index('peau_i')
+        for c in range(lb_.max()+1):
+            m=lb_==c; q=X[m]; _,i=ts.query(q,k=12); fr=(Ls[i]==pi).mean(); ok=fr>.6 and m.sum()*pas>40*(T/2048)**2
+            if m.sum()*pas>60: print('vernis',c,m.sum()*pas,'peau autour %.2f'%fr,q.mean(0).round(2),ok)
+            ne[m]=on if ok else np.bincount(Ls[i].ravel()).argmax()
+        L[G[:,0],G[:,1]]=ne[tr.query(P[G[:,0],G[:,1]])[1]]; L=cv2.medianBlur(L,5)
     if n=='bastien-corps':   # limites franches : haut de chaussette, et rien que de la peau au cou
         zz=P[...,2]; r_=np.hypot(P[...,0],P[...,1]-.02); ch=noms.index('chaussette'); L[(L==0)&(zz<-.487)]=ch; L[(L==ch)&(zz>=-.487)]=0; L[(zz>.60)&((L!=noms.index('coton_gris'))|(r_<.13))]=0
+    if n=='bastien-peignoir':   # éponge : nervures du relief effacées ; satin : reflet large
+        k_=np.where(L==noms.index('doublure'),.22,.55).astype(np.float32); Nl=np.stack([cv2.GaussianBlur(N[...,i],(0,0),5*T/2048) for i in(0,1)],-1); N[...,:2]=Nl*k_[...,None]; N[...,2]=np.sqrt(np.clip(1-(N[...,:2]**2).sum(-1),.05,1))
     # courbure du relief : arêtes (>0) et creux (<0)
     s=T/2048; nx,ny=[cv2.GaussianBlur(N[...,i],(0,0),1.6*s) for i in(0,1)]; cu=np.gradient(nx,axis=1)-np.gradient(ny,axis=0); cu=cv2.GaussianBlur(cu,(0,0),1.2*s)*s; cu/=np.percentile(np.abs(cu[Pv]),97)+1e-6
     b1=bruit(P,7); b2=bruit(P,34,3); C=np.zeros((T,T,3),np.float32); Ru=np.zeros((T,T),np.float32); Me=Ru.copy(); H=Ru.copy(); z=P[...,2]; tb=dict(gant_brun='gant_noir',gant_brun2='gant_noir2') if suf else {}
@@ -105,7 +119,10 @@ def peint(a):
         if nm=='cire': w=np.clip(b1[m]*.5-.3,0,1)*.22; q=q*(1-w[:,None])+np.array((158,98,26),np.float32)*w[:,None]; rr=rr+.15*w
         if nm.startswith('gant_') : w=sm(z[m]+.1*b1[m],.45,.85)*.28; q=q*(1-w[:,None])+np.array(us[0],np.float32)*w[:,None]; rr=rr+.1*w
         if nm=='revers': w=(np.abs(z[m]+.505)<.013)*(1-.35*np.clip(b2_,0,1)); q=q*(1-w[:,None])+np.array((47,217,168),np.float32)*w[:,None]
-        if nm=='doublure': u=(P[m][:,0]*.0+P[m][:,2]+P[m][:,1]*.6)*13; 
+        if nm=='doublure':   # éponge usée : crasse au col et le long du bord, traînées, zones râpées
+            bd=np.exp(-cv2.distanceTransform(m.astype(np.uint8),cv2.DIST_L2,5)[m]/(16*s)); w=np.clip(.50*bd+.55*sm(z[m]+.06*b1[m],.50,.82)+.30*np.clip(b1[m]-.2,0,1)+.12*b2[m],0,.8); q=q*(1-w[:,None])+np.array((104,84,62),np.float32)*w[:,None]
+            w=np.clip(b2[m]*.6-.35,0,1)*.35; q=q*(1-w[:,None])+np.array((150,128,100),np.float32)*w[:,None]; rr=np.maximum(rr,.93)
+        if nm=='satin': rr=rr+.06*b1[m]
         C[m]=q; Ru[m]=rr; Me[m]=me; H[m]=gf*grain(gk,P,T)[m]
     bord=cv2.GaussianBlur
     C=np.clip(C,2,252); R=np.stack([ao,np.clip(Ru,.12,.96),Me],-1)

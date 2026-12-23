@@ -143,10 +143,18 @@ export function support(rig: Rig, sv: Solved) {
     if (/^(Foot|ToeBase)/.test(c.part)) continue
     for (const e of [c.a, c.b]) if (e.y - c.r - rig.floor < .02 * rig.scale) other.push(e)
   }
-  return { L, R, other, hull: hull([...L.pts, ...R.pts, ...other].map(p => [p.x, p.z] as [number, number])) }
+  // Les mains posées, à part : une main qui va se poser compte comme appui à venir (voir `supports`).
+  const hands = { L: [] as T.Vector3[], R: [] as T.Vector3[] }
+  for (const c of capsulesAt(rig, sv)) {
+    const k = c.part === 'handL' ? 'L' : c.part === 'handR' ? 'R' : null
+    if (k) for (const e of [c.a, c.b]) if (e.y - c.r - rig.floor < .02 * rig.scale) hands[k].push(e)
+  }
+  return { L, R, other, hands, hull: hull([...L.pts, ...R.pts, ...other].map(p => [p.x, p.z] as [number, number])) }
 }
 /** Appuis de chaque image. Un pied en l'air qui va se reposer compte comme appui à venir : pendant un pas
- * ou un coup de pied, le corps n'a pas à tenir sur un pied, il doit seulement pouvoir se rattraper sur le pied qui arrive. */
+ * ou un coup de pied, le corps n'a pas à tenir sur un pied, il doit seulement pouvoir se rattraper sur le pied qui arrive.
+ * Il en va de même d'une main qui va se poser au sol dans le tiers de seconde (balayage assis, chute rattrapée) :
+ * le corps tombe vers elle, il n'a pas à tenir avant qu'elle arrive. */
 export function supports(rig: Rig, move: Move, F: Solved[]) {
   const n = F.length, s = rig.scale
   const inAir = (t: number) => move.air === true || (Array.isArray(move.air) && t >= move.air[0] && t <= move.air[1])
@@ -158,6 +166,10 @@ export function supports(rig: Rig, move: Move, F: Solved[]) {
     for (const k of ['L', 'R'] as const) {
       if (sp[k].down) continue
       for (let d = 1; d < n; d++) { const u = move.loop ? (t + d) % n : t + d; if (u >= n) break; if (sup[u][k].down) { extra.push(...sup[u][k].pts.map(p => [p.x, p.z + travel(u) - travel(t) + (u < t ? travel(n) : 0)] as [number, number])); break } }
+    }
+    for (const k of ['L', 'R'] as const) {
+      if (sp.hands[k].length || move.loop) continue
+      for (let u = t + 1; u < Math.min(n, t + 21); u++) if (sup[u].hands[k].length) { extra.push(...sup[u].hands[k].map(p => [p.x, p.z] as [number, number])); break }
     }
     if (extra.length) sp.hull = hull([...sp.hull, ...extra])
   })

@@ -713,36 +713,62 @@ export const contreLourd: Move = {
   ],
 }
 
-// --- Balayage (8/3/15) : elle s'assoit sur la jambe arrière et la jambe avant fauche au ras du sol, tendue, talon
-// en avant. Le buste part en arrière pour allonger, les bras s'ouvrent en balancier.
+// --- Balayage (8/3/15) : le pied arrière vient se poser sous elle, elle tombe assise derrière ce talon, genou d'appui
+// pointé vers l'avant, une main au sol derrière, et la jambe avant fauche tendue au ras du sol. Le buste part en arrière,
+// à l'opposé de la jambe : la tête passe sous la mi-hauteur de garde. Le poids recule à peine : c'est le pied qui vient dessous.
+const sPied = { ball: [-.2, 0, .15] as V3, yaw: -40, heel: 44, knee: [-.3, .8, .5] as V3 }
+const sBas = (p: V3, yaw: number, pitch: number, roll: number) => ({ pos: p, yaw, pitch, roll })
+const sMain = (h: V3, palm: V3, cl = -4, coude: V3 = [-.6, .1, -.8]) => ({ space: 'world' as const, hand: h, elbow: coude, palm, clav: [cl, -6] as [number, number], fingers: HAND.open })
+const sSol = sMain([-.2, .13, -.42], [.5, 0, .85], -6)
+const sGenou: V3 = [.05, .5, 1]
+const sLeve = attach(vary(brut, { pelvis: sBas([-.023, .76, -.065], -50, -4, 2), armR: sMain([-.31, 1.3, -.04], [.9, -.2, .3], 0, [-.6, -.5, -.5]), legR: { ball: [-.2, .07, -.18], yaw: -50, heel: 30, knee: sPied.knee } }), 'chest')
 const sCharge = attach(vary(brut, {
-  pelvis: { pos: [-.06, .72, -.14], yaw: -50, pitch: 2, roll: -3 },
-  chest: { twist: -4, bend: 8, lean: 4 },
-  armL: { ...brut.armL, hand: [.26, .9, .16] },
-  armR: { space: 'world', hand: [-.3, 1.08, -.2], elbow: [-.6, -.6, -.6], palm: [.9, -.2, .3], clav: [0, -6], fingers: HAND.fist },
-  legL: { ...brut.legL, ball: [.14, .2, .5], heel: -10 }, legR: kAppui,
+  pelvis: sBas([-.058, .62, -.08], -44, -12, 6), chest: { twist: -8, bend: -6, lean: 0 },
+  armL: { ...brut.armL, hand: [.26, .9, .16] }, armR: sMain([-.34, 1.04, -.24], [.8, -.4, .3], 0, [-.6, -.4, -.6]),
+  legR: { ...sPied, heel: 30 },
+}), 'chest')
+const sAssise = attach(vary(brut, {
+  pelvis: sBas([-.096, .5, -.055], -40, -26, 12), chest: { twist: -16, bend: -14, lean: 0 },
+  head: { yaw: -12, pitch: -10, roll: 0 },
+  armL: { ...brut.armL, hand: [.3, .8, .2] }, armR: sMain([-.22, .62, -.42], [.6, -.5, .6]),
+  legL: { ball: [.12, .24, .5], yaw: -8, heel: -10, knee: sGenou }, legR: { ...sPied, heel: 36 },
 }), 'chest')
 const sImpact = attach(vary(brut, {
-  pelvis: { pos: [-.1, .52, -.15], yaw: -36, pitch: -6, roll: -4 },
-  chest: { twist: 6, bend: -4, lean: 2 },
-  head: { yaw: -2, pitch: 14, roll: 2 },
-  armL: { space: 'world', hand: [.38, .74, .1], elbow: [.6, -.3, -.8], palm: [-1, 0, 0], clav: [0, -8], fingers: HAND.open },
-  armR: { space: 'world', hand: [-.42, .8, -.42], elbow: [-.6, -.4, -.7], palm: [.9, -.2, .3], clav: [0, -8], fingers: HAND.fist },
-  legL: { ball: [.02, .28, .9], yaw: -8, heel: -34, knee: [.05, .5, 1] }, legR: { ...kAppui, yaw: -76 },
+  pelvis: sBas([-.09, .4, -.035], -36, -42, 18), chest: { twist: -30, bend: -22, lean: 0 },
+  head: { yaw: -16, pitch: -20, roll: 0 },
+  armL: { space: 'world', hand: [.34, .64, .22], elbow: [.6, -.3, -.6], palm: [-1, 0, 0], clav: [0, 4], fingers: HAND.open },
+  armR: sSol,
+  legL: { ball: [.08, .13, .92], yaw: -8, heel: -25, knee: sGenou }, legR: sPied,
 }), 'chest')
-const sDepasse = vary(sImpact, { pelvis: { pos: [-.1, .515, -.13], yaw: -34, pitch: -7, roll: -4 }, legL: { ...sImpact.legL, ball: [.02, .28, .93] } })
+const sDepasse = vary(sImpact, { pelvis: sBas([-.088, .4, -.04], -34, -43, 18) })
+const sRepli = vary(sImpact, { pelvis: sBas([-.088, .4, -.04], -35, -43, 18), legL: { ball: [.1, .17, .68], yaw: -8, heel: -12, knee: sGenou } })
+const sPose = vary(sRepli, { pelvis: sBas([-.088, .403, -.036], -36, -42, 18), legL: { ...brut.legL, knee: sGenou }, legR: { ...sPied, heel: 34 } })
+const sRecule = attach(vary(brut, {
+  pelvis: sBas([-.055, .56, -.04], -44, -20, 9), chest: { twist: -10, bend: -8, lean: 0 },
+  armR: sMain([-.3, .52, -.32], [.7, -.25, .55], -2),
+  legL: { ...brut.legL, knee: sGenou }, legR: { ball: [-.2, .07, -.1], yaw: -50, heel: 30, knee: sPied.knee },
+}), 'chest')
+const sArrive = attach(vary(brut, {
+  pelvis: sBas([-.045, .74, -.05], -51, -6, 2), chest: { twist: -2, bend: 0, lean: 0 },
+  armR: sMain([-.35, 1.12, .06], [.8, -.3, .4], 0, [-.6, -.5, -.5]),
+  legL: { ...brut.legL, knee: sGenou }, legR: { ...brut.legR, ball: [-.2, .02, -.46], knee: sPied.knee },
+}), 'chest')
 export const sweep: Move = {
   name: 'sweep',
   data: { startup: 8, active: 3, recovery: 15, limb: 'legL', straight: true },
-  pivots: ['legR'], visage: [{ nom: 'effort', de: 3, a: 12 }],
+  pivots: ['legR'], free: ['legL'], visage: [{ nom: 'effort', de: 3, a: 12 }],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 4, pose: sCharge, label: 's\'assoit sur la jambe arrière', ease: 'sine', offBalance: true },
-    { f: 8, pose: sImpact, label: 'impact', ease: { legL: 'in', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' }, offBalance: true },
+    { f: 2, pose: sLeve, label: 'le pied arrière se décolle', ease: 'in', offBalance: true },
+    { f: 4, pose: sCharge, label: 'il vient sous elle', ease: 'linear', offBalance: true },
+    { f: 6, pose: sAssise, label: 'assise, la jambe part', ease: 'linear', offBalance: true },
+    { f: 8, pose: sImpact, label: 'impact', ease: { legL: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', armR: 'linear', legR: 'linear' }, offBalance: true },
     { f: 10, pose: sDepasse, label: 'dépasse', ease: 'out', offBalance: true },
     { f: 13, pose: sDepasse, label: 'tenue', ease: 'sine', offBalance: true },
-    { f: 19, pose: vary(sCharge, { pelvis: { pos: [-.07, .68, -.18], yaw: -46, pitch: 0, roll: -3 }, legL: { ball: [.12, .16, .5], yaw: -8, heel: 0, knee: [.05, .5, 1] } }), label: 'repli', ease: 'sine', offBalance: true },
-    { f: 23, pose: attach(vary(brut, { pelvis: { pos: [-.05, .82, -.1], yaw: -52, pitch: 0, roll: -2 }, legL: { ...brut.legL, ball: [.14, .025, .46] }, legR: kAppui }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
-    { f: 26, pose: garde, label: 'garde', ease: 'sine' },
+    { f: 16, pose: sRepli, label: 'repli', ease: 'in', offBalance: true },
+    { f: 19, pose: sPose, label: 'le pied avant se repose', ease: { legL: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', armR: 'linear', legR: 'linear' }, offBalance: true },
+    { f: 21, pose: sRecule, label: 'le pied arrière repart, la main quitte le sol', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'linear', legR: 'in' }, offBalance: true },
+    { f: 24, pose: sArrive, label: 'il se repose', ease: 'linear', offBalance: true },
+    { f: 26, pose: garde, label: 'garde', ease: { armR: 'linear', pelvis: 'out', chest: 'out', head: 'out', armL: 'out', legL: 'out', legR: 'out' } },
   ],
 }

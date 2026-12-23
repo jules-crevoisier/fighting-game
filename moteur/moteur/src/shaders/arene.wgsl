@@ -75,7 +75,7 @@ fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
         // Une fente couchée, un halo qui bave dans l'encre.
         let d = (w.xy - o.xy) / o.z; let e = length(vec2f(d.x, d.y * 1.9 + d.x * .25 * V.voix[i].w));
         if d_autre[1 - i] < 0. && i32(V.eau_c.w) != i { continue; }
-        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) + .30 * exp(-length(d) * .8) );
+        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * vec3f(1., .82, .8) * o.w * .20 * exp(-length(d) * 1.25);
     }
     return c;
 }
@@ -138,6 +138,9 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     var c = diffus * cuit * me.r;
     // Lampe de chantier, coupée par les corps et par l'encre des ombres vivantes.
     let l = normalize(V.lampe.xyz - e.w); var jour = projecteur(e.w);
+    // Le regard va au centre de la porte : la lampe y brûle, les côtés s'éteignent.
+    if role == 1u { jour *= 1. + .55 * exp(-e.w.x * e.w.x / 9. - pow(e.w.y - 1.7, 2.) / 3.5); }
+    else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
     if e.w.z < -4.2 {
         // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.
         let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
@@ -146,11 +149,14 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     } else if role != 5u { jour *= ombre_lampe(e.w, g); }
     c += (diffus * max(dot(n, l), 0.) + eclat(n, v, l, rug, f0) * PI * f32(role != 5u)) * jour;
     if role == 5u {
-        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .55; } }
+        // Le public : une masse sombre, détourée par les lampions.
+        c *= .42; let ras = pow(1. - max(dot(n, v), 0.), 3.); c += (vec3f(1., .45, .14) * .10 * smoothstep(-.1, .7, n.y) + vec3f(.10, .17, .16) * .4) * ras;
+        for (var i = 0u; i < 4u; i++) { if V.lampes[i * 2u + 1u].w > 0. { let a = appoint(i, e.w); c += diffus * max(dot(n, a.l), 0.) * a.c * .22; } }
     }
     if V.phare_c.w > 0. {
+        var ombre = 1.; if e.w.z < -4.2 { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
         let dp = V.phare.xyz - e.w; let lp = normalize(dp); let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz));
-        c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * V.phare_c.rgb * V.phare_c.w;
+        c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * ombre * V.phare_c.rgb * V.phare_c.w * .30 / dot(dp, dp);
     }
     // Lueur des coups.
     let dc = V.lieu.xyz - e.w; let rc = length(dc);

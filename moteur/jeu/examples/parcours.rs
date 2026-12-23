@@ -18,7 +18,8 @@ use moteur::donnees::Donnees;
 use moteur::rendu::{self, Rendu, Vestiaire};
 use moteur::scene::{Personnage, Scene};
 use moteur::son::{Moment, Son, Volumes};
-use regles::{Ordinateur, Phase};
+use ecrans::ecole::Cours;
+use regles::{Ecole, Ordinateur, Phase};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -28,14 +29,25 @@ struct Combat {
     ordis: [Ordinateur; 2],
     suivi: Suivi,
     court: bool,
+    /// ECOLE=2 : cette leçon de l'entraînement, jouée par un élève sans faute.
+    ecole: Option<(Cours, Ecole)>,
 }
 impl Combat {
     fn nouveau(d: &Donnees, p: &[Arc<Personnage>; 2], essai: u32) -> Self {
         let court = std::env::var("COURT").is_ok();
         let forces = if court { [0.95 - 0.004 * essai as f64, 0.62 + 0.003 * essai as f64] } else { [0.97 - 0.01 * essai as f64, 0.2] };
-        Combat { court, scene: Scene::nouvelle(d, p.clone(), false), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
+        let ecole: Option<usize> = std::env::var("ECOLE").ok().and_then(|v| v.parse().ok());
+        Combat { court, ecole: ecole.map(|r| (Cours::nouveau(r), Ecole::commencer(r))), scene: Scene::nouvelle(d, p.clone(), ecole.is_some()), ordis: [Ordinateur::nouveau(0, forces[0]), Ordinateur::nouveau(1, forces[1])], suivi: Suivi::nouveau() }
     }
     fn tic(&mut self) {
+        if let Some((cours, eleve)) = &mut self.ecole {
+            let l = cours.commandes(&self.scene.duel, eleve.montrer(&self.scene.duel));
+            self.scene.tic(l);
+            self.suivi.tic(&self.scene.duel, self.scene.n());
+            self.suivi.sons.extend(cours.avancer(&self.scene.duel));
+            eleve.avancer(&self.scene.duel);
+            return;
+        }
         let [a, b] = [0, 1].map(|i| self.ordis[i].jouer(&self.scene.duel));
         self.scene.tic([a, b]);
         self.suivi.tic(&self.scene.duel, self.scene.n());
@@ -90,7 +102,8 @@ fn main() {
     r.placer(places.try_into().ok().unwrap());
 
     // Un combat que le premier gagne, et l'image de son dernier coup.
-    let (essai, fin, bascule) = (1..90)
+    let essais = if std::env::var("ECOLE").is_ok() { 0 } else { 90 };
+    let (essai, fin, bascule) = (1..essais)
         .find_map(|g| {
             let mut c = Combat::nouveau(&d, &p, g);
             let (mut ko, mut shift) = (0, 0);
@@ -110,7 +123,7 @@ fn main() {
             }
             None
         })
-        .expect("aucun combat gagné");
+        .unwrap_or_default();
     println!("essai {essai}, dernier coup à l'image {fin}, bascule à {bascule}");
     let court = std::env::var("COURT").is_ok();
     let (mut son, mut melange) = Son::hors_ligne(&d.dossier, &decor, Volumes { general: 0.8, musique: 1., effets: 1., ambiance: 1. });
@@ -214,6 +227,9 @@ fn main() {
                 regler_ui(&mut ui, &s.reglages);
                 c.scene.composer(1., &mut im);
                 combat(&mut ui, &c.scene, &c.suivi, [&s.fiches[0], &s.fiches[1]], n as f32, true);
+                if let Some((e, _)) = &c.ecole {
+                    e.dessiner(&mut ui, &c.scene.duel, &s.fiches[0], false)
+                }
                 let (x, y) = (c.scene.personnage(0).clone(), c.scene.personnage(1).clone());
                 r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h]);
                 prendre(&format!("combat-{n:04}"))
@@ -247,6 +263,7 @@ fn main() {
     let (mut attente, mut lieu, mut fini, mut saut, mut reste, mut image_) = (0f32, Lieu::Titre, false, false, 45, 0);
     let mut im = None;
     let mut loge: Option<Loge> = None;
+    let debut = std::time::Instant::now();
     loop {
         for _ in 0..2 {
             s.charge = (s.charge + 0.02).min(1.);
@@ -358,6 +375,7 @@ fn main() {
         }
         tampon.unmap();
         image_ += 1;
+        if image_ % 10 == 0 { eprintln!("{image_} {nom} {:?}", debut.elapsed()) }
         if touches.is_empty() {
             reste -= 1
         }

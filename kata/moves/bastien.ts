@@ -670,3 +670,82 @@ export const riposte: Move = {
     { f: 42, pose: garde, label: 'garde', ease: 'inOut', shift: { armL: 2, head: 1 } },
   ],
 }
+
+// --- Contre léger (7/3/14) : le piston au ventre. Même départ que son jab, mais il plie sur la jambe avant et le
+// gant avant entre sous les côtes ; le gant arrière ne quitte pas le menton.
+const clArme = attach(vary(brut, {
+  pelvis: { pos: [-.03, .82, -.03], yaw: -48, pitch: 8, roll: 0 },
+  chest: { twist: -4, bend: 17, lean: 2 },
+  armL: { space: 'world', hand: [.24, 1.08, .32], elbow: [.7, -.7, -.3], palm: [-.9, -.1, -.3], clav: [2, -4], fingers: HAND.fist },
+}), 'chest')
+const clMonde = extend(vary(brut, {
+  pelvis: { pos: [-.015, .76, .08], yaw: -58, pitch: 13, roll: 0 },
+  chest: { twist: -10, bend: 24, lean: -3 },
+  head: { yaw: -12, pitch: 6, roll: -2 },
+  armL: { space: 'world', hand: [.06, 1.02, 1.0], elbow: [.55, -.8, 0], palm: [-.2, -1, 0], clav: [4, 10], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.24, 1.08, .2], elbow: [-.6, -.9, -.2], palm: [.9, -.1, .3], clav: [3, 0], fingers: HAND.fist },
+  legR: { ...brut.legR, heel: 26 },
+}), 'L', .99)
+const clImpact = attach(clMonde, 'chest', 'R')
+const clDepasse = vary(clImpact, { pelvis: { pos: [-.012, .755, .1], yaw: -59, pitch: 13.6, roll: 0 }, chest: { twist: -10.5, bend: 25, lean: -3 } })
+const clTraverse = vary(clImpact, { pelvis: { pos: [-.008, .75, .15], yaw: -59, pitch: 15, roll: 0 }, chest: { twist: -10.5, bend: 27, lean: -4 }, head: { yaw: -15, pitch: 8, roll: -2 }, armL: { ...clMonde.armL, hand: [.06, 1.0, 1.1] }, legR: { ...brut.legR, heel: 34 } })
+export const contreLeger: Move = {
+  name: 'contre_leger',
+  data: { startup: 7, active: 3, recovery: 14, limb: 'armL', range: .6, straight: true },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 3, a: 11 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 3, pose: clArme, label: 'l\'épaule recule', ease: 'out' },
+    { f: 7, pose: clImpact, label: 'impact', ease: { armL: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armR: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 9, pose: clDepasse, label: 'dépasse', ease: 'out' },
+    { f: 13, pose: clTraverse, label: 'traverse', ease: 'out' },
+    { f: 24, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
+// --- Contre lourd (11/3/22, projette) : de la famille de son uppercut, mais il est assis plus tôt et attend deux
+// images sous la garde adverse avant que le sol le renvoie.
+export const contreLourd: Move = {
+  name: 'contre_lourd',
+  data: { startup: 11, active: 3, recovery: 22, limb: 'armR', power: true, straight: .99 },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 2, a: 10 }, { nom: 'cri', de: 10, a: 20 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 5, pose: vArme, label: 's\'assoit', ease: 'out', shift: { head: 1 } },
+    { f: 7, pose: vary(vArme, { pelvis: { pos: [-.04, .61, -.025], yaw: -60, pitch: 16.5, roll: 0 } }), label: 'attend', ease: 'sine' },
+    uppercut.keys[2], uppercut.keys[3], uppercut.keys[4], uppercut.keys[5], uppercut.keys[6], uppercut.keys[7],
+  ],
+}
+
+// --- Balayage (8/3/15) : il s'assoit lourdement sur la jambe arrière et la jambe avant fauche bas, tendue. Les gants
+// restent hauts : il ne s'ouvre pas, c'est tout le poids du bassin qui pousse la jambe.
+const sAppui = { ...brut.legR, heel: 0 }
+const sCharge = attach(vary(brut, {
+  pelvis: { pos: [-.05, .74, -.12], yaw: -48, pitch: 6, roll: -3 },
+  chest: { twist: -6, bend: 16, lean: 3 },
+  legL: { ...brut.legL, ball: [.2, .2, .42], heel: -10 }, legR: sAppui,
+}), 'chest')
+const sImpact = attach(vary(brut, {
+  pelvis: { pos: [-.09, .56, -.13], yaw: -36, pitch: -4, roll: -4 },
+  chest: { twist: 4, bend: 2, lean: 2 },
+  head: { yaw: -2, pitch: 12, roll: 2 },
+  armL: { space: 'world', hand: [.4, .86, .12], elbow: [.6, -.5, -.6], palm: [-.9, -.2, -.2], clav: [0, -6], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.42, .86, -.36], elbow: [-.6, -.5, -.6], palm: [.9, -.2, .3], clav: [0, -6], fingers: HAND.fist },
+  legL: { ball: [.06, .28, .86], yaw: -8, heel: -34, knee: [.05, .5, 1] }, legR: { ...sAppui, yaw: -70 },
+}), 'chest')
+const sDepasse = vary(sImpact, { pelvis: { pos: [-.09, .555, -.11], yaw: -34, pitch: -5, roll: -4 }, legL: { ...sImpact.legL, ball: [.06, .28, .89] } })
+export const sweep: Move = {
+  name: 'sweep',
+  data: { startup: 8, active: 3, recovery: 15, limb: 'legL', straight: true },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 3, a: 12 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 4, pose: sCharge, label: 's\'assoit sur la jambe arrière', ease: 'sine', offBalance: true },
+    { f: 8, pose: sImpact, label: 'impact', ease: { legL: 'in', pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'sine', legR: 'sine' }, offBalance: true },
+    { f: 10, pose: sDepasse, label: 'dépasse', ease: 'out', offBalance: true },
+    { f: 13, pose: sDepasse, label: 'tenue', ease: 'sine', offBalance: true },
+    { f: 19, pose: vary(sCharge, { pelvis: { pos: [-.06, .7, -.15], yaw: -44, pitch: 4, roll: -3 }, legL: { ball: [.18, .16, .44], yaw: -8, heel: 0, knee: [.05, .5, 1] } }), label: 'repli', ease: 'sine', offBalance: true },
+    { f: 23, pose: attach(vary(brut, { pelvis: { pos: [-.04, .82, -.06], yaw: -50, pitch: 6, roll: -2 }, legL: { ...brut.legL, ball: [.2, .025, .38] }, legR: sAppui }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
+    { f: 26, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}

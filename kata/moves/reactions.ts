@@ -59,7 +59,8 @@ export function reactionsDe(brut: Pose, garde: Pose, o: Reactions = {}) {
     pelvis: bassin(-.02, -.12, 6, 12),
     chest: { twist: T + 2, bend: B + 18, lean: -2 },
     head: { yaw: brut.head.yaw, pitch: 6, roll: 0 },
-    ...(serre ? {} : { armL: garde.armL, armR: garde.armR }),
+    // le gant arrière passe devant la poitrine avant de descendre sur le ventre, sinon l'avant-bras la traverse
+    ...(serre ? { armR: main(-.2, 1.06, .2, [-.8, -.5, -.3], [.8, -.1, .4], HAND.fist) } : { armL: garde.armL, armR: garde.armR }),
   }), 'chest')
   const ventrePlie = attach(vary(brut, {
     pelvis: bassin(-.07, -.24, 4, 21),

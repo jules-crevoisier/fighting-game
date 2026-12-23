@@ -5,6 +5,7 @@
 import { HAND, type Pose } from '../src/pose.ts'
 import { attach, between, extend, vary } from '../src/kit.ts'
 import { lead, type Move } from '../src/motion.ts'
+import { couche, ko as chuteKo, projection } from './projection.ts'
 import { serieDe } from './serie.ts'
 import { reactionsDe } from './reactions.ts'
 
@@ -188,13 +189,13 @@ export const assaut: Move = {
   ],
 }
 
-// --- Esquive (20 images) : elle se dérobe comme une anguille. En quatre images la tête a quitté la ligne : le bassin
+// --- Esquive (24 images, protégée de 3 à 14) : elle se dérobe comme une anguille. En trois images la tête a quitté la ligne : le bassin
 // part en arrière et s'enfonce, le buste se couche de côté, épaules loin derrière les hanches, la main avant reste
-// tendue là où elle était, comme un leurre. Tenue jusqu'à 11, puis elle remonte par l'épaule.
+// tendue là où elle était, comme un leurre. Tenue jusqu'à 14, puis elle remonte par l'épaule.
 const eqFuit = attach(vary(brut, {
   pelvis: { pos: [-.06, .76, -.2], yaw: -66, pitch: -8, roll: -6 },
   chest: { twist: -12, bend: -6, lean: 20 },
-  head: { yaw: -16, pitch: 12, roll: 14 },
+  head: { yaw: -20, pitch: 12, roll: 14 },
   armL: { space: 'world', hand: [.16, 1.0, .34], elbow: [.6, -.5, -.3], palm: [-.8, -.4, -.4], clav: [0, 4], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.26, 1.12, -.26], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
   legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, yaw: -72, heel: 0 },
@@ -202,7 +203,7 @@ const eqFuit = attach(vary(brut, {
 const eqTenue = attach(vary(brut, {
   pelvis: { pos: [-.065, .74, -.22], yaw: -68, pitch: -9, roll: -7 },
   chest: { twist: -13, bend: -7, lean: 22 },
-  head: { yaw: -16, pitch: 12, roll: 15 },
+  head: { yaw: -21, pitch: 12, roll: 15 },
   armL: { space: 'world', hand: [.16, .97, .32], elbow: [.6, -.5, -.3], palm: [-.8, -.4, -.4], clav: [0, 4], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.27, 1.1, -.28], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
   legL: { ...brut.legL, heel: 0 }, legR: { ...brut.legR, yaw: -72, heel: 0 },
@@ -212,10 +213,10 @@ export const esquive: Move = {
   name: 'esquive', pose: true, pivots: ['legR'],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 4, pose: eqFuit, label: 'hors de la ligne', ease: 'out', shift: { armL: 2 } },
-    { f: 11, pose: eqTenue, label: 'tenue', ease: 'sine' },
-    { f: 16, pose: eqRemonte, label: 'remonte', ease: 'sine', shift: { head: 1, armL: 1 } },
-    { f: 20, pose: garde, label: 'garde', ease: 'sine' },
+    { f: 3, pose: eqFuit, label: 'hors de la ligne', ease: 'out', shift: { armL: 2 } },
+    { f: 14, pose: eqTenue, label: 'tenue', ease: 'sine' },
+    { f: 19, pose: eqRemonte, label: 'remonte', ease: 'sine', shift: { head: 1, armL: 1 } },
+    { f: 24, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
 
@@ -446,3 +447,88 @@ export const percee: Move = {
     { f: 40, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
+
+// --- Touchée (coups légers) : elle ne bloque pas, elle cède. La tête part et tout le haut du corps ondule derrière
+// elle, la main avant basse se lève à peine, ouverte ; le bassin, lui, ne recule presque pas.
+const tHaut = attach(vary(brut, {
+  pelvis: { pos: [-.04, .83, -.22], yaw: -60, pitch: -11, roll: -2 },
+  chest: { twist: -24, bend: -22, lean: 8 },
+  head: { yaw: -24, pitch: -30, roll: 12 },
+  armL: { space: 'world', hand: [.22, 1.08, .26], elbow: [.7, -.5, -.3], palm: [-.6, -.6, .3], clav: [0, -4], fingers: HAND.open },
+  armR: { space: 'world', hand: [-.32, 1.26, -.18], elbow: [-.7, -.6, -.3], palm: [.8, -.3, .4], clav: [0, -6], fingers: HAND.relaxed },
+  legL: { ...brut.legL, heel: 32 }, legR: { ...brut.legR, heel: 0 },
+}), 'chest')
+const tHaut2 = vary(tHaut, { pelvis: { pos: [-.04, .825, -.235], yaw: -61, pitch: -12, roll: -2 }, chest: { twist: -25, bend: -23.5, lean: 8.5 }, head: { yaw: -26, pitch: -33, roll: 13 } })
+export const hitHaut: Move = {
+  name: 'hit_haut', react: true, visage: [{ nom: 'douleur', de: 1, a: 12 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: tHaut, label: 'touchée', ease: 'out', shift: { chest: 1, armL: 2, armR: 2 } },
+    { f: 8, pose: tHaut2, label: 'ondule', ease: 'out' },
+    { f: 26, pose: garde, label: 'garde', ease: 'inOut', shift: { head: -2 } },
+  ],
+}
+// Touchée au ventre : le ventre fuit en arrière, elle se plie autour du coup, la main arrière vient sur les côtes.
+const tVentre = attach(vary(brut, {
+  pelvis: { pos: [-.04, .8, -.24], yaw: -46, pitch: 20, roll: 0 },
+  chest: { twist: -4, bend: 38, lean: -2 },
+  head: { yaw: -6, pitch: 16, roll: 2 },
+  armL: { space: 'world', hand: [.2, .9, .3], elbow: [.8, -.4, -.2], palm: [-.8, .2, -.5], clav: [-2, 8], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.16, 1.0, .12], elbow: [-.8, -.5, -.2], palm: [.8, -.1, .4], clav: [-2, 8], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 26 },
+  legR: { ...brut.legR, heel: 42 },
+}), 'chest')
+const tVentre2 = vary(tVentre, { pelvis: { pos: [-.04, .792, -.254], yaw: -47, pitch: 21.5, roll: 0 }, chest: { twist: -4, bend: 40, lean: -2 }, head: { yaw: -6, pitch: 19, roll: 2 } })
+export const hitVentre: Move = {
+  name: 'hit_ventre', react: true, visage: [{ nom: 'douleur', de: 1, a: 14 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 2, pose: tVentre, label: 'pliée', ease: 'out', shift: { head: 1 } },
+    { f: 10, pose: tVentre2, label: 'souffle coupé', ease: 'out' },
+    { f: 28, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+
+// Projetée par un coup qui soulève : voir projection.ts.
+export const launch = projection(garde)
+
+// --- Se relever depuis la fin de la projection.
+const releveAssis: Pose = attach({
+  pelvis: { pos: [-.04, .27, -.04], yaw: -30, pitch: -30, roll: 0 },
+  chest: { twist: 0, bend: 26, lean: 0 },
+  head: { yaw: -10, pitch: 6, roll: 0 },
+  armL: { space: 'world', hand: [.36, .5, .3], elbow: [.7, -.3, -.4], palm: [-.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.42, .6, .2], elbow: [-.7, -.3, -.4], palm: [.6, -.6, .2], clav: [0, 0], fingers: HAND.relaxed },
+  legL: { ball: [.22, 0, .66], yaw: 10, heel: 0, knee: [.7, 1, .3] },
+  legR: { ball: [-.36, 0, .6], yaw: -36, heel: 0, knee: [-1.7, 1, .3] },
+}, 'chest')
+const releveAccroupi: Pose = attach({
+  pelvis: { pos: [-.03, .61, .18], yaw: -38, pitch: 5, roll: 0 },
+  chest: { twist: -4, bend: 8, lean: 0 },
+  head: { yaw: -4, pitch: -2, roll: 0 },
+  armL: { space: 'world', hand: [.16, .92, .6], elbow: [.6, -.6, -.3], palm: [-.9, -.1, -.3], clav: [0, 2], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.26, .86, .38], elbow: [-.7, -.5, -.3], palm: [.7, -.4, .4], clav: [0, 0], fingers: HAND.fist },
+  legL: { ball: [.15, 0, .52], yaw: -4, heel: 0, knee: [.3, .4, 1] },
+  legR: { ball: [-.3, 0, .12], yaw: -52, heel: 46, knee: [-1.4, .3, .5] },
+}, 'chest')
+const relevePousse: Pose = attach(vary(brut, {
+  pelvis: { pos: [-.02, .8, .06], yaw: -42, pitch: 12, roll: 0 },
+  chest: { twist: -6, bend: 16, lean: 0 },
+  armL: { ...brut.armL, hand: [.18, 1.0, .4] },
+  armR: { ...brut.armR, hand: [-.15, 1.2, .24] },
+  legL: { ...brut.legL, ball: [.13, 0, .42] },
+  legR: { ball: [-.17, .07, -.12], yaw: -50, heel: 38 },
+}), 'chest')
+export const rise: Move = {
+  name: 'rise', react: true, free: ['legL', 'legR'],
+  keys: [
+    { f: 0, pose: couche, label: 'couché' },
+    { f: 8, pose: releveAssis, label: 'assis', ease: 'inOut', shift: { armL: 1, armR: 2 } },
+    { f: 15, pose: releveAccroupi, label: 'accroupi', ease: 'sine', shift: { chest: -2, legR: 1 } },
+    { f: 21, pose: relevePousse, label: 'pousse', ease: 'sine', offBalance: true },
+    { f: 26, pose: garde, label: 'garde', ease: 'out' },
+  ],
+}
+
+// --- K.-O. : voir projection.ts. La chute commence par la pose « touchée en haut ».
+export const ko = chuteKo(garde, tHaut)

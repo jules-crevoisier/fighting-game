@@ -46,7 +46,7 @@ export const attente: Move = {
 const serie = serieDe(brut, garde, { vitesse: 1.1, quart: 6, leve: .035, ecrase: .075, rase: true })   // pas courts qui écrasent, le pied ne quitte presque pas le sol
 export const { walk, back } = serie
 // Il encaisse sans céder : la tête part, le bloc bouge à peine.
-export const { hitHautFort } = reactionsDe(brut, garde, { recul: 1.25, cambre: .55, bas: .7, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .3, blocR: [-.34, 1.16, -.16] })
+export const { hitHautFort } = reactionsDe(brut, garde, { recul: 1.25, cambre: .55, bas: .7, serre: false, pied: .08, cede: 1.2, epaules: 1, visse: .3, blocR: [-.34, 1.16, -.16] })
 export const { hitVentreFort } = reactionsDe(brut, garde, { recul: .6, cambre: .5, bas: .6, plie: .8, serre: false, pied: 0, cede: 1.2, epaules: 1, visse: .8 })
 
 // --- Victoire : las, mais immense. Il avance le pied et s'ouvre de trois quarts, ramasse le bord de son peignoir,
@@ -170,38 +170,38 @@ const aArme2 = attach(vary(brut, {
 }), 'chest')
 const PB: V3 = [.2, 0, .5]            // le pied avant avance de 12 cm
 const aImpact = attach(vary(brut, {
-  pelvis: { pos: [-.01, .8, .08], yaw: 2, pitch: 10, roll: 3 },
-  chest: { twist: 32, bend: 14, lean: 6 },
-  head: { yaw: 10, pitch: 4, roll: 0 },
-  armR: { space: 'world', hand: [.06, 1.1, .74], elbow: [-.8, -.6, -.2], palm: [.6, .3, -.7], clav: [0, 6], fingers: HAND.fist },
-  armL: { space: 'world', hand: [.27, 1.18, .3], elbow: [.6, -.9, -.1], palm: [-.9, -.2, -.2], clav: [-2, -5], fingers: HAND.fist },
+  pelvis: { pos: [0, .76, .2], yaw: 12, pitch: 17, roll: 2 },
+  chest: { twist: 30, bend: 22, lean: 5 },
+  head: { yaw: 22, pitch: -6, roll: -3 },
+  armR: { space: 'world', hand: [.02, 1.24, 1.12], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [4, 12], fingers: HAND.fist },
+  armL: { space: 'world', hand: [.27, 1.2, .52], elbow: [.6, -.9, -.1], palm: [-.9, -.2, -.2], clav: [-2, -5], fingers: HAND.fist },
   legL: { ...brut.legL, ball: PB },
   legR: { ...brut.legR, yaw: -16, heel: 62 },
 }), 'chest', 'L')
-const aTenue = vary(aImpact, { pelvis: { pos: [-.008, .802, .095], yaw: 4, pitch: 10, roll: 3 }, chest: { twist: 33, bend: 14, lean: 6 } })
+const aTenue = vary(aImpact, { pelvis: { pos: [.003, .755, .22], yaw: 13, pitch: 18, roll: 2 }, chest: { twist: 31, bend: 23.5, lean: 5 } })
 const aTraverse = vary(aImpact, {
-  pelvis: { pos: [0, .81, .14], yaw: 12, pitch: 8, roll: 4 }, chest: { twist: 36, bend: 11, lean: 8 },
-  armR: { space: 'world', hand: [.18, 1.2, .71], elbow: [-.8, -.5, -.2], palm: [.7, .3, -.6], clav: [0, 6], fingers: HAND.fist },
-  legR: { ...brut.legR, yaw: -12, heel: 60 },
+  pelvis: { pos: [.01, .74, .29], yaw: 17, pitch: 21, roll: 3 }, chest: { twist: 33, bend: 28, lean: 6 }, head: { yaw: 28, pitch: -8, roll: -3 },
+  armR: { space: 'world', hand: [.04, 1.2, 1.26], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [4, 14], fingers: HAND.fist },
+  legR: { ...brut.legR, yaw: -6, heel: 72 },
 })
-const aPas = vary(between(aArme2, aImpact, { pelvis: .62, armR: .15, chest: .5, armL: .5 }), { legL: { ...brut.legL, ball: PB } })
+const aPas = vary(between(aArme2, aImpact, { pelvis: .62, armR: .15, chest: .5, armL: .4 }), { legL: { ...brut.legL, ball: PB }, armL: { space: 'world', hand: [.22, 1.185, .45], elbow: [.65, -.75, -.15], palm: [-.9, -.15, -.25], clav: [3, 2], fingers: HAND.fist } })
 const aRetour = attach(vary(brut, { pelvis: { pos: [-.02, .84, .06], yaw: -36, pitch: 7, roll: 0 }, chest: { twist: -2, bend: 13, lean: 2 }, legL: { ...brut.legL, ball: [.2, .04, .45], heel: 8 },
   armR: { space: 'world', hand: [-.12, 1.16, .3], elbow: [-.6, -.9, -.2], palm: [.9, -.1, .3], clav: [2, 2], fingers: HAND.fist } }), 'chest')
 export const assaut: Move = {
   name: 'assaut',
-  data: { startup: 22, active: 4, recovery: 26, limb: 'armR', power: true, range: .5 },
+  data: { startup: 22, active: 4, recovery: 26, limb: 'armR', power: true, range: .8, straight: true },
   pivots: ['legR'], visage: [{ nom: 'effort', de: 6, a: 20 }, { nom: 'cri', de: 20, a: 32 }],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
     { f: 6, pose: aArme, label: 'armé', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'out', armR: 'sine', legL: 'out', legR: 'out' }, shift: { armR: 1 } },
     { f: 14, pose: aArme2, label: 'armé tenu', ease: 'sine' },
-    { f: 16, pose: vary(between(aArme2, aImpact, { pelvis: .26, armR: 0, chest: .18, armL: .1 }), { legL: { ...brut.legL, ball: [.2, .04, .44], heel: 10 } }), label: 'le pied part', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'in', armR: 'in', legL: 'out', legR: 'in' }, offBalance: true },
-    { f: 18, pose: aPas, label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'in', legR: 'linear' }, offBalance: true },
-    { f: 22, pose: aImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
+    { f: 16, pose: vary(between(aArme2, aImpact, { pelvis: .26, armR: 0, chest: .18, armL: .1 }), { legL: { ...brut.legL, ball: [.2, .04, .44], heel: 10 }, armL: { space: 'world', hand: [.185, 1.175, .35], elbow: [.7, -.65, -.2], palm: [-.9, -.1, -.3], clav: [6, 6], fingers: HAND.fist } }), label: 'le pied part', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'in', armR: 'in', legL: 'out', legR: 'in' }, offBalance: true },
+    { f: 18, pose: aPas, label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'in', legR: 'linear' }, offBalance: true },
+    { f: 22, pose: aImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'out', legL: 'linear', legR: 'linear' } },
     { f: 25, pose: aTenue, label: 'tenue', ease: 'linear' },
     { f: 32, pose: aTraverse, label: 'traverse', ease: { pelvis: 'out', chest: 'out', head: 'out', armL: 'out', armR: 'sine', legL: 'out', legR: 'out' } },
-    { f: 35, pose: attach(vary(aTraverse, { armR: { space: 'world', hand: [.1, 1.18, .58], elbow: [-.8, -.6, -.2], palm: [.7, .1, -.3], clav: [0, 4], fingers: HAND.fist }, legL: { ...brut.legL, ball: [PB[0], .03, PB[2]], heel: 8 } }), 'chest', 'R'), label: 'décolle', ease: 'sine', offBalance: true },
-    { f: 43, pose: aRetour, label: 'ramène le pied', ease: 'sine', offBalance: true },
+    { f: 36, pose: attach(vary(aTraverse, { armR: { space: 'world', hand: [.05, 1.2, 1.1], elbow: [-.55, -.8, 0], palm: [.3, -.95, .04], clav: [4, 10], fingers: HAND.fist }, legL: { ...brut.legL, ball: [PB[0], .03, PB[2]], heel: 8 } }), 'chest', 'R'), label: 'décolle', ease: 'sine', offBalance: true },
+    { f: 43, pose: aRetour, label: 'ramène le pied', ease: { pelvis: 'sine', chest: 'sine', head: 'sine', armL: 'sine', armR: 'inOut', legL: 'sine', legR: 'sine' }, offBalance: true },
     { f: 49, pose: attach(vary(brut, { legL: { ...brut.legL, ball: [.2, .025, .38] } }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
     { f: 52, pose: garde, label: 'garde', ease: 'sine' },
   ],
@@ -317,19 +317,19 @@ export const uppercut: Move = {
 // --- Touché (coups légers) : il encaisse comme un mur qu'on cogne. La tête part en arrière, visible, les deux gants
 // s'ouvrent de chaque côté du visage au lieu de le couvrir, le bassin recule à peine : c'est le buste qui absorbe.
 const tHaut = attach(vary(brut, {
-  pelvis: { pos: [-.035, .86, -.07], yaw: -52, pitch: -6, roll: 0 },
-  chest: { twist: -14, bend: -12, lean: 5 },
-  head: { yaw: -22, pitch: -28, roll: 10 },
-  armL: { space: 'world', hand: [.4, 1.22, .34], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [10, -4], fingers: HAND.fist },
-  armR: { space: 'world', hand: [-.42, 1.14, -.1], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [10, -6], fingers: HAND.fist },
-  legR: { ...brut.legR, heel: 0 },
+  pelvis: { pos: [-.035, .83, -.19], yaw: -56, pitch: -11, roll: 0 },
+  chest: { twist: -24, bend: -22, lean: 6 },
+  head: { yaw: -24, pitch: -30, roll: 10 },
+  armL: { space: 'world', hand: [.4, 1.22, .26], elbow: [.8, -.6, -.2], palm: [-.8, -.4, .3], clav: [10, -4], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.36, 1.2, -.4], elbow: [-.8, -.5, -.3], palm: [.8, -.3, .4], clav: [10, -6], fingers: HAND.fist },
+  legL: { ...brut.legL, heel: 30 }, legR: { ...brut.legR, heel: 0 },
 }), 'chest')
-const tHaut2 = vary(tHaut, { pelvis: { pos: [-.035, .855, -.085], yaw: -53, pitch: -7, roll: 0 }, chest: { twist: -15, bend: -13.5, lean: 5 }, head: { yaw: -24, pitch: -31, roll: 11 } })
+const tHaut2 = vary(tHaut, { pelvis: { pos: [-.035, .825, -.205], yaw: -57, pitch: -12, roll: 0 }, chest: { twist: -25, bend: -23.5, lean: 6 }, head: { yaw: -26, pitch: -33, roll: 11 } })
 export const hitHaut: Move = {
   name: 'hit_haut', react: true, visage: [{ nom: 'douleur', de: 1, a: 12 }],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 2, pose: tHaut, label: 'touché', ease: 'out', shift: { armL: 1, armR: 1 } },
+    { f: 2, pose: tHaut, label: 'touché', ease: 'out', shift: { chest: 1, armL: 2, armR: 2 } },
     { f: 8, pose: tHaut2, label: 'encaisse', ease: 'out' },
     { f: 26, pose: garde, label: 'garde', ease: 'inOut', shift: { head: -2 } },
   ],
@@ -337,15 +337,15 @@ export const hitHaut: Move = {
 // Touché au ventre : le ventre rentre, les épaules tombent en avant, mais le menton reste levé et les gants s'écartent
 // sur les côtes : on voit ses dents serrées.
 const tVentre = attach(vary(brut, {
-  pelvis: { pos: [-.03, .82, -.11], yaw: -44, pitch: 16, roll: 0 },
-  chest: { twist: -6, bend: 30, lean: -3 },
-  head: { yaw: -4, pitch: 2, roll: 0 },
-  armL: { space: 'world', hand: [.3, .98, .3], elbow: [.9, -.4, -.2], palm: [-.8, .3, -.5], clav: [-2, 10], fingers: HAND.fist },
+  pelvis: { pos: [-.03, .8, -.22], yaw: -44, pitch: 20, roll: 0 },
+  chest: { twist: -6, bend: 38, lean: -3 },
+  head: { yaw: -4, pitch: 14, roll: 0 },
+  armL: { space: 'world', hand: [.3, .98, .3], elbow: [.9, -.4, -.2], palm: [-.9, -.1, -.3], clav: [-2, 10], fingers: HAND.fist },
   armR: { space: 'world', hand: [-.3, .94, .08], elbow: [-.8, -.5, -.2], palm: [.8, -.1, .4], clav: [-2, 10], fingers: HAND.fist },
-  legL: { ...brut.legL, heel: 12 },
-  legR: { ...brut.legR, heel: 26 },
+  legL: { ...brut.legL, heel: 24 },
+  legR: { ...brut.legR, heel: 40 },
 }), 'chest')
-const tVentre2 = vary(tVentre, { pelvis: { pos: [-.03, .812, -.122], yaw: -45, pitch: 17.5, roll: 0 }, chest: { twist: -6, bend: 32, lean: -3 }, head: { yaw: -4, pitch: 4, roll: 0 } })
+const tVentre2 = vary(tVentre, { pelvis: { pos: [-.03, .792, -.235], yaw: -45, pitch: 21.5, roll: 0 }, chest: { twist: -6, bend: 40, lean: -3 }, head: { yaw: -4, pitch: 17, roll: 0 } })
 export const hitVentre: Move = {
   name: 'hit_ventre', react: true, visage: [{ nom: 'douleur', de: 1, a: 14 }],
   keys: [

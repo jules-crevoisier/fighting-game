@@ -136,7 +136,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     } else { m.rug = clamp(mix(m.rug, me.g, .6), .06, 1.); }
     // Une étoffe blanche ne doit jamais éclairer plus que le visage : elle descend d'un ton, et des plis larges y portent une ombre bleue.
     let blanche = smoothstep(.30, .52, lu) * smoothstep(.30, .12, max(brut.r, max(brut.g, brut.b)) - min(brut.r, min(brut.g, brut.b))) * (1. - peau) * f32(genre != 2u && genre != 7u && genre != 1u);
-    let faux_pli = blanche * smoothstep(.50, .60, br(e.uv * vec2f(70., 11.)) * .7 + br(e.uv * vec2f(31., 24.) + 5.) * .3);
+    let faux_pli = blanche * smoothstep(.50, .60, br(e.uv * vec2f(150., 26.)) * .7 + br(e.uv * vec2f(31., 24.) + 5.) * .3);
     brut *= mix(vec3f(1.), mix(vec3f(.62, .64, .70), vec3f(.28, .34, .56), faux_pli), blanche);
     // L'occlusion peinte creuse les plis, davantage dans l'ombre.
     let creux = mix(1., me.r, .85); let doux = mix(1., me.r, .35); let pied = mix(.45, 1., smoothstep(0., .9, e.w.y));
@@ -182,7 +182,7 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     c += panorama(q, m.rug) * mix(f0, vec3f(1.), fr * (1. - m.rug)) * m.miroir * 2. * creux * mix(vec3f(1.), brut * 2., metal);
     if genre == 7u { c += brut * e0 * .5 * smoothstep(.02, .10, q.y) * (1. - smoothstep(.35, .42, q.y)); }
     c += mat * m.velours * fr * (amb * 2. + e0 * .12 * po);
-    let fort = max(c.r, max(c.g, c.b)); let plafond = .30;
+    let fort = max(c.r, max(c.g, c.b)); let plafond = .13;
     return mix(c, c * min(1., (plafond + max(fort - plafond, 0.) * .15) / max(fort, 1e-4)), blanche);
 }
 @fragment fn peindre(e: Trajet, @builtin(front_facing) devant: bool) -> @location(0) vec4f {

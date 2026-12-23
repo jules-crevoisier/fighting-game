@@ -400,10 +400,14 @@ pub struct Scene {
     visages: [Visage; 2],
     /// Lampe et mur de l'arène en volume.
     lampe: (Vec3, f32, f32),
+    /// Jusqu'où les têtes des bêtes s'écartent du centre du mur.
+    tetes: f32,
     /// Taille des bêtes imposée, pour les essais.
     pub crocs: Option<[f32; 2]>,
     /// La bête a pris le corps de ce camp, depuis cette image.
     pub bascule: Option<(usize, i32)>,
+    /// Qui vient de quitter son SHIFT, et depuis quelle image.
+    reflux: Option<(usize, i32)>,
     /// Image où le public s'est levé.
     foule: i32,
     /// Vaut zéro dans un lieu sans phare.
@@ -499,7 +503,7 @@ impl Ombre {
         v.oeil = Vec4::ZERO;
         v.tri.clear();
         if let Some(b) = &p.bete {
-            let tete = (mix(1.7, 2.75, lisse(0., 3., crocs)) + 0.35 * lisse(3., 6., crocs)).min(haut);
+            let tete = (mix(1.7, 2.62, lisse(0., 3., crocs)) + 0.12 * lisse(3., 6., crocs)).min(haut);
             let e = tete / b.oeil.y;
             let large = e * (1. + 0.4 * lisse(3., 6., crocs));
             let proie = self.proie + (self.proie - cam) * 0.9;
@@ -559,7 +563,9 @@ impl Scene {
             grenades: [[None; 2]; 2],
             ombres: [Ombre::nouvelle(&x, -1.), Ombre::nouvelle(&y, 1.)],
             lampe: Self::lampe(d),
+            tetes: d.decor.lieux.first().map_or(99., |l| l.mur.tetes),
             bascule: None,
+            reflux: None,
             foule: -1000,
             phare: Self::phare(d),
             visages: Default::default(),
@@ -728,6 +734,7 @@ impl Scene {
         self.duel.camps = [self.a[0].camp(&y), self.a[1].camp(&x)];
         self.regles = Self::mise_en_scene(d);
         self.lampe = Self::lampe(d);
+        self.tetes = d.decor.lieux.first().map_or(99., |l| l.mur.tetes);
         self.phare = Self::phare(d);
         self.ombres = [Ombre::nouvelle(&x, self.duel.c[0].x as f32), Ombre::nouvelle(&y, self.duel.c[1].x as f32)];
         self.peindre()
@@ -1001,7 +1008,8 @@ impl Scene {
                     self.bruit("manche", 0., None);
                     self.coupe = true;
                     self.choc = None;
-                    self.bascule = None
+                    self.bascule = None;
+                    self.reflux = None
                 }
                 Fait::Temps => {
                     self.annoncer("TEMPS ÉCOULÉ", 110);
@@ -1050,7 +1058,12 @@ impl Scene {
                     }
                 }
                 Fait::Shift(i) => self.bascule = Some((i, n)),
-                Fait::FinShift(i) => self.bascule = self.bascule.filter(|b| b.0 != i),
+                Fait::FinShift(i) => {
+                    if self.bascule.is_some_and(|b| b.0 == i) {
+                        self.bascule = None;
+                        self.reflux = Some((i, n))
+                    }
+                }
                 Fait::Rupture(i) | Fait::Permutation { par: i, .. } | Fait::Volte(i) | Fait::Blindage(i) | Fait::Blessure { par: i, .. } => {
                     let c = self.duel.c[i];
                     let p = Vec3::new(c.x as f32, c.y as f32 + 1., 0.);
@@ -1237,7 +1250,9 @@ impl Scene {
             } else {
                 9.
             };
-            self.effet(Genre::fourche(p, u.taille, ang, &u.lames, vie, lame), attente, 24);
+            // Les grandes lames partent derrière le corps touché et le dépassent ; devant, un petit noyau, jamais plus grand qu'une tête.
+            self.effet(Genre::fourche(p + v(0.10 * face, 0., -0.75), u.taille * 1.15, ang, &u.lames, vie, lame), attente, 24);
+            self.effet(Genre::fourche(p, 0.34 + 0.22 * fort, ang, &self.regles.lames["legere"], vie * 0.7, lame), attente, 20);
             self.effet(Genre::gerbe(p, gerbe, (5. + fort * 22.).round() as usize, sens, 2. + fort * 2.4, g * 17 + 5, 0.35), attente, 60);
             if fort > 0.5 {
                 self.effet(Genre::Biseau { p: v(x - 0.75 * face, 0., 0.25), sens: face, long: 1.7, graine: gf, vie: 20. }, 0, 70)
@@ -1563,10 +1578,14 @@ impl Scene {
         r.centre = choc.map_or(Vec3::Y, |h| h.p);
         r.shift = Vec4::ZERO;
         r.corps.iter_mut().for_each(|c| c.possede = 0.);
+        // À la fin, l'encre redescend du corps et retourne au mur.
+        if let Some((i, fin)) = self.reflux {
+            r.corps[i].possede = lisse(26., 2., (n - fin) as f32)
+        }
         if let Some((i, debut)) = self.bascule {
             let a = (n - debut) as f32;
-            r.shift = self.a[i].p.fiche.couleurs.lueur.0.extend(if (0. ..30.).contains(&a) { lisse(30., 26., a) } else { 0. });
-            r.corps[i].possede = lisse(4., 24., a)
+            r.shift = self.a[i].p.fiche.couleurs.lueur.0.extend(if (0. ..30.).contains(&a) { 1. + i as f32 } else { 0. });
+            r.corps[i].possede = lisse(22., 46., a)
         }
 
         // ── Caméra ──
@@ -1683,6 +1702,8 @@ impl Scene {
                 x = [x[0] - faces[0] * trop / 2., x[1] - faces[1] * trop / 2.]
             }
         }
+        // La porte est leur écran : même loin de leur combattant, les têtes y restent.
+        x = x.map(|x| x.clamp(-self.tetes, self.tetes));
         for i in 0..2 {
             self.ombres[i].voir(&self.a[i].p, k, faces[i], x[i], im.r.cam[0], 3.15, &mut im.betes[i])
         }

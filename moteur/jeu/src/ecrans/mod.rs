@@ -14,3 +14,4 @@ pub mod commandes;
 pub mod options;
 pub mod pause;
 pub mod suite;
+pub mod loge;

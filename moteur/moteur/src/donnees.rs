@@ -365,10 +365,12 @@ pub struct Eau {
 pub struct Mur {
     pub z: f32,
     pub encre: Couleur,
+    /// Jusqu'où une tête de bête s'écarte du centre au guet, en mètres : elle reste sur la partie claire du mur.
+    pub tetes: f32,
 }
 impl Default for Mur {
     fn default() -> Self {
-        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap() }
+        Mur { z: -7., encre: Couleur::lire("#0b1016").unwrap(), tetes: 3.1 }
     }
 }
 /// Première et dernière image de chaque boucle.

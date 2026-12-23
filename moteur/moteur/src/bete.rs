@@ -201,16 +201,18 @@ impl<F: Fn(Vec2) -> Vec2> Trace<'_, F> {
             p(0.1, 0.1), p(-0.45, 0.78), p(0.02, 0.92), p(0.24, 0.84), p(0.36, 0.58), p(0.44, 0.44), p(0.82, 0.42), p(0.95, 0.50), p(1.07, 0.42), p(1.08, 0.22), p(1.0, 0.10),
             p(1.02, -0.20), p(0.92, -0.38), p(0.78, -0.40), p(0.66, -0.26), p(0.45, -0.30), p(0.2, -0.42), p(-0.3, -0.4), p(-0.45, 0.78),
         ]);
-        let e = bout(b).normalize_or(Vec2::X);
+        // La gueule ne se ferme jamais tout à fait : on doit voir le jour entre les crocs.
+        let ouvre = (0.42 - d.angle_to(bout(b).normalize_or(Vec2::X)).abs()).max(0.);
+        let e = Vec2::from_angle(-ouvre).rotate(bout(b).normalize_or(Vec2::X));
         let v = e.perp();
         let l2 = long * 0.93;
         let q = |x: f32, y: f32| b[0].0 + e * l2 * x + v * y;
         self.eventail(&[q(0.3, -0.1), q(-0.2, 0.25), q(0.35, 0.10), q(0.85, 0.12), q(1., 0.20), q(1.06, 0.02), q(0.98, -0.26), q(0.6, -0.34), q(0.2, -0.46), q(-0.35, -0.55), q(-0.2, 0.25)]);
         // Crocs : deux longs devant, le reste court et inégal.
-        for (x, l, g) in [(0.86, 0.40, 0.10), (0.68, 0.13, 0.07), (0.57, 0.17, 0.08), (0.44, 0.10, 0.07)] {
+        for (x, l, g) in [(0.88, 0.36, 0.085), (0.66, 0.15, 0.06), (0.50, 0.21, 0.065), (0.34, 0.13, 0.06)] {
             self.face([p(x - g, -0.28), p(x + g, -0.28), p(x - 0.03, -0.34 - l)])
         }
-        for (x, l, g) in [(0.88, 0.36, 0.09), (0.70, 0.10, 0.06), (0.58, 0.14, 0.07)] {
+        for (x, l, g) in [(0.99, 0.34, 0.08), (0.76, 0.24, 0.07), (0.58, 0.11, 0.055), (0.42, 0.16, 0.06)] {
             self.face([q(x - g, 0.05), q(x + g, 0.05), q(x - 0.05, 0.12 + l)])
         }
         // Oreilles droites, et le creux de la nuque derrière elles.

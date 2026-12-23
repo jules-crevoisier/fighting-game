@@ -75,7 +75,7 @@ fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
         // Une fente couchée, un halo qui bave dans l'encre.
         let d = (w.xy - o.xy) / o.z; let e = length(vec2f(d.x, d.y * 1.9 + d.x * .25 * V.voix[i].w));
         if d_autre[1 - i] < 0. && i32(V.eau_c.w) != i { continue; }
-        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * vec3f(1., .82, .8) * o.w * .20 * exp(-length(d) * 1.25);
+        c += V.voix[i].rgb * o.w * (5. * smoothstep(1.05, .75, e) ) + V.voix[i].rgb * mix(vec3f(1.), vec3f(1.25, .50, .25), step(.5, V.voix[i].r)) * o.w * .20 * exp(-length(d) * 1.25);
     }
     return c;
 }
@@ -106,6 +106,19 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let role = u32(M.plus.x);
     if V.mur_t.z > .5 && (e.w.y < V.eau.x + .004 || role == 2u || role == 3u) { discard; }
     let v = normalize(V.oeil.xyz - e.w);
+    // SHIFT : le lieu n'est plus qu'une affiche. La porte est d'os, tout le reste est d'encre, seule la bête s'y découpe.
+    if V.shift.w > 0. {
+        let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); var c = encre;
+        if role == 1u {
+            let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let a = fwidth(k) + 1e-4;
+            c = mix(encre, os, smoothstep(-a, a, k) * smoothstep(.10, .14, e.w.y));
+            let o = yeux(vec3f(au_mur(e.w).xy, e.w.z), d.xy); c = mix(c, V.shift.rgb, step(.5, max(o.r, max(o.g, o.b))));
+        } else if role == 2u || role == 3u {
+            let f = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
+            let m = textureSampleLevel(miroir, lineaire, e.pos.xy * V.ecran.zw, 0.).rgb; c = mix(encre, m, smoothstep(.45, .55, f) * .9);
+        }
+        return vec4f(c, 1.);
+    }
     if role == 3u {
         // L'eau qui revient : fine, elle suit les creux de la dalle ; ses vagues tremblent sous les pieds.
         let fl = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
@@ -141,11 +154,13 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     // Le regard va au centre de la porte : la lampe y brûle, les côtés s'éteignent.
     if role == 1u { jour *= 1. + .55 * exp(-e.w.x * e.w.x / 9. - pow(e.w.y - 1.7, 2.) / 3.5); }
     else { let loin = smoothstep(3.4, 6.2, abs(e.w.x)); jour *= 1. - .62 * loin; c = mix(c, vec3f(dot(c, vec3f(.3, .6, .1))), .45 * loin) * (1. - .35 * loin); albedo = mix(albedo, vec3f(dot(albedo, vec3f(.3, .6, .1))), .45 * loin); }
+    var encre_mur = 1.;
     if e.w.z < -4.2 {
         // L'encre : pleine dedans, une pénombre qui boit la lumière juste autour. Elle s'éteint sur le public.
         let d = lire_encre(au_mur(e.w)); let k = min(d.x, d.y); let la = 1. - smoothstep(3.6, 5.2, e.w.y) * .75;
         jour *= mix(1., smoothstep(-.012, .012, k) * (1. - .45 * exp(-max(k, 0.) / .16)), la);
         c *= mix(1., mix(.04, 1., smoothstep(-.02, .10, k)), la);
+        encre_mur = smoothstep(-.012, .05, k);
     } else if role != 5u { jour *= ombre_lampe(e.w, g); }
     c += (diffus * max(dot(n, l), 0.) + eclat(n, v, l, rug, f0) * PI * f32(role != 5u)) * jour;
     if role == 5u {
@@ -160,7 +175,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     }
     // Lueur des coups.
     let dc = V.lieu.xyz - e.w; let rc = length(dc);
-    c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * 2.2 / (1. + rc * rc * .55);
+    c += (diffus * max(dot(n, dc / max(rc, 1e-4)), 0.) + f0 * .4 * eau) * V.teinte.rgb * V.lieu.w * select(2.2 / (1. + rc * rc * .55), encre_mur * 5. / (1. + rc * rc * .16), e.w.z < -4.2 && role != 5u);
     // Reflets du lieu, éteints là où la lumière cuite dit qu'il fait sombre.
     let fr = f0 + (max(vec3f(1. - rug), f0) - f0) * pow(1. - max(dot(n, v), 0.), 5.);
     if role == 2u { c += reflet_du_sol(e, n * vec3f(.35, 1., .35), mix(.06, .004, eau)) * mix(fr * (1. - rug), vec3f(.05 + .9 * pow(1. - max(dot(n, v), 0.), 4.)), eau) * V.eau.z; }
@@ -188,6 +203,7 @@ struct Ciel { @builtin(position) pos: vec4f, @location(0) u: vec2f }
     return Ciel(vec4f(q, 1., 1.), q);
 }
 @fragment fn voir(e: Ciel) -> @location(0) vec4f {
+    if V.shift.w > 0. { return vec4f(.0033, .0052, .0080, 1.); }
     let d = transpose(mat3x3f(V.vue[0].xyz, V.vue[1].xyz, V.vue[2].xyz)) * normalize(vec3f(e.u.x / V.proj[0][0], e.u.y / V.proj[1][1], -1.));
     return vec4f(mix(panorama(d, 0.), V.brume.rgb, .35), 1.);
 }

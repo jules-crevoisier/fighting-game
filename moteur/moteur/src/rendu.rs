@@ -1,6 +1,9 @@
 //! Dessine une image : peau déformée une seule fois, ombres, profondeur, corps, décor, effets, lueurs, affichage.
 //! Tout ce qui se dessine est compilé au chargement : aucun à-coup au premier impact.
 
+#[path = "rendu/vitrine.rs"]
+mod vitrine;
+
 use crate::arene::{self, Arene};
 use crate::corps::{Genre, MORPHS, Maillage, MatiereCorps};
 use crate::donnees::{Decor, Lieu, Lumiere};
@@ -16,6 +19,9 @@ use std::path::Path;
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 use wgpu::*;
+
+pub use vitrine::Cadre;
+use vitrine::Vitrine;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -232,6 +238,7 @@ struct Dessins {
     arene: [[RenderPipeline; 3]; 2],
     ciel: [RenderPipeline; 2],
     corps_miroir: RenderPipeline,
+    vitrine: vitrine::Outils,
 }
 struct Formes {
     matiere: BindGroupLayout,
@@ -308,6 +315,7 @@ pub struct Rendu {
     pub carte_ms: f32,
     pub ui: ui::Dessin,
     comprime: bool,
+    vitrine: Option<Vitrine>,
 }
 
 /// Ce qu'il faut demander à la carte, selon ce qu'elle sait faire.
@@ -546,6 +554,12 @@ impl Dessins {
             fin: passe("finir", sortie),
             arene,
             ciel,
+            vitrine: vitrine::Outils::nouveaux(
+                &Plan { nom: "corps en vitrine", sommet: "sommet", couleur: Some("peindre"), formes: &vue_tenue, tampons: &complete, ..base },
+                &Plan { nom: "trait en vitrine", sommet: "contour", couleur: Some("encrer"), formes: &vue_corps, ..base },
+                &Plan { nom: "détourer", module: &fin, sommet: "plein", couleur: Some("detourer"), formes: &vue_image, tampons: &[], prof: None, n: 1, ..base },
+                d,
+            ),
             corps_miroir: Plan { nom: "corps dans le miroir", sommet: "sommet", couleur: Some("peindre"), formes: &vue_tenue, tampons: &complete, n: 1, ..base }.faire(d),
         }
     }
@@ -633,6 +647,7 @@ impl Rendu {
             lien_effets: lier(d, &formes.effets, &[carres.0.as_entire_binding(), traits.0.as_entire_binding(), rubans.0.as_entire_binding()]),
             ui: ui::Dessin::nouveau(d, &queue, sortie, polices)?,
             comprime: f.contains(Features::TEXTURE_COMPRESSION_BC),
+            vitrine: None,
             d: dessins,
             formes,
             vue,
@@ -894,6 +909,7 @@ impl Rendu {
             a,
             lieux,
         });
+        self.vitrine = None;
         self.cibles = None
     }
     pub fn decor(&mut self, x: &Decor, dossier: &Path, cache: &Path) -> Result<(), String> {
@@ -913,6 +929,7 @@ impl Rendu {
             return Ok(());
         }
         self.batie = None;
+        self.vitrine = None;
         self.cibles = None;
         let lire = |f: &str| image::open(dossier.join(f)).map(|i| i.into_rgba8()).map_err(|e| format!("{f} : {e}"));
         let u = |v: [Vec4; 2]| tampon(&self.device, "plan", cast_slice(&v), BufferUsages::UNIFORM);
@@ -1373,6 +1390,28 @@ impl Rendu {
             q.write_buffer(&self.vue_miroir, 0, bytes_of(&w))
         }
         q.write_buffer(&self.vue, 0, bytes_of(&v));
+        self.habits(im, corps);
+        let q = &self.queue;
+        let t = &im.effets;
+        self.lot.clear();
+        for d in DESSINS.iter().filter(|d| **d != Dessin::Gerbe) {
+            self.lot.extend_from_slice(&t.carres[*d as usize])
+        }
+        let d = &self.device;
+        let change = self.carres.tenir(d, (self.lot.len() * size_of::<Carre>()) as u64)
+            | self.traits.tenir(d, (t.traits.len() * size_of::<Trait>()) as u64)
+            | self.rubans.tenir(d, (t.rubans.len() * 16) as u64);
+        if change {
+            self.lien_effets =
+                lier(d, &self.formes.effets, &[self.carres.0.as_entire_binding(), self.traits.0.as_entire_binding(), self.rubans.0.as_entire_binding()])
+        }
+        q.write_buffer(&self.carres.0, 0, cast_slice(&self.lot));
+        q.write_buffer(&self.traits.0, 0, cast_slice(&t.traits));
+        q.write_buffer(&self.rubans.0, 0, cast_slice(&t.rubans))
+    }
+    /// La pose, le visage et l'état de chaque corps.
+    fn habits(&mut self, im: &mut Image, corps: [&crate::corps::Corps; 2]) {
+        let (q, r) = (&self.queue, &im.r);
         for (i, p) in self.places.iter_mut().enumerate() {
             let a = &r.corps[i];
             if !a.visible {
@@ -1397,26 +1436,10 @@ impl Rendu {
                 encres: a.encres,
                 aura: a.aura,
                 etat: Vec4::new(a.electro, a.blanc, a.gros, a.flammes),
-                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, a.possede, 0.),
+                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, a.possede, i as f32),
                 bord: a.bord,
             };
             q.write_buffer(&p.etat, 0, bytes_of(&etat))
         }
-        let t = &im.effets;
-        self.lot.clear();
-        for d in DESSINS.iter().filter(|d| **d != Dessin::Gerbe) {
-            self.lot.extend_from_slice(&t.carres[*d as usize])
-        }
-        let d = &self.device;
-        let change = self.carres.tenir(d, (self.lot.len() * size_of::<Carre>()) as u64)
-            | self.traits.tenir(d, (t.traits.len() * size_of::<Trait>()) as u64)
-            | self.rubans.tenir(d, (t.rubans.len() * 16) as u64);
-        if change {
-            self.lien_effets =
-                lier(d, &self.formes.effets, &[self.carres.0.as_entire_binding(), self.traits.0.as_entire_binding(), self.rubans.0.as_entire_binding()])
-        }
-        q.write_buffer(&self.carres.0, 0, cast_slice(&self.lot));
-        q.write_buffer(&self.traits.0, 0, cast_slice(&t.traits));
-        q.write_buffer(&self.rubans.0, 0, cast_slice(&t.rubans))
     }
 }

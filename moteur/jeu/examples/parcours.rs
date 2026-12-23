@@ -11,6 +11,7 @@ mod entrees;
 use barres::Suivi;
 use ecrans::lien::{bilan, combat, fiches, regler_ui};
 use ecrans::suite::{Lieu, Ordre, Reglages, Suite};
+use ecrans::loge::Loge;
 use entrees::Menu::{self, *};
 use moteur::donnees::Donnees;
 use moteur::rendu::{self, Rendu, Vestiaire};
@@ -41,13 +42,14 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (w, h) = (a.get(2).map_or(1280, |v| v.parse().unwrap()), a.get(3).map_or(720, |v| v.parse().unwrap()));
     let dossier = Donnees::trouver().expect("dossier donnees");
-    let d = Donnees::charger(&dossier, "rue").unwrap();
+    let decor = std::env::var("DECOR").unwrap_or("ecluse".into());
+    let d = Donnees::charger(&dossier, &decor).unwrap();
     let inst = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::VULKAN, ..wgpu::InstanceDescriptor::new_without_display_handle() });
     let ad = pollster::block_on(inst.request_adapter(&Default::default())).unwrap();
     let (dev, q) = pollster::block_on(ad.request_device(&rendu::demande(&ad))).unwrap();
     let f = wgpu::TextureFormat::Rgba8Unorm;
     let mut r = Rendu::nouveau(dev.clone(), q.clone(), f, 1, 1024, &dossier.join("polices")).unwrap();
-    r.decor(&d.decor, &dossier.join("decors/rue"), Path::new("/tmp/cache")).unwrap();
+    r.decor(&d.decor, &dossier.join("decors").join(&decor), Path::new("/tmp/cache")).unwrap();
     for (i, (id, _)) in d.fiches.iter().enumerate() {
         r.ui.portrait_lu(&q, i, &dossier.join("portraits").join(format!("{id}.webp"))).unwrap()
     }
@@ -144,9 +146,41 @@ fn main() {
         (4.5, Lieu::Bilan, Bas),
     ];
     touches.reverse();
+    // PHOTOS=1 : une image de chaque écran, sans film.
+    if std::env::var("PHOTOS").is_ok() {
+        drop(ffmpeg.stdin.take());
+        s.charge = 1.;
+        for (l, nom, t) in [(Lieu::Titre, "titre", 2.5), (Lieu::Menu, "menu", 1.5), (Lieu::Choix, "choix", 1.5), (Lieu::Duel, "duel", 1.3), (Lieu::Options, "options", 1.5), (Lieu::Bilan, "bilan", 3.)] {
+            s.ouvrir(l);
+            if l == Lieu::Bilan {
+                s.bilan = ecrans::bilan::Bilan { fiche: s.fiches[0].clone(), gagne: true, vainqueur: s.fiches[0].couleur, chiffres: vec![("Dégâts".into(), 842), ("Meilleure série".into(), 14)], note: "A".into() }
+            }
+            for _ in 0..(t * 60.) as i32 {
+                s.tic(1. / 60.)
+            }
+            let mut ui = r.ui.liste();
+            ui.vider([w, h]);
+            regler_ui(&mut ui, &s.reglages);
+            s.dessiner(&mut ui);
+            Loge::nouvelle(&d, [0, 1], p.clone(), (l == Lieu::Bilan).then_some(0)).dessiner(&mut r, &d, l, t, h);
+            r.vide(&ui, &vue, [w, h]);
+            let mut e = dev.create_command_encoder(&Default::default());
+            e.copy_texture_to_buffer(cible.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &tampon, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ligne), rows_per_image: None } }, cible.size());
+            q.submit([e.finish()]);
+            tampon.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+            dev.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            {
+                let m = tampon.slice(..).get_mapped_range().unwrap();
+                image::RgbaImage::from_fn(w, h, |x, y| { let i = (y * ligne + x * 4) as usize; image::Rgba([m[i], m[i + 1], m[i + 2], 255]) }).save(format!("{}-{nom}.png", a[1])).unwrap()
+            }
+            tampon.unmap()
+        }
+        return;
+    }
     let mut c: Option<Combat> = None;
     let (mut attente, mut lieu, mut fini, mut saut, mut reste, mut image_) = (0f32, Lieu::Titre, false, false, 45, 0);
     let mut im = None;
+    let mut loge: Option<Loge> = None;
     loop {
         for _ in 0..2 {
             s.charge = (s.charge + 0.02).min(1.);
@@ -204,7 +238,7 @@ fn main() {
             Lieu::Bilan => "bilan",
             _ => "menu",
         };
-        r.ui.poser_vue(&dev, corps(nom).unwrap_or_else(|| vide.create_view(&Default::default())));
+        if a.get(4).is_some() { r.ui.poser_vue(&dev, corps(nom).unwrap_or_else(|| vide.create_view(&Default::default()))) }
         match (&mut c, &mut im) {
             (Some(c), Some(im)) if s.combat_visible() => {
                 c.scene.aspect = w as f32 / h as f32;
@@ -216,6 +250,13 @@ fn main() {
             }
             _ => {
                 s.dessiner(&mut ui);
+                if Loge::montre(s.lieu) {
+                    let fete = (s.lieu == Lieu::Bilan).then_some(0);
+                    if !loge.as_ref().is_some_and(|l| l.sert([0, 1], fete)) {
+                        loge = Some(Loge::nouvelle(&d, [0, 1], p.clone(), fete))
+                    }
+                    loge.as_mut().unwrap().dessiner(&mut r, &d, s.lieu, 1. / 30., h.min(w * 9 / 16))
+                }
                 r.vide(&ui, &vue, [w, h])
             }
         }

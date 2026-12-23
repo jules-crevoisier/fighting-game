@@ -1397,7 +1397,7 @@ impl Rendu {
                 encres: a.encres,
                 aura: a.aura,
                 etat: Vec4::new(a.electro, a.blanc, a.gros, a.flammes),
-                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, a.possede, 0.),
+                autre: Vec4::new(im.poses[i].racine.miroir as u32 as f32, if im.poses[i].racine.miroir { 1. } else { -1. }, a.possede, i as f32),
                 bord: a.bord,
             };
             q.write_buffer(&p.etat, 0, bytes_of(&etat))

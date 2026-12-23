@@ -60,13 +60,9 @@ fn trait_vitesse(p: vec2f, n: f32, g: f32) -> f32 {
     c = mix(c, vec3f(1.), V.fin.z);
     // SHIFT : une demi-seconde en trois couleurs, l'encre, l'os et celle du combattant.
     if V.shift.w > 0. {
-        let corps = libre(u, 40.); let o = V.ecran.zw * 1.6;
-        // Le fond est lu un peu flou : de grands aplats, pas de grain.
-        var m = c; for (var i = 0; i < 8; i++) { let a = f32(i) * .785; m += lire(u + vec2f(cos(a), sin(a)) * o * (1. + f32(i & 1))); }
-        let l = dot(mix(c, m / 9., corps), vec3f(.3, .59, .11)); let vif = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-        let encre = vec3f(.0033, .0052, .0080); let os = vec3f(.888, .806, .665); let t = trait_vitesse(p, 70., graine);
-        let fond = mix(select(os, encre, l < .13), encre, t); let fin_ = select(select(os, V.shift.rgb, l < .34), encre, l < .055);
-        c = mix(c, mix(fin_, fond, corps), V.shift.w);
+        // Lieu et corps arrivent déjà en aplats : rien à étalonner, seuls les traits du choc s'ajoutent sur le fond.
+        let t = trait_vitesse(p, 70., graine) * libre(u, 40.);
+        c = mix(clamp(lire(u), vec3f(0.), vec3f(1.)), vec3f(.0033, .0052, .0080), t);
     }
     if impact > .5 {
         let l = dot(c, vec3f(.35, .5, .15)); let t = max(trait_vitesse(p, 56., graine), trait_vitesse(p * .8, 120., graine + 4.)); let n = vec3f(.012, .004, .02);

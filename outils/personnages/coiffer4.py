@@ -64,7 +64,7 @@ def colle(pts,larg,**kw):   # pts (x,z) sur le visage
     Q=[]; fr=S[:,1]<-2
     Tz=cKDTree(S[fr][:,[0,2]]); Y=S[fr][:,1]
     for x,z,d in pts: i=Tz.query_ball_point([x,z],.7); Q.append([x,np.percentile(Y[i],20)-d if i else -8.,z])
-    lame(Q,larg,.13,(1,0,.25),m=6,ns=14,fin=.2,clair=2.2,**kw)
+    lame(Q,larg,.13,(1,0,.25),m=6,ns=14,fin=.2,clair=2.2,**kw); TT[-1][:,0]=np.minimum(TT[-1][:,0],.30)   # sombres : claires, elles se lisent en jeu comme des griffures
 colle([(-.6,10.9,.5),(-1.5,9.7,.25),(-2.0,8.2,.13),(-1.75,6.9,.12)],.40); colle([(-1.6,10.8,.4),(-3.1,9.6,.2),(-4.2,7.9,.12),(-4.55,6.3,.14)],.32); colle([(3.0,10.7,.5),(4.2,9.3,.25),(5.1,7.4,.13),(5.2,5.6,.15),(4.9,4.5,.2)],.46)
 for sg in (1,-1):   # devant les oreilles
     px=lambda y,z:np.abs(S[(np.sign(S[:,0])==sg)&(abs(S[:,1]-y)<.9)&(abs(S[:,2]-z)<.8)][:,0]).max(); q=[(-2.2,6.0,.1),(-3.3,4.7,.22),(-3.7,2.6,.22),(-3.9,.6,.22),(-4.5,-1.2 if sg>0 else .1,.10)]; lame([[sg*(px(y,z)+d_),y,z] for y,z,d_ in q],.42 if sg>0 else .30,.14,(0,1,0),m=6,ns=12,vis=.2*sg,fin=.2,clair=1.5)

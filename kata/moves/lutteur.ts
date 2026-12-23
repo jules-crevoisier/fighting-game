@@ -434,3 +434,65 @@ export const prise: Move = {
 }
 // La victime : le même clip pour tous les corps, ici sur le sien pour le contrôle.
 export const priseSubie = priseSubi(garde, { poses: { decolle: chute[1], sommet: chute[2], retombe: chute[3], sol: chute[4], rebond: chute[5], couche: chute[6] } })
+export const priseDosSubie = priseSubi(garde, { nom: 'prise_dos_subi', derriere: true, poses: { decolle: chute[1], sommet: chute[2], retombe: chute[3], sol: chute[4], rebond: chute[5], couche: chute[6] } })
+
+// --- Prise retournée (62 images) : même arraché, mais il se cambre et jette l'adversaire par-dessus lui, derrière.
+const dosJette = attach(vary(brut, {
+  pelvis: { pos: [LP[0], LP[1] - .04, LP[2] - .04], yaw: -14, pitch: -10, roll: 0 },
+  chest: { twist: 0, bend: -14, lean: 0 }, head: { yaw: 0, pitch: -14, roll: 0 },
+  armL: saisit(.26, 1.62, -.34, 1, [.9, .2, .3]), armR: saisit(.26, 1.62, -.38, -1, [.9, .2, .3]),
+  legR: { ...brut.legR, heel: 10 },
+}), 'chest')
+const dosLache = attach(vary(brut, {
+  pelvis: { pos: [LP[0], LP[1] - .02, LP[2]], yaw: -14, pitch: -2, roll: 0 },
+  chest: { twist: 0, bend: -4, lean: 0 }, head: { yaw: 0, pitch: -4, roll: 0 },
+  armL: saisit(.3, 1.5, .1, 1, [.9, -.3, .1], HAND.relaxed), armR: saisit(.3, 1.5, .06, -1, [.9, -.3, .1], HAND.relaxed),
+}), 'chest')
+export const priseDos: Move = {
+  name: 'prise_dos', pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 6, pose: priseSaisie, label: 'saisie', ease: 'out' },
+    { f: 20, pose: priseLeve, label: 'lever', ease: { pelvis: lead(1.2), chest: 'sine', head: 'sine', armL: 'inOut', armR: 'inOut', legL: 'sine', legR: 'sine' } },
+    { f: 26, pose: priseLeve, label: 'portée', ease: 'sine' },
+    { f: 34, pose: dosJette, label: 'jet', ease: 'in' },
+    { f: 40, pose: dosLache, label: 'écrasement', ease: 'out' },
+    { f: 48, pose: dosLache, label: 'couché', ease: 'sine' },
+    { f: 61, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}
+export const priseCourseSubie = priseSubi(garde, { nom: 'prise_course_subi', depart: 9, haut: 1.34, porte: .5, chute: .9, poses: { decolle: chute[1], sommet: chute[2], retombe: chute[3], sol: chute[4], rebond: chute[5], couche: chute[6] } })
+
+// --- Plaquage en course (65 images) : il plonge épaule en avant dans la taille, charge l'adversaire contre sa
+// poitrine en se redressant, puis le plaque au sol juste devant lui. Le jeu ferme la distance pendant le départ :
+// à la « saisie » (image 9) les deux corps sont à 0,95 m, comme pour les autres prises.
+const coursePlonge = attach(vary(brut, {
+  pelvis: { pos: [LP[0], LP[1] - .16, LP[2] + .16], yaw: -18, pitch: 20, roll: 0 },
+  chest: { twist: -6, bend: 26, lean: 0 }, head: { yaw: 0, pitch: -4, roll: 0 },
+  armL: saisit(.26, .92, .76, 1, [.9, -.3, -.2]), armR: saisit(.26, .9, .72, -1, [.9, -.3, -.2]),
+  legR: { ...brut.legR, heel: 34 }, legL: { ...brut.legL, knee: [.9, .2, 1] },
+}), 'chest')
+const courseCharge = attach(vary(brut, {
+  pelvis: { pos: [LP[0], LP[1] + .02, LP[2] + .06], yaw: -14, pitch: -4, roll: 0 },
+  chest: { twist: 0, bend: -6, lean: 0 }, head: { yaw: 0, pitch: -4, roll: 0 },
+  armL: saisit(.27, 1.24, .46, 1, [.9, -.5, -.1]), armR: saisit(.27, 1.22, .42, -1, [.9, -.5, -.1]),
+  legR: { ...brut.legR, heel: 14 },
+}), 'chest')
+const coursePlaque = attach(vary(brut, {
+  pelvis: { pos: [LP[0], LP[1] - .25, LP[2] + .14], yaw: -14, pitch: 16, roll: 0 },
+  chest: { twist: 0, bend: 24, lean: 0 }, head: { yaw: 0, pitch: 8, roll: 0 },
+  armL: saisit(.24, .62, .62, 1, [.9, .3, -.3]), armR: saisit(.24, .6, .56, -1, [.9, .3, -.3]),
+  legR: { ...brut.legR, heel: 30 }, legL: { ...brut.legL, knee: [.9, .2, 1] },
+}), 'chest')
+export const priseCourse: Move = {
+  name: 'prise_course', pivots: ['legR'],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 9, pose: coursePlonge, label: 'saisie', ease: 'in' },
+    { f: 23, pose: courseCharge, label: 'lever', ease: { pelvis: lead(1.2), chest: 'sine', head: 'sine', armL: 'inOut', armR: 'inOut', legL: 'sine', legR: 'sine' } },
+    { f: 29, pose: courseCharge, label: 'portée', ease: 'sine' },
+    { f: 43, pose: coursePlaque, label: 'écrasement', ease: { pelvis: lead(1.15), chest: 'in', head: 'sine', armL: 'in', armR: 'in', legL: 'sine', legR: 'sine' } },
+    { f: 51, pose: priseLache, label: 'couché', ease: 'out' },
+    { f: 64, pose: garde, label: 'garde', ease: 'inOut' },
+  ],
+}

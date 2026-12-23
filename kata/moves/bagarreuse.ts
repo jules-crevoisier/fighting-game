@@ -871,3 +871,5 @@ export const { airUppercut, airSmash, airDash, airHit, doubleJump } = airsDe(bru
 
 // Saisie par le lutteur : le clip de la victime (voir prises.ts), joué en même temps que sa `prise`.
 export const priseSubie = priseSubi(garde)
+export const priseDosSubie = priseSubi(garde, { nom: 'prise_dos_subi', derriere: true })
+export const priseCourseSubie = priseSubi(garde, { nom: 'prise_course_subi', depart: 9, haut: 1.34, porte: .5, chute: .9 })

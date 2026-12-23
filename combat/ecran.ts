@@ -1,6 +1,5 @@
-// Ce qui se pose par-dessus l'image : barres de vie, jauge, annonces, menu, commandes tactiles.
+// Ce qui se pose par-dessus l'image : barres de vie, jauge, annonces, commandes tactiles.
 import type {Bouton,Duel} from './duel'
-import {PERSOS,type Id} from './persos'
 
 const STYLE=`
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d0a1c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Anton,Impact,sans-serif;color:#fff6e6}
@@ -23,52 +22,28 @@ const STYLE=`
 .serie{position:absolute;top:26%;font-size:calc(7*var(--u));line-height:.9;opacity:0;text-shadow:0 calc(.4*var(--u)) 0 #150c26,0 0 calc(1*var(--u)) #150c26;transition:opacity .3s}.serie.g{left:4%;transform:rotate(-5deg)}.serie.d{right:4%;transform:rotate(5deg);text-align:right}.serie.la{opacity:1;transition:none}.serie small{display:block;font-size:calc(2.2*var(--u));color:#ffd23c}
 .serie.coup b{animation:coup .16s ease-out}@keyframes coup{0%{transform:scale(1.5)}100%{transform:scale(1)}}.serie b{display:inline-block;font-weight:400;color:#fff6e6}
 #annonce{position:absolute;top:19%;left:0;right:0;text-align:center;font-size:calc(11*var(--u));line-height:1;opacity:0;text-shadow:0 calc(.7*var(--u)) 0 #150c26,0 0 calc(2*var(--u)) #150c26}#annonce.la{animation:annonce .22s ease-out forwards}@keyframes annonce{0%{opacity:0;transform:scale(1.7)}100%{opacity:1;transform:scale(1)}}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:4vh max(6vw,env(safe-area-inset-left));background:linear-gradient(90deg,#0d0a1cf2 0,#0d0a1cb8 44%,#0d0a1c00 78%);overflow:auto}#menu[hidden]{display:none}
-#menu h1{margin:0;font-weight:400;font-size:clamp(38px,8.5vmin,92px);line-height:.95}#menu p{margin:0;font:500 clamp(14px,2.2vmin,19px)/1.45 system-ui,sans-serif;max-width:32em;color:#e9dff2}
-#menu .choix{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}#menu button{font:400 clamp(18px,3.2vmin,28px)/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.55em .95em;min-height:48px;cursor:pointer;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}#menu button.deux{background:#fff1d6}#menu button:hover,#menu button:focus-visible{background:#fff;outline:none}#menu button:active{transform:translateY(2px)}
-#menu .qui{display:flex;align-items:center;gap:10px;font-size:clamp(15px,2.4vmin,20px)}#menu .qui span{width:4.2em;color:#e9dff2}#menu .qui button{font-size:clamp(15px,2.5vmin,22px);background:#3a2d63;color:#fff1d6}#menu .qui button[aria-pressed=true]{background:#8fe9e0;color:#150c26}#menu button:disabled{opacity:.45;cursor:default}
 #panne{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#0d0a1cee;font:500 18px/1.4 system-ui,sans-serif;text-align:center;padding:24px}#panne button{font:400 22px/1 Anton,Impact,sans-serif;color:#150c26;background:#ffc23c;border:0;padding:.6em 1em;cursor:pointer}
-#menu #carte{font-size:12px;opacity:.75;margin:10px 0 0}#menu #carte b{color:#ffd23c}
-#menu table{border-collapse:collapse;font:500 clamp(13px,2vmin,17px)/1.3 system-ui,sans-serif}#menu td{padding:3px 16px 3px 0;color:#e9dff2}#menu td:first-child{color:#ffd23c;white-space:nowrap}
-#charge{height:8px;width:min(340px,60vw);background:#2a2048}#charge i{display:block;height:100%;width:8%;background:#ffc23c;transition:width .3s}
-#tactile{position:fixed;inset:0;display:none;pointer-events:none}@media (pointer:coarse){#tactile.la{display:block}.jauge{bottom:auto;top:calc(env(safe-area-inset-top) + 11.5*var(--u));height:calc(1.2*var(--u));width:20%}.jauge span{bottom:auto;top:130%}#menu table{display:none}}
+#tactile{position:fixed;inset:0;display:none;pointer-events:none}@media (pointer:coarse){#tactile.la{display:block}.jauge{bottom:auto;top:calc(env(safe-area-inset-top) + 11.5*var(--u));height:calc(1.2*var(--u));width:20%}.jauge span{bottom:auto;top:130%}}
 #croix{position:absolute;left:calc(env(safe-area-inset-left) + 3vmin);bottom:calc(env(safe-area-inset-bottom) + 4vmin);width:42vmin;height:42vmin;border-radius:50%;background:#150c2670;border:2px solid #fff1d655;pointer-events:auto}#croix i{position:absolute;left:50%;top:50%;width:17vmin;height:17vmin;margin:-8.5vmin;border-radius:50%;background:#fff1d6b0}
 .rond{position:absolute;width:19vmin;height:19vmin;border-radius:50%;display:grid;place-items:center;font-size:3.7vmin;background:#150c2690;border:.6vmin solid var(--c);pointer-events:auto}.rond.on{background:var(--c);color:#150c26}
 #stop{position:absolute;top:calc(env(safe-area-inset-top) + 9*var(--u,1vmin));left:50%;transform:translateX(-50%);padding:10px 16px;font-size:15px;pointer-events:auto;opacity:.8}`
 
 export class Ecran {
   /** Boutons tenus sur l'écran tactile. */ touches=new Set<Bouton>()
-  surLancer:(m:'combat'|'entrainement',niveau:number)=>void=()=>{};surPause:()=>void=()=>{};surChoix:(moi:Id,lui:Id)=>void=()=>{}
+  surPause:()=>void=()=>{}
   /** Un bouton tactile vient d'être touché. */ surTouche:(b:Bouton)=>void=()=>{}
-  private infos='';private logiciel=false;private liste=(window as any).page.persos as Id[];private choix:[Id,Id]=[this.liste[0],this.liste[1]??this.liste[0]]
   private perte=[1,1];private vu=[-1,-1];private serie=[0,0];private cache=[0,0];private annonceFin=0;private $=(s:string)=>document.querySelector(s) as HTMLElement
   constructor(){
     document.head.insertAdjacentHTML('beforeend',`<style>${STYLE}</style>`)
     const camp=(c:string,n:string)=>`<div class="camp ${c}"><div class="vie"><i class="perte"></i><i class="reste"></i></div><div class="ligne"><span class="nom">${n}</span><span class="manches"><b></b><b></b></span></div></div><div class="jauge ${c}"><span>${c==='g'?'SPÉCIAL PRÊT':'PRÊT'}</span><i></i></div><div class="serie ${c}"></div>`
     document.body.insertAdjacentHTML('beforeend',`<div id="hud">${camp('g','')}${camp('d','')}<div id="temps"></div><div id="annonce"></div></div>
-<div id="tactile"><div id="croix"><i></i></div><div class="rond" data-b="leger" style="--c:#ffd23c;right:25vmin;bottom:7vmin">LÉGER</div><div class="rond" data-b="lourd" style="--c:#ff6a3c;right:5vmin;bottom:16vmin">LOURD</div><div class="rond" data-b="special" style="--c:#a78bff;right:25vmin;bottom:29vmin">SPÉCIAL</div><div class="rond" data-b="dash" style="--c:#8fe9e0;right:5vmin;bottom:38vmin">BOND</div><div id="stop">PAUSE</div></div>
-<div id="menu"><h1>${this.titre()}</h1><div id="charge"><i></i></div><p id="mot">Chargement</p></div>`)
+<div id="tactile"><div id="croix"><i></i></div><div class="rond" data-b="leger" style="--c:#ffd23c;right:25vmin;bottom:7vmin">LÉGER</div><div class="rond" data-b="lourd" style="--c:#ff6a3c;right:5vmin;bottom:16vmin">LOURD</div><div class="rond" data-b="special" style="--c:#a78bff;right:25vmin;bottom:29vmin">SPÉCIAL</div><div class="rond" data-b="dash" style="--c:#8fe9e0;right:5vmin;bottom:38vmin">BOND</div><div id="stop">PAUSE</div></div>`)
     this.tactile()
   }
-  avance(v:number){const e=this.$('#charge i');if(e)e.style.width=v*100+'%'}
-  pret(){this.menu(this.titre(),'Deux manches gagnantes.',false)}
-  private titre(){const [a,b]=this.choix;return PERSOS[a].nom+'<br>CONTRE '+(a===b?PERSOS[b].double:PERSOS[b].nom)}
   noms(a:string,b:string){document.querySelectorAll('.nom').forEach((e,i)=>e.textContent=[a,b][i])}
-  /** Combattants en train d'arriver : on ne peut pas encore lancer. */
-  occupe(o:boolean){document.querySelectorAll<HTMLButtonElement>('#menu .choix button').forEach(b=>b.disabled=o)}
-  private menu(t:string,mot:string,reprendre:boolean){
-    const m=this.$('#menu');m.hidden=false;this.$('#tactile').classList.remove('la')
-    m.innerHTML=`<h1>${t}</h1><p>${mot}</p>${reprendre||this.liste.length<2?'':['Toi','En face'].map((n,i)=>`<div class="qui"><span>${n}</span>${this.liste.map(p=>`<button data-i="${i}" data-p="${p}" aria-pressed="${this.choix[i]===p}">${PERSOS[p].nom}</button>`).join('')}</div>`).join('')}<div class="choix">${reprendre?'<button data-r>Reprendre</button>':''}<button data-n=".15"${reprendre?' class="deux"':''}>Facile</button><button data-n=".5"${reprendre?' class="deux"':''}>Normal</button><button data-n=".9"${reprendre?' class="deux"':''}>Difficile</button><button class="deux" data-e>S'entraîner</button></div>
-<table><tr><td>Flèches ou ZQSD</td><td>se déplacer, sauter, s'accroupir</td></tr><tr><td>Reculer</td><td>bloquer les coups</td></tr><tr><td>J</td><td>léger : répète ou garde enfoncé pour toute la série</td></tr><tr><td>K</td><td>lourd : puis K, uppercut, puis K, coup spécial</td></tr><tr><td>Bas + J, bas + K</td><td>balayage, uppercut</td></tr><tr><td>Haut, puis haut en l'air</td><td>saut, puis double saut. Bas puis haut : grand saut</td></tr><tr><td>Bas + K, puis haut</td><td>envoie en l'air et part à la poursuite</td></tr><tr><td>En l'air : J, K, bas + J, bas + K</td><td>série aérienne, relance vers le haut, écrase au sol</td></tr><tr><td>L</td><td>coup spécial, et grand spécial quand la jauge est pleine</td></tr><tr><td>Espace, ou deux fois la direction, même en l'air</td><td>bond, puis course si tu gardes la direction</td></tr><tr><td>À essayer</td><td>J J J, Espace, bas + K, haut, J, K</td></tr></table><p id="carte">${this.texteCarte()}</p>`
-    m.querySelectorAll<HTMLElement>('.qui button').forEach(b=>b.addEventListener('click',()=>{const i=Number(b.dataset.i),p=b.dataset.p as Id;if(this.choix[i]===p)return;this.choix[i]=p;this.menu(this.titre(),mot,false);(m.querySelector(`[data-i="${i}"][data-p="${p}"]`) as HTMLElement).focus({preventScroll:true});this.surChoix(...this.choix)}))
-    m.querySelectorAll<HTMLElement>('.choix button').forEach(b=>b.addEventListener('click',()=>{if('r' in b.dataset)this.surPause();else this.surLancer('e' in b.dataset?'entrainement':'combat',Number(b.dataset.n??0))}));(m.querySelector('.choix button') as HTMLElement).focus({preventScroll:true})
-  }
-  commencer(m:string){this.$('#menu').hidden=true;(document.activeElement as HTMLElement)?.blur();this.$('#hud').classList.add('la');this.$('#tactile').classList.add('la');this.perte=[1,1];this.$('#temps').style.visibility=m==='combat'?'':'hidden'}
-  pause(p:boolean){if(p)this.menu('PAUSE','Le combat attend.',true);else{this.$('#menu').hidden=true;this.$('#tactile').classList.add('la')}}
-  fin(gagne:boolean){this.menu(gagne?'VICTOIRE':'DÉFAITE',gagne?'La ruelle est à toi. Une autre ?':'Perdu cette fois. On remet ça ?',false)}
-  /** Carte graphique utilisée et vitesse mesurée, en bas du menu. */
-  carte(t:string,logiciel:boolean){this.infos=t;this.logiciel=logiciel;const e=document.querySelector('#carte');if(e)e.innerHTML=this.texteCarte()}
-  private texteCarte(){return (this.logiciel?'<b>Le navigateur dessine sans ta carte graphique. Active « accélération matérielle » dans ses réglages, puis relance-le.</b><br>':'')+this.infos.replace(/[<&]/g,'')}
+  commencer(m:string){this.montrer(true);this.perte=[1,1];this.annonceFin=0;this.$('#annonce').classList.remove('la');this.cache=[0,0];document.querySelectorAll('.serie').forEach(e=>e.classList.remove('la'));this.$('#temps').style.visibility=m==='combat'?'':'hidden'}
+  /** Barres et commandes tactiles : seulement pendant le combat. */
+  montrer(hud:boolean,tactile=hud){this.$('#hud').classList.toggle('la',hud);this.$('#tactile').classList.toggle('la',tactile);if(!tactile)this.touches.clear()}
   /** La carte graphique a décroché. */
   panne(oui:boolean){document.querySelector('#panne')?.remove();if(!oui)return;document.body.insertAdjacentHTML('beforeend',`<div id="panne"><p>La carte graphique a décroché. Le jeu se relance en plus léger.</p><button>Recharger la page</button></div>`);this.$('#panne button').addEventListener('click',()=>location.reload())}
   annonce(t:string,duree:number){const e=this.$('#annonce');e.textContent=t;e.classList.remove('la');void e.offsetWidth;e.classList.add('la');this.annonceFin=duree}

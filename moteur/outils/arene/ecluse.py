@@ -285,13 +285,13 @@ def sursaut(nom, L, haut, angle, sens=1, eau=False):
     cle(t, 0, 0); o.location = p0; o.rotation_quaternion = q0; o.animation_data.action.name = o.name; REACTIONS.append((o.name, t / 30)); return o
 
 def ceder(L):
-    """La porte lâche au dernier K.O. : elle bombe sous l'eau, tremble sur sa tête et reste de travers, le bas sorti de ses rails."""
+    """La porte lâche au dernier K.O. : une chaîne casse, elle tremble et reste de travers."""
     e = objet("reac_porte", None); e.location = B(0, PORTE_H, PORTE_Z)
     bpy.context.view_layer.update()
     for o in L: o.parent = e; o.matrix_parent_inverse = e.matrix_world.inverted()
     e.rotation_mode = "XYZ"; fin = 48
     for k in range(fin + 1):
-        t = k / 30; c = 1 - math.exp(-t * 9) * math.cos(t * 26); e.rotation_euler = (math.radians(-6.8 * c), math.radians(1.6 * c), math.radians(0.5 * math.sin(t * 40) * math.exp(-t * 4))); e.keyframe_insert("rotation_euler", frame=k)
+        t = k / 30; c = 1 - math.exp(-t * 9) * math.cos(t * 26); e.rotation_euler = (math.radians(-2.2 * c), math.radians(3.4 * c), math.radians(0.5 * math.sin(t * 40) * math.exp(-t * 4))); e.keyframe_insert("rotation_euler", frame=k)
     e.rotation_euler = (0, 0, 0); e.animation_data.action.name = e.name; REACTIONS.append((e.name, fin / 30))
 REACTIONS = []
 

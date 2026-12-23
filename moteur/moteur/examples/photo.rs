@@ -61,7 +61,7 @@ fn main() {
             ui.vider([w, h]);
             if std::env::var("LETTRES").is_ok() { ui.texte("COMBAT ! Éàç 42", w as f32 / 2., 90., &Style { cale: 0.5, ..Style::nouveau(Police::Titre, 80., 0xfff6e6) }) }
             let (x, y) = (scene.personnage(0).clone(), scene.personnage(1).clone());
-            r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [w, h], [w, h]);
+            r.dessiner(&mut im, &d.scene.lumiere, [&x.corps, &y.corps], &ui, &vue, [0, 0, w, h], [w, h]);
             sauver(&dev, &q, &cible, w, h, &format!("{}/{nom}-{n}.png", a[2]))
         }
     }

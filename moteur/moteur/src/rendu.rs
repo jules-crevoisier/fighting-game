@@ -629,10 +629,12 @@ impl Rendu {
     }
 
     /// Dessine l'image et l'affichage sur `sortie`. `taille` : définition de la 3D, qui peut être plus petite que l'écran.
-    pub fn dessiner(&mut self, im: &mut Image, l: &Lumiere, corps: [&crate::corps::Corps; 2], ui: &Ui, sortie: &TextureView, ecran: [u32; 2], taille: [u32; 2]) {
+    /// Dessine une image du combat. `zone` : la partie de l'écran qu'elle occupe, en pixels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn dessiner(&mut self, im: &mut Image, l: &Lumiere, corps: [&crate::corps::Corps; 2], ui: &Ui, sortie: &TextureView, zone: [u32; 4], taille: [u32; 2]) {
         self.cibles(taille);
         self.ecrire(im, l, corps, taille);
-        self.ui.preparer(&self.device, &self.queue, ui, ecran);
+        self.ui.preparer(&self.device, &self.queue, ui, [zone[2], zone[3]]);
         let mut e = self.device.create_command_encoder(&Default::default());
         let c = self.cibles.as_ref().unwrap();
         let temps = |debut: bool| {
@@ -766,6 +768,10 @@ impl Rendu {
             p.set_pipeline(dessin);
             p.set_bind_group(0, &c.lien_vue, &[]);
             p.set_bind_group(1, lien, &[]);
+            if k == 5 {
+                let [x, y, w, h] = zone.map(|v| v as f32);
+                p.set_viewport(x, y, w, h, 0., 1.)
+            }
             p.draw(0..3, 0..1);
             if k == 5 {
                 self.ui.dessiner(&mut p)

@@ -15,11 +15,10 @@ Stick ou croix : bouger. A : sauter. X : léger. Y ou B : lourd. RB ou RT : spé
 Échap : pause, choix des combattants et du niveau    F3 : mesures de vitesse    F11 : plein écran ou fenêtre
 
 CHANGER LE JEU
-Ouvre un fichier .toml du dossier « donnees » avec le Bloc-notes, change un nombre, enregistre : le combat en cours le prend tout de suite.
-  options.toml                    écran, volume, combattants au démarrage
-  regles.toml                     dégâts, vitesses, sauts, coups
-  mise_en_scene.toml              caméra, lumière, éclats des coups
-  combattants/<nom>/fiche.toml    ce qui est propre à un combattant
-  decors/rue/decor.toml           le décor
+F1 ouvre l'atelier : les coups, les combattants, les règles, l'image et le décor se règlent pendant que le jeu tourne.
+  Les bords colorés de la ligne de temps se tirent à la souris. Laisse la souris sur un nom pour lire son explication.
+  Tout est enregistré à chaque changement. Ctrl+Z défait, Ctrl+Y refait.
+Les mêmes réglages s'ouvrent aussi avec le Bloc-notes, dans le dossier « donnees » : enregistre, et le jeu les prend tout de suite.
+Garde une copie du dossier « donnees » avant de gros changements.
 
 En quittant, le jeu écrit mesures.txt : la vitesse réelle de la partie. En cas de souci, journal.txt dit ce qui s'est passé.

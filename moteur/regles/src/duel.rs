@@ -452,6 +452,31 @@ impl Duel {
         }
         self.faits.push(Fait::Elan { par: i, coup: n })
     }
+    /// Prépare un coup seul, juste avant son départ, contre un adversaire immobile : c'est ce que regarde l'atelier.
+    pub fn essayer(&mut self, i: usize, n: NomCoup) {
+        self.phase = Phase::Combat;
+        self.entrainement = true;
+        let (j, k) = (1 - i, &self.camps[i].coups[n]);
+        let d = self.camps[i].portees[n as usize] + k.avance.max(0.) * 0.8;
+        let air = k.air;
+        for (q, s) in [(i, -1.), (j, 1.)] {
+            self.c[q].x = s * d / 2.;
+            self.c[q].face = -s;
+            self.c[q].jauge = self.physique.jauge
+        }
+        if air {
+            // Les deux corps en vol : l'adversaire vient d'être projeté.
+            let h = 1.5;
+            self.c[i].y = h - self.camps[i].ecarts[n as usize];
+            self.c[i].vy = 0.03;
+            self.c[j].poser(Etat::Envol);
+            self.c[j].recu = Some(Uppercut);
+            self.c[j].envols = 1;
+            self.c[j].y = h;
+            self.c[j].vy = 0.05
+        }
+        self.lancer(i, n, false)
+    }
     /// Bouton gardé enfoncé pendant que ses coups touchent : la série continue toute seule.
     fn tenir(&self, i: usize, c: &Commande, n: NomCoup) -> Option<NomCoup> {
         if c.bas {

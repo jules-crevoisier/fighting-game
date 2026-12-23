@@ -467,6 +467,14 @@ impl Scene {
         }
     }
 
+    /// Lance un coup seul contre un adversaire immobile, sans annonce ni attente.
+    pub fn essayer(&mut self, i: usize, n: NomCoup) {
+        self.annonce = None;
+        self.coupe = true;
+        self.duel.essayer(i, n);
+        self.peindre()
+    }
+
     /// Image du geste montrée par un coup : élan tenu, impact en une image, geste qui traverse, retour.
     fn image_coup(&self, i: usize, c: &Combattant, n: NomCoup) -> f32 {
         let (k, r) = (&self.duel.camps[i].coups[n], self.a[i].p.coups[n as usize].r);

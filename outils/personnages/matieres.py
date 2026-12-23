@@ -130,7 +130,7 @@ def peint(a):
         C[m]=q; Ru[m]=rr; Me[m]=me; H[m]=gf*grain(gk,P,T)[m]
     bord=cv2.GaussianBlur
     if n=='bastien-corps':   # grands plis dessinés : teinte bleutée ici, ombre franche dans corps-ombre
-        sys.path.insert(0,'/tmp/w'); import plis as PL; k=[i for i,x in enumerate(noms) if x=='coton_gris']; O=PL.plis(P,L==noms.index('satin_creme'),L==noms.index('satin_or'),np.isin(L,k)); np.save(f'/tmp/f/_{n}-plis.npy',cv2.resize(O.astype(np.float32),(2048,2048),interpolation=cv2.INTER_AREA)); O=np.maximum(O*.55,cv2.GaussianBlur(O.astype(np.float32),(0,0),7*s)*.5)[...,None]; C=C*(1-O)+C*np.array((.60,.68,.90),np.float32)*O
+        sys.path.insert(0,'/tmp/w'); import plis as PL; k=[i for i,x in enumerate(noms) if x=='coton_gris']; O=PL.plis(P,L==noms.index('satin_creme'),L==noms.index('satin_or'),np.isin(L,k)); np.save(f'/tmp/f/_{n}-plis.npy',cv2.resize(O.astype(np.float32),(2048,2048),interpolation=cv2.INTER_AREA)); O=np.maximum(O*.55,cv2.GaussianBlur(O.astype(np.float32),(0,0),7*s)*.5)[...,None]; C=C*(1-O)+C*np.array((.70,.71,.77),np.float32)*O
     C=np.clip(C,2,252); R=np.stack([ao,np.clip(Ru,.12,.96),Me],-1)
     if not suf:
         gx=np.gradient(H,axis=1); gy=np.gradient(H,axis=0); g=.55/s**0; Q=np.stack([N[...,0]-gx*g,N[...,1]+gy*g,N[...,2]],-1); Q/=np.linalg.norm(Q,axis=-1,keepdims=True); cv2.imwrite(f'/tmp/f/{n}-relief.png',((Q+1)*127.5).round().astype(np.uint8)[:,:,::-1])

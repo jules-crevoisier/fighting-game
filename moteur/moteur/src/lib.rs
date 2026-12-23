@@ -7,4 +7,5 @@ pub mod scene;
 pub mod textures;
 pub mod rendu;
 pub mod ui;
+pub mod melange;
 pub mod son;

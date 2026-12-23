@@ -10,21 +10,21 @@ poids = "normal"
 
 # Ce que les écrans disent de lui.
 [affiche]
-couleur = "#ffc043"            # sa couleur partout dans les écrans
+couleur = "#ff5a1f"            # sa couleur partout dans les écrans
 bete = "dogue"                # murene ou dogue
 surnom = "LE DOGUE"
 notes = [5, 2, 3]                # force, vitesse, allonge, de 1 à 5
 recul = 1.2                     # carrure large : les écrans reculent
 
 [couleurs]
-gerbe = ["#f2e8d5", "#ffe09a", "#ffc043", "#0b1016"]
-lame = ["#ffc043", "#fff3d2"]
-arc = ["#f2e8d5", "#ffd98a", "#8a5410"]
-lueur = "#ffc043"
-corps = ["#0b1016", "#8a5410", "#ffc043", "#fff3d2"]
-impact = "#ffc043"
-aura = ["#fff3d2", "#ffc043"]
-voile = ["#0b1016", "#3a2408"]
+gerbe = ["#f2e8d5", "#ffb38a", "#ff5a1f", "#0b1016"]
+lame = ["#ff5a1f", "#fff3d2"]
+arc = ["#f2e8d5", "#ffa27a", "#8a2410"]
+lueur = "#ff5a1f"
+corps = ["#0b1016", "#8a2410", "#ff5a1f", "#fff3d2"]
+impact = "#ff5a1f"
+aura = ["#fff3d2", "#ff5a1f"]
+voile = ["#0b1016", "#3a0c08"]
 
 [victoire]
 hauteur = 1.0

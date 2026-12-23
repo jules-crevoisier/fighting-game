@@ -104,17 +104,20 @@ pub enum Prete {
     Simple(image::RgbaImage, bool),
 }
 impl Prete {
-    pub fn lire(o: &[u8], f: Forme, max: u32, comprime: bool, cache: &Path) -> Result<Self, String> {
+    pub fn lire(o: &[u8], masque: &[u8], f: Forme, max: u32, comprime: bool, cache: &Path) -> Result<Self, String> {
         let couleur = f == Forme::Couleur;
         if o.is_empty() {
             return Ok(Prete::Simple(image::RgbaImage::from_pixel(1, 1, image::Rgba([128, 128, 255, 255])), couleur));
         }
         if comprime {
-            return Ok(Prete::Comprimee(textures::preparer(o, f, max, cache)?, f));
+            return Ok(Prete::Comprimee(textures::preparer(o, masque, f, max, cache)?, f));
         }
         let mut im = image::load_from_memory(o).map_err(|e| e.to_string())?.into_rgba8();
         while im.width() > 2048 {
             im = textures::reductions(&im, couleur).swap_remove(1)
+        }
+        if f == Forme::Mesures {
+            textures::masquer(&mut im, masque)?
         }
         Ok(Prete::Simple(im, couleur))
     }
@@ -133,7 +136,8 @@ impl Vestiaire {
             noms.iter().flat_map(|n| ["png", "webp", "jpg"].map(|e| dossier.join(format!("{n}.{e}")))).find(|f| f.is_file())
         };
         enum Source {
-            Fichier(std::path::PathBuf),
+            /// Une image, et son masque d'ombre peint s'il existe.
+            Fichier(std::path::PathBuf, Option<std::path::PathBuf>),
             Dedans(usize, usize),
             Unie([u8; 4]),
         }
@@ -148,10 +152,15 @@ impl Vestiaire {
                     l.extend(base.iter().map(|b| format!("{b}-{nom}")));
                     let ancienne = if t == 0 { "tenue-a" } else { "tenue-b" }.to_string();
                     let s = match fichier(&l) {
-                        Some(f) => (f.display().to_string(), Source::Fichier(f)),
-                        None if k == 0 && fichier(&[ancienne.clone()]).is_some() => (ancienne.clone(), Source::Fichier(fichier(&[ancienne]).unwrap())),
+                        Some(f) => {
+                            // corps-ombre.png sert à toutes les matières « _corps » ; les yeux n'en ont pas.
+                            let commun = x.nom.ends_with("_corps").then(|| "corps-ombre".to_string());
+                            let ombre = if k == 2 { fichier(&std::iter::once(format!("{}-ombre", x.nom)).chain(commun).collect::<Vec<_>>()) } else { None };
+                            (format!("{} {ombre:?}", f.display()), Source::Fichier(f, ombre))
+                        }
+                        None if k == 0 && fichier(&[ancienne.clone()]).is_some() => (ancienne.clone(), Source::Fichier(fichier(&[ancienne]).unwrap(), None)),
                         None if !x.images[k].is_empty() => (format!("{m}/{k}"), Source::Dedans(m, k)),
-                        None => (format!("unie {k}"), Source::Unie([[190, 180, 170, 255], [128, 128, 255, 255], [255, 170, 0, 255]][k])),
+                        None => (format!("unie {k}"), Source::Unie([[190, 180, 170, 255], [128, 128, 255, 255], [255, 170, 0, 128]][k])),
                     };
                     sources.iter().position(|v| v.0 == s.0).unwrap_or_else(|| {
                         sources.push((s.0, s.1, forme));
@@ -166,8 +175,11 @@ impl Vestiaire {
             .into_iter()
             .map(|(nom, s, f)| {
                 let r = match s {
-                    Source::Fichier(p) => std::fs::read(&p).map_err(|e| e.to_string()).and_then(|o| Prete::lire(&o, f, 4096, comprime, cache)),
-                    Source::Dedans(m, k) => Prete::lire(&matieres[m].images[k], f, if f == Forme::Couleur { 4096 } else { 2048 }, comprime, cache),
+                    Source::Fichier(p, ombre) => {
+                        let lu = |p: &Path| std::fs::read(p).map_err(|e| e.to_string());
+                        lu(&p).and_then(|o| Prete::lire(&o, &ombre.map_or(Ok(vec![]), |p| lu(&p))?, f, 4096, comprime, cache))
+                    }
+                    Source::Dedans(m, k) => Prete::lire(&matieres[m].images[k], &[], f, if f == Forme::Couleur { 4096 } else { 2048 }, comprime, cache),
                     Source::Unie(c) => Ok(Prete::Simple(image::RgbaImage::from_pixel(1, 1, image::Rgba(c)), f == Forme::Couleur)),
                 };
                 r.map_err(|e| format!("{nom} : {e}"))

@@ -373,7 +373,7 @@ impl Arene {
                 loop {
                     let k = suivante.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some((i, f)) = demandes.get(k) else { return l };
-                    l.push((k, textures::preparer(sources[*i], *f, 4096, cache).map_err(|e| err(format!("image {i} : {e}")))))
+                    l.push((k, textures::preparer(sources[*i], &[], *f, 4096, cache).map_err(|e| err(format!("image {i} : {e}")))))
                 }
             };
             let n = std::thread::available_parallelism().map_or(2, |n| n.get());
@@ -401,7 +401,7 @@ impl Arene {
             *s = lumineuse(&dossier.join(format!("sonde-{}.hdr", r + 1)))?
         }
         if let Ok(o) = std::fs::read(dossier.join("eau.png")) {
-            a.eau = Some(Image { t: textures::preparer(&o, Forme::Mesures, 4096, cache)?, forme: Forme::Mesures })
+            a.eau = Some(Image { t: textures::preparer(&o, &[], Forme::Mesures, 4096, cache)?, forme: Forme::Mesures })
         }
         Ok(a)
     }

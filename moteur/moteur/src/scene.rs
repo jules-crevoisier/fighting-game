@@ -69,9 +69,9 @@ pub struct Personnage {
     fin_garde: f32,
     fin_ko: f32,
 }
-const OBLIGES: [&str; 24] = [
+const OBLIGES: [&str; 25] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "lowGuard", "block", "block_low", "hit_low", "dash", "backdash",
-    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre",
+    "jump", "airDash", "airHit", "doubleJump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
 fn geste_charge(g: GesteCharge) -> &'static str {
@@ -1095,8 +1095,8 @@ impl Scene {
                 }
             }
             Etat::Ko => b("ko", p.fin_ko, 2),
+            Etat::Esquive => b("esquive", t.min(24.), 2),
             // Gestes empruntés, en attendant ceux de Kata.
-            Etat::Esquive => b("crouch_in", (t * 0.8).min(6.), 2),
             Etat::Prise => b("guard", decalage(13), 2),
             Etat::Tient => b("cross", (t * 0.6).min(18.), 3),
             Etat::Tenu | Etat::Echappe => b("hit_haut", 5., 2),

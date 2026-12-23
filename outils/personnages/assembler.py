@@ -1,5 +1,5 @@
 # assembler.py nom -> /tmp/a/<nom>.pkl : liste de pièces {nom,mat,V,F,UV,tex} en mètres, repère Blender, pieds à z=0
-import sys,json,pickle,numpy as np
+import sys,json,pickle,cv2,numpy as np
 sys.path.insert(0,'/tmp/w'); import visage as VI
 from scipy.spatial import cKDTree
 import scipy.sparse as sp, scipy.sparse.csgraph as cg
@@ -25,6 +25,35 @@ def degage(V,F,B,BF,mg,it=60,liss=25):    # repousse un vêtement hors du corps,
         for _ in range(liss if k<it-6 else 1): D=.5*D+.5*(M@D)
         V+=D*(1.3 if k<it-6 else 1)
     print('reste',int(((sd<0)&m).sum())); return V
+def emmanchure(V):   # agrandit le trou du bras d'un tiers vers le bas (jusqu'aux côtes) et un peu vers l'avant et l'arrière
+    V=V.copy(); e=lisse(.19,.31,abs(V[:,0])); z=V[:,2].copy(); h=lisse(.05,.32,z)*(1-lisse(.66,.72,z))
+    V[:,1]+=e*h*(np.interp(V[:,1],[-2,-.26,-.09,.08,.24,.32,2],[-2,-.26,-.130,.08,.262,.32,2])-V[:,1]); V[:,2]+=e*(np.interp(z,[-2,-.12,.32,.68,2],[-2,-.12,.19,.68,2])-z)
+    s=abs(V[:,0]); hh=lisse(.08,.30,V[:,2]); s2=np.interp(s,[0,.26,.40,2],[0,.26,.315,1.915]); s2=s+(s2-s)*hh; V[:,2]-=.055*lisse(.24,.37,s2)**1.5*lisse(.45,.62,V[:,2]); V[:,0]=np.sign(V[:,0])*s2     # épaule plus courte, bord qui retombe sur le deltoïde
+    c=1-lisse(.16,.30,s2); zz=V[:,2]; V[:,2]=zz-c*.45*np.maximum(zz-.70,0); V[:,1]+=c*lisse(.66,.76,zz)*lisse(.06,.16,V[:,1])*.012     # col plus bas
+    return V
+def affine(V,F,UV,z):   # coupe en deux les arêtes dont les deux bouts sont dans la zone, sans trou
+    V=list(V); mi={}; nF=[]; nU=[]
+    def m(a,b):
+        k=(min(a,b),max(a,b))
+        if k not in mi: mi[k]=len(V); V.append((V[a]+V[b])/2)
+        return mi[k]
+    for t,u in zip(F,UV):
+        e=[z[t[i]] and z[t[(i+1)%3]] and np.linalg.norm(V[t[i]]-V[t[(i+1)%3]])>.026 for i in range(3)]; n=sum(e)
+        if n==0: nF.append(t); nU.append(u); continue
+        k=e.index(True) if n==1 else 0; t=np.roll(t,-k); u=np.roll(u,-k,0); a,b,c=t
+        if n!=2: ab=m(a,b); uab=(u[0]+u[1])/2
+        if n==1: nF+=[[a,ab,c],[ab,b,c]]; nU+=[[u[0],uab,u[2]],[uab,u[1],u[2]]]
+        elif n==2:   # deux arêtes coupées : ab et bc après rotation
+            while not (e[k%3] and e[(k+1)%3]): t=np.roll(t,-1); u=np.roll(u,-1,0); k+=1
+            a,b,c=t; ab,bc=m(a,b),m(b,c); uab,ubc=(u[0]+u[1])/2,(u[1]+u[2])/2; nF+=[[ab,b,bc],[a,ab,bc],[a,bc,c]]; nU+=[[uab,u[1],ubc],[u[0],uab,ubc],[u[0],ubc,u[2]]]
+        else: bc,ca=m(b,c),m(c,a); ubc,uca=(u[1]+u[2])/2,(u[2]+u[0])/2; nF+=[[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]]; nU+=[[u[0],uab,uca],[uab,u[1],ubc],[uca,ubc,u[2]],[uab,ubc,uca]]
+    return np.array(V),np.array(nF),np.array(nU)
+def plis(V,F,UV):   # grand pan arrière du ciré d'Ilse : plis verticaux qui s'ouvrent vers le bas, coin déchiré
+    k=1.74/1.90; W=(V+[0,0,.95])*k; _,i,so=np.unique(W.round(6),axis=0,return_index=True,return_inverse=True); so=so.ravel(); W=W[i]; F=so[F]; dz=lambda W:(W[:,2]<.86)&((W[:,1]>-.03)|(W[:,0]<-.27))&(W[:,0]>-.6)&~((W[:,1]<-.02)&(W[:,2]>.58))
+    for _ in range(1): W,F,UV=affine(W,F,UV,dz(W))
+    th=np.arctan2(W[:,0]+.10,W[:,1]+.02); r=np.c_[W[:,0]+.10,W[:,1]+.02]; r/=np.linalg.norm(r,axis=1)[:,None]; A=.050*lisse(.88,.28,W[:,2])**1.2*lisse(-2.2,-1.6,th); f=11*th+1.1*np.sin(2.1*th+.7)+.5*np.sin(5*W[:,2]); g=.5+.5*np.sin(f+.45*np.sin(f)); W[:,:2]+=(A*(g-.30))[:,None]*r*dz(W)[:,None]
+    x=W[:,0]; bas=.19+.17*lisse(-.03,.13,x)+.030*abs(((x*17)%1)-.5)*lisse(-.06,.02,x)+.012*np.sin(140*x); W,F,UV=coupe(W,F,UV,np.where(x>-.06,bas-W[:,2],-1.),(W[F][:,:,0].max(1)>-.06)&(W[F][:,:,2].max(1)<.55)&(W[F][:,:,1].min(1)>.05))
+    return W/k-[0,0,.95],F,UV
 def coupe(V,F,UV,d,zone=None):   # garde d<0, coupe nette des triangles ; zone = faces concernées
     d=np.where(abs(d)<1e-7,-1e-7,d); z=np.ones(len(F),bool) if zone is None else zone; sg=d[F]>0; out=z&sg.all(1); mix=z&sg.any(1)&~sg.all(1); nV=list(V); nF=[]; nU=[]; ed={}
     def pt(a,b):
@@ -65,7 +94,7 @@ if __name__=='__main__':
         L=comp(BF,len(B)); n=np.bincount(L[BF[:,0]]); B,BF,BU=garde(B,BF,BU,L[BF[:,0]]==n.argmax())
         piece('gant_g','cuir_gants',G,GF,GU,'ilse-gant'); piece('gant_d','cuir_gants',*miroir(G,GF,GU),'ilse-gant')
         # ciré noué
-        V,F,U=cuit('ilse-cire'); cs=.62; V=(V-[.098,.03,.83])*[cs,cs*1.0,cs]+[0,.015,.285]; V=degage(V,F,B,BF,.012); piece('cire','tissu_cire',V,F,U,'ilse-cire')
+        V,F,U=cuit('ilse-cire'); cs=.62; V=(V-[.098,.03,.83])*[cs,cs*1.0,cs]+[0,.015,.285]; V=degage(V,F,B,BF,.012); V,F,U=plis(V,F,U); piece('cire','tissu_cire',V,F,U,'ilse-cire')
         H=np.load('/tmp/w/ch_c.npz'); HV,HF=H['V'].astype(float),H['F'].astype(int)
     else:
         # gants de boxe : le modèle est une main droite (doigts +z, paume -y, pouce +x)
@@ -84,18 +113,80 @@ if __name__=='__main__':
         L=comp(BF,len(B)); n=np.bincount(L[BF[:,0]]); B,BF,BU=garde(B,BF,BU,L[BF[:,0]]==n.argmax())
         V,F,U=cuit('bastien-peignoir'); V=(V-[-.022,0,.57])*[1.12,1.08,1.08]; z=V[:,2]
         co=lisse(.0,.28,z); V[:,1]+=.05*co; z=np.where(z>.03,.03+(z-.03)*(1-.50*lisse(.03,.15,z)),z); z=np.where(z<-.35,-.35+(z+.35)*.64,z); V[:,2]=z     # col rabattu, ourlet au mollet
-        av=lisse(-.02,-.16,V[:,1])*(1-lisse(.05,.2,z)); V[:,:2]*=(1-.36*lisse(-.12,-.75,z))[:,None]; V[:,0]+=np.sign(V[:,0])*av*(.05+.05*lisse(-.1,-.7,z)); V+=[0,.045,.585]; V=degage(V,F,B,BF,.014); piece('peignoir','satin',V,F,U,'bastien-peignoir')
+        av=lisse(-.02,-.16,V[:,1])*(1-lisse(.05,.2,z)); V[:,:2]*=(1-.36*lisse(-.12,-.75,z))[:,None]; V[:,0]+=np.sign(V[:,0])*av*(.05+.05*lisse(-.1,-.7,z)); V+=[0,.045,.585]; V=emmanchure(V); V=degage(V,F,B,BF,.014); piece('peignoir','satin',V,F,U,'bastien-peignoir')
         H=np.load('/tmp/w/torsades.npz'); HV,HF=H['V'].astype(float),H['F'].astype(int)
     TH=H['T'] if 'T' in H.files else None
-    # cou : le corps garde le sien jusqu'à zc, le cou du visage s'y colle puis passe dessous
+    # cou : le cou du visage épouse celui du corps au-dessus du plan de coupe, les deux sont coupés net et une bande les relie bord à bord
     zc,pe=(.716,.55) if nom=='ilse' else (.728,.45); yc=B[(abs(B[:,2]-zc)<.01)&(abs(B[:,0])<.12)][:,1].mean(); plan=lambda q:q[:,2]-zc-pe*np.clip(q[:,1]-yc,-.045,.12)   # coupe inclinée : nuque haute, gorge basse
-    c=B[BF].mean(1); mm=(abs(B[:,2]-.7)<.2)&(np.hypot(B[:,0],B[:,1]-yc)<.3); q=TV[9409:11248]; BN=normales(B,BF); d,i=cKDTree(B[mm]).query(q,k=6); w=1/(d+1e-4); w/=w.sum(1)[:,None]; n=(BN[mm][i]*w[...,None]).sum(1); n/=np.linalg.norm(n,axis=1)[:,None]; h=((q-(B[mm][i]*w[...,None]).sum(1))*n).sum(1)
-    f=1-lisse(.004,.10 if nom=='ilse' else .05,plan(q)); dn=-(h+.010*(1-lisse(-.03,-.004,plan(q))))[:,None]*n*f[:,None]; print('cou : écart au corps',abs(h[f>.5]).mean().round(4)); cou_d=np.zeros_like(TV); cou_d[9409:11248]=dn
-    B,BF,BU=coupe(B,BF,BU,plan(B)-.006,(c[:,2]>zc-.12)&(abs(c[:,0])<.34)|(c[:,2]>zc+.05)); 
+    mm=(abs(B[:,2]-.7)<.2)&(np.hypot(B[:,0],B[:,1]-yc)<.3); TS=lambda x,l:x*l/(l+abs(x))
+    import trimesh; tb_=trimesh.Trimesh(B,BF,process=False); BN=normales(B,BF)
+    def haut(q):   # normale du corps et hauteur signée exacte au point le plus proche
+        c_,d_,t_=trimesh.proximity.closest_point(tb_,q); g_=np.linalg.inv(np.stack([B[BF[t_]][:,k] for k in range(3)],-1)+1e-12*np.eye(3)); w_=np.clip(np.einsum('nij,nj->ni',g_,c_),0,1); n_=(BN[BF[t_]]*w_[...,None]).sum(1); n_/=np.linalg.norm(n_,axis=1)[:,None]; return c_,n_,d_
+    lim=.055 if nom=='ilse' else .05; dq=np.zeros_like(TV); q0=TV[:11248]; f=1-lisse(.004,lim,plan(q0)); f[TV[:11248,2]<-9]=0; ou=np.where((f>0)&(plan(q0)>-.03))[0]
+    c_,n_,d_=haut(q0[ou]); D_=(c_-q0[ou]); D_*=np.minimum(1,.03/np.maximum(d_,1e-6))[:,None]
+    MF=VI.D['MAT']; FF=VI.D['F']; cote=np.isin(MF,['M_Face','M_BackHead']); av_=np.zeros(len(TV),bool); av_[np.unique(FF[MF=='M_BackHead'][FF[MF=='M_BackHead']>=0])]=1; D_*=av_[ou][:,None]; dq[ou]=D_*f[ou][:,None]
+    Q3=[t_ for q_ in FF[cote] for t_ in ((q_[0],q_[1],q_[2]),(q_[0],q_[2],q_[3])) if t_[2]>=0]; M_=voisins(np.array(Q3),len(TV)); fx=np.zeros(len(TV)); fx[ou]=f[ou]*av_[ou]
+    for _ in range(12): dq=np.where((fx>0)[:,None],.5*dq+.5*(M_@dq),dq)
+    cou_d=dq; TD=TV+cou_d; pT=plan(TD); vv=np.where(FF>=0,FF,FF[:,:1]); jette=cote&((pT[vv]<.012).any(1))
+    def boucles(E):   # boucles fermées à partir d'arêtes orientées
+        nx={a_:b_ for a_,b_ in E}; L_=[]
+        while nx:
+            a_=next(iter(nx)); l_=[a_]
+            while l_[-1] in nx: l_.append(nx.pop(l_[-1]))
+            L_.append(l_[:-1] if l_[0]==l_[-1] else l_)
+        return L_
+    def bords(Fs,num):
+        c_={}
+        for t_ in Fs:
+            t_=[i_ for i_ in t_ if i_>=0]
+            for a_,b_ in zip(t_,t_[1:]+t_[:1]): c_[(num[a_],num[b_])]=(a_,b_)
+        return [k_ for k_ in c_ if (k_[1],k_[0]) not in c_],c_
+    _,so=np.unique(TV.round(5),axis=0,return_inverse=True); so=so.ravel(); E_,c_=bords([list(map(int,q_)) for q_ in FF[cote&~jette]],so); rep={}
+    for (a_,b_),(ia,ib) in c_.items(): rep[a_]=ia
+    BL=[l_ for l_ in boucles(E_)]; BL=[l_ for l_ in BL if pT[[rep[i_] for i_ in l_]].max()<.045 and len(l_)>20]; print('boucles tête',[len(l_) for l_ in BL]); LT=np.array([rep[i_] for i_ in max(BL,key=len)])
+    grp=[np.where(so==so[i_])[0] for i_ in LT]; de=.012-pT[LT]
+    for g_,x_ in zip(grp,de): cou_d[g_,2]+=x_
+    TD=TV+cou_d; PT_=TD[LT]
+    for _ in range(6): PT_=(np.roll(PT_,1,0)+2*PT_+np.roll(PT_,-1,0))/4
+    for g_,x_ in zip(grp,PT_-TD[LT]): cou_d[g_]+=x_
+    TD=TV+cou_d; Q4=np.array([t_ for q_ in FF[cote&~jette] for t_ in ((q_[0],q_[1],q_[2]),(q_[0],q_[2],q_[3])) if t_[2]>=0]); M4=voisins(so[Q4],len(TV)); r_1=np.zeros(so.max()+1,int); r_1[so]=np.arange(len(TV)); X4=TD[r_1]; X4=np.r_[X4,np.zeros((len(TV)-len(X4),3))]; w4=np.zeros(len(TV)); w4[:so.max()+1]=(1-lisse(.02,.05,pT[r_1]))*av_[r_1]; w4[so[LT]]=0
+    for _ in range(15): X4+=(w4*.6)[:,None]*(M4@X4-X4)
+    m4=w4[so]>0; cou_d[m4]+=X4[so[m4]]-TD[m4]; TD=TV+cou_d; PT_=TD[LT]
+    c=B[BF].mean(1); B,BF,BU=coupe(B,BF,BU,plan(B)+.010,(c[:,2]>zc-.14)&(abs(c[:,0])<.34)|(c[:,2]>zc+.05)); L=comp(BF,len(B)); n=np.bincount(L[BF[:,0]]); B,BF,BU=garde(B,BF,BU,L[BF[:,0]]==n.argmax())
+    _,so=np.unique(B.round(6),axis=0,return_inverse=True); so=so.ravel(); E_,c_=bords([list(map(int,q_)) for q_ in BF],so); pB=plan(B); rep={}; uvb={}
+    for fi_,t_ in enumerate(BF):
+        for k_ in range(3): uvb.setdefault(so[t_[k_]],(BU[fi_][k_],BU[fi_].mean(0))); rep[so[t_[k_]]]=t_[k_]
+    BL=boucles(E_); BL=[l_ for l_ in BL if len(l_)>20 and np.median(abs(pB[[rep[i_] for i_ in l_]]+.010))<.004]; print('boucles corps',[len(l_) for l_ in BL]); lb=max(BL,key=len); PB_=B[[rep[i_] for i_ in lb]]; ub=np.array([uvb[i_][0] for i_ in lb]); ui=np.array([uvb[i_][1] for i_ in lb])
+    ang=lambda q_:np.unwrap(np.arctan2(q_[:,0],-(q_[:,1]-yc)))
+    if (ang(PT_)[-1]-ang(PT_)[0])*(ang(PB_)[-1]-ang(PB_)[0])<0: PT_=PT_[::-1]
+    def abs_(q_): d_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(np.r_[q_,q_[:1]],axis=0),axis=1))]; return d_/d_[-1]
+    k0=np.argmin(np.linalg.norm(PT_-PB_[0],axis=1)); PT_=np.roll(PT_,-k0,0); tb,tt=abs_(PB_),abs_(PT_); aB,aT=ang(np.r_[PB_,PB_[:1]]),ang(np.r_[PT_,PT_[:1]]); sg_=np.sign(aB[-1]-aB[0]); aB,aT=sg_*aB,sg_*aT; aT+=2*np.pi*np.round((aB[0]-aT[0])/(2*np.pi)); aB=np.maximum.accumulate(aB)+np.arange(len(aB))*1e-7; aT=np.maximum.accumulate(aT)+np.arange(len(aT))*1e-7
+    PTc=np.r_[PT_,PT_[:1]]; aa=np.r_[aT[:-1]-2*np.pi,aT[:-1],aT+2*np.pi]; PP=np.r_[PT_,PT_,PTc]; cib=np.stack([np.interp(aB[:-1],aa,PP[:,k_]) for k_ in range(3)],1)
+    nR=4; m_=len(PB_); RG=[PB_*(1-r_/nR)+cib*(r_/nR) for r_ in range(nR)]
+    for _ in range(3): RG=[RG[0]]+[(np.roll(R_,1,0)+2*R_+np.roll(R_,-1,0))/4 for R_ in RG[1:]]
+    NV=np.concatenate(RG+[PT_]); id_=lambda r_,i_:r_*m_+i_%m_; mT=len(PT_); it_=lambda i_:nR*m_+i_%mT; G_=[]; UVr=lambda r_,i_:uc_+np.array([.0002*(abs(i_%16-8)-4),.0004*(r_-2)])
+    GU_=[]; ca=B[BF].mean(1); fz=np.load(f'/tmp/f/_{nom}-corps-zones.npy'); cu_=BU.mean(1); lz=fz[np.clip(((1-cu_[:,1])*len(fz)).astype(int),0,len(fz)-1),np.clip((cu_[:,0]*len(fz)).astype(int),0,len(fz)-1)]; flou=cv2.erode((fz==0).astype(np.uint8),np.ones((3,3),np.uint8),iterations=int(.011*len(fz))); ok_=flou[np.clip(((1-cu_[:,1])*len(fz)).astype(int),0,len(fz)-1),np.clip((cu_[:,0]*len(fz)).astype(int),0,len(fz)-1)]>0; im_=cv2.imread(f'/tmp/f/{nom}-corps-couleur.png')[:,:,::-1].astype(float); re_=cv2.imread(f'/tmp/f/{nom}-corps-relief.png')[:,:,::-1].astype(float); N_=len(im_); ix=(np.clip(((1-cu_[:,1])*N_).astype(int),4,N_-5),np.clip((cu_[:,0]*N_).astype(int),4,N_-5)); sc=[abs(im_[a_-4:a_+5,b_-4:b_+5]-dict(ilse=(226,170,142),bastien=(116,70,48))[nom]).max()+abs(re_[a_-4:a_+5,b_-4:b_+5]-(127.5,127.5,255)).max() if o_ else 1e9 for a_,b_,o_ in zip(*ix,ok_)]; uc_=cu_[int(np.argmin(sc))]; print('peau unie',min(sc))
+    for r_ in range(nR-1):
+        for i_ in range(m_): G_+=[[id_(r_,i_+1),id_(r_,i_),id_(r_+1,i_)],[id_(r_,i_+1),id_(r_+1,i_),id_(r_+1,i_+1)]]; GU_+=[[UVr(r_,i_+1),UVr(r_,i_),UVr(r_+1,i_)],[UVr(r_,i_+1),UVr(r_+1,i_),UVr(r_+1,i_+1)]]
+    j0=int(np.argmin(np.linalg.norm(PT_-RG[-1][0],axis=1))); i_=j_=0; dd_=lambda a_,b_:np.linalg.norm(NV[a_]-NV[b_])
+    while i_<m_ or j_<mT:
+        a_,b_=id_(nR-1,i_),it_(j0+j_); u0=UVr(nR-1,i_); pasi=i_<m_ and (j_>=mT or dd_(id_(nR-1,i_+1),b_)<=dd_(a_,it_(j0+j_+1)))
+        if pasi: G_.append([id_(nR-1,i_+1),a_,b_]); GU_.append([UVr(nR-1,i_+1),u0,UVr(nR,i_)]); i_+=1
+        else: G_.append([it_(j0+j_+1),a_,b_]); GU_.append([UVr(nR,i_+1),u0,UVr(nR,i_)]); j_+=1
+    G_=np.array(G_); M5=voisins(G_,len(NV)); li=np.zeros(len(NV)); li[m_:nR*m_]=.7
+    for _ in range(40): NV=NV+li[:,None]*(M5@NV-NV)
+    nn_=np.cross(NV[G_[:,1]]-NV[G_[:,0]],NV[G_[:,2]]-NV[G_[:,0]]); 
+    if (nn_*(NV[G_].mean(1)-[0,yc,zc-.12])).sum()<0: G_=G_[:,::-1]; GU_=[g_[::-1] for g_ in GU_]
+    G_=G_+len(B); r0=np.array([rep[i_] for i_ in lb]); G_=np.where(G_<len(B)+m_,r0[np.clip(G_-len(B),0,m_-1)],G_); BF=np.r_[BF,G_]; B=np.r_[B,NV]; BU=np.r_[BU,np.array(GU_)]
+    _,so=np.unique(B.round(6),axis=0,return_inverse=True); so=so.ravel(); r1=np.zeros(so.max()+1,int); r1[so]=np.arange(len(B)); X5=B[r1]; M6=voisins(so[BF],len(X5)); p5=plan(X5); w5=lisse(-.085,-.045,p5)*(np.hypot(X5[:,0],X5[:,1]-yc)<.15)*.5; w5[so[-mT:]]=0
+    for _ in range(0 if nom=='ilse' else 7): X5=X5+w5[:,None]*(M6@X5-X5)
+    B=X5[so]
     L=comp(HF,len(HV)); n=np.bincount(L[HF[:,0]]); z=T(HV)[:,2]; lo=np.array([z[L==j].max() if n[j] else 9 for j in range(len(n))]) if nom=='ilse' and len(n)<4000 else None
-    if lo is not None: k=(n[L[HF[:,0]]]>300)&(lo[L[HF[:,0]]]>.78); HF=HF[k]; c=T(HV)[HF].mean(1); k=~((c[:,2]<TV[:9409][:,2].min()+.055)&(np.hypot(c[:,0],c[:,1]-yc)<.12)); k&=~((c[:,2]<TV[:9409][:,2].min()+.10)&(abs(c[:,0])<.075)&(c[:,1]<yc+.005)); print('mèches ôtées',int((~k).sum())); HF=HF[k]
+    lo=None
+    if 0: pass
     piece('corps','corps',B,BF,BU,CF['corps']); piece('cheveux','cheveux',T(HV),HF,None,None,T=TH)
     k=CF['taille']/1.90
     for p in P: p['V']=(p['V']+[0,0,.95])*k
-    tete=dict(s=s*k,R=R,t=(t+[0,0,.95])*k,cou=cou_d*k)
+    if nom=='ilse': M=json.load(open('/tmp/w/meches.json')); f=lambda Q:((T(np.array(Q))+[0,0,.95])*k).round(4).tolist(); json.dump(dict(nuque=[f(q) for q in M['nuque']],front=f(M['front'])),open('/tmp/a/ilse-meches.json','w'))
+    tete=dict(s=s*k,R=R,t=(t+[0,0,.95])*k,cou=cou_d*k,jette=jette,fige=lisse(.03,.06,pT),plan=(zc,pe,yc))
     print({p['nom']:len(p['F']) for p in P}); pickle.dump(dict(pieces=P,tete=tete,taille=CF['taille']),open(f'/tmp/a/{nom}.pkl','wb'))

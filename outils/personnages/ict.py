@@ -1,5 +1,5 @@
 import numpy as np,os,json,glob
-import os; R=os.environ.get('ICT_FACEKIT','/tmp/ICT-FaceKit')+'/FaceXModel/'
+R='/home/user/usc-ict/ict-facekit/FaceXModel/'
 def v(f): return np.array([[float(x) for x in l.split()[1:4]] for l in open(f) if l.startswith('v ')])
 F=[];UVI=[];VT=[];MAT=[];m=''
 for l in open(R+'generic_neutral_mesh.obj'):

@@ -31,7 +31,7 @@ M=dict(
  peau_i=((226,170,142),.56,0,.03,None,0,('peau',.05)), peau_b=((116,70,48),.64,0,.03,None,0,('peau',.05)),
  coton_noir=((62,63,70),.88,0,.05,((104,104,110),.35),.25,('cote',.10)), toile=((70,84,104),.86,0,.10,((138,150,164),.55),.3,('toile',.22)), piece=((52,60,78),.84,0,.10,((116,128,146),.6),.3,('toile',.26)),
  botte=((30,40,40),.42,0,.10,((74,88,84),.35),.45,('caout',.06)), semelle=((58,52,48),.80,0,.12,((112,100,86),.5),.5,('caout',.12)), revers=((40,58,56),.46,0,.08,((96,120,114),.4),.45,('caout',.06)), laiton=((206,158,78),.32,1,.06,((250,216,150),.5),.4,('',0)),
- cuir_ocre=((156,98,52),.58,0,.12,((214,164,108),.7),.45,('cuir',.22)), cuir_fonce=((84,54,38),.60,0,.12,((146,104,72),.7),.4,('cuir',.22)), bande=((196,184,158),.92,0,.07,((236,228,208),.3),.35,('toile',.20)), ongle=((47,217,168),.25,0,.03,None,.1,('',0)),
+ cuir_ocre=((96,54,34),.52,0,.12,((176,122,78),.7),.45,('cuir',.22)), cuir_fonce=((52,36,32),.60,0,.12,((146,104,72),.7),.4,('cuir',.22)), bande=((196,184,158),.92,0,.07,((236,228,208),.3),.35,('toile',.20)), ongle=((47,217,168),.25,0,.03,None,.1,('',0)),
  cire=((214,144,36),.30,0,.035,((246,204,112),.5),.42,('cire',.015)),
  satin_creme=((176,160,128),.42,0,.03,((250,242,220),.2),.18,('satin',.012)), satin_or=((224,164,48),.32,0,.05,((255,214,120),.4),.25,('satin',.012)), satin=((120,20,40),.36,0,.02,((176,54,70),.35),.22,('satin',.008)), doublure=((166,149,115),.40,0,.05,((244,232,204),.3),.3,('pique',.0)), interieur=((96,16,34),.36,0,.05,None,.2,('satin',.008)),
  coton_gris=((150,147,146),.90,0,.05,((184,180,176),.3),.22,('cote',.08)), cuir_noir=((44,42,46),.48,0,.12,((112,102,96),.7),.4,('cuir',.20)), lacet=((222,206,170),.88,0,.05,None,.3,('toile',.2)), chaussette=((200,186,156),.92,0,.06,None,.3,('toile',.2)),
@@ -41,6 +41,20 @@ def proche(Z,pal,ok):   # étiquette de la couleur la plus proche ; trous combl�
     c=np.array([p[0] for p in pal],np.float32); L=np.argmin(np.stack([((Z-k)**2).sum(-1) for k in c]),0).astype(np.uint8); return L
 def comble(L,sur):
     _,lb=cv2.distanceTransformWithLabels((~sur).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); mp=np.zeros(lb.max()+1,L.dtype); mp[lb[sur]]=L[sur]; return mp[lb]
+def ilots(L,noms,n,seuil=.006,garde=('lacet','laiton','ongle','semelle')):   # taches isolées de zone : fondues dans la zone qui les entoure (connexité sur le maillage, pas sur l'UV)
+    import scipy.sparse as sp, scipy.sparse.csgraph as cg
+    d=np.load(f'/tmp/c/{n}.npz'); V,F,U=d['V'],d['F'],d['UV']; T=L.shape[0]; _,w=np.unique(V.round(6),axis=0,return_inverse=True); W=w.ravel()[F]; ar=np.linalg.norm(np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]),axis=1)/2
+    e=np.sort(np.concatenate([W[:,[0,1]],W[:,[1,2]],W[:,[2,0]]]),1); fi=np.tile(np.arange(len(F)),3); o=np.lexsort(e.T); e,fi=e[o],fi[o]; k=(e[1:]==e[:-1]).all(1); A,B=fi[:-1][k],fi[1:][k]
+    ba=np.array([[1,1,1],[4,1,1],[1,4,1],[1,1,4]],float); ba/=ba.sum(1)[:,None]; q=np.einsum('kj,fjc->fkc',ba,U); fl=L[np.clip(((1-q[...,1])*T).astype(int),0,T-1),np.clip((q[...,0]*T).astype(int),0,T-1)]; nz=len(noms); vo=np.stack([(fl==i).sum(1) for i in range(nz)],1); la=vo.argmax(1); tot=0
+    for _ in range(3):
+        m=la[A]==la[B]; C=cg.connected_components(sp.coo_matrix((np.ones(m.sum()),(A[m],B[m])),(len(F),len(F))),directed=False)[1]; S=np.bincount(C,ar); pe=(S[C]<seuil)&~np.isin(la,[noms.index(g) for g in garde if g in noms]); H=np.zeros((C.max()+1,nz))
+        for a,b in((A,B),(B,A)): x=C[a]!=C[b]; np.add.at(H,(C[a[x]],la[b[x]]),ar[b[x]])
+        nv=np.where(pe&(H[C].sum(1)>0),H[C].argmax(1),la); ch=np.where(nv!=la)[0]; tot+=len(ch)
+        for f in ch:
+            p=np.c_[U[f][:,0]*T,(1-U[f][:,1])*T]; x0,y0=np.maximum(np.floor(p.min(0)).astype(int)-1,0); x1,y1=np.ceil(p.max(0)).astype(int)+2; s=np.zeros((min(y1,T)-y0,min(x1,T)-x0),np.uint8); cv2.fillConvexPoly(s,np.round(p-[x0,y0]).astype(np.int32),1); s=cv2.dilate(s,np.ones((3,3),np.uint8)); r=L[y0:y0+s.shape[0],x0:x0+s.shape[1]]; r[s>0]=nv[f]
+        la=nv
+        if not len(ch): break
+    print(n,'îlots fondus',tot,'faces'); return L
 def etiquettes(n,Z,P):
     x,y,z=[P[...,i] for i in range(3)]; lum=Z.sum(-1)/3; R,G,B=[Z[...,i] for i in range(3)]; h=cv2.cvtColor(Z.astype(np.float32)/255,cv2.COLOR_RGB2HSV); H,Sa,Va=[h[...,i] for i in range(3)]
     def pose(regles):
@@ -53,7 +67,7 @@ def etiquettes(n,Z,P):
         sk=(L==0); LL=cv2.medianBlur(L,5); k=nn.index('coton_noir'); L[(L==0)&(z>.345)&(z<.455)&(np.abs(x)<.185)]=k; D=cv2.GaussianBlur((L==k).astype(np.float32),(0,0),5*L.shape[0]/2048)>.22; L[D&(L==0)&(np.abs(x)<.19)&(z>.3)]=k; L[(np.abs(x)>.205)&(z>.35)]=0; print('revers z',np.percentile(z[L==nn.index('revers')],[2,50,98])); return L,nn
     if n=='ilse-gant':
         A=np.array([-.40,.77,.70]);W=np.array([.10,-.15,-.03]);a=(W-A)/np.linalg.norm(W-A); u=(P-A)@a
-        return pose([('cuir_ocre',(H>185)&(H<225)&(Sa>.5)&(Va>.2)&(u>1.1)),('cuir_fonce',(H>70)&(H<130)&(Sa>.5)&(Va>.15)&(u>1.1)),('peau_i',rouge&(Va>.4)&(u>1.3)),('bande',(Sa<.45)&(Va>.25)&(u>1.1)),('bande',u<1.12),('ongle',(Sa<.45)&(Va>.62)&(u>1.95))])
+        L,nn=pose([('cuir_ocre',(H>185)&(H<225)&(Sa>.5)&(Va>.2)&(u>1.1)),('cuir_fonce',(H>70)&(H<130)&(Sa>.5)&(Va>.15)&(u>1.1)),('peau_i',rouge&(Va>.4)&(u>1.3)),('bande',(Sa<.45)&(Va>.25)&(u>1.1)),('bande',u<1.12),('ongle',(Sa<.45)&(Va>.62)&(u>1.95))]); L[np.isin(L,[3,4])&(u>1.45)]=0; return L,nn
     if n=='bastien-corps':
         L,nn=pose([('peau_b',(H>8)&(H<24)&(Va>.2)&(Va<.62)&(Sa>.6)),('coton_gris',(Sa<.35)&(Va>.5)&(z>.2)),('coton_gris',(np.abs(x)<.30)&(z>.24)&(z<.60)&(H>195)&(H<235)&(Va>.12)),('satin_creme',(H>195)&(H<235)&(Va>.12)&(z<.22)&(z>-.46)),('satin_or',(H>24)&(H<45)&(Va>.45)&(Sa>.6)&(z>-.46)&(np.abs(x)<.4)),('chaussette',(H>195)&(H<235)&(Va>.14)&(z<-.46)),('chaussette',(H>24)&(H<45)&(Va>.4)&(z<-.46)),('cuir_noir',(z<-.56)&(Va<.2)),('lacet',rouge&(Va>.38)&(z<-.5)),('semelle',z<-.915)])
         k=nn.index('coton_gris'); D=cv2.GaussianBlur((L==k).astype(np.float32),(0,0),5*L.shape[0]/2048)>.22; L[D&(L==0)&(z>.2)]=k; L[(z>.27)&(z<.66)&(np.abs(x)<.33)&(L!=0)]=k; k=nn.index('satin_creme'); zz=np.percentile(z[L==k],3); print('ourlet',zz); L[(L==k)&(z<zz+.028)]=nn.index('satin_or'); return L,nn
@@ -74,7 +88,9 @@ def peint(a):
     rd=lambda s:cv2.resize(cv2.imread(f'{d}-{s}.png'),(T,T),interpolation=cv2.INTER_AREA)[:,:,::-1].astype(np.float32)
     N=rd('normale')/127.5-1; ao=cv2.GaussianBlur(rd('ao')[...,0]/255,(0,0),1.2); Z=rd('zones') if os.path.exists(d+'-zones.png') else np.zeros((T,T,3),np.float32)
     mauvais=(N[...,2]<.35)|~np.isfinite(N[...,2]); N[mauvais]=(0,0,1)
-    L,noms=etiquettes(n,Z,P)
+    L,noms=etiquettes(n,Z,P); L=ilots(L,noms,n,.02 if 'peignoir' in n else .006)
+    if n=='bastien-corps':   # limites franches : haut de chaussette, et rien que de la peau au cou
+        zz=P[...,2]; r_=np.hypot(P[...,0],P[...,1]-.02); ch=noms.index('chaussette'); L[(L==0)&(zz<-.487)]=ch; L[(L==ch)&(zz>=-.487)]=0; L[(zz>.60)&((L!=noms.index('coton_gris'))|(r_<.13))]=0
     # courbure du relief : arêtes (>0) et creux (<0)
     s=T/2048; nx,ny=[cv2.GaussianBlur(N[...,i],(0,0),1.6*s) for i in(0,1)]; cu=np.gradient(nx,axis=1)-np.gradient(ny,axis=0); cu=cv2.GaussianBlur(cu,(0,0),1.2*s)*s; cu/=np.percentile(np.abs(cu[Pv]),97)+1e-6
     b1=bruit(P,7); b2=bruit(P,34,3); C=np.zeros((T,T,3),np.float32); Ru=np.zeros((T,T),np.float32); Me=Ru.copy(); H=Ru.copy(); z=P[...,2]; tb=dict(gant_brun='gant_noir',gant_brun2='gant_noir2') if suf else {}
@@ -101,4 +117,5 @@ def peint(a):
 if __name__=='__main__':
     T=int(sys.argv[2]) if len(sys.argv)>2 else 2048
     J=dict(ilse=[('ilse-corps',T,''),('ilse-gant',T//2,''),('ilse-cire',min(T,2048),'')],bastien=[('bastien-corps',T,''),('bastien-gant',T//2,''),('bastien-gant',T//2,'_noir'),('bastien-peignoir',min(T,2048),'')])[sys.argv[1]]
+    J=[j for j in J if len(sys.argv)<4 or sys.argv[3] in j[0]]
     with Pool(2) as p: [print(r) for r in p.imap(peint,J)]

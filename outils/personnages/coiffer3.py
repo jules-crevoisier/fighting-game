@@ -1,7 +1,7 @@
 # coiffer3.py sortie [json] : pose la coiffure rejetée en arrière (ich3.npz) sur le crâne d'Ilse, en cm dans le repère du visage
 import sys,json,numpy as np; sys.path.insert(0,'/tmp/w'); import visage as VI
 from scipy.spatial import cKDTree
-O=dict(s=[18.6,16.6,17.6],o=[.2,3.5,7.55],rot=0.,pousse=1.); 
+O=dict(s=[18.6,16.6,17.6],o=[.2,3.5,7.55],rot=0.,pousse=1.,h0=1.6,couche=.20,recul=.75); 
 if len(sys.argv)>2: O.update(json.loads(sys.argv[2]))
 e=np.load('enr_it1r.npz'); k,R,t=float(e['k']),e['R'],e['t']; Hd=(e['V']-t)@R/k; ox=(((e['yeux'][:,:3]-t)@R/k).mean(0))[0]; Hd[:,0]-=ox
 d=np.load('ich3.npz'); X=d['V'].astype(float)*np.array(O['s']); a=np.radians(O['rot']); X=X@np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]).T+np.array(O['o'])
@@ -12,4 +12,41 @@ r=np.linalg.norm(X-c,axis=1); u=(X-c)/r[:,None]; T=cKDTree(u); need=np.array([ma
 D,I=cKDTree(ug).query(u,k=40); w=np.exp(-(D/.14)**2)+1e-9; sh=(w*need[I]).sum(1)/w.sum(1)*O['pousse']*np.clip(1-(D[:,0]-.1)/.4,0,1); X=X+u*sh[:,None]
 # racines sombres : près de la naissance avant et du crâne
 dd=cKDTree(S).query(X)[0]; g=np.clip((dd-.25)/2.6,0,1); av=np.linalg.norm((X-[0,-8.2,10.4])/[4.,3.,2.6],axis=1); g=np.minimum(g,np.clip((av-.35)/1.1,0,1)); g=g*g*(3-2*g)
-X[:,0]+=ox; np.savez(sys.argv[1],V=X@R.T*k+t,F=d['F'],T=g)
+# --- couchée par l'eau : hauteur au-dessus du crâne comprimée, le trop-plein part vers l'arrière
+def crane(Q,k=24):
+    dd,i=TS.query(Q,k=k); w=1/(dd+.3); w/=w.sum(1)[:,None]; n=(NS[i]*w[...,None]).sum(1); n/=np.linalg.norm(n,axis=1)[:,None]; return n,((Q-(S[i]*w[...,None]).sum(1))*n).sum(1)
+NS=(VI.normales(e['V'])@R)[:11248]; TS=cKDTree(S); n,h=crane(X); h2=np.where(h<O['h0'],h,O['h0']+(h-O['h0'])*O['couche']); ex=np.maximum(h-h2,0); arr=np.array([0,1.,-.35]); tg=arr-(n@arr)[:,None]*n; tg/=np.linalg.norm(tg,axis=1)[:,None]+1e-9
+haut=np.clip((X[:,2]-1.5)/3,0,1); X=X+(-n*ex[:,None]+tg*(ex*O['recul'])[:,None])*haut[:,None]
+F0=d['F']; VS=[X]; FS=[F0]; TT=[g]; nb=len(X); info=[]
+def meche(p,larg,ep,vis=0.,m=16,ns=22,rac=.0,plat=(1,0,0),fin=.0):    # mèche mouillée : lame pointue à trois arêtes, le long d'une courbe
+    global nb
+    p=np.array(p,float); q=np.linspace(0,1,ns+1); from math import comb; N=len(p)-1; C=sum(comb(N,i)*((1-q)**(N-i)*q**i)[:,None]*p[i] for i in range(N+1)); Tn=np.gradient(C,axis=0); Tn/=np.linalg.norm(Tn,axis=1)[:,None]; a=np.array(plat,float); P=[];tt=[]
+    for s in range(ns+1):
+        a=a-(a@Tn[s])*Tn[s]; a/=np.linalg.norm(a); b=np.cross(Tn[s],a); t=q[s]; w=larg*(.62+.95*t-1.57*t**2.3)*(1-t**7)+.015; e_=ep*(.8+.5*t-1.3*t**2)+.012; ra=min(1.,.03+(t/fin)**.7) if fin else 1.; w*=ra; e_*=ra; r=vis*t; aa=a*np.cos(r)+b*np.sin(r); bb=np.cross(Tn[s],aa)
+        for j in range(m): th=2*np.pi*j/m; cr=np.cos(th); P.append(C[s]+aa*cr*w+bb*np.sin(th)*e_*(1+.30*np.cos(cr*7.+.8)*(1-t*.6))); tt.append(rac+(1-rac)*min(1,t*2.2)**1.3)
+    Fq=[]
+    for s in range(ns):
+        for j in range(m): A=s*m+j; B=s*m+(j+1)%m; Fq+=[[A,B,B+m],[A,B+m,A+m]]
+    P.append(C[-1]); tt.append(1); Fq+=[[ns*m+j,ns*m+(j+1)%m,(ns+1)*m] for j in range(m)]; P=np.array(P); VS.append(P); FS.append(np.array(Fq)+nb); TT.append(np.array(tt)); nb+=len(P); info.append([C[0],C[ns//3],C[2*ns//3],C[-1]])
+# nageoire de nuque : quatre pointes qui partent en arrière
+yn=S[(abs(S[:,0])<1.5)&(abs(S[:,2]-1)<1)][:,1].max(); print('nuque y',yn.round(2))
+for x0,z0,L,la,re in ((.6,4.6,9.5,2.5,.6),(-1.9,2.0,11.5,2.7,1.6),(1.7,-.4,10.5,2.5,.9),(-.5,-3.4,8.0,2.1,1.5)):
+    ys=lambda z:S[(abs(S[:,0]-x0)<1.2)&(abs(S[:,2]-z)<.9)][:,1].max(); z1=z0+4.2; meche([[x0*.8,ys(z1)+.2,z1],[x0,ys(z0+1.5)+3.0,z0+2.4],[x0*1.25,ys(z0)+L*.42,z0-2.6],[x0*1.5,ys(z0)+L*.72,z0-3.4],[x0*1.6,ys(z0)+L,z0-3.6+re]],la,.80,vis=.35*np.sign(x0),rac=.30,plat=(.30,.1,1))
+nuq=len(info)
+# une seule mèche courte sur le front, au-dessus du sourcil
+yf=S[(abs(S[:,0]-1.2)<.8)&(abs(S[:,2]-9.2)<.7)][:,1].min(); meche([[.4,yf+1.7,11.4],[.9,yf-1.5,11.9],[2.1,yf-1.7,9.6],[2.5,yf-.55,7.2]],.85,.30,vis=.3,rac=.1,plat=(1,0,.2),fin=.15)
+# deux mèches fines devant les oreilles, jusqu'à la pommette
+for sg in (1,-1):
+    px=lambda y,z:np.abs(S[(np.sign(S[:,0])==sg)&(abs(S[:,1]-y)<.9)&(abs(S[:,2]-z)<.8)][:,0]).max()
+    q=[(-1.6,6.6,.15),(-3.3,5.2,.35),(-3.7,2.6,.30),(-3.9,.4,.30),(-4.6+.5*(sg<0),-1.6+.7*(sg<0),.12)]; meche([[sg*(px(y,z)+d_),y,z] for y,z,d_ in q],.50 if sg>0 else .40,.20,vis=.3*sg,rac=.15,plat=(0,1,0),fin=.2)
+# mèches fines, inégales, couchées par-dessus les grosses
+hx=cKDTree(X[:,:2])
+def dessus(x,y):
+    v=hx.query_ball_point([x,y],.45); return X[v][:,2].max() if v else np.nan
+rg_=np.random.default_rng(8)
+for x0,y0,L,la in ((-4.3,-5.2,8,.34),(-3.1,-6.6,10.5,.62),(-2.0,-7.2,7.5,.30),(-.9,-7.4,12,.50),(.9,-7.3,9,.28),(1.7,-7.2,12.5,.66),(3.0,-6.6,8,.36),(4.0,-5.6,10.5,.48),(-.2,-4.5,11,.34),(2.4,-3.5,10,.30),(-2.7,-3.0,9.5,.38)):
+    ts=np.linspace(0,1,7); dv=rg_.normal(0,.5); q=[(x0*(1+.10*t)+dv*t+.35*np.sin(3*t+x0),y0+L*t) for t in ts]; z_=np.array([dessus(*p) for p in q]); ok=np.isfinite(z_); q=[(p[0],p[1],zz) for p,zz,o in zip(q,z_,ok) if o]
+    if len(q)>4: z2=np.array([p[2] for p in q]); z2[1:-1]=np.maximum(z2[1:-1],(z2[:-2]+z2[2:])/2)+.22; z2[0]-=.55; z2[1]-=.12; z2[-1]+=.25; meche([[p[0],p[1],zz] for p,zz in zip(q,z2)],la,.24+.2*la,vis=.4*np.sign(dv),rac=.05,plat=(1,0,0),fin=.30)
+X=np.concatenate(VS); F0=np.concatenate(FS); g=np.concatenate(TT)
+monde=lambda Q:((np.asarray(Q)+[ox,0,0])@R.T*k+t); json.dump(dict(nuque=[monde(i).tolist() for i in info[:nuq]],front=monde(info[nuq]).tolist()),open('/tmp/w/meches.json','w'))
+np.savez(sys.argv[1],V=monde(X),F=F0,T=g,LIBRE=len(d['F']))

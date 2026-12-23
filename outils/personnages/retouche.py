@@ -1,7 +1,7 @@
 # retouche.py nom entree sortie : dessine le visage (yeux agrandis, mâchoire, nez, lèvres, cou) dans le repère du visage, en cm
 import sys,json,numpy as np; sys.path.insert(0,'/tmp/w'); import visage as VI
 nom,a,b=sys.argv[1:4]; e=dict(np.load('/tmp/w/'+a)); k,R,t=float(e['k']),e['R'],e['t']
-O=dict(ilse=dict(sym=1.0,court=.94,oeil=1.36,ecart=.12,monte=.05,machoire=.92,menton=.95,nez=.80,levres=.86,bouche=.94,cou=.80),bastien=dict(sym=0,oeil=1.16,ecart=.05,monte=0,machoire=1.03,menton=1.04,nez=1.0,levres=.86,bouche=1.0,cou=1.0))[nom]
+O=dict(ilse=dict(sym=1.0,court=.94,oeil=1.36,ecart=.12,monte=.05,machoire=.85,menton=1.03,nez=.80,levres=.86,bouche=.94,cou=.80),bastien=dict(sym=0,oeil=1.16,ecart=.05,monte=0,machoire=1.03,menton=1.04,nez=1.0,levres=.86,bouche=1.0,cou=1.0))[nom]
 if len(sys.argv)>4: O.update(json.loads(sys.argv[4]))
 sm=lambda x,a,b:(lambda u:u*u*(3-2*u))(np.clip((x-a)/(b-a),0,1))
 X=(e['V']-t)@R/k; Y=(e['yeux'][:,:3]-t)@R/k; r=e['yeux'][:,3]/k; g=np.ones(len(X))

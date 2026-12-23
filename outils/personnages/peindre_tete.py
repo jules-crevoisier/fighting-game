@@ -63,7 +63,7 @@ def peindre(p,face):
     for c in (True,False):
         up,lo=[V0[i][:,[0,2]] for i in VI.LID[c]]; du,s=seg(Q,up); dl,sl=seg(Q,lo); d=np.minimum(du,dl); front=(y<-6.5)
         mix(np.exp(-(du/.75)**2)*C['ob']*front*(.35+.65*s),C['ombre_oeil']); mix(np.exp(-(dl/.5)**2)*.4*C['ob']*front,C['ombre_oeil'])
-        mix(ed(du-(.09+.13*s),.05)*front,C['liner']); mix(ed(dl-.045,.05)*.75*front*sm(sl,.25,.7),C['liner'])
+        ha=dedans(Q,np.r_[up,lo[::-1]])&(du<dl*1.5); mix(np.maximum(ed(du-(.09+.13*s),.05),ha)*front,C['liner']); mix(ed(dl-.045,.05)*.75*front*sm(sl,.25,.7),C['liner'])
     # sourcils : trait anguleux et plein
     for sg in (1,-1):
         L=P68[22:27] if P68[22:27][:,0].mean()*sg>0 else P68[17:22]; L=L[np.argsort(np.abs(L[:,0]))][:,[0,2]]; L=cat(L+[[0,.05]],6); L=L[1:]

@@ -24,5 +24,9 @@ Contrôle : `verifier.py` relit les fichiers livrés et les rend ; `rendu.py` et
 Réglages de chaque personnage : `persos.json`, et les dictionnaires en tête de `matieres.py`, `retouche.py` et `assembler.py`.
 
 ## Pièges
+- `portraits.py` : portraits détourés des cinq expressions, depuis les fichiers livrés.
+- `lod.py` : versions allégées (à partir du modèle avec squelette).
+- Cou : la tête et le corps sont coupés net puis reliés bord à bord (`assembler.py`). Les sommets du bord ont la même position et la même normale dans `Tete` et `Corps` : même poids des deux côtés, et ne pas recalculer les normales.
+- `matieres.py` fond les taches isolées de zone (`ilots`) dans la zone qui les entoure.
 - Blender 5 crée les formes de visage à la valeur 1 : `livrer.py` les remet à 0.
 - La couleur racine-pointe des cheveux est calculée avant de les déplacer, sinon les mèches proches du crâne deviennent noires.

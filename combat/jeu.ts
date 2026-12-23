@@ -36,7 +36,7 @@ const GARDEE:[string,string]=['#4a8cff','#d8f2ff']
 type Repere={C:number,E:number,P?:number,V?:number,fin:number}
 /** Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés. */
 type Allonge={m:Membre,dir:T.Vector3,angle:number,buste:number,/** Degrés de buste en plus, pour frapper plus bas que soi. */penche?:number}
-const OUVERTURE:Record<NomCoup,number>={jab:175,cross:176,hook:140,kick:174,uppercut:168,sweep:174,super:174,airPunch:174,airKick:174,airUppercut:170,airSmash:175}
+const OUVERTURE:Record<NomCoup,number>={jab:175,cross:176,hook:140,kick:174,uppercut:168,sweep:174,percee:175,super:174,airPunch:174,airKick:174,airUppercut:170,airSmash:175}
 type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,/** Longueur de la garde en boucle, en images. */finGarde:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
 
 const page=(window as any).page as {fichiers:Record<string,string>,persos:Id[],test?:boolean}

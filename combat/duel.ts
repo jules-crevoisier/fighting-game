@@ -185,7 +185,7 @@ export class Duel {
         if(m.etat!=='libre')this.poser(m,'libre')
         const al=this.styles[i].allure??1,v=m.garde?0:avant&&!arriere?MARCHE*al:arriere&&!avant?-ARRIERE*al:0,s=Math.sign(v);if(s!==m.marche){m.marche=s;m.t=0;m.pas=0}m.pas+=Math.abs(v);m.x+=v*m.face;break}
       case 'appel':if(m.t>=APPEL){this.poser(m,'saut');if(this.poursuite[i]&&a.etat==='envol')this.viserCorps(i);else{m.vx*=3.4/60;m.vy=this.haute[i]?SUPER_SAUT:SAUT}m.y=.001}break
-      case 'dash air':{const d=(t:number)=>lisse(-3,DASH_AIR,t);m.x+=m.sensAir*LONG_DASH_AIR*(d(m.t)-d(m.t-1));if(m.t>=COUPE_DASH_AIR&&this.agirEnAir(i,c,null)){m.vx=m.sensAir*.055;if(m.etat==='coup')m.vy=.02;break}if(m.t>=DASH_AIR){this.poser(m,'saut');m.vx=m.sensAir*.045;m.vy=0}break}
+      case 'dash air':{const d=(t:number)=>lisse(-3,DASH_AIR,t);m.x+=m.sensAir*LONG_DASH_AIR*(d(m.t)-d(m.t-1));if(m.t>=COUPE_DASH_AIR&&this.agirEnAir(i,c,null)){if((m.etat as Etat)==='coup'){m.vx=m.sensAir*.055;m.vy=.02}break}if(m.t>=DASH_AIR){this.poser(m,'saut');m.vx=m.sensAir*.045;m.vy=0}break}
       case 'saut':{this.agirEnAir(i,c,null);const arriere=m.face>0?c.gauche:c.droite;m.garde=arriere&&a.etat==='coup';this.tomber(i);break}
       // Bond avant : court, coupé dès la deuxième image par un coup, un saut ou un recul. Direction gardée : il devient une course.
       case 'dash':{

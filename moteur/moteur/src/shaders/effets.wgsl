@@ -58,6 +58,12 @@ fn mandibule(p: vec2f, g: f32, d: f32) -> vec2f {
 }
 // Un croc d'os porte une ombre franche le long de son bord.
 fn p_ombre(a: f32, b: f32) -> f32 { return .34 * (1. - smoothstep(.010, .030, max(a, b))); }
+// La matière des bêtes : leur couleur en nappes sur un fond sombre, et un bord qui brûle. v : profondeur dans la forme.
+fn chair_vive(q: vec2f, v: f32, c: vec3f) -> vec3f {
+    let m = br(q * vec2f(3.2, 6.) + br(q * 2.3) * 2.);
+    let f = mix(c * .07, c * .62, smoothstep(.42, .52, m) * smoothstep(.02, .07, v));
+    return mix(mix(c, vec3f(1.), .45) * 1.35, mix(c * 1.15, f, smoothstep(.028, .045, v)), smoothstep(.008, .014, v));
+}
 // L'encre arrachée au mur : une langue large au départ, qui file s'effiler vers la victime, puis se rompt.
 @fragment fn jet(p: Point) -> @location(0) vec4f {
     let u = p.u; let t = carres[p.i].c.w; let g = carres[p.i].x.w; let e = carres[p.i].e;
@@ -66,7 +72,7 @@ fn p_ombre(a: f32, b: f32) -> f32 { return .34 * (1. - smoothstep(.010, .030, ma
     var v = .34 + .50 * (2. * x - 1.) * (2. * x - 1.) - (1. - smoothstep(0., .10, x)) * .5 * fil - abs(u.y - .30 * sin(x * 3.1)) - .30 * fil - .10 * gros;
     v = min(v, (tete - x) * 3. + (fil - .5) * .5) - smoothstep(.35, 1., t) * (.30 + 1.2 * fil);
     let w = min(fwidth(v), .06) + 1e-4;
-    return vec4f(mix(e[0].rgb * 1.1, vec3f(.010, .013, .017), smoothstep(.05 * gros - w, .05 * gros + w, v)), smoothstep(-w, w, v));
+    return vec4f(chair_vive(vec2f(x * 2. + g, u.y), v, e[0].rgb), smoothstep(-w, w, v));
 }
 // La gueule d'encre claque sur la victime, puis l'encre s'effiloche et seules restent les entailles des crocs.
 @fragment fn machoire(p: Point) -> @location(0) vec4f {

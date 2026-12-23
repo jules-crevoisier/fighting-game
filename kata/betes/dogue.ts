@@ -39,8 +39,8 @@ const charge1: Pose = { h: [-2.0, 1.25], c: [-.5, 1.15], t: [.55, 1.0], ang: -22
 const charge2: Pose = { h: [-.3, 1.4], c: [1.1, 1.15], t: [2.15, .95], ang: -24, gueule: 20, pa: [1.2, 0], pb: [1.6, 0], qa: [-.2, .5], qb: [.2, .65], queue: 190 }
 const charge3: Pose = { h: [.9, 1.25], c: [2.35, 1.2], t: [3.4, 1.1], ang: -18, gueule: 30, pa: [2.9, .2], pb: [3.3, .4], qa: [.6, 0], qb: [1.0, 0], queue: 185 }
 const freine: Pose = { h: [1.0, 1.2], c: [2.4, 1.45], t: [3.3, 1.95], ang: 2, gueule: 12, pa: [3.1, 0], pb: [3.5, 0], qa: [.7, 0], qb: [1.1, 0], queue: 120 }
-const couche: Pose = { h: [-3.0, .62], c: [-1.6, .68], t: [-.55, .5], ang: -6, gueule: 4, pa: [-.6, 0], pb: [-.35, 0], qa: [-2.6, 0], qb: [-2.4, 0], queue: 175 }
-const couche2: Pose = { ...couche, c: [-1.6, .72], t: [-.52, .58], ang: -2, gueule: 8 }
+const couche: Pose = { h: [-3.1, .5], c: [-1.7, .66], t: [-.5, 1.0], ang: -2, gueule: 4, pa: [.7, 0], pb: [-.6, 0], qa: [-2.6, 0], qb: [-2.4, 0], queue: 175 }
+const couche2: Pose = { ...couche, c: [-1.7, .7], t: [-.47, 1.08], ang: 2, gueule: 10 }
 const bondit: Pose = { h: [-1.9, 1.3], c: [-.4, 2.0], t: [.75, 2.6], ang: 22, gueule: 72, pa: [.4, 1.3], pb: [.8, 1.5], qa: [-2.7, 0], qb: [-2.4, 0], queue: 200 }
 const touche: Pose = { h: [-3.5, 1.3], c: [-2.2, 1.75], t: [-1.5, 2.6], ang: 48, gueule: 46, pa: [-1.7, .35], pb: [-1.3, .5], qa: [-3.6, 0], qb: [-3.2, 0], queue: 100, epais: .92 }   // la tête part en l'air, il recule sur l'arrière
 const tasse: Pose = { h: [-3.3, 1.15], c: [-1.9, 1.2], t: [-.95, 1.2], ang: -20, gueule: 10, pa: [-1.5, 0], pb: [-1.1, 0], qa: [-3.45, 0], qb: [-3.05, 0], queue: 100, epais: .94 }
@@ -66,3 +66,10 @@ export const sortie = geste('sortie', 40, [
 ], { donnees: { depart: 10, actif: 4, retour: 26 } })
 export const blessee = geste('blessee', 30, [{ f: 0, nom: 'guet', v: guetA }, { f: 2, nom: 'touché', v: touche, e: 'sec' }, { f: 12, nom: 'se tasse', v: tasse }, { f: 29, nom: 'guet', v: guetA }])
 export const rentrer = geste('rentrer', 20, [{ f: 0, nom: 'guet', v: guetA }, { f: 8, nom: 'se tasse', v: tasse, e: 'in' }, { f: 19, nom: 'rentré', v: rentre, e: 'in' }])
+// Victoire : il s'assoit lourdement derrière Bastien, poitrail haut, tête levée, gueule fermée, et il souffle.
+const assis: Pose = { h: [-3.0, .7], c: [-2.0, 1.95], t: [-1.2, 2.75], ang: 4, gueule: 6, pa: [-1.6, 0], pb: [-1.25, 0], qa: [-2.7, 0], qb: [-2.4, 0], queue: 170 }
+const assis2: Pose = { ...assis, c: [-2.0, 2.0], t: [-1.18, 2.82], ang: 8, gueule: 18 }
+export const victoire = geste('victoire', 150, [
+  { f: 0, nom: 'guet', v: guetA }, { f: 26, nom: 'recule', v: tasse, e: 'io' }, { f: 54, nom: 'assis', v: assis, e: 'io' },
+  { f: 100, nom: 'souffle', v: assis2, e: 'io' }, { f: 149, nom: 'assis', v: assis, e: 'io' },
+], { souffle: t => Math.sin(t / 48 * Math.PI) })

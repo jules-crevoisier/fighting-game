@@ -45,8 +45,8 @@ const Q: P2[] = [[-6.2, .1], [-4.0, .2], [-2.0, .5], [-.5, .9], [1.0, .8]]      
 const boucle: Pose = { c: [...Q, [2.6, .7], [4.4, .9], [5.5, 2.0], [5.1, 3.6], [3.7, 4.0], [2.8, 3.0]], gueule: 50, onde: .2 }                // elle passe derrière l'adversaire
 const serre: Pose = { c: [...Q, [2.4, .6], [4.0, .8], [4.7, 1.8], [4.2, 2.9], [3.0, 2.8], [2.5, 2.0]], gueule: 4, onde: 0, epais: 1.05 }
 const tire: Pose = { c: [[-6.2, .1], [-4.6, .3], [-3.3, 1.3], [-4.6, 2.5], [-3.0, 3.0], [-1.6, 1.5], [-.2, .8], [1.3, 1.1], [1.9, 2.2], [1.2, 3.1], [.1, 2.4]], gueule: 4, onde: 0, epais: 1.1 }   // tout revient vers Ilse : l'autre est tiré de 2 m
-const couchee: Pose = { c: [[-2.0, .1], [-4.0, .1], [-6.0, .15], [-6.4, .6], [-4.6, .75], [-2.6, .7], [-1.1, .5], [0, .3], [1.0, .25], [1.8, .3], [2.6, .4]], gueule: 4, onde: .5, epais: .7 }   // repliée à plat
-const couchee2: Pose = { c: [[-2.0, .1], [-4.0, .12], [-6.0, .15], [-6.4, .65], [-4.6, .8], [-2.6, .72], [-1.1, .55], [0, .32], [1.0, .3], [1.8, .38], [2.65, .55]], gueule: 10, onde: .5, epais: .7 }
+const couchee: Pose = { c: [[-2.2, .1], [-4.2, .1], [-5.9, .3], [-6.7, .9], [-5.9, 1.5], [-4.2, 1.4], [-2.5, .95], [-1.0, .5], [.4, .3], [1.6, .3], [2.6, .4]], gueule: 4, onde: .5, epais: .7 }   // repliée à plat
+const couchee2: Pose = { c: [[-2.2, .1], [-4.2, .12], [-5.9, .3], [-6.7, .95], [-5.9, 1.55], [-4.2, 1.45], [-2.5, 1.0], [-1.0, .55], [.4, .32], [1.6, .38], [2.65, .58]], gueule: 10, onde: .5, epais: .7 }
 const jaillit: Pose = { c: [[-6.2, .1], [-4.6, .15], [-3.2, .2], [-1.9, .2], [-.7, .22], [.3, .35], [1.1, .8], [1.8, 1.4], [2.5, 2.0], [3.1, 2.4], [3.8, 2.7]], gueule: 60, onde: 0, epais: .9 }
 const touchee: Pose = { c: [...recule(-.4), [-2.6, 2.8], [-2.9, 4.6], [-3.8, 5.8], [-4.9, 6.3]], gueule: 52, onde: 1.7, epais: .95 }     // rejetée en arrière, elle se tord
 const tasse: Pose = { c: [...recule(-.2), [-2.1, 2.4], [-2.8, 3.6], [-1.7, 4.3], [-.5, 3.7]], gueule: 12, onde: 1.3, epais: .97 }
@@ -72,3 +72,12 @@ export const sortie = geste('sortie', 40, [
 ], { donnees: { depart: 10, actif: 4, retour: 26 } })
 export const blessee = geste('blessee', 30, [{ f: 0, nom: 'guet', v: guetA }, { f: 2, nom: 'touchée', v: touchee, e: 'sec' }, { f: 12, nom: 'se tord', v: tasse, e: 'io' }, { f: 29, nom: 'guet', v: guetA }])
 export const rentrer = geste('rentrer', 20, [{ f: 0, nom: 'guet', v: guetA }, { f: 8, nom: 'se tasse', v: tasse, e: 'in' }, { f: 19, nom: 'rentrée', v: rentree, e: 'in' }])
+// Victoire : pendant qu'Ilse renoue son ciré sans regarder le perdant, la murène se love derrière elle, le cou
+// en arche au-dessus de sa tête, la gueule presque close tournée vers le vaincu. Elle, elle le regarde.
+const love: Pose = { c: [...recule(.3), [-1.6, 2.6], [-2.0, 4.6], [-.6, 6.0], [1.0, 5.9]], gueule: 34, onde: .8 }
+const veille: Pose = { c: [...recule(.6), [-1.1, 2.4], [-1.3, 4.5], [.3, 5.3], [1.9, 4.3]], gueule: 6, onde: .6 }
+const veille2: Pose = { c: [...recule(.6), [-1.1, 2.4], [-1.35, 4.6], [.25, 5.45], [1.85, 4.5]], gueule: 12, onde: .6 }
+export const victoire = geste('victoire', 150, [
+  { f: 0, nom: 'guet', v: guetA }, { f: 30, nom: 'se hausse', v: love, e: 'io' }, { f: 62, nom: 'se love', v: veille, e: 'io' },
+  { f: 106, nom: 'veille', v: veille2, e: 'io' }, { f: 149, nom: 'se love', v: veille, e: 'io' },
+])

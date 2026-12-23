@@ -56,7 +56,7 @@ const debout = (p: Partial<Pose>) => attach(vary(brut, { legL: PG(.0, 0, -70), l
 const vLeve = debout({
   pelvis: { pos: [-.03, .89, -.12], yaw: -66, pitch: 0, roll: -2 }, chest: { twist: -8, bend: 1, lean: 3 }, head: { yaw: -30, pitch: 6, roll: 4 },
   armL: { space: 'world', hand: [.06, .96, .26], elbow: [.6, -.5, -.3], palm: [-.8, -.4, -.4], clav: [0, 0], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.2, 1.12, -.06], elbow: [-.4, -1, -.5], palm: [.8, -.1, .6], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.31, 1.12, -.02], elbow: [-.4, -1, -.5], palm: [.8, -.1, .6], clav: [0, 0], fingers: HAND.relaxed },
   legL: PG(.24, .06, -40, 20), legR: { ...brut.legR, yaw: -80, heel: 6 },
 })
 const vTourne = debout({
@@ -103,13 +103,13 @@ export const win: Move = {
 const eRegarde = vary(vPose, { head: { yaw: -70, pitch: 2, roll: 5 }, chest: { twist: -2, bend: -3, lean: -5 } })
 const eLache = debout({
   pelvis: { pos: [-.03, .93, -.24], yaw: -96, pitch: 0, roll: 3 }, chest: { twist: 0, bend: 0, lean: -2 }, head: { yaw: -40, pitch: 4, roll: 5 },
-  armL: { space: 'world', hand: [-.14, .9, -.02], elbow: [.3, -.4, 1], palm: [.3, .1, -1], clav: [0, -2], fingers: HAND.relaxed },
+  armL: { space: 'world', hand: [-.15, .9, .05], elbow: [.3, -.4, 1], palm: [.3, .1, -1], clav: [0, -2], fingers: HAND.relaxed },
   armR: { space: 'world', hand: [-.06, .9, -.5], elbow: [.3, -.5, -1], palm: [.5, 0, .7], clav: [0, -2], fingers: HAND.relaxed },
 })
 const eGlisse = attach(vary(brut, {
   pelvis: { pos: [-.03, .86, -.08], yaw: -66, pitch: 0, roll: 0 }, chest: { twist: -4, bend: 2, lean: 2 }, head: { yaw: -14, pitch: 6, roll: 6 },
   armL: { space: 'world', hand: [.02, .98, .16], elbow: [.6, -.5, -.3], palm: [-.8, -.4, -.4], clav: [0, -2], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.16, 1.12, -.14], elbow: [-.4, -1, -.5], palm: [.8, -.1, .6], clav: [0, 0], fingers: HAND.relaxed },
+  armR: { space: 'world', hand: [-.33, 1.1, -.06], elbow: [-.4, -1, -.5], palm: [.8, -.1, .6], clav: [0, 0], fingers: HAND.relaxed },
   legL: PG(.24, .05, -30, 14), legR: { ...brut.legR, yaw: -84, heel: 0 },
 }), 'chest')
 const eCoule = attach(vary(brut, {
@@ -126,7 +126,8 @@ export const intro: Move = {
     { f: 76, pose: eLache, label: 'lâche la hanche', ease: 'sine', shift: { armL: 5, armR: 1, head: 2 } },
     { f: 79, pose: vary(eLache, { legL: PG(.0, .03, -70, 12) }), label: 'décolle', offBalance: true, ease: 'sine' },
     { f: 86, pose: eGlisse, label: 'glisse le pied', offBalance: true, ease: 'sine', shift: { armL: 2, armR: 3 } },
-    { f: 92, pose: attach(vary(brut, { pelvis: { pos: [-.03, .835, -.03], yaw: -56, pitch: -2, roll: 0 }, legL: { ...brut.legL, ball: [.14, .025, .46], heel: 6 }, legR: { ...brut.legR, heel: 6 } }), 'chest'), label: 'pose le pied', offBalance: true, ease: 'sine', shift: { armL: 3, armR: 3, head: 2 } },
+    { f: 92, pose: attach(vary(brut, { pelvis: { pos: [-.03, .835, -.03], yaw: -56, pitch: -2, roll: 0 }, legL: { ...brut.legL, ball: [.14, .025, .46], heel: 6 }, legR: { ...brut.legR, heel: 6 },
+      armR: { space: 'world', hand: [-.31, 1.18, -.01], elbow: [-.4, -1, -.5], palm: [.8, -.1, .6], clav: [0, 0], fingers: HAND.relaxed } }), 'chest'), label: 'pose le pied', offBalance: true, ease: 'sine', shift: { armL: 3, armR: 3, head: 2 } },
     { f: 100, pose: eCoule, label: 'coule dans la garde', ease: 'sine', shift: { armL: 4, armR: 3, head: 3 } },
     { f: 118, pose: garde, label: 'garde', ease: 'flow', shift: { armL: 4 } },
   ],

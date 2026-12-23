@@ -1,14 +1,21 @@
 // Les combattants du jeu : leur nom, et ce qui n'appartient qu'à eux dans l'image.
-import {BRAISE,GLACE} from './effets'
-export type Id='bagarreuse'|'boxeur'|'ninja'
+import {Vector3} from 'three'
+import {BRAISE,GLACE,FRANCHE,type Lame} from './effets'
+import type {NomCoup,Style} from './duel'
+export type Id='bagarreuse'|'boxeur'|'ninja'|'colosse'
 type Trois=[string,string,string]
 /** Les couleurs des coups appartiennent à celui qui frappe : éclats, traînées, lueur, silhouettes de l'impact, aura. */
 export type Encre={gerbe:typeof BRAISE,lame:[string,string],arc:Trois,lueur:string,corps:[string,string,string,string],impact:string,aura:[string,string]}
 export const FEU:Encre={gerbe:BRAISE,lame:['#ff7a1e','#ffd23c'],arc:['#fff3dc','#ff5a48','#2a0a30'],lueur:'#ff8a3c',corps:['#3a0524','#d3173c','#ff7a35','#ffe7a0'],impact:'#ff2338',aura:['#ff8420','#ff2436']}
 export const FROID:Encre={gerbe:GLACE,lame:['#2a8cff','#7df5e6'],arc:['#effffb','#38c6ff','#0c1140'],lueur:'#5ad8ff',corps:['#050f3d','#1450d8','#35c6ff','#ecffff'],impact:'#1668ff',aura:['#9df6ff','#2273ff']}
-export type Perso={nom:string,/** Nom du même combattant en face, dans ses autres couleurs. */double:string,encre:Encre,/** Fond du gros plan : ombre et lumière. */voile:[string,string],/** Cadre de la victoire : hauteur vue, et décalage sous la tête. */victoire:[number,number]}
+export type Montre={os:string,pivot:string,angle:number,taille:number,lames:Lame[],attente:number,trace?:[number,Vector3,number]}
+export type Perso={nom:string,/** Nom du même combattant en face, dans ses autres couleurs. */double:string,encre:Encre,/** Fond du gros plan : ombre et lumière. */voile:[string,string],/** Cadre de la victoire : hauteur vue, et décalage sous la tête. */victoire:[number,number],/** Gros plan : recul, décalage de côté, part de la descente. */plan?:[number,number,number],/** Demi-largeur du corps, en mètres. */corps?:number,style?:Style,montre?:{[n in NomCoup]?:Partial<Montre>}}
 export const PERSOS:Record<Id,Perso>={
   bagarreuse:{nom:'BAGARREUSE',double:'RIVALE',encre:FEU,voile:['#170a45','#6a49f2'],victoire:[.95,-.03]},
   boxeur:{nom:'BOXEUR',double:'RIVAL',encre:FEU,voile:['#032a1a','#149a5c'],victoire:[1.0,-.08]},
-  ninja:{nom:'NINJA',double:'OMBRE ROUGE',encre:FROID,voile:['#04263f','#12a3c9'],victoire:[.72,.04]},
+  ninja:{style:{allure:1.1},nom:'NINJA',double:'OMBRE ROUGE',encre:FROID,voile:['#04263f','#12a3c9'],victoire:[.72,.04]},
+  // Une géante n'a pas de petit coup : elle arrive plus tard, pèse plus lourd, et son marteau écrase au sol.
+  colosse:{nom:'GÉANTE',double:'TITANE',encre:{...FEU,aura:['#ffe25a','#ff9416']},voile:['#30040f','#c4202c'],victoire:[1.35,-.12],plan:[1.24,.04,2],corps:.43,
+    style:{allure:.8,coups:{jab:{debut:7,retour:14,degats:55,gel:11,etourdi:21,recul:.36,fort:.55},cross:{debut:13,retour:24,degats:90,gel:16,etourdi:27,recul:.6,fort:.95},hook:{debut:14,retour:25,degats:105,gel:14,etourdi:29,fort:.8},kick:{debut:17,retour:28,degats:120,gel:15,fort:.95},uppercut:{debut:15,degats:130,gel:16},sweep:{degats:80},super:{degats:360,marteau:true}}},
+    montre:{jab:{taille:1.05,lames:FRANCHE},cross:{taille:2.1,lames:FRANCHE,trace:[150,new Vector3(-.10,1,.25),.42]},super:{angle:-1.1}}},
 }

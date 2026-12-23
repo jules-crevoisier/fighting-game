@@ -153,19 +153,19 @@ const aArme2 = attach(vary(brut, {
   legL: { ...brut.legL, heel: 30 },
   legR: { ...brut.legR, yaw: -80, heel: 0 },
 }), 'chest')
-const PA: V3 = [.14, 0, .6]          // le pied avant plonge de 14 cm
+const PA: V3 = [.14, 0, .7]          // le pied avant plonge de 24 cm : tout le corps part derrière le poing
 const aMonde = extend(vary(brut, {
-  pelvis: { pos: [-.01, .8, .06], yaw: 14, pitch: 15, roll: 0 },
-  chest: { twist: 30, bend: 22, lean: 5 },
-  head: { yaw: 4, pitch: 10, roll: 0 },
-  armR: { space: 'world', hand: [0, 1.32, 1.0], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [3, 4], fingers: HAND.fist },
+  pelvis: { pos: [-.01, .74, .15], yaw: 14, pitch: 23, roll: 0 },
+  chest: { twist: 30, bend: 27, lean: 6 },
+  head: { yaw: 24, pitch: -10, roll: -6 },          // menton rentré derrière l'épaule qui frappe
+  armR: { space: 'world', hand: [0, 1.2, 1.12], elbow: [-.55, -.8, 0], palm: [.2, -1, 0], clav: [4, 12], fingers: HAND.fist },
   armL: { space: 'world', hand: [.3, 1.02, .2], elbow: [.6, -.5, -.7], palm: [-1, -.1, -.3], clav: [0, -6], fingers: HAND.fist },
   legL: { ...brut.legL, ball: PA },
-  legR: { ...brut.legR, yaw: -6, heel: 66 },
+  legR: { ...brut.legR, yaw: -4, heel: 70 },
 }), 'R', .99)
 const aImpact = attach(aMonde, 'chest', 'L')
-const aTenue = between(aImpact, vary(aImpact, { pelvis: { pos: [-.008, .796, .105], yaw: 15, pitch: 15.4, roll: 0 }, chest: { twist: 31, bend: 23, lean: 5.2 } }), 1)
-const aTraverse = vary(aImpact, { pelvis: { pos: [0, .785, .16], yaw: 19, pitch: 18, roll: 0 }, chest: { twist: 34, bend: 26, lean: 6 }, legR: { ...brut.legR, yaw: -2, heel: 74 } })
+const aTenue = between(aImpact, vary(aImpact, { pelvis: { pos: [-.008, .737, .175], yaw: 15, pitch: 23.4, roll: 0 }, chest: { twist: 31, bend: 28, lean: 6.2 } }), 1)
+const aTraverse = vary(aImpact, { pelvis: { pos: [0, .73, .21], yaw: 17, pitch: 25, roll: 0 }, chest: { twist: 30, bend: 30, lean: 7 }, head: { yaw: 33, pitch: -9, roll: -4 } })
 const aPas = vary(between(aArme2, aImpact, { pelvis: .66, armR: 0, chest: .5, armL: .35 }), { legL: { ...brut.legL, ball: PA } })
 const aRetour = attach(vary(brut, { pelvis: { pos: [-.03, .83, .06], yaw: -30, pitch: 4, roll: 0 }, chest: { twist: -2, bend: 8, lean: 4 }, legL: { ...brut.legL, ball: [.14, .05, .54], heel: 10 } }), 'chest')
 export const assaut: Move = {
@@ -177,11 +177,11 @@ export const assaut: Move = {
     { f: 6, pose: aArme, label: 'armé', ease: 'out', shift: { armL: 1 } },
     { f: 14, pose: aArme2, label: 'armé tenu', ease: 'sine' },
     { f: 16, pose: vary(between(aArme2, aImpact, { pelvis: .3, armR: 0, chest: .18, armL: .1 }), { legL: { ...brut.legL, ball: [.14, .05, .52], heel: 12 } }), label: 'le pied part', ease: 'in', offBalance: true },
-    { f: 18, pose: aPas, label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'in', legR: 'linear' }, offBalance: true },
+    { f: 18, pose: aPas, label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'in', legR: 'linear' }, offBalance: true },
     { f: 22, pose: aImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'sine', legL: 'linear', legR: 'linear' } },
-    { f: 25, pose: aTenue, label: 'tenue', ease: 'linear' },
-    { f: 31, pose: aTraverse, label: 'traverse', ease: 'out' },
-    { f: 33, pose: vary(aTraverse, { legL: { ...brut.legL, ball: [PA[0], .03, PA[2]], heel: 10 } }), label: 'décolle', ease: 'sine', offBalance: true },
+    { f: 24, pose: aTraverse, label: 'dépasse', ease: 'out' },          // deux images de dépassement après l'impact
+    { f: 31, pose: attach(aTenue, 'chest', 'R'), label: 'tenue', ease: 'sine' },
+    { f: 33, pose: vary(attach(aTenue, 'chest', 'R'), { legL: { ...brut.legL, ball: [PA[0], .03, PA[2]], heel: 10 } }), label: 'décolle', ease: 'sine', offBalance: true },
     { f: 42, pose: aRetour, label: 'ramène le pied', ease: 'inOut', offBalance: true },
     { f: 49, pose: attach(vary(brut, { legL: { ...brut.legL, ball: [.14, .025, .46] } }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
     { f: 52, pose: garde, label: 'garde', ease: 'sine' },

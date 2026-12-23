@@ -520,7 +520,7 @@ export const kick: Move = {
   ],
 }
 
-// --- Super (14/4/22) : le marteau. Il s'assoit, puis se grandit en levant le gant arrière haut derrière la tête, et
+// --- Mise à mort (20/4/24, clip `super`) : le marteau. Il s'assoit, puis se grandit en levant le gant arrière haut derrière la tête, et
 // tout son poids retombe avec le poing, en diagonale, sur la tête de l'adversaire : le pied avant écrase le sol, le
 // buste suit le coup jusqu'en bas. Menton levé vers la cible, gant avant écarté : on voit son visage tout du long.
 const mAssis = attach(vary(brut, {
@@ -552,18 +552,18 @@ const mTraverse = vary(mImpact, { pelvis: { pos: [.01, .705, .17], yaw: 17, pitc
 const mHanche = vary(mTraverse, { pelvis: { pos: [-.01, .76, .08], yaw: -14, pitch: 14, roll: 0 }, chest: { twist: 28, bend: 20, lean: 3 }, head: { yaw: 10, pitch: 0, roll: 0 }, armR: { space: 'world', hand: [-.06, 1.08, .56], elbow: [-.7, -.7, -.2], palm: [.7, -.2, .3], clav: [0, 2], fingers: HAND.fist }, legR: { ...brut.legR, yaw: -30, heel: 36 } })
 export const superCoup: Move = {
   name: 'super',
-  data: { startup: 14, active: 4, recovery: 22, limb: 'armR', power: true, range: .6 },
-  pivots: ['legR'], visage: [{ nom: 'effort', de: 2, a: 13 }, { nom: 'cri', de: 13, a: 26 }],
+  data: { startup: 20, active: 4, recovery: 24, limb: 'armR', power: true, range: .6 },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 2, a: 18 }, { nom: 'cri', de: 18, a: 32 }],
   keys: [
     { f: 0, pose: garde, label: 'garde' },
-    { f: 4, pose: mAssis, label: 's\'assoit', ease: 'out' },
-    { f: 10, pose: mLeve, label: 'se grandit, gant levé', ease: 'sine', shift: { armR: 1 } },
-    { f: 12, pose: between(mLeve, mImpact, { pelvis: .46, armR: .2, chest: .46, armL: .5 }), label: 'tombe', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' } },
-    { f: 14, pose: mImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'linear', legR: 'linear' } },
-    { f: 17, pose: mTenue, label: 'dépasse', ease: 'out' },
-    { f: 23, pose: mTraverse, label: 'traverse', ease: 'out' },
-    { f: 30, pose: mHanche, label: 'la hanche ramène', ease: 'sine' },
-    { f: 40, pose: garde, label: 'garde', ease: 'sine' },
+    { f: 6, pose: mAssis, label: 's\'assoit', ease: 'out' },
+    { f: 14, pose: mLeve, label: 'se grandit, gant levé', ease: 'sine', shift: { armR: 1 } },
+    { f: 17, pose: between(mLeve, mImpact, { pelvis: .46, armR: .2, chest: .46, armL: .5 }), label: 'tombe', ease: { armR: 'sine', pelvis: 'in', chest: 'in', head: 'in', armL: 'in', legL: 'in', legR: 'in' } },
+    { f: 20, pose: mImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'linear', legR: 'linear' } },
+    { f: 23, pose: mTenue, label: 'dépasse', ease: 'out' },
+    { f: 29, pose: mTraverse, label: 'traverse', ease: 'out' },
+    { f: 38, pose: mHanche, label: 'la hanche ramène', ease: 'sine' },
+    { f: 48, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
 

@@ -1710,7 +1710,7 @@ impl Scene {
             let t = monte + 2.6;
             let h = but[2].max(t - (bas - 0.75).max(-0.32)).min(6.4);
             // Au-delà, c'est le plus haut qui sort du cadre, jamais les pieds de celui qui reste au sol.
-            but[1] = mix(but[1], (t - h / 2.).min(bas - 0.2 + h / 2.), e);
+            but[1] = mix(but[1], (t - h / 2.).min(bas - 0.45 + h / 2.), e);
             but[2] = mix(but[2], h, e)
         }
         let mut vitesse = if haut > 0.3 { k.vitesse_air } else { k.vitesse };

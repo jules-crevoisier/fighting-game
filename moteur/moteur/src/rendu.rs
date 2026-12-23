@@ -71,6 +71,7 @@ struct Vue {
     foule: Vec4,
     rompt: Vec4,
     panneau: Vec4,
+    plis: [Vec4; 4 * crate::bete::PLIS],
 }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -1407,6 +1408,9 @@ impl Rendu {
                 v.oeils[i] = im.betes[i].oeil;
                 if age > 0. && i == im.perdant {
                     v.oeils[i].w *= (1. - age * 4.).max(0.)
+                }
+                for (a, b) in v.plis[i * 2 * crate::bete::PLIS..].iter_mut().zip(&im.betes[i].plis) {
+                    *a = *b
                 }
                 v.voix[i] = r.corps[i].bord.truncate().extend(im.betes[i].sens)
             }

@@ -1,7 +1,7 @@
 //! La bête d'un combattant : la silhouette vivante qui lui sert d'ombre. Des chaînes de points à plat, animées image
 //! par image ; le moteur les habille d'une peau, d'une membrane, de crins et de dents, et n'en montre que le contour.
 
-use glam::{Vec2, vec2};
+use glam::{Vec2, Vec4, vec2};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
@@ -39,6 +39,9 @@ struct DessinTete {
     haut: Vec<Vec2Lu>,
     bas: Vec<Vec2Lu>,
     reperes: Reperes,
+    /// Fentes sombres du front, des babines et de la narine.
+    #[serde(default)]
+    plis: Vec<Vec<Vec2Lu>>,
 }
 type Vec2Lu = [f32; 2];
 #[derive(Deserialize)]
@@ -54,7 +57,16 @@ struct Tete {
     haut: Moitie,
     bas: Moitie,
     oeil: Vec2,
+    plis: Vec<Pli>,
 }
+/// Un pli : trois points au milieu de la fente, et sa demi-largeur au plus large. Ceux du bas suivent la mâchoire.
+struct Pli {
+    l: [Vec2; 3],
+    large: f32,
+    bas: bool,
+}
+/// Plis dessinés par tête, au plus.
+pub const PLIS: usize = 10;
 impl Tete {
     fn lire(f: &Path) -> Result<Self, String> {
         let err = |e: String| format!("{} : {e}", f.display());
@@ -67,7 +79,17 @@ impl Tete {
             vec2(v.dot(a), a.perp_dot(v) * -1.) / a.length() / long
         };
         let moitie = |l: &[Vec2Lu], bout| Moitie(trianguler(&l.iter().map(|p| vers(bout, *p)).collect::<Vec<_>>()));
-        Ok(Tete { haut: moitie(&d.haut, d.reperes.bout_haut), bas: moitie(&d.bas, d.reperes.bout_bas), oeil: vers(d.reperes.bout_haut, d.reperes.oeil) })
+        let plis = d.plis.iter().filter(|p| p.len() >= 8).take(PLIS).map(|p| {
+            // Le contour descend un bord et remonte l'autre : le milieu est entre les deux.
+            let n = p.len();
+            let bas = p.iter().map(|q| q[1]).sum::<f32>() / n as f32 > 550.;
+            let bout = if bas { d.reperes.bout_bas } else { d.reperes.bout_haut };
+            let bord = |i: usize| (vers(bout, p[i]), vers(bout, p[n - 1 - i]));
+            let milieu = |i: usize| (bord(i).0 + bord(i).1) / 2.;
+            Pli { l: [milieu(0), milieu(n / 4), milieu(n / 2 - 1)], large: bord(n / 4).0.distance(bord(n / 4).1) / 2., bas }
+        });
+        let plis = plis.collect();
+        Ok(Tete { plis, haut: moitie(&d.haut, d.reperes.bout_haut), bas: moitie(&d.bas, d.reperes.bout_bas), oeil: vers(d.reperes.bout_haut, d.reperes.oeil) })
     }
 }
 /// Découpe un contour, même creux, en triangles : on retire une oreille après l'autre.
@@ -149,7 +171,7 @@ impl Bete {
         }
         // L'oeil dessiné n'est pas tout à fait où les chaînes le mettaient.
         let pose = b.repos();
-        let [oeil, _] = b.habiller(&pose, &pose, 0., |q| q, 1., &mut vec![]);
+        let [oeil, _] = b.habiller(&pose, &pose, 0., |q| q, 1., &mut vec![], &mut vec![]);
         b.ecart = oeil - vec2(pose[b.n - 1][0], pose[b.n - 1][1]);
         b.oeil += b.ecart;
         b.port = if b.chaines.iter().any(|c| c.name == "tronc") { 0.3 } else { 0. };
@@ -186,9 +208,10 @@ impl Bete {
         }
     }
     /// La silhouette en triangles sur le mur : `vers` passe du dessin au mur. Rend la place de l'oeil et celle de la gueule.
-    pub fn habiller(&self, a: &[Point], b: &[Point], k: f32, vers: impl Fn(Vec2) -> Vec2, echelle: f32, tri: &mut Vec<[f32; 2]>) -> [Vec2; 2] {
+    pub fn habiller(&self, a: &[Point], b: &[Point], k: f32, vers: impl Fn(Vec2) -> Vec2, echelle: f32, tri: &mut Vec<[f32; 2]>, plis: &mut Vec<Vec4>) -> [Vec2; 2] {
         let p: Vec<(Vec2, f32)> = a.iter().zip(b).map(|(a, b)| (vec2(a[0], a[1]).lerp(vec2(b[0], b[1]), k), a[2] + (b[2] - a[2]) * k)).collect();
         tri.clear();
+        plis.clear();
         let mut f = Trace { tri, vers: &vers, echelle };
         let mut debut = 0;
         let chien = self.chaines.iter().any(|c| c.name == "tronc");
@@ -243,6 +266,12 @@ impl Bete {
                 for c in m.0.chunks_exact(3) {
                     f.face([c[0], c[1], c[2]].map(|q| o + x * q.x * long + x.perp() * q.y * long))
                 }
+            }
+            for p in &t.plis {
+                let x = if p.bas { e } else { d };
+                let [a, b, c] = p.l.map(|q| vers(o + x * q.x * long + x.perp() * q.y * long));
+                let large = vers(o + Vec2::Y * p.large * long).distance(vers(o));
+                plis.extend([Vec4::new(a.x, a.y, c.x, c.y), Vec4::new(b.x, b.y, large, 0.)])
             }
             let oeil = o + d * t.oeil.x * long + d.perp() * t.oeil.y * long;
             return [vers(oeil), vers(o + (d + e) * long * 0.4)];

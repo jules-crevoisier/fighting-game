@@ -15,6 +15,8 @@ const SAUTS: [i32; 9] = [256, 128, 64, 32, 16, 8, 4, 2, 1];
 pub struct VueBete {
     /// Sa silhouette sur le mur, en triangles.
     pub tri: Vec<[f32; 2]>,
+    /// Fentes de la tête sur le mur, deux par deux : bouts, puis milieu et demi-largeur.
+    pub plis: Vec<Vec4>,
     pub sens: f32,
     pub gueule: Vec2,
     /// Elle attaque : devant l'autre, cernée de sa couleur là où elles se touchent.

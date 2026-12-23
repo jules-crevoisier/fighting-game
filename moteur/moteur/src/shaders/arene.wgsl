@@ -105,7 +105,8 @@ const PI: f32 = 3.14159265;
 // La nuit : le lieu entier passe en bleu profond, seuls les lampions et les coups restent chauds.
 fn nuit(c: vec3f, k: f32) -> vec3f { let l = dot(c, vec3f(.3, .6, .1)); let q = mix(vec3f(.03, .13, .52), vec3f(.13, .50, 1.05), smoothstep(.02, .8, l)); return mix(c, q * l * .85, k); }
 // La bête : une lumière vivante sous une peau d'encre. Bord brûlant, muscles qui coulent le long du corps, coeur sombre.
-fn lueur_bete(p: vec2f, d: f32, g: vec2f, i: u32) -> vec3f {
+fn fente(p: vec2f, a: vec2f, b: vec2f, l: f32) -> f32 { let d = b - a; let u = clamp(dot(p - a, d) / max(dot(d, d), 1e-6), 0., 1.); return length(p - a - d * u) - l * u; }
+fn lueur_bete(w: vec2f, p: vec2f, d: f32, g: vec2f, i: u32) -> vec3f {
     let v = V.voix[i].rgb; let t = V.mur_t.y; let fonce = v * v * vec3f(.55, .55, .75) * .55;
     if d >= 0. { return v * (.42 * exp(-d / .07) + .20 * exp(-d / .45)); }
     let k = -d; let fil = vec2f(-g.y, g.x);
@@ -117,7 +118,17 @@ fn lueur_bete(p: vec2f, d: f32, g: vec2f, i: u32) -> vec3f {
     var c = fonce * .55 + v * chair * .28;
     c += v * smoothstep(.55, .63, trait_) * mix(.16, .75, chair);
     c = mix(c, c * .25, smoothstep(.45, .36, trait_) * .8);
-    return c + mix(v, vec3f(1.), .5) * bord * 1.5;
+    c += mix(v, vec3f(1.), .5) * bord * 1.5;
+    // Fentes du front, des babines et de la narine : elles s'effilent aux deux bouts.
+    if V.oeils[i].w > 0. && length(w - V.oeils[i].xy) < 2.2 {
+        var f = 9.;
+        for (var j = i * 20u; j < i * 20u + 20u; j += 2u) {
+            let a = V.plis[j]; let b = V.plis[j + 1u]; if b.z <= 0. { break; }
+            f = min(f, min(fente(w, a.xy, b.xy, b.z), fente(w, a.zw, b.xy, b.z)));
+        }
+        c *= mix(1., mix(.10, 1., smoothstep(-.004, .008, f)), smoothstep(.5, 1., V.oeils[i].w));
+    }
+    return c;
 }
 // Vagues courtes de l'eau peu profonde, et ronds autour des pieds.
 fn vagues(p: vec2f) -> vec2f {
@@ -210,8 +221,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         var jour = projecteur(e.w) * .30 + panorama(vec3f(0., 1., 0.), 1.) * .5 + V.phare_c.rgb * V.phare_c.w * .12 * cone / dot(dp, dp);
         jour /= 1. + max(jour.r, max(jour.g, jour.b)) * .6;
         // Dans la brèche, l'écume accroche la lampe par mèches : du blanc, puis du noir entre deux.
-        if breche { return vec4f(brume(mix(vec3f(.05, .10, .10), vec3f(1.05, 1., .90), smoothstep(.35, .75, m)) * jour * 1.25, e.w), a); }
-        return vec4f(brume(nuit(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour * 1.6, .9), e.w), a);
+        if breche { return vec4f(brume(nuit(mix(vec3f(.05, .10, .10), vec3f(1.05, 1., .90), smoothstep(.35, .75, m)) * jour * 1.9, .85), e.w), a); }
+        return vec4f(brume(nuit(mix(vec3f(.30, .42, .38), vec3f(.85, .88, .82), clamp(u.y + me2 * .4, 0., 1.)) * jour * 1.6, .9), e.w), a * .32 * smoothstep(0., .5, u.y));
     }
     var g = normalize(e.n) * select(-1., 1., dot(e.n, v) > 0.);
     let facette = normalize(cross(dpdx(e.w), dpdy(e.w)));
@@ -281,8 +292,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         if dedans < 0. { gx = lire_encre(vec3f(p.x + .12, p.y, V.mur_t.x)).xy - z; gy = lire_encre(vec3f(p.x, p.y + .12, V.mur_t.x)).xy - z; }
         c *= mix(1., .12, step(dedans, 0.) * haut);
         // Celle qui attaque passe devant, entière : son bord brûlant la détache de l'autre.
-        if z[dev] >= 0. { c += lueur_bete(p, z[arr], normalize(vec2f(gx[arr], gy[arr]) + 1e-4), arr) * haut * .75; }
-        c += lueur_bete(p + 7., z[dev], normalize(vec2f(gx[dev], gy[dev]) + 1e-4), dev) * haut * .75;
+        if z[dev] >= 0. { c += lueur_bete(p, p, z[arr], normalize(vec2f(gx[arr], gy[arr]) + 1e-4), arr) * haut * .75; }
+        c += lueur_bete(p, p + 7., z[dev], normalize(vec2f(gx[dev], gy[dev]) + 1e-4), dev) * haut * .75;
         c += yeux(vec3f(p, e.w.z), z) * f32(role == 1u);
     }
     // Pieds posés : une ombre serrée là où ils touchent.

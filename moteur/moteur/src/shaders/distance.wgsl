@@ -74,12 +74,14 @@ fn encre(p: vec2i) -> vec2f {
             let vie = S.forme.xy * (smoothstep(vec2f(.3), vec2f(1.1), S.forme.zw) * .75 + bave * .55);
             let seuil = 1. - .42 * clamp(max(vie.x, vie.y), 0., 1.); if g < seuil { continue; }
             let rang = (g - seuil) / (1. - seuil); let cycle = fract(T * (.04 + .13 * hasard(i + 3.1)) + g * 17.);
+            // On ne cherche que trois colonnes : une coulure cesse de compter avant de sortir de la recherche, sinon la lueur se coupe net.
+            let large = 4. * smoothstep(.07, .14, abs(w.x - xc));
             let l = (.05 + 1.25 * pow(hasard(i + 11.7), 3.2) + .25 * rang) * smoothstep(0., .7, cycle) * (1. - smoothstep(.92, 1., cycle)); let gros = .007 + .022 * hasard(i + 5.9);
             for (var j = 1; j <= 7; j++) {
                 let h = l * f32(j) / 7.; let e = encre(vec2i(p.x + i32((xc - w.x) / S.metres), p.y - i32(h / S.metres)));
                 // Un filet qui s'affine, une goutte au bout.
                 let col = abs(w.x - xc + .012 * sin(w.y * 9. + i)) - gros * (1.5 - 1.1 * f32(j) / 7. + .9 * smoothstep(.8, 1., f32(j) / 7.));
-                d = min(d, select(vec2f(9.), max(e + .02, vec2f(col)), vie > vec2f(.02)));
+                d = min(d, select(vec2f(9.), max(e + .02, vec2f(col)) + large, vie > vec2f(.02)));
             }
         }
     }

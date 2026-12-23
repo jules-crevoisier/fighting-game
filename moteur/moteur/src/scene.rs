@@ -1262,6 +1262,7 @@ impl Scene {
             // Un grand face à un petit : l'éclat reste à hauteur du corps touché.
             p.y = p.y.min(tete + 0.04)
         }
+        eprintln!("DBG n={n} {} bout={bout:?} x={x} avant={:?}", coup as usize, self.a[par].pose.lieu(u.m.bout));
         p += sens * 0.10;
         p.z += 0.15;
         let c: &Couleurs = &qui.fiche.couleurs;

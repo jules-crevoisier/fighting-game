@@ -147,6 +147,10 @@ struct Ressort {
     pan: Option<f32>,
     /// Pan de vêtement qui tombe autour des jambes : l'écart à garder avec chaque cuisse et chaque mollet.
     jambes: Option<[f32; 4]>,
+    /// Pan de dos : de combien son bout peut passer devant son attache, le long du regard.
+    arriere: Option<f32>,
+    /// Bout du pan voisin et distance au repos : l'étoffe entre les deux reste souple.
+    voisin: Option<(usize, f32)>,
 }
 
 /// Sommet envoyé à la carte graphique, avant déformation. 44 octets.
@@ -474,7 +478,12 @@ impl Tissus {
             }
             d
         };
-        for (s, (p, v)) in c.ressorts.iter().zip(&mut self.etat) {
+        let mut regard = pose.racine.sens(pose.g[c.r.hanches].0 * c.devant);
+        regard.y = 0.;
+        let regard = regard.normalize_or(Vec3::X);
+        for (i, s) in c.ressorts.iter().enumerate() {
+            let (faits, reste) = self.etat.split_at_mut(i);
+            let (p, v) = &mut reste[0];
             pose.q[s.os] = c.s.q0[s.os];
             pose.suivre(c, s.os);
             let o = pose.lieu(s.os);
@@ -486,7 +495,7 @@ impl Tissus {
                 but.y -= 0.7;
                 but = but.normalize() * long + o
             } else if s.jambes.is_some() {
-                but = (but - o) / long * 0.45;
+                but = (but - o) / long * 0.2;
                 but.y -= 0.75;
                 but = but.normalize() * long + o
             }
@@ -521,6 +530,22 @@ impl Tissus {
                 for _ in 0..4 {
                     *p = (*p - o).normalize() * long + o;
                     let mut touche = false;
+                    // Un pan de dos traîne derrière : il ne passe pas entre les jambes.
+                    if let Some(marge) = s.arriere {
+                        let trop = (*p - o).dot(regard) - marge;
+                        if trop > 0. {
+                            *p -= regard * trop;
+                            touche = true
+                        }
+                    }
+                    if let Some((j, repos)) = s.voisin {
+                        let ecart = *p - faits[j].0;
+                        let trop = ecart.length() - repos * 0.85;
+                        if trop > 0. {
+                            *p -= ecart.normalize() * trop;
+                            touche = true
+                        }
+                    }
                     for ((a, b), ecart) in c.jambes().into_iter().zip(ecarts) {
                         let q = plus_proche(*p, pose.lieu(a), pose.lieu(b));
                         let d = *p - q;
@@ -839,7 +864,7 @@ fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
         for f in enfants(i) {
             if ["Queue", "Meche"].iter().any(|d| c.s.noms[f].starts_with(d)) || !noeuds[f].name().unwrap_or("").starts_with("mixamorig") {
                 let axe = enfants(f).first().map_or(Vec3::new(0., 0.12, 0.), |&s| c.s.t0[s]);
-                l.push(Ressort { os: f, axe, raideur: (190. / (1. + n * 0.7)).max(45.), frein: (10. - n * 1.3).max(5.), max: 0.45 + 0.12 * n, pan: None, jambes: None });
+                l.push(Ressort { os: f, axe, raideur: (190. / (1. + n * 0.7)).max(45.), frein: (10. - n * 1.3).max(5.), max: 0.45 + 0.12 * n, pan: None, jambes: None, arriere: None, voisin: None });
                 tete(c, noeuds, f, n + 1., l, enfants)
             }
         }
@@ -851,7 +876,7 @@ fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
                 && let Some(&s) = enfants(f).first()
             {
                 let ecart = if c.s.noms[f].starts_with("PanB") { 0.05 } else { -0.055 };
-                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 150., frein: 11., max: 2.4, pan: Some(ecart), jambes: None });
+                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 150., frein: 11., max: 2.4, pan: Some(ecart), jambes: None, arriere: None, voisin: None });
                 ceinture(c, f, l, enfants)
             }
         }
@@ -863,7 +888,18 @@ fn ressorts(c: &Corps, repos: &Pose, noeuds: &[gltf::Node]) -> Vec<Ressort> {
             {
                 let bout = repos.lieu(s);
                 let jambes = c.jambes().map(|(a, b)| (bout.distance(plus_proche(bout, repos.lieu(a), repos.lieu(b))) * 0.92).min(0.17));
-                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 120. / (1. + n * 0.35), frein: 7.5, max: 1.5, pan: None, jambes: Some(jambes) });
+                let bassin = repos.lieu(c.r.hanches);
+                let arriere = (!c.s.noms[f].starts_with("Manche_") && repos.lieu(f).z < bassin.z + 0.05).then_some(0.03 + 0.02 * n);
+                // Le voisin est le bout le plus proche, à la même hauteur, d'un pan déjà rangé.
+                let voisin = l
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.arriere.is_some() && arriere.is_some())
+                    .map(|(i, r)| (i, repos.lieu(enfants(r.os)[0])))
+                    .filter(|(_, q)| (q.y - bout.y).abs() < 0.08)
+                    .map(|(i, q)| (i, q.distance(bout)))
+                    .min_by(|a, b| a.1.total_cmp(&b.1));
+                l.push(Ressort { os: f, axe: c.s.t0[s], raideur: 120. / (1. + n * 0.45), frein: 6.5, max: 1.5, pan: None, jambes: Some(jambes), arriere, voisin });
                 tissu(c, repos, f, n + 1., l, enfants)
             }
         }

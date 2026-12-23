@@ -111,6 +111,12 @@ impl Bete {
             *p = (p.0.slerp(x.0.slerp(y.0, r), k), p.1.lerp(x.1.lerp(y.1, r), k))
         }
     }
+    /// Avancée de la tête à cette image d'un geste, en mètres depuis la racine.
+    pub fn gueule(&self, nom: &str, image: f32) -> f32 {
+        let mut pose = self.repos();
+        self.poser(nom, image, 1., &mut pose);
+        self.palette(&pose, &pose, 0., &mut vec![]).x
+    }
     /// Matrices de déformation, et place de l'oeil, dans le repère de la bête.
     pub fn palette(&self, a: &[(Quat, Vec3)], b: &[(Quat, Vec3)], k: f32, l: &mut Vec<Affine3A>) -> Vec3 {
         let mut g: Vec<Affine3A> = Vec::with_capacity(a.len());

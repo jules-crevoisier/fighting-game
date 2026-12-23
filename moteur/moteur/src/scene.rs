@@ -408,19 +408,23 @@ struct Ombre {
     y: [f32; 2],
     crocs: [f32; 2],
     agite: [f32; 2],
+    /// Recul du corps, en part de sa taille, pour que la gueule tombe à l'endroit mordu.
+    recul: [f32; 2],
 }
 impl Ombre {
     fn nouvelle(p: &Personnage, x: f32) -> Self {
         let pose = p.bete.as_ref().map_or(vec![], |b| b.repos());
-        Ombre { avant: pose.clone(), pose, geste: "calme", t: 0., depuis: 99, x: [x; 2], v: 0., y: [0.; 2], crocs: [0.; 2], agite: [0.; 2] }
+        Ombre { avant: pose.clone(), pose, geste: "calme", t: 0., depuis: 99, x: [x; 2], v: 0., y: [0.; 2], crocs: [0.; 2], agite: [0.; 2], recul: [0.4; 2] }
     }
-    fn tic(&mut self, p: &Personnage, geste: &'static str, x: f32, y: f32, crocs: f32) {
+    /// `frappe` : le geste qui mordra en `x`, dès que la bête part.
+    fn tic(&mut self, p: &Personnage, geste: &'static str, frappe: Option<&str>, x: f32, y: f32, crocs: f32) {
         self.x[0] = self.x[1];
         self.y[0] = self.y[1];
         self.crocs[0] = self.crocs[1];
         self.agite[0] = self.agite[1];
+        self.recul[0] = self.recul[1];
         // Ressort sans rebond : elle arrive une demi-douzaine d'images après lui.
-        let (k, a) = (0.055, x - self.x[1]);
+        let (k, a) = (if frappe.is_some() { 0.18 } else { 0.055 }, x - self.x[1]);
         self.v += a * k - self.v * 2. * f32::sqrt(k);
         self.x[1] += self.v;
         self.y[1] += (y - self.y[1]) * 0.18;
@@ -428,6 +432,8 @@ impl Ombre {
         let vif = if geste == "calme" { 0.25 } else { 1. };
         self.agite[1] += (vif + (crocs - self.crocs[1]).abs() - self.agite[1]) * if vif > self.agite[1] { 0.4 } else { 0.06 };
         let Some(b) = &p.bete else { return };
+        let but = frappe.map_or(0.4, |g| b.gueule(g, ARME_BETE as f32 + 1.));
+        self.recul[1] += (but - self.recul[1]) * if frappe.is_some() { 0.25 } else { 0.1 };
         self.avant.copy_from_slice(&self.pose);
         if geste != self.geste {
             self.geste = geste;
@@ -447,7 +453,7 @@ impl Ombre {
         // Zéro croc : l'ombre humaine. Trois : la bête, deux fois et demie son combattant. Six : elle remplit la porte.
         v.part = lisse(0.15, 1.6, crocs);
         let taille = mix(0.5, 0.80, lisse(0., 3., crocs)) + 0.5 * lisse(3., 6., crocs);
-        v.lieu = Vec4::new(x - face * 0.4 * taille, mix(self.y[0], self.y[1], k) * grand * 0.6, taille, face);
+        v.lieu = Vec4::new(x - face * mix(self.recul[0], self.recul[1], k) * taille, mix(self.y[0], self.y[1], k) * grand * 0.6, taille, face);
         v.agite = mix(self.agite[0], self.agite[1], k);
         v.oeil = Vec4::ZERO;
         if let Some(b) = &p.bete {
@@ -525,23 +531,26 @@ impl Scene {
     fn betes(&mut self) {
         for i in 0..2 {
             let (c, o) = (self.duel.c[i], self.duel.ombres[i]);
-            let (mut geste, mut x, mut y) = ("calme", c.x, c.y);
+            let (mut geste, mut x, mut y, mut frappe) = ("calme", c.x, c.y, None);
             match o.etat {
                 EtatOmbre::Ordre => {
                     let k = self.duel.ordre_en_cours(i);
-                    // Elle s'arme pendant l'annonce, et ses mâchoires se ferment sur l'impact.
-                    geste = if o.t < k.debut - ARME_BETE {
-                        "guette"
-                    } else if o.t > k.debut + k.actif + 8 {
-                        "retire"
-                    } else {
-                        match o.ordre {
-                            NomOrdre::Morsure => "mord",
-                            NomOrdre::Propre => "frappe_bas",
-                            NomOrdre::Embuscade => "frappe_haut",
-                        }
+                    let coup = match o.ordre {
+                        NomOrdre::Morsure => "mord",
+                        NomOrdre::Propre => "frappe_bas",
+                        NomOrdre::Embuscade => "frappe_haut",
                     };
-                    (x, y) = (o.x, 0.)
+                    // Elle s'arme auprès de lui pendant l'annonce, bondit, et ses mâchoires se ferment sur l'impact.
+                    if o.t < k.debut - ARME_BETE {
+                        geste = "guette";
+                        if o.ordre == NomOrdre::Embuscade {
+                            (x, y) = (o.x, 0.)
+                        }
+                    } else {
+                        geste = if o.t > k.debut + k.actif + 8 { "retire" } else { coup };
+                        // Celle qui traverse le terrain touche du museau, devant elle.
+                        (x, y, frappe) = (o.x + if k.court { o.sens * k.largeur } else { 0. }, 0., Some(coup))
+                    }
                 }
                 EtatOmbre::Guet => (geste, x, y) = ("guette", o.x, 0.),
                 EtatOmbre::Rentre => geste = "retire",
@@ -554,7 +563,7 @@ impl Scene {
             }
             let crocs = self.crocs.map_or(self.duel.crocs[i] as f32, |l| l[i]);
             let p = self.a[i].p.clone();
-            self.ombres[i].tic(&p, geste, x as f32, y as f32, crocs)
+            self.ombres[i].tic(&p, geste, frappe, x as f32, y as f32, crocs)
         }
     }
     pub fn personnage(&self, i: usize) -> &Arc<Personnage> {

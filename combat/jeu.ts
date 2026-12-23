@@ -33,7 +33,7 @@ type Repere={C:number,E:number,P?:number,V?:number,fin:number}
 /** Membre tendu pendant un coup : direction prise à l'impact, ouverture du coude ou du genou en degrés. */
 type Allonge={m:Membre,dir:T.Vector3,angle:number,buste:number,/** Degrés de buste en plus, pour frapper plus bas que soi. */penche?:number}
 const OUVERTURE:Record<NomCoup,number>={jab:175,cross:176,hook:140,kick:174,uppercut:168,sweep:174,super:174,airPunch:174,airKick:174}
-type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
+type Vue={id:Id,base:Record<NomCoup,T.Vector3>,allonges:Record<NomCoup,Allonge[]>,R:Record<NomCoup,Repere>,vue:Record<NomCoup,Montre>,finKo:number,/** Longueur de la garde en boucle, en images. */finGarde:number,o:Combattant,cle:string,de:Map<string,T.Quaternion>,depuis:number,fond:number}
 
 const page=(window as any).page as {fichiers:Record<string,string>,persos:Id[],test?:boolean}
 T.DefaultLoadingManager.setURLModifier(u=>page.fichiers[u]??u)
@@ -59,7 +59,7 @@ export async function demarrer(){
       }
       // Coup de pied de face : la jambe se détend tout droit, sa traînée est courte.
       if(vue.kick.os.startsWith('Right')&&vue.kick.trace)vue.kick.trace=[80,vue.kick.trace[1],vue.kick.trace[2]]
-      o.aura.a.value.set(PERSOS[id].encre.aura[0]);o.aura.b.value.set(PERSOS[id].encre.aura[1]);const finKo=Math.round((await clip('ko',`/${id}/clips/`)).duration*60)
+      o.aura.a.value.set(PERSOS[id].encre.aura[0]);o.aura.b.value.set(PERSOS[id].encre.aura[1]);const duree=async(g:string)=>Math.round((await clip(g,`/${id}/clips/`)).duration*60),finKo=await duree('ko'),finGarde=await duree('garde')
       const allonges=Object.fromEntries((Object.keys(COUPS) as NomCoup[]).map(n=>{
         const os=vue[n].os,c=os.startsWith('Left')?'Left':'Right',j=os.includes('Toe'),m=membre(c,j);o.poserPret(CLIP(n),R[n].C,false)
         const l:Allonge[]=[{m,dir:o.visee(m),angle:OUVERTURE[n],buste:1}]
@@ -67,7 +67,7 @@ export async function demarrer(){
         const a=membre(c==='Left'?'Right':'Left',j);if(!j&&o.lieu(a.fin).distanceTo(o.lieu(m.fin))<.35){l[0].buste=.3;l.push({m:a,dir:o.visee(a),angle:OUVERTURE[n],buste:0})}
         return [n,l]})) as Record<NomCoup,Allonge[]>
       const base=Object.fromEntries(Object.entries(allonges).map(([n,l])=>[n,l[0].dir.clone()])) as Record<NomCoup,T.Vector3>
-      return {id,allonges,base,R,vue,finKo,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
+      return {id,allonges,base,R,vue,finKo,finGarde,o,cle:'',de:new Map(),depuis:0,fond:0} as Vue
     })());return p
   }
   const vues=[] as unknown as [Vue,Vue],recents=new Map<string,Vue>()
@@ -164,11 +164,13 @@ export async function demarrer(){
     const tenu=c.coup==='super'?14:k.fort>.5?8:4;return 1-lisse(tenu,tenu+Math.min(12,k.actif+k.retour-tenu-2),u)
   }
   type Pose={clip:string,im:number,sol:boolean,y:number,fond:number,cle:string}
+  /** Dernière image hors de la garde : la boucle repart toujours de sa première pose, celle d'où partent les coups. */
+  const calme=[0,-17]
   const poseDe=(i:0|1,gel:number):Pose=>{
-    const c=duel.c[i],t=c.t,b=(clip:string,im:number,fond=6,sol=true,y=c.y,cle=clip):Pose=>({clip,im,sol,y,fond,cle})
+    const c=duel.c[i],t=c.t;if(c.etat!=='libre'||c.garde||c.marche)calme[i]=n;const b=(clip:string,im:number,fond=6,sol=true,y=c.y,cle=clip):Pose=>({clip,im,sol,y,fond,cle})
     switch(c.etat){
       // Un cycle de marche fait 16 images et 48 cm : la foulée suit la distance, les pieds ne glissent pas.
-      case 'libre':return c.garde?b('guard',(n+i*13)%30,4):c.marche>0?b('walk',(c.pas/.48*16)%16,5):c.marche<0?b('back',(c.pas/.48*16)%16,5):n-poses[i]<6?b('jump',30+n-poses[i],2):n-basse[i]<8?b('crouch_out',n-basse[i],2):b('garde',(n*.8+i*17)%40,9)
+      case 'libre':return c.garde?b('guard',(n+i*13)%30,4):c.marche>0?b('walk',(c.pas/.48*16)%16,5):c.marche<0?b('back',(c.pas/.48*16)%16,5):n-poses[i]<6?b('jump',30+n-poses[i],2):n-basse[i]<8?b('crouch_out',n-basse[i],2):b('garde',(n-calme[i])%vues[i].finGarde,6)
       case 'accroupi':{
         // Elle ne redescend pas si elle sort d'un balayage : elle est déjà en bas.
         if(n-basse[i]>2)descente[i]=n;basse[i]=n;const d=n-descente[i]

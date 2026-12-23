@@ -434,7 +434,7 @@ const pDepasse = vary(pImpact, { pelvis: { pos: [0, .71, .25], yaw: 13, pitch: 2
 const pTenue = attach(vary(pImpact, { pelvis: { pos: [-.004, .715, .225], yaw: 12, pitch: 24.5, roll: 0 }, head: { yaw: 27, pitch: -15, roll: -2 } }), 'chest', 'R')
 const pRetour = attach(vary(brut, { pelvis: { pos: [-.03, .8, .1], yaw: -28, pitch: 6, roll: 0 }, chest: { twist: -2, bend: 10, lean: 4 }, armR: { ...brut.armR, hand: [-.12, 1.28, .2] }, legL: { ...brut.legL, ball: [.14, .05, .6], heel: 10 } }), 'chest')
 export const percee: Move = {
-  name: 'super',
+  name: 'percee',
   data: { startup: 14, active: 4, recovery: 22, limb: 'armR', power: true, range: .8, straight: true },
   pivots: ['legR'], visage: [{ nom: 'effort', de: 3, a: 12 }, { nom: 'cri', de: 12, a: 24 }],
   keys: [
@@ -1110,5 +1110,54 @@ export const ordre: Move = {
     { f: 6, pose: orDonne, label: 'ordre', ease: 'sine' },
     { f: 8, pose: orDonne, label: 'tenue' },
     { f: 12, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+
+// --- Mise à mort (20/4/24, clip `super`) : la morsure. Elle se love très bas et ses deux bras s'ouvrent comme une
+// gueule, main arrière haute derrière la tête, main avant basse devant le genou. Elle tient la gueule ouverte, puis
+// plonge : fente longue, et les deux mains se referment sur l'adversaire, l'une par-dessus, l'autre par-dessous.
+const mmGueule = attach(vary(brut, {
+  pelvis: { pos: [-.055, .7, -.1], yaw: -70, pitch: 8, roll: -4 },
+  chest: { twist: -14, bend: 16, lean: 10 },
+  head: { yaw: -28, pitch: 4, roll: 6 },
+  armR: { space: 'world', hand: [-.34, 1.56, -.3], elbow: [-.8, .1, -.5], palm: [.3, -.3, .9], clav: [12, -6], fingers: HAND.open },
+  armL: { space: 'world', hand: [.1, .72, .46], elbow: [.6, -.5, -.4], palm: [-.2, .8, .6], clav: [0, 6], fingers: HAND.open },
+  legL: { ...brut.legL, heel: 26 },
+  legR: { ...brut.legR, yaw: -80, heel: 0 },
+}), 'chest')
+const mmBeante = vary(mmGueule, { pelvis: { pos: [-.06, .685, -.115], yaw: -73, pitch: 9, roll: -4 }, chest: { twist: -16, bend: 17, lean: 10 } })
+const mmMonde = extend(vary(brut, {
+  pelvis: { pos: [-.01, .72, .2], yaw: 4, pitch: 22, roll: 0 },
+  chest: { twist: 20, bend: 22, lean: 3 },
+  head: { yaw: 20, pitch: -14, roll: -2 },
+  armR: { space: 'world', hand: [-.04, 1.3, 1.16], elbow: [-.6, .5, -.2], palm: [.2, -1, .1], clav: [8, 12], fingers: HAND.open },
+  armL: { space: 'world', hand: [.12, .98, 1.0], elbow: [.6, -.7, -.1], palm: [-.2, 1, .1], clav: [2, 10], fingers: HAND.open },
+  legL: { ...brut.legL, ball: PP },
+  legR: { ...brut.legR, yaw: -8, heel: 70 },
+}), 'R', .99)
+const mmImpact = attach(mmMonde, 'chest', 'L')
+const mmFerme = vary(mmImpact, {
+  pelvis: { pos: [0, .71, .25], yaw: 5, pitch: 23, roll: 0 }, chest: { twist: 20, bend: 24, lean: 4 }, head: { yaw: 24, pitch: -13, roll: -2 },
+  armL: { space: 'world', hand: [.1, 1.12, 1.08], elbow: [.6, -.7, -.1], palm: [-.2, 1, .1], clav: [2, 10], fingers: HAND.fist },
+})
+const mmTenue = attach(vary(mmFerme, { pelvis: { pos: [-.004, .715, .225], yaw: 4, pitch: 22.5, roll: 0 } }), 'chest')
+const mmRetour = attach(vary(brut, { pelvis: { pos: [-.03, .8, .1], yaw: -28, pitch: 6, roll: 0 }, chest: { twist: -2, bend: 10, lean: 4 }, armR: { ...brut.armR, hand: [-.12, 1.28, .2] }, legL: { ...brut.legL, ball: [.14, .05, .6], heel: 10 } }), 'chest')
+export const miseAMort: Move = {
+  name: 'super',
+  data: { startup: 20, active: 4, recovery: 24, limb: 'armR', power: true, range: .8, straight: true },
+  pivots: ['legR'], visage: [{ nom: 'effort', de: 3, a: 17 }, { nom: 'cri', de: 17, a: 32 }],
+  keys: [
+    { f: 0, pose: garde, label: 'garde' },
+    { f: 6, pose: mmGueule, label: 'la gueule s\'ouvre', ease: 'out', shift: { armL: 1 } },
+    { f: 14, pose: mmBeante, label: 'béante', ease: 'sine' },
+    { f: 16, pose: vary(between(mmBeante, mmImpact, { pelvis: .3, armR: 0, chest: .18, armL: .2 }), { legL: { ...brut.legL, ball: [.14, .05, .56], heel: 12 } }), label: 'le pied part', ease: 'in', offBalance: true },
+    { f: 18, pose: vary(between(mmBeante, mmImpact, { pelvis: .66, armR: .2, chest: .5, armL: .55 }), { legL: { ...brut.legL, ball: PP } }), label: 'pas', ease: { armR: 'sine', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'linear', legL: 'in', legR: 'linear' } },
+    { f: 20, pose: mmImpact, label: 'impact', ease: { armR: 'in', pelvis: 'linear', chest: 'linear', head: 'linear', armL: 'in', legL: 'linear', legR: 'linear' } },
+    { f: 22, pose: mmFerme, label: 'se referme', ease: 'out' },
+    { f: 30, pose: mmTenue, label: 'tenue', ease: 'sine', offBalance: true },
+    { f: 32, pose: vary(mmTenue, { legL: { ...mmTenue.legL, ball: [PP[0], .03, PP[2]] } }), label: 'décolle', ease: 'sine', offBalance: true },
+    { f: 39, pose: mmRetour, label: 'ramène le pied', ease: 'inOut', offBalance: true },
+    { f: 45, pose: attach(vary(brut, { legL: { ...brut.legL, ball: [.14, .025, .46] } }), 'chest'), label: 'pose le pied', ease: 'sine', offBalance: true },
+    { f: 48, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }

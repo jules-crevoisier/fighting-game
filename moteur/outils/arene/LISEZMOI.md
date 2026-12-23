@@ -5,6 +5,7 @@ Construit l'arène du premier duel : `arene.glb`, cartes de lumière, sondes et 
 ```sh
 python3 sources.py $S                      # modèles et matières CC0 de Poly Haven
 python3 textures.py $S                     # peint les cartes dans $S/cartes
+python3 premier_plan.py $S                 # silhouettes floues du premier plan, cadre_g.png et cadre_d.png
 cp studio/arene/sources-meshy/*.glb $S/foule/
 python3 foule.py $S                        # 22 spectateurs animés dans $S/foule/pret
 python3 ecluse.py $S scene.blend           # toute la scène
@@ -16,4 +17,4 @@ python3 toml.py scene.blend $S ../../donnees/decors/ecluse/arene.toml
 - `qualite=0.05` : brouillon en deux minutes. `garder=1` reprend la dernière lumière calculée, si aucun sommet n'a changé.
 - La lumière est cuite en quatre passes (`lumieres.py`) ; chaque round n'est qu'un mélange de ces passes.
 - La lampe de chantier et le phare ne sont pas cuits : le moteur les calcule, avec les ombres des bêtes.
-- Nœuds : `mur_` reçoit les ombres vivantes, `vent_` se balance autour de son origine, `reac_` joue son animation à chaque choc, `foule_` lit `foule-<n>.exr`.
+- Nœuds : `mur_` reçoit les ombres vivantes, `vent_` se balance autour de son origine, `reac_` joue son animation à chaque choc, `foule_` lit `foule-<n>.exr`, `devant_`, `reac_` et `barque` cachent les bêtes au lieu de les recevoir, `cadre_` se tient aux bords de l'image et s'écarte devant un combattant.

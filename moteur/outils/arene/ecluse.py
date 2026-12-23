@@ -110,12 +110,7 @@ def escalier():
         t.boite(-5.75, -4.35, y - h * 1.02 if i < n - 1 else 0, y - 0.004, z1 - g - 0.03, z1, 0.025, 0.006, teinte=alea.uniform(0.92, 1.12), segments=2)
         t.boite(-5.7, -4.4, 0, y - h, z1 - g, z1 - 0.03, 0.0)
     verdir(t.donner("escalier", "granit"), haut=0.7)
-    f = Tas()
-    for i in (0, 4, 9, 13):
-        y, z = QUAI - i * h, -6.05 + i * g
-        f.tube([(-4.42, y, z), (-4.42, y + 0.9, z)], 0.02, 8)
-    f.tube([(-4.42, QUAI + 0.9, -6.05), (-4.42, QUAI - 13 * h + 0.9, -6.05 + 13 * g)], 0.024, 8)
-    f.donner("rampe", "fer", lisse=40)
+    for _ in range(20): alea.random()  # la rampe retirée tirait vingt nombres : la foule garde ses places
 
 def barque(nom, long=4.6, larg=1.75, creux=0.85):
     """Barque de pêche à clins. Renvoie l'objet, quille le long de x, posée à y=0."""
@@ -323,6 +318,92 @@ def objets():
         b.tour((s * 5.7, 0, 3.6), [(0.19, 0), (0.18, 2.9), (0.0, 3.0)], 18); b.tube(chainette((s * 5.7, 1.7, 3.6), (s * 7.2, 2.3, 1.0), 0.5, 18), 0.035, 8)
     b.donner("bittes", "bois_noir", lisse=40)
 
+def devant(nom, x, y, z, cap=0, e=1, **k):
+    """Un objet posé devant la porte : il cache les bêtes, et leur lumière le détoure."""
+    L = modele(nom, x, y, z, cap, e, alleger=k.pop("alleger", 2500), **k)
+    for o in L: o.name = "devant_" + o.name
+    if nom not in ("portable_generator", "plastic_crate_02", "small_wooden_table_01", "hand_truck"):  # petits à l'écran : des images deux fois plus petites suffisent
+        for i in {n.image for o in L for m in o.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.size[0] > 512}: i.scale(512, 512); i.pack()
+    return L
+
+def pied_de_porte():
+    """Ce que les dockers, les parieurs et la marée ont laissé au pied de la porte. Rien de plus haut que le genou au milieu : la bande des corps reste calme."""
+    D = devant; r = random.Random(21)
+    # à gauche : le chariot du port, des caisses à poisson, le banc du soigneur
+    D("hand_truck", -4.42, 0, -5.95, 24, 0.95, tangage=-14); D("plastic_crate_02", -3.45, 0, -6.35, 12, 1.25); D("plastic_crate_02", -3.42, 0.31, -6.37, -6, 1.25); D("plastic_crate_03", -2.86, 0, -6.2, -24, 1.2); D("plastic_crate_01", -2.55, 0, -5.75, 64, 1.1, roulis=0)
+    D("rubber_boots", -2.05, 0, -6.35, 18, 1.0, pieces=(2, 3))
+    # à droite : le groupe électrogène qui nourrit la lampe, ses bidons, la table des paris
+    D("portable_generator", 2.95, 0, -6.2, -16, 1.0); D("metal_jerrycan", 2.32, 0, -6.35, 30, 1.0); D("metal_jerrycan", 2.12, 0.09, -6.0, 70, 1.0, roulis=88); D("cardboard_box_01", 4.25, 0, -5.7, 28, 1.0)
+    D("small_wooden_table_01", -4.35, 0, -4.35, 78, 1.1); D("oil_tin", -4.3, 0.59, -4.5, 30, 1.1); D("wooden_bucket_02", -3.0, 0, -4.75, 0, 0.8)
+    # au milieu : bas, épars
+    D("can_rusted", 0.75, 0.06, -6.1, 35, 1.0, roulis=90); D("can_rusted", -0.35, 0, -6.4, 0, 1.0); D("wine_bottles_01", 1.15, 0, -6.45, 8, 1.0, pieces=(0, 1)); D("wine_bottles_01", 0.35, 0.045, -5.6, 118, 1.0, pieces=(2,), roulis=90); D("WetFloorSign_01", 3.75, 0.09, -4.7, 60, 0.95, tangage=84)
+    D("wooden_broom", 4.05, 0.16, -6.45, -10, 1.0, roulis=-9)
+    c = Tas()  # glènes de cordage, et le câble de la lampe qui file vers l'avant
+    def glene(x, z, R, tours, h=0.045):
+        c.tube([(x + (R + 0.05 * math.sin(a * 0.37) - 0.025 * (a // math.tau % 3)) * math.cos(a), 0.022 + h * a / math.tau * 0.8 + 0.006 * math.sin(a * 5), z + (R + 0.04 * math.sin(a * 0.53)) * math.sin(a)) for a in [i * math.tau / 20 for i in range(20 * tours)]], 0.021, 7)
+    glene(-1.45, -6.1, 0.27, 5); glene(1.75, -5.5, 0.2, 3); glene(-3.7, -5.25, 0.24, 4)
+    c.tube([(-1.2 + 0.09 * i, 0.02, -5.98 + 0.12 * math.sin(i * 0.9) + 0.03 * i) for i in range(16)], 0.02, 7)
+    c.donner("devant_glenes", "cordage", lisse=60)
+    k = Tas(); k.tube([(3.2 + 1.45 * (1 - math.cos(u * 1.4)) + 0.10 * math.sin(u * 9), 0.014, -5.95 + 8.6 * u + 0.12 * math.sin(u * 7)) for u in [i / 60 for i in range(61)]], 0.013, 6); k.donner("cable_lampe", "fer", lisse=60)
+    n = Tas(); P = {}  # filet en tas, avec ses flotteurs de liège
+    for i in range(23):
+        for j in range(9): u, v = i / 22 - 0.5, j / 8 - 0.5; h = max(0.0, 1 - (u * 2) ** 2) * max(0.0, 1 - (v * 2) ** 2); P[i, j] = (-0.05 + u * 1.5 + r.uniform(-.02, .02), 0.012 + 0.20 * h ** 0.7 * (0.7 + 0.5 * math.sin(u * 17 + v * 5)) + r.uniform(0, .015), -6.35 + v * 0.62 + 0.05 * math.sin(u * 11))
+    for i in range(23): n.tube([P[i, j] for j in range(9)], 0.006, 4)
+    for j in range(9): n.tube([P[i, j] for i in range(23)], 0.006 if j else 0.014, 4)
+    for i in range(1, 23, 3): x, y, z = P[i, 8]; n.tour((x - 0.04, y + 0.035, z), [(0.01, 0), (0.034, 0.012), (0.036, 0.05), (0.01, 0.07)], 10, axe=(1, 0.1 * (i % 3), 0.3))
+    n.donner("devant_filet", "cordage", lisse=60)
+    # lampes à pétrole : les seules lueurs chaudes à hauteur du sol, petites
+    f = Tas()
+    for x, z, e in ((-1.95, -6.3, 0.72), (2.0, -6.62, 0.72), (-4.12, -4.2, 0.62)):
+        y = 0.59 if e < 0.7 else 0; D("vintage_oil_lamp", x, y, z, 20, e, pieces=(0,)); f.tour((x, y + 0.40 * e, z), [(0.004, 0), (0.022, 0.025), (0.026, 0.055), (0.015, 0.10), (0.003, 0.15)], 12)
+        LUEURS_SOL.append((x, y + 0.55 * e, z))
+    f.donner("devant_flammes", "flamme", lisse=60)
+    im = bpy.data.images.new("halo", 128, 128, alpha=True); import numpy as np
+    v, u = np.mgrid[0:128, 0:128] / 63.5 - 1; q = np.ones((128, 128, 4), "f4"); q[..., :3] = (1.0, 0.46, 0.14); q[..., 3] = 0.55 * np.clip(1 - np.hypot(u, v), 0, 1) ** 2.2; im.pixels.foreach_set(q.ravel()); im.pack()
+    h = matiere("halo"); b = h.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0, 0, 0, 1); b.inputs["Emission Color"].default_value = (1.0, 0.40, 0.11, 1); b.inputs["Emission Strength"].default_value = 0.55; t = h.node_tree.nodes.new("ShaderNodeTexImage"); t.image = im; h.surface_render_method = "BLENDED"
+    h.node_tree.links.new(t.outputs[0], b.inputs["Base Color"]); h.node_tree.links.new(t.outputs[1], b.inputs["Alpha"]); P = []; F = []; U = []
+    for x, y, z in LUEURS_SOL:  # un halo dans l'air, une flaque de lumière dessous
+        for C in ([(x - .5, y - .5, z + .13), (x + .5, y - .5, z + .13), (x + .5, y + .5, z + .13), (x - .5, y + .5, z + .13)], [(x - .75, .012, z + .85), (x + .75, .012, z + .85), (x + .75, .012, z - .45), (x - .75, .012, z - .45)]): F.append(tuple(range(len(P), len(P) + 4))); P += [B(c) for c in C]; U += [(0, 0), (1, 0), (1, 1), (0, 1)]
+    me = bpy.data.meshes.new("halos"); me.from_pydata(P, [], F); uv = me.uv_layers.new(name="UVMap")
+    for l in me.loops: uv.data[l.index].uv = U[l.vertex_index]
+    me.materials.append(h); objet("devant_halos", me).hide_render = True
+    # papiers de la fête, piétinés
+    m = {}
+    for i, t in enumerate(((0.62, 0.56, 0.42), (0.55, 0.30, 0.06), (0.06, 0.30, 0.27))):
+        q = Tas()
+        for _ in range(110):
+            x = r.uniform(-6, 6); z = -6.6 + 8.2 * r.random() ** 1.3; a = r.uniform(0, 6.3); l, w = r.uniform(0.018, 0.045), r.uniform(0.012, 0.022); y = 0.006 + r.uniform(0, 0.004); ca, sa = math.cos(a), math.sin(a)
+            q.loft([[(x + ca * u * l - sa * w, y, z + sa * u * l + ca * w), (x + ca * u * l + sa * w, y + r.uniform(0, .012), z + sa * u * l - ca * w)] for u in (-1, 1)], ferme=False)
+        q.donner(f"papiers_{i}", f"papier_{i}")
+LUEURS_SOL = []
+
+def grues():
+    """Deux grues du port, en treillis, loin derrière le public : l'étage du fond."""
+    f = Tas(); l = Tas()
+    for x, z, h, fl, s in ((-5.6, -19.0, 9.6, 6.6, 1), (7.8, -23.0, 11.5, 8.0, -1)):
+        def poutre(a, b, w, pas):
+            a, b = Vector(a), Vector(b); d = (b - a); n = max(2, round(d.length / pas)); d.normalize(); u = d.cross(Vector((0, 0, 1))); u = u.normalized() if u.length > .1 else Vector((1, 0, 0)); v = d.cross(u); C = [u * i * w + v * k * w for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            for c in C: f.tube([a + c, b + c * 0.75], 0.055, 5)
+            for q in range(n):
+                p0, p1 = a.lerp(b, q / n), a.lerp(b, (q + 1) / n)
+                for i in range(4): f.tube([p0 + C[i], p1 + C[(i + 1) % 4]], 0.03, 4); f.tube([p0 + C[i], p0 + C[(i + 1) % 4]], 0.03, 4)
+        poutre((x, 1, z), (x, h, z), 0.45, 1.0); poutre((x - s * 2.4, h, z), (x + s * fl, h + 2.2, z), 0.32, 0.8); f.boite(x - 0.8, x + 0.8, h - 0.9, h + 0.5, z - 0.7, z + 0.7, 0.05); f.boite(x - s * 2.4 - 0.7, x - s * 2.4 + 0.7, h - 0.9, h + 0.2, z - 0.6, z + 0.6, 0.05)
+        f.tube([(x, h + 2.6, z), (x + s * fl, h + 2.2, z)], 0.03, 4); f.tube([(x, h, z), (x, h + 2.6, z)], 0.08, 5); f.tube([(x + s * fl * .9, h + 1.95, z), (x + s * fl * .9, 5.4, z)], 0.025, 4); f.tour((x + s * fl * .9, 5.5, z), [(0.05, 0), (0.16, -0.1), (0.16, -0.4), (0.05, -0.5)], 8)
+        l.tour((x + s * fl, h + 2.5, z), [(0.01, 0), (0.09, 0.08), (0.01, 0.18)], 8); l.boite(x - 0.5, x + 0.5, h - 0.35, h + 0.15, z + 0.70, z + 0.73)
+    f.donner("grues", "fer"); l.donner("feux_grues", "fenetre")
+
+def cadre():
+    """Premier plan : deux rideaux de silhouettes floues. Le moteur les tient aux bords de l'image et les écarte devant un combattant (voir premier_plan.py)."""
+    for s, n in ((-1, "g"), (1, "d")):
+        P, F, U = [], [], []
+        for j in range(17):
+            for i in range(2): P.append(B(s * (10 + 0.05 - i * 0.8), -j / 16 * 2.1, 2.0)); U.append((i, 1 - j / 16))
+        for j in range(16): a = j * 2; F.append((a, a + 1, a + 3, a + 2))
+        me = bpy.data.meshes.new(f"cadre_{n}"); me.from_pydata(P, [], F); uv = me.uv_layers.new(name="UVMap")
+        for b in me.loops: uv.data[b.index].uv = U[b.vertex_index]
+        m = matiere(f"cadre_{n}"); b = m.node_tree.nodes["Principled BSDF"]; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(f"{SOURCES}/cartes/cadre_{n}.png"); m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"]); m.node_tree.links.new(t.outputs[1], b.inputs["Alpha"]); m.surface_render_method = "BLENDED"; m.use_backface_culling = False
+        me.materials.append(m); o = objet(f"cadre_{n}", me, None, "cadre"); o.hide_render = True
+
 def tentures():
     """Longues toiles de fête pendues aux garde-corps, le long des quais, avec bouées, échelle et lanternes : les murs de côté racontent aussi la soirée."""
     T_ = random.Random(3); SARCELLE, OS, NUIT = (0.16, 0.36, 0.33), (0.66, 0.62, 0.52), (0.13, 0.21, 0.20)
@@ -430,8 +511,8 @@ def foule():
     bpy.context.scene["foule"] = [float(v) for l in L for v in l]; print("foule", len(L))
 
 ECHELLE = {"granit": 2.2, "chaux": 2.2, "paves": 1.6, "bois_noir": 1.8, "bois_use": 1.8, "bois_peint": 2.4, "coque": 2.4, "fer": 1.2, "enduit": 3.0, "tuile": 2.0, "toile": 0.7, "tole_chaulee": 1, "dalle": 1, "ciel": 1}
-LUEURS = {"lampion": ((1.0, 0.33, 0.05), 1.3), "fenetre": ((1.0, 0.45, 0.14), 0.9), "fanal": ((0.95, 0.93, 0.8), 14.0)}
-UNIS = {"lampion_eteint": (0.10, 0.075, 0.05), "corde": (0.05, 0.05, 0.045), "phare": (0.32, 0.36, 0.33), "lampion": (0.75, 0.42, 0.16), "fenetre": (0.02, 0.04, 0.045), "fanal": (0.8, 0.8, 0.7), "bassin": (0.012, 0.03, 0.03)}
+LUEURS = {"flamme": ((1.0, 0.50, 0.16), 7.0), "lampion": ((1.0, 0.33, 0.05), 1.3), "fenetre": ((1.0, 0.45, 0.14), 0.9), "fanal": ((0.95, 0.93, 0.8), 14.0)}
+UNIS = {"cordage": (0.30, 0.25, 0.17), "flamme": (0.6, 0.3, 0.1), "papier_0": (0.62, 0.56, 0.42), "papier_1": (0.55, 0.30, 0.06), "papier_2": (0.06, 0.30, 0.27), "lampion_eteint": (0.10, 0.075, 0.05), "corde": (0.05, 0.05, 0.045), "phare": (0.32, 0.36, 0.33), "lampion": (0.75, 0.42, 0.16), "fenetre": (0.02, 0.04, 0.045), "fanal": (0.8, 0.8, 0.7), "bassin": (0.012, 0.03, 0.03)}
 def habiller(cartes):
     """Branche les cartes peintes sur les matières, sous une forme que glTF sait écrire."""
     for m in bpy.data.materials:
@@ -466,9 +547,9 @@ if __name__ == "__main__":
     porte(); tetes(); bajoyers(); escalier(); sol(); chaland(); garde_corps(); ville(); objets(); delaver()
     placer(barque("barque", 5.2, 1.9, 0.8), 5.55, 0.10, -4.15, cap=38, roulis=-27)
     P = lampions()
-    fanions(); foule(); tentures(); jets()
+    fanions(); foule(); tentures(); jets(); pied_de_porte(); grues(); cadre()
     bpy.context.scene.render.fps = 30
     habiller(sys.argv[1] + "/cartes")
-    bpy.context.scene["lampions"] = [c for p in P for c in p]
+    bpy.context.scene["lampions"] = [c for p in P + LUEURS_SOL for c in p]
     bpy.context.scene["reactions"] = json.dumps(REACTIONS); print(REACTIONS); n = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"); print("faces", n)
     bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])

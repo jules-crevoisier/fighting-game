@@ -34,6 +34,8 @@ pub enum Role {
     Jet = 6,
     /// Posé devant les murs : cache les bêtes, ne les reçoit pas.
     Barque = 7,
+    /// Silhouettes floues du premier plan, tenues aux bords de l'image.
+    Cadre = 8,
 }
 #[derive(Clone)]
 pub struct Matiere {
@@ -222,7 +224,8 @@ impl Arene {
                 "ciel" => Role::Ciel,
                 "foule" => Role::Foule,
                 "jet" => Role::Jet,
-                "barque" => Role::Barque,
+                "barque" | "devant" | "reac" => Role::Barque,
+                "cadre" => Role::Cadre,
                 _ => role,
             };
             let x: serde_json::Value = n.extras().as_ref().and_then(|x| serde_json::from_str(x.get()).ok()).unwrap_or_default();
@@ -348,7 +351,7 @@ impl Arene {
         // Les pleins d'abord, puis les découpés, puis les transparents.
         morceaux.sort_by_key(|m| {
             let x = &a.matieres[m.matiere];
-            (x.melange, x.coupe > 0., x.role != Role::Fond, m.matiere)
+            (x.role == Role::Cadre, x.melange, x.coupe > 0., x.role != Role::Fond, m.matiere)
         });
         for m in &morceaux {
             let debut = a.places.len() as u32;

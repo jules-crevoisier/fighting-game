@@ -612,7 +612,8 @@ impl Scene {
             Vec4::new(mix(-10., 10., u), 4.3, -7.8, 0.45 * cloche(u))
         } else {
             let u = (a - annonce) / p.duree as f32;
-            Vec4::new(mix(9., -9., u), 1.5, -7., cloche(u))
+            // Huit mètres par seconde : la porte est traversée en une seconde, au milieu du temps que donnent les règles.
+            Vec4::new(mix(21., -21., u), 1.5, -7., cloche(u))
         }
     }
     fn lampe(d: &Donnees) -> (Vec3, f32, f32) {
@@ -1003,6 +1004,7 @@ impl Scene {
                     self.bruit("combat", 0., None)
                 }
                 Fait::Manche => {
+                    self.chocs = [-1e6; 3];
                     self.annoncer(&format!("MANCHE {}", self.duel.manche), 44);
                     self.bruit("manche", 0., None);
                     self.coupe = true;

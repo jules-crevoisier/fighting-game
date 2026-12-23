@@ -172,7 +172,7 @@ if __name__ == "__main__":
         simple("bois_peint", "wood_peeling_paint_weathered", ("#0c1716", "#152522", "#1a2d29", "#223630", "#46503f"), 0.6, (0.4, 0.8))
         simple("coque", "wood_peeling_paint_weathered", ("#4d4a3a", "#7a7159", "#8a8067", "#968b70", "#a3977a"), 0.35, (0.45, 0.8))
         simple("fer", "rusty_metal_05", ("#0c1113", "#1e2726", "#3d3a31", "#7a5236"), 1.1, (0.35, 0.8), 0.6)
-        simple("chaux", "worn_rock_natural_01", ("#41463b", "#857b62", "#bfb190", "#d8ccac"), 1.1, (0.6, 0.9))
+        simple("chaux", "worn_rock_natural_01", ("#565449", "#7f7868", "#8f8876", "#a19985"), 0.42, (0.6, 0.9))
         simple("enduit", "worn_plaster_wall", ("#142422", "#28403c", "#3c564f", "#5b6f64"), 0.9, (0.7, 0.95))
         simple("tuile", "grey_roof_tiles_02", ("#0a1112", "#17272a", "#2b3c3c", "#47544f"), 1.0, (0.4, 0.8))
         simple("toile", "rough_linen", ("#5b5644", "#8a8268", "#b3a98b", "#d0c6a8"), 0.8, (0.8, 0.98), taille=512)

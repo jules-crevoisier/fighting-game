@@ -35,6 +35,7 @@ def porte():
             for d in (-0.035, 0.035): t.tour((-X + 0.07 + i * 0.14, y + d, PORTE_Z + 0.02), [(0.014, 0), (0.012, 0.008), (0.004, 0.012)], 7, (0, 0, 1))
     b = t.donner("mur_porte_joints", "tole_chaulee", "mur", 35)
     for o in (a, b): deplier(o, -X, X, 0, PORTE_H)
+    ceder((a, b))
     f = Tas(); f.boite(-X, X, 0.0, 0.10, PORTE_Z - 0.2, PORTE_Z + 0.10, 0.03, 0.01)
     f.boite(-X - 0.1, X + 0.1, PORTE_H - 0.02, PORTE_H + 0.16, PORTE_Z - 0.1, PORTE_Z + 0.2, 0.02)  # tête de la porte
     for i in range(13):
@@ -74,6 +75,11 @@ def tetes():
                 f.tube([(xa, y0, za), (xb, y1, zb)], 0.022, 5); f.tube([(xb, y0, zb), (xa, y1, za)], 0.022, 5); f.tube([(xa, y0, za), (xb, y0, zb)], 0.03, 5)
         # crémaillère et chaîne de levage
         f.boite(s * (PORTE_X - 0.25) - 0.06, s * (PORTE_X - 0.25) + 0.06, 3.4, 7.8, PORTE_Z + 0.03, PORTE_Z + 0.12, 0.01)
+    g = Tas()  # guérites de l'éclusier, au pied des tours : des planches claires où l'ombre des bêtes se lit encore, entre la porte et le quai
+    for s in (-1, 1):
+        for i in range(8):
+            x = s * (PORTE_X + 0.10 + i * 0.158); y = PORTE_H + 0.95 + alea.uniform(-0.05, 0.05); g.boite(min(x, x + s * 0.15), max(x, x + s * 0.15), QUAI + 0.2, y, -6.98, -6.74 + alea.uniform(0, 0.012), 0.006, 0.003, teinte=alea.uniform(0.85, 1.1))
+    g.donner("guerites", "coque")
     f.boite(-PORTE_X - 1.3, PORTE_X + 1.3, 7.6, 8.1, -7.6, -6.6, 0.03)
     verdir(t.donner("tetes", "chaux")); f.donner("treuils", "fer")
 
@@ -277,6 +283,16 @@ def sursaut(nom, L, haut, angle, sens=1, eau=False):
         for i in range(n): u = i / n; cle(t + i, 4 * h * u * (1 - u), a * math.sin(math.pi * u))
         t += n; h *= 0.28; a *= -0.45
     cle(t, 0, 0); o.location = p0; o.rotation_quaternion = q0; o.animation_data.action.name = o.name; REACTIONS.append((o.name, t / 30)); return o
+
+def ceder(L):
+    """La porte lâche au dernier K.O. : elle bombe sous l'eau, tremble sur sa tête et reste de travers, le bas sorti de ses rails."""
+    e = objet("reac_porte", None); e.location = B(0, PORTE_H, PORTE_Z)
+    bpy.context.view_layer.update()
+    for o in L: o.parent = e; o.matrix_parent_inverse = e.matrix_world.inverted()
+    e.rotation_mode = "XYZ"; fin = 48
+    for k in range(fin + 1):
+        t = k / 30; c = 1 - math.exp(-t * 9) * math.cos(t * 26); e.rotation_euler = (math.radians(-6.8 * c), math.radians(1.6 * c), math.radians(0.5 * math.sin(t * 40) * math.exp(-t * 4))); e.keyframe_insert("rotation_euler", frame=k)
+    e.rotation_euler = (0, 0, 0); e.animation_data.action.name = e.name; REACTIONS.append((e.name, fin / 30))
 REACTIONS = []
 
 def objets():
@@ -319,11 +335,11 @@ def objets():
 
 def tentures():
     """Longues toiles de fête pendues aux garde-corps, le long des quais, avec bouées, échelle et lanternes : les murs de côté racontent aussi la soirée."""
-    T_ = random.Random(3); OCRE, SARCELLE, OSSE, NUIT = (0.95, 0.50, 0.13), (0.13, 0.46, 0.41), (0.98, 0.90, 0.74), (0.13, 0.21, 0.20)
+    T_ = random.Random(3); SARCELLE, OS, NUIT = (0.16, 0.36, 0.33), (0.66, 0.62, 0.52), (0.13, 0.21, 0.20)
     def mur(s, k, sort=0.0):
         A, C = Vector((s * (PORTE_X + 1.1), 0, -6.3)), Vector((s * 7.4, 0, 5.5)); d = (C - A).normalized(); return A + d * k + Vector((-s * d.z, 0, abs(d.x))) * (0.54 + sort), d, Vector((-s * d.z, 0, abs(d.x)))
     n = 0
-    for s, L in ((1, ((6.0, 1.05, 2.0, OCRE, OSSE), (7.6, 0.8, 1.55, SARCELLE, OCRE), (9.4, 1.15, 2.05, OSSE, SARCELLE))), (-1, ((7.0, 0.95, 1.9, SARCELLE, OSSE), (8.7, 1.1, 2.05, OCRE, NUIT)))):
+    for s, L in ((1, ((6.0, 1.05, 2.0, SARCELLE, OS), (7.6, 0.8, 1.55, OS, NUIT), (9.4, 1.15, 2.05, SARCELLE, OS))), (-1, ((7.0, 0.95, 1.9, SARCELLE, OS), (8.7, 1.1, 2.05, OS, NUIT)))):
         for k, l, h, fond, motif in L:
             t = Tas(); bande = {}; N, V = 36, 18; ph = T_.uniform(0, 6); an = []
             o, d, no = mur(s, k); B0 = Vector((o.x, QUAI - 0.02, o.z))

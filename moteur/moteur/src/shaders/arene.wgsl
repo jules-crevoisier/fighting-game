@@ -70,7 +70,12 @@ fn ombre_lampe(w: vec3f, n: vec3f) -> f32 {
 // Qui reçoit la bête : tout le fond, puis les murs de côté jusqu'à l'aplomb des combattants, pour qu'elle reste entière au bord du terrain.
 fn recoit(w: vec3f, role: u32) -> bool { return w.z < -4.2 || (role == 0u && abs(w.x) > 4.2 && w.z < 1.); }
 // Là où le rayon de la lampe qui passe par w touche le mur : l'encre se pose aussi sur ce qui est devant lui.
-fn au_mur(w: vec3f) -> vec3f { return vec3f(V.lampe.xy + (w.xy - V.lampe.xy) * (V.lampe.z - V.mur_t.x) / max(V.lampe.z - w.z, .5), w.z); }
+// Quand le phare passe, les ombres fuient à l'opposé du faisceau et s'étirent : leurs pieds tiennent, leur tête part.
+fn au_mur(w: vec3f) -> vec3f {
+    var p = V.lampe.xy + (w.xy - V.lampe.xy) * (V.lampe.z - V.mur_t.x) / max(V.lampe.z - w.z, .5);
+    p.x -= .42 * clamp(p.y, 0., 4.) * tanh((p.x - V.phare_d.w) / 3.) * exp(-pow((p.x - V.phare_d.w) / 9., 2.)) * smoothstep(420., 820., V.phare_c.w);
+    return vec3f(p, w.z);
+}
 fn lire_encre(w: vec3f) -> vec4f { let u = (w.xy - V.mur.xy) / V.mur.zw; if any(u < vec2f(0.)) || any(u > vec2f(1.)) { return vec4f(4.); } return textureSampleLevel(encre, lineaire, vec2f(u.x, 1. - u.y), 0.); }
 fn yeux(w: vec3f, d_autre: vec2f) -> vec3f {
     var c = vec3f(0.);
@@ -190,8 +195,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     }
     if V.phare_c.w > 0. {
         var ombre = 1.; if recoit(e.w, role) { let d = lire_encre(au_mur(e.w)); ombre = smoothstep(-.012, .012, min(d.x, d.y)); }
-        let dp = V.phare.xyz - e.w; let lp = normalize(dp); let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .35), dot(-lp, V.phare_d.xyz));
-        c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * ombre * V.phare_c.rgb * V.phare_c.w * .30 / dot(dp, dp);
+        let dp = V.phare.xyz - e.w; let lp = normalize(dp); let cone = smoothstep(V.phare.w, mix(V.phare.w, 1., .12), dot(-lp, V.phare_d.xyz));
+        c += (diffus * max(dot(n, lp), 0.) + eclat(n, v, lp, rug, f0) * PI) * cone * ombre * V.phare_c.rgb * V.phare_c.w * .48 / dot(dp, dp);
     }
     // Lueur des coups.
     let dc = V.lieu.xyz - e.w; let rc = length(dc);

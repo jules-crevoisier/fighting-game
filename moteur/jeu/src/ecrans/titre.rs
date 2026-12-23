@@ -1,15 +1,15 @@
-//! L'entrée du jeu : le nom en pleine largeur, et le combattant debout dans la gueule de sa bête.
+//! L'entrée du jeu : le nom en pleine largeur, et le visage du combattant dans la gueule de sa bête.
 
 use super::charte::*;
 use crate::barres::{Oeil, regard};
 use glam::{Affine2, Vec2, Vec4, vec2};
-use moteur::ui::{Style, Ui, croc, dechire, rect, teinte};
+use moteur::ui::{Style, Ui, croc, dechire, teinte};
 
 pub fn dessiner(ui: &mut Ui, t: f32, c: Vec4, manette: bool, charge: f32) {
     let (p, d) = (page(ui), debord(ui));
     ui.sous(p, |ui| {
-        let [x, y, w, h] = toute(ui);
-        ui.forme(&rect(x, y, w, h), &papier(c));
+        let [x, _, w, _] = toute(ui);
+        fond(ui, c, t);
         // La gueule, vue de l'intérieur.
         let ouvre = vient(t, 0.05, 0.7);
         let souffle = (t * 1.1).sin() * 7.;
@@ -36,28 +36,23 @@ pub fn dessiner(ui: &mut Ui, t: f32, c: Vec4, manette: bool, charge: f32) {
                 regard(ui, Vec2::ZERO, c, if t > 0.9 { Oeil::Ouvert } else { Oeil::Ferme }, t * 60. + 30., vers)
             })
         }
-        let nom = Style { cale: 0.5, ..titre(590., OS) };
-        let frappe = vient(t, 0.35, 0.16);
-        let y = 356.;
-        let taille = 1. + 0.5 * (1. - frappe);
-        let pose = Affine2::from_translation(vec2(960., y + 210.)) * Affine2::from_scale(Vec2::splat(taille));
-        // Le nom est fendu par le choc, et le combattant passe dans la fente : devant le haut, derrière le bas.
-        let nom_ = |ui: &mut Ui, sens: f32| {
-            if t > 0.35 {
-                let e = 14. + 40. * (1. - vient(t, 0.5, 0.35));
-                ui.sous(pose, |ui| {
-                    let s = Style { taille: nom.taille * 1800. / ui.largeur("FANGSHIFT", &nom), ..nom };
-                    moitie(ui, "FANGSHIFT", 14., -194., &Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.03, ..s }, e, -0.11, sens);
-                    moitie(ui, "FANGSHIFT", 0., -210., &s, e, -0.11, sens)
-                })
-            }
-        };
-        nom_(ui, -1.);
-        let v = vient(t, 0.2, 0.4);
-        let tout = rect(x, y - 400., w, h);
-        ui.sous(Affine2::from_translation(vec2(24., 16. + 60. * (1. - v))), |ui| ui.forme(&tout, &corps().silhouette(teinte(ENCRE)).alpha(v)));
-        ui.sous(Affine2::from_translation(vec2(0., 60. * (1. - v))), |ui| ui.forme(&tout, &corps().alpha(v)));
-        nom_(ui, 1.);
+        // Le visage, si grand qu'il sort de l'image, avec son ombre d'encre.
+        let v = vient(t, 0.15, 0.45);
+        let approche = Affine2::from_translation(vec2(960., 400.)) * Affine2::from_scale(Vec2::splat(1.22 - 0.22 * v)) * Affine2::from_translation(vec2(-960., -400.));
+        ui.sous(approche, |ui| corps_ombres(ui, v, vec2(-34., 20.)));
+        lambeaux(ui, c, t);
+        // Le nom claque par-dessus, fendu par le choc.
+        if t > 0.35 {
+            let frappe = vient(t, 0.35, 0.16);
+            let e = 12. + 40. * (1. - vient(t, 0.5, 0.35));
+            let pose = Affine2::from_translation(vec2(960., 752.)) * Affine2::from_scale(Vec2::splat(1.5 - 0.5 * frappe));
+            ui.sous(pose, |ui| {
+                let s = Style { cale: 0.5, ..titre(590., OS) };
+                let s = Style { taille: s.taille * 1640. / ui.largeur("FANGSHIFT", &s), ..s };
+                fendu(ui, "FANGSHIFT", 13., -175., &Style { couleur: teinte(ENCRE), contour: teinte(ENCRE), epais: 0.045, ..s }, e, -0.11);
+                fendu(ui, "FANGSHIFT", 0., -190., &s, e, -0.11)
+            })
+        }
         if charge < 1. {
             // Les combattants arrivent : un os qui se remplit.
             let q = [vec2(700., 958.), vec2(1220., 954.), vec2(1214., 990.), vec2(706., 992.)];

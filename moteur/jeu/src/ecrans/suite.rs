@@ -389,6 +389,10 @@ impl Suite {
             }
         }
     }
+    /// La ligne choisie : au menu, l'image change avec elle.
+    pub fn choix_menu(&self) -> usize {
+        self.ici
+    }
     fn mots_pause(&self) -> &'static [&'static str] {
         if self.entrainement { &pause::ECOLE } else { &pause::MOTS }
     }
@@ -575,7 +579,7 @@ impl Suite {
         }
         match self.lieu {
             Lieu::Titre => titre::dessiner(ui, t, f.couleur, m, self.charge),
-            Lieu::Menu => menu::dessiner(ui, f, self.ici, t, b, vie, m),
+            Lieu::Menu => menu::dessiner(ui, [f, &self.fiches[self.qui[1]]], self.ici, t, b, vie, m),
             Lieu::Choix => {
                 let c = choix::Choix {
                     fiches: self.fiches.clone(),

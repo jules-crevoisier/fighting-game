@@ -15,6 +15,9 @@ pub struct Loge {
     /// Le vainqueur, sur l'écran des résultats.
     fete: Option<usize>,
     tau: f64,
+    /// Où en est chaque appareil : il file d'un cadrage au suivant.
+    ici: [Option<(f32, Cadre)>; 2],
+    lieu: Option<Lieu>,
 }
 impl Loge {
     pub fn nouvelle(d: &Donnees, qui: [usize; 2], p: [Arc<Personnage>; 2], fete: Option<usize>) -> Self {
@@ -29,7 +32,7 @@ impl Loge {
             scene.tic([Commande::default(); 2])
         }
         scene.bruits.clear();
-        Loge { image: scene.image(), scene, qui, fete, tau: 12. }
+        Loge { image: scene.image(), scene, qui, fete, tau: 12., ici: [None; 2], lieu: None }
     }
     /// Vrai si cette loge montre déjà les bonnes personnes.
     pub fn sert(&self, qui: [usize; 2], fete: Option<usize>) -> bool {
@@ -38,8 +41,8 @@ impl Loge {
     pub fn montre(l: Lieu) -> bool {
         matches!(l, Lieu::Titre | Lieu::Menu | Lieu::Options | Lieu::Commandes | Lieu::Choix | Lieu::Duel | Lieu::Bilan)
     }
-    /// Avance de `dt` secondes et dessine les corps de l'écran `lieu` dans la vue de l'interface. `h` : hauteur de l'écran.
-    pub fn dessiner(&mut self, r: &mut Rendu, d: &Donnees, lieu: Lieu, dt: f32, h: u32) {
+    /// Avance de `dt` secondes et dessine les corps de l'écran `lieu` dans la vue de l'interface. `choix` : la ligne du menu. `h` : hauteur de l'écran.
+    pub fn dessiner(&mut self, r: &mut Rendu, d: &Donnees, lieu: Lieu, choix: usize, dt: f32, h: u32) {
         self.tau += (dt as f64 * 60.).min(4.);
         while (self.scene.n() as f64) < self.tau {
             self.scene.tic([Commande::default(); 2]);
@@ -51,10 +54,25 @@ impl Loge {
         // Le face à face range deux bandeaux l'un sur l'autre ; ailleurs, l'image couvre la page.
         let taille = if lieu == Lieu::Duel { [h * 16 / 9, h * 34 / 27] } else { [h * 16 / 9, h] };
         let mut cadres = [None; 2];
+        if self.lieu != Some(lieu) {
+            self.lieu = Some(lieu);
+            self.ici = [None; 2]
+        }
+        let file = 1. - (-15. * dt).exp();
         for i in 0..2 {
             let pose = &mut self.image.poses[i];
             let face = if pose.racine.miroir { -1. } else { 1. };
-            let Some((tour, c)) = cadrer(lieu, i, self.fete, face) else { continue };
+            let Some((tour, c)) = cadrer(lieu, choix, i, self.fete, face) else {
+                self.ici[i] = None;
+                continue;
+            };
+            let (tour, c) = match self.ici[i] {
+                Some((t, a)) => (t + (tour - t) * file, entre(a, c, file)),
+                // Celui qui entre arrive par son côté.
+                None if lieu == Lieu::Menu && self.ici[1 - i].is_some() => (tour, Cadre { place: [c.place[0] + 0.5 * i as f32, c.place[1]], ..c }),
+                None => (tour, c),
+            };
+            self.ici[i] = Some((tour, c));
             pose.racine.p = Vec3::new(0., pose.racine.p.y, 0.);
             // Le corps se tourne vers nous.
             pose.racine.q = Quat::from_rotation_y(-face * f32::to_radians(tour)) * pose.racine.q;
@@ -70,11 +88,22 @@ impl Loge {
 }
 
 /// De combien le corps `i` se tourne vers nous, en degrés, et son cadrage. `vise.y` est compté depuis la tête.
-fn cadrer(l: Lieu, i: usize, fete: Option<usize>, face: f32) -> Option<(f32, Cadre)> {
+fn cadrer(l: Lieu, choix: usize, i: usize, fete: Option<usize>, face: f32) -> Option<(f32, Cadre)> {
     let c = |y: f32, place: [f32; 2], metres: f32| Cadre { vise: Vec3::Y * y, place, metres, lampe: -face, ..Default::default() };
     match l {
-        Lieu::Titre if i == 0 => Some((52., Cadre { plongee: -0.5, ouverture: 32., ..c(-0.62, [0.5, 0.55], 2.0) })),
-        Lieu::Menu | Lieu::Options | Lieu::Commandes if i == 0 => Some((40., Cadre { plongee: -0.25, ..c(-0.38, [0.70, 0.55], 1.62) })),
+        // Le visage remplit la gueule.
+        Lieu::Titre if i == 0 => Some((34., Cadre { plongee: -0.10, ouverture: 22., ..c(0.03, [0.5, 0.40], 0.41) })),
+        // Chaque choix a son image : le duel, la garde, les poings, l'oeil, le dos.
+        Lieu::Menu => match (choix, i) {
+            (0, 0) => Some((26., Cadre { plongee: -0.25, ..c(-0.32, [0.55, 0.47], 1.5) })),
+            (0, _) => Some((30., Cadre { plongee: -0.25, ..c(-0.32, [0.85, 0.44], 1.5) })),
+            (1, 0) => Some((40., Cadre { plongee: -0.25, ..c(-0.62, [0.70, 0.55], 1.95) })),
+            (2, 0) => Some((62., Cadre { plongee: -0.12, ouverture: 40., ..c(-0.24, [0.60, 0.50], 0.92) })),
+            (3, 0) => Some((30., Cadre { plongee: 0.02, ouverture: 20., ..c(0.03, [0.70, 0.46], 0.40) })),
+            (_, 0) => Some((-140., Cadre { plongee: 0.1, ..c(-0.48, [0.70, 0.56], 1.9) })),
+            _ => None,
+        },
+        Lieu::Options | Lieu::Commandes if i == 0 => Some((40., Cadre { plongee: -0.25, ..c(-0.38, [0.70, 0.55], 1.62) })),
         Lieu::Choix => {
             let x = [0.25, 0.75][i];
             Some((38., Cadre { plongee: -0.2, coupe: [i as f32 * 0.5, 0., 0.5 + i as f32 * 0.5, 1.], ..c(-0.30, [x, 0.46], 1.62) }))
@@ -85,5 +114,17 @@ fn cadrer(l: Lieu, i: usize, fete: Option<usize>, face: f32) -> Option<(f32, Cad
         }
         Lieu::Bilan if fete == Some(i) => Some(([-40., 50.][i], Cadre { plongee: -0.35, ..c(-0.42, [0.33, 0.50], 1.6) })),
         _ => None,
+    }
+}
+/// Entre deux cadrages : la part `k` du chemin vers `b`.
+fn entre(a: Cadre, b: Cadre, k: f32) -> Cadre {
+    let m = |x: f32, y: f32| x + (y - x) * k;
+    Cadre {
+        vise: a.vise.lerp(b.vise, k),
+        place: [0, 1].map(|j| m(a.place[j], b.place[j])),
+        metres: m(a.metres, b.metres),
+        ouverture: m(a.ouverture, b.ouverture),
+        plongee: m(a.plongee, b.plongee),
+        ..b
     }
 }

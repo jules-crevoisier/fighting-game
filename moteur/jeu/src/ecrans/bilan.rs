@@ -3,7 +3,7 @@
 use super::betes::Vie;
 use super::charte::*;
 use glam::{Affine2, Vec2, Vec4, vec2};
-use moteur::ui::{Style, Ui, teinte};
+use moteur::ui::{Style, Ui, dechire, teinte};
 
 #[derive(Clone, Default)]
 pub struct Bilan {
@@ -54,7 +54,10 @@ pub fn dessiner(ui: &mut Ui, b: &Bilan, ici: usize, t: f32, bouge: f32, manette:
             let o = vec2(1735. + d.x, 462. - 260. * (1. - n));
             let coup = (1. - (t - 1.5).max(0.) / 0.2).clamp(0., 1.) * (t > 1.5) as i32 as f32;
             ui.sous(Affine2::from_translation(o + vec2((t * 90.).sin(), 0.) * 6. * coup), |ui| {
-                Dent { courbe: 0.07, contour: 0., plein: 1., graine: 4., ..Dent::nouvelle(Vec2::ZERO, vec2(-14., 285.), 215., c) }.dessiner(ui);
+                // Un croc de papier découpé : une face claire, une face d'ombre, la racine arrachée.
+                let croc = |x: f32, w: f32| dechire(&[vec2(x, 0.), vec2(x + w, 8.), vec2(-14., 285.)], 3.5, 16., 21);
+                ui.forme(&croc(-108., 216.), &papier(c));
+                ui.forme(&croc(-108., 58.), &papier(ombre(c, 0.45)));
                 ui.texte(&b.note, 6., 34., &Style { cale: 0.5, ..titre(160., ENCRE) })
             });
             ui.texte("NOTE", x, 540., &titre(56., OS))

@@ -2,7 +2,7 @@
 //! Les mesures sont en points de maquette, sur 1920 x 1080 ; la pose de l'affichage les met à l'échelle de l'écran.
 
 use glam::{Affine2, Vec2, Vec4, vec2};
-use moteur::ui::{Matiere, Police, Style, Ui, croc, dechire, hasard, teinte};
+use moteur::ui::{Matiere, Police, Style, Ui, croc, dechire, hasard, teinte, voile};
 
 pub const ENCRE: u32 = 0x0b1016;
 pub const OS: u32 = 0xf2e8d5;
@@ -345,12 +345,59 @@ pub fn colonne(ui: &mut Ui, l: &Colonne) {
 pub fn marque(ui: &mut Ui, x: f32, y: f32, taille: f32, c: u32) {
     fendu(ui, "FANGSHIFT", x, y, &titre(taille, c), taille * 0.03, -0.11)
 }
+/// Un fond passé à la main : larges coups de brosse, trame et éclaboussures, d'un ton à peine plus clair ou plus sombre.
+pub fn fond(ui: &mut Ui, c: Vec4, t: f32) {
+    let r = toute(ui);
+    ui.forme(&moteur::ui::rect(r[0], r[1], r[2], r[3]), &papier(c));
+    let (sombre, clair) = (ombre(c, 0.34), ton(c, 0.30));
+    for k in 0..7 {
+        let y = r[1] + r[3] * (k as f32 + 0.35 * hasard(k + 60)) / 6.;
+        let glisse = 30. * (t * 0.22 + k as f32 * 1.9).sin();
+        let a = vec2(r[0] - 260. + 500. * hasard(k + 71) + glisse, y + 170.);
+        let b = vec2(r[0] + r[2] * (0.72 + 0.4 * hasard(k + 82)) + glisse, y - 210.);
+        let c = if k % 3 == 1 { clair } else { sombre };
+        ui.pinceau(a, b, 90. + 150. * hasard(k + 93), voile(c, 0.42), 30. + k as f32 * 2.7)
+    }
+    // La trame mange le bas, comme une impression.
+    ui.forme(&dechire(&[vec2(r[0], r[1] + r[3] * 0.80), vec2(r[0] + r[2], r[1] + r[3] * 0.58), vec2(r[0] + r[2], r[1] + r[3]), vec2(r[0], r[1] + r[3])], 5., 40., 33), &Matiere::hachures(voile(sombre, 0.75), 15., 0.42));
+    for k in 0..34 {
+        let h = |n: u32| hasard(k * 5 + n);
+        let p = vec2(r[0] + r[2] * h(1), r[1] + r[3] * h(2));
+        let g = 3. + 17. * h(3).powi(4);
+        let l: Vec<Vec2> = (0..9).map(|i| p + Vec2::from_angle(i as f32 * 0.698) * g * (0.75 + 0.5 * hasard(k * 9 + i))).collect();
+        ui.forme(&l, &Matiere::uni(voile(if k % 4 == 0 { clair } else { sombre }, 0.8)))
+    }
+}
 /// Le mur derrière un combattant : sa couleur et sa bête.
 pub fn mur(ui: &mut Ui, f: &Fiche, x: f32, y: f32, k: f32, sens: f32, vie: super::betes::Vie) {
+    fond(ui, f.couleur, vie.t);
+    bete(ui, f, x, y, k, sens, vie)
+}
+/// La bête en relief : son ombre portée au loin, un liseré de lumière, puis sa masse.
+pub fn bete(ui: &mut Ui, f: &Fiche, x: f32, y: f32, k: f32, sens: f32, vie: super::betes::Vie) {
+    bete_en(ui, f, Affine2::from_translation(vec2(x, y)) * Affine2::from_scale(vec2(sens * k, k)), vie)
+}
+/// La même, dans une pose quelconque.
+pub fn bete_en(ui: &mut Ui, f: &Fiche, pose: Affine2, vie: super::betes::Vie) {
+    let dents = ton(f.couleur, 0.62);
+    for (d, c) in [(vec2(-46., 40.), ombre(f.couleur, 0.5)), (vec2(9., -10.), ton(f.couleur, 0.34)), (Vec2::ZERO, ombre(f.couleur, 1.25))] {
+        super::betes::dessiner(ui, f.bete, Affine2::from_translation(d) * pose, &papier(c), dents, vie)
+    }
+}
+/// Des lambeaux de papier qui passent devant tout, plus vite que le reste.
+pub fn lambeaux(ui: &mut Ui, c: Vec4, t: f32) {
     let r = toute(ui);
-    ui.forme(&moteur::ui::rect(r[0], r[1], r[2], r[3]), &papier(f.couleur));
-    let pose = Affine2::from_translation(vec2(x, y)) * Affine2::from_scale(vec2(sens * k, k));
-    super::betes::dessiner(ui, f.bete, pose, &papier(ombre(f.couleur, 0.9)), ton(f.couleur, 0.35), vie)
+    for k in 0..9 {
+        let h = |n: u32| hasard(k * 7 + n + 500);
+        let v = 40. + 90. * h(1);
+        let x = r[0] + (h(2) * r[2] + t * v).rem_euclid(r[2] + 200.) - 100.;
+        let y = r[1] + r[3] * h(3) + 50. * (t * (0.5 + h(4)) + 6. * h(5)).sin();
+        let g = 7. + 20. * h(6) * h(6);
+        let a = t * (0.6 + h(4)) + 6. * h(5);
+        let plie = (a * 1.7).sin();
+        let l = [vec2(-g, -g * 0.6), vec2(g * 0.8, -g * 0.8), vec2(g, g * 0.5), vec2(-g * 0.7, g * 0.7)].map(|p| vec2(x, y) + Vec2::from_angle(a).rotate(p * vec2(1., plie)));
+        ui.forme(&l, &papier(if k % 3 == 0 { teinte(OS) } else { c }))
+    }
 }
 /// Les corps et leur ombre d'encre, décalés de `d`.
 pub fn corps_ombres(ui: &mut Ui, v: f32, d: Vec2) {

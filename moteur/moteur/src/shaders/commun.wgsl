@@ -45,7 +45,7 @@ struct Vue {
     lampes: array<vec4f, 8>,  // lampes d'appoint, deux par deux : place et portée, couleur x force
     foule: vec4f,        // dernière fois que le public s'est levé, en secondes ; y : part fondue du cône de la lampe
     rompt: vec4f,        // porte qui lâche : côté (-1 ou 1), âge en secondes (0 : elle tient), à qui est l'ombre déchirée
-    panneau: vec4f,      // demi-largeur et hauteur du panneau qui reçoit les bêtes
+    panneau: vec4f,      // demi-largeur et hauteur du panneau qui reçoit les bêtes ; secondes avant que la tôle s'abatte, vitesse de la vague
 }
 @group(0) @binding(0) var<uniform> V: Vue;
 @group(0) @binding(1) var prof: texture_depth_2d;

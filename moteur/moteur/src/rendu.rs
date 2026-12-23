@@ -1361,7 +1361,7 @@ impl Rendu {
             let cede = gauche.max(droite) + crate::scene::RUPTURE / 60.;
             let age = if cede >= 0. && s >= cede { s - cede } else { 0. };
             v.rompt = Vec4::new(if droite > gauche { 1. } else { -1. }, age, im.perdant as f32, 0.);
-            v.panneau = Vec4::new(x.mur.panneau[0], x.mur.panneau[1], 0., 0.);
+            v.panneau = Vec4::new(x.mur.panneau[0], x.mur.panneau[1], crate::scene::FRACAS / 60., crate::scene::VAGUE);
             // Le public recule d'abord, puis se lève.
             v.foule = if cede >= 0. { Vec4::new(ko + 1.7, fondu, cede, 0.) } else { Vec4::new(ko, fondu, lourd.max(chute), 0.) };
             for (i, a) in x.lampes.iter().take(4).enumerate() {

@@ -115,6 +115,15 @@ fn vagues(p: vec2f) -> vec2f {
     }
     return g;
 }
+// La vague partie de la tôle abattue : pente de l'eau, puis part d'écume sur sa crête.
+fn grande_vague(p: vec2f) -> vec3f {
+    let age = V.rompt.y - V.panneau.z; if age <= 0. { return vec3f(0.); }
+    let d = p - vec2f(V.rompt.x * V.panneau.x * .5, -3.6); let r = length(d) + 1e-3; let x = r - age * V.panneau.w; let force = exp(-r * .10);
+    let crete = exp(-x * x * 9.); let suite = step(x, 0.) * exp(x * 1.1) * sin(x * 8.);
+    let bruit = br(p * 3.1 + V.mur_t.y * .4) * .6 + br(p * 8.3 - V.mur_t.y * .7) * .4;
+    let ecume = smoothstep(.30, .58, bruit) * (smoothstep(-.9, -.05, x) * smoothstep(.16, .02, x) + .5 * exp(min(x, 0.) * .8) * step(x, 0.) * exp(-age * .5));
+    return vec3f(d / r * (-x * 5. * crete + suite * .45) * .55 * force, ecume * force);
+}
 fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
     let u = e.pos.xy * V.ecran.zw + n.xz * vec2f(.35, .5) * min(1., 6. / e.pos.w); var m = vec3f(0.);
     // Plus la surface est rugueuse, plus le reflet s'étire vers le bas.
@@ -146,7 +155,7 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         // L'eau qui revient : fine, elle suit les creux de la dalle ; ses vagues tremblent sous les pieds.
         let fl = textureSampleLevel(flaques, fine, (e.w.xz - V.sol_r.xy) / (V.sol_r.zw - V.sol_r.xy), 0.).r;
         let fond = V.eau.x + (fl - .62) * .05; if fond <= 0. { discard; }
-        let g = vagues(e.w.xz) * smoothstep(0., .08, fond); let n = normalize(vec3f(-g.x, 1., -g.y));
+        let grande = grande_vague(e.w.xz); let g = vagues(e.w.xz) * smoothstep(0., .08, fond) + grande.xy; let n = normalize(vec3f(-g.x, 1., -g.y));
         let fr = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.); let bu = (1. - exp(-fond * 9. / max(v.y, .12))) * .85;
         let l = normalize(V.lampe.xyz - e.w);
         var r = reflet_du_sol(e, n, .004) * V.eau.z + eclat(n, v, l, .09, vec3f(.02)) / max(fr, .05) * PI * projecteur(e.w) * ombre_lampe(e.w, vec3f(0., 1., 0.));
@@ -154,7 +163,8 @@ fn reflet_du_sol(e: Coin, n: vec3f, flou: f32) -> vec3f {
         // Sombre sous les combattants, claire vers la porte : les jambes se détachent.
         let corps = V.eau_c.rgb * (.4 + projecteur(e.w) * .25) * mix(.40, 1., smoothstep(-1.5, -6., e.w.z));
         let a = fr + (1. - fr) * bu;
-        return vec4f(brume((r * fr + corps * (1. - fr) * bu) / a, e.w), a * smoothstep(0., .006, fond));
+        let ecume = vec3f(.80, .84, .78) * (projecteur(e.w) * .22 + panorama(vec3f(0., 1., 0.), 1.) * .6);
+        return vec4f(brume(mix((r * fr + corps * (1. - fr) * bu) / a, ecume, grande.z), e.w), max(a, grande.z) * smoothstep(0., .006, fond));
     }
     if role == 1u && V.rompt.y > 0. {
         // La tôle s'arrache le long d'une couture, en dents.

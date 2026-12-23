@@ -65,7 +65,7 @@ def ecrire_exr(f, a):
 def nettoyer(a):
     import cv2; return np.maximum(cv2.bilateralFilter(cv2.medianBlur(a.astype("f4"), 3), 9, 0.35 * float(np.median(a)) + 0.005, 4), 0)
 def rompre():
-    """Coupe la porte en six colonnes, après la cuisson, pour qu'une moitié puisse tomber au dernier K.O. Chaque colonne a son noeud et sa chute."""
+    """Coupe la porte en six colonnes, après la cuisson, pour qu'une moitié puisse tomber au dernier K.O. Chaque colonne a son noeud."""
     import bmesh; X, H, Z, L = 4.2, 3.65, -7.0, 1.4; T0 = 26 / 60; g = lambda t, a, b: max(0.0, min(1.0, (t - a) / (b - a)))
     for nom in ("mur_porte", "mur_porte_joints"):
         o = bpy.data.objects[nom]
@@ -77,12 +77,12 @@ def rompre():
             noeud = f"reac_porte_{c}"; e = bpy.data.objects.get(noeud)
             if not e:
                 e = bpy.data.objects.new(noeud, None); bpy.context.scene.collection.objects.link(e); e.rotation_mode = "QUATERNION"; s = 1 if c > 2 else -1; r = c - 4 if s > 0 else 1 - c
-                for k in range(61 if r >= 0 else 0):  # la porte craque, un gond saute, le coin tombe et rebondit, chaque tôle un peu plus loin que sa voisine
-                    t = k / 30; u = t - T0 - 0.05 * r; chute = 0.0
-                    if u > 0: d = 0.34; chute = (u / d) ** 2 if u < d else 1 - 0.13 * abs(math.sin((u - d) * 9)) * math.exp(-(u - d) * 5)
-                    tremble = 0.5 * math.sin(t * 70) * g(t, 0, T0) * (t < T0); a = math.radians(18 * chute + 0.5 * tremble); p = math.radians((0, 9)[r] * chute); av = math.radians((-3, -10)[r] * chute)
-                    M = mathutils.Matrix.Translation((s * L, 0, 0)) @ mathutils.Matrix.Rotation(s * a, 4, "Y") @ mathutils.Matrix.Translation((s * r * L, 0, 0)) @ mathutils.Matrix.Rotation(s * p, 4, "Y") @ mathutils.Matrix.Translation((-s * (r + 1) * L, 0, 0)) @ mathutils.Matrix.Rotation(av, 4, "X")
-                    M = mathutils.Matrix.Translation((0, -Z, 0)) @ M; e.matrix_basis = M; e.keyframe_insert("location", frame=k); e.keyframe_insert("rotation_quaternion", frame=k)
+                T, Ry, Rx = (lambda x, z=0: mathutils.Matrix.Translation((x, 0, z))), (lambda a: mathutils.Matrix.Rotation(math.radians(a), 4, "Y")), (lambda a: mathutils.Matrix.Rotation(math.radians(a), 4, "X"))
+                for k in range(121 if r >= 0 else 0):  # la porte craque, puis lâche : la tôle du milieu bascule et s'abat dans l'eau, celle du bord reste pendue par un coin
+                    t = k / 30; u = max(0.0, t - T0); tremble = 0.5 * math.sin(t * 70) * g(t, 0, T0) * (t < T0); M = Ry(s * tremble)
+                    if r == 0: f = (u / 0.75) ** 2.4 if u < 0.75 else 1 - 0.07 * abs(math.sin((u - 0.75) * 7)) * math.exp(-(u - 0.75) * 3); M = T(s * L) @ Rx(84.5 * f) @ Ry(s * (tremble + 5 * g(u, 0, 0.25))) @ T(-s * L)
+                    elif u > 0: M = T(s * X, H) @ Ry(-s * 17 * (1 - math.exp(-u * 1.7) * math.cos(u * 5.5))) @ Rx(-3 * g(u, 0, 0.4)) @ T(-s * X, -H)
+                    e.matrix_basis = mathutils.Matrix.Translation((0, -Z, 0)) @ M; e.keyframe_insert("location", frame=k); e.keyframe_insert("rotation_quaternion", frame=k)
                 e.matrix_basis = mathutils.Matrix.Translation((0, -Z, 0))
                 if r >= 0: e.animation_data.action.name = noeud
             q.parent = e; q.matrix_parent_inverse = mathutils.Matrix.Translation((0, Z, 0))

@@ -42,8 +42,11 @@ export function rouladeDe(garde: Pose, o: { couche?: Pose, ouvre?: number, haut?
     L: { l: [.13, -.2, .62], yaw: 6, heel: -70, knee: [.2, 1, .5] }, R: { l: [-.2, -.4, .6], yaw: -6, heel: -70, knee: [-.2, 1, .5] } })
   const passe = C({ pos: [-.04, .8, 0], yaw: -30, th: -240, bend: 34, tete: [30, 12], ...appui,
     L: { l: [.22, -.4, .5], yaw: 15, heel: -60, knee: [.3, .6, 1] }, R: { l: [-.24, -.42, .62], yaw: -6, heel: -40, knee: [-.2, 1, .6] } })
-  const g = garde.legL.ball, d = garde.legR.ball, V = 1.1 / 26   // le moteur recule le corps de 1,1 m en 26 images : un pied posé avance d'autant dans le clip
-  const pg = (f: number, y = 0): V3 => [g[0], y, g[2] - V * (26 - f)], pd = (f: number, y = 0): V3 => [d[0], y, d[2] - V * (26 - f)]
+  const g = garde.legL.ball, d = garde.legR.ball
+  // le moteur recule le corps de 1,1 m pendant le clip, en partant et en s'arrêtant en douceur : x(u) = 1,1 u² (3 − 2u),
+  // u = image / 26. Un pied posé avance d'autant dans le clip pour rester planté dans le jeu.
+  const reste = (f: number) => { const u = f / 26; return 1.1 * (1 - u * u * (3 - 2 * u)) }
+  const pg = (f: number, y = 0): V3 => [g[0], y, g[2] - reste(f)], pd = (f: number, y = 0): V3 => [d[0], y, d[2] - reste(f)]
   const retombe: Pose = (() => {
     const p = corps({ pos: [-.04, .55 + ha * .7, -.2], yaw: -34, th: -282, bend: 20, tete: [18, -14], ...pousseB,
       L: { l: [.13, -.1, .5], yaw: 18, heel: -30, knee: [1, .3, .8] }, R: { l: [-.14, -.1, .6], yaw: -10, heel: -18, knee: [-.3, .2, 1] } })
@@ -52,7 +55,7 @@ export function rouladeDe(garde: Pose, o: { couche?: Pose, ouvre?: number, haut?
   const tour = (p: Pose): Pose => enCorps({ ...p, pelvis: { ...p.pelvis, pitch: p.pelvis.pitch - 360 } })
   const fin = tour(garde)
   const accroupie: Pose = tour({ ...garde, pelvis: { pos: [-.03, .6, -.12], yaw: -38, pitch: 38, roll: 0 }, chest: { twist: -4, bend: 16, lean: 0 }, head: { yaw: 0, pitch: 10, roll: 0 },
-    armL: { space: 'chest', hand: [.3, -.1, .36], elbow: [.6, -.7, -.2], palm: [-.6, -.6, .3], clav: [0, 0], fingers: HAND.relaxed },
+    armL: { space: 'chest', hand: [.34, .02, .34], elbow: [.8, -.6, -.2], palm: [-.6, -.6, .3], clav: [0, 0], fingers: HAND.relaxed },
     armR: { space: 'chest', hand: [-.1, .04, .3], elbow: [-.7, -.7, .1], palm: [.8, -.2, .3], clav: [0, 0], fingers: HAND.fist },
     legL: { ...garde.legL, ball: [g[0], .07, pg(21)[2] - .22], heel: 20, knee: [.3, .3, 1] }, legR: { ...garde.legR, ball: pd(21), heel: 50 } })
   const pas: Pose = tour({ ...garde, pelvis: { ...garde.pelvis, pos: [garde.pelvis.pos[0], garde.pelvis.pos[1] - .08, garde.pelvis.pos[2] - .05], pitch: 15 }, chest: { ...garde.chest, bend: garde.chest.bend + 6 },

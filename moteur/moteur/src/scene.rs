@@ -1192,7 +1192,8 @@ impl Scene {
                 Demande { sol: false, y: y + leve, cle: (22, 0), ..b("launch", im, if casse && c.ecrase != 2 && self.dernier[i] == Etat::Envol { 6 } else { 2 }) }
             }
             Etat::Couche => Demande { sol: false, y: 0., ..b("launch", (27. + t * 1.25).min(52.), 0) },
-            Etat::Releve => b("rise", (t * 26. / self.duel.physique.releve as f32).min(26.), 2),
+            // Il se relève en roulant quand il tient l'arrière.
+            Etat::Releve => b(if c.roule * c.face < 0. && p.corps.gestes.contains_key("roulade_arriere") { "roulade_arriere" } else { "rise" }, (t * 26. / self.duel.physique.releve as f32).min(26.), 2),
             Etat::Ko if fige && !matches!(self.dernier[i], Etat::Envol | Etat::Tenu) => {
                 let ventre = c.recu.is_some_and(|r| self.duel.camps[1 - i].coups[r].reaction == Reaction::Ventre);
                 b(if ventre { "hit_ventre" } else { "hit_haut" }, 5., 0)

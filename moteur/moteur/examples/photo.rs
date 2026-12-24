@@ -58,15 +58,19 @@ fn main() {
         // « film » : [première, dernière, pas].
         if let Some(f) = s["film"].as_array() { let f: Vec<_> = f.iter().map(|v| v.as_i64().unwrap()).collect(); garder.extend((f[0]..=f[1]).step_by(f[2] as usize)) }
         for n in 1..=*garder.iter().max().unwrap() {
-            let mut cmd = Commande::default();
-            for l in s["script"].as_array().unwrap() {
-                if n >= l[0].as_i64().unwrap() && n < l[1].as_i64().unwrap() {
-                    for b in &l.as_array().unwrap()[2..] {
-                        let i = ["gauche", "droite", "haut", "bas", "leger", "lourd", "special", "dash"].iter().position(|x| *x == b.as_str().unwrap()).unwrap();
-                        cmd.mettre(BOUTONS[i], true)
+            // « script » mène le premier, « script_b » le second : [de, à, bouton…].
+            let ordres = ["script", "script_b"].map(|k| {
+                let mut cmd = Commande::default();
+                for l in s[k].as_array().into_iter().flatten() {
+                    if n >= l[0].as_i64().unwrap() && n < l[1].as_i64().unwrap() {
+                        for b in &l.as_array().unwrap()[2..] {
+                            let i = ["gauche", "droite", "haut", "bas", "leger", "lourd", "special", "dash"].iter().position(|x| *x == b.as_str().unwrap()).unwrap();
+                            cmd.mettre(BOUTONS[i], true)
+                        }
                     }
                 }
-            }
+                cmd
+            });
             // « crocs » peut aussi être une suite de [image, gauche, droite].
             if let Some(c) = &crocs && c[0].is_array() {
                 let v = |k: usize, i: usize| c[k][i].as_f64().unwrap() as f32;
@@ -76,7 +80,7 @@ fn main() {
             }
             // « shift » : [image, camp].
             if let Some(l) = s["shift"].as_array() && l[0].as_i64() == Some(n) { scene.bascule = Some((l[1].as_u64().unwrap() as usize, n as i32)) }
-            let cmd = match &mut ordi { Some(o) => [o[0].jouer(&scene.duel), o[1].jouer(&scene.duel)], None => [cmd, Commande::default()] };
+            let cmd = match &mut ordi { Some(o) => [o[0].jouer(&scene.duel), o[1].jouer(&scene.duel)], None => ordres };
             scene.tic(cmd);
             // « faits » : écrit ce qui se passe et à quelle image, pour choisir quoi photographier.
             if s["faits"].as_bool() == Some(true) { for f in &scene.duel.faits { println!("{n} {f:?}") } }

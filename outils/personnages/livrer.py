@@ -47,7 +47,7 @@ for s in('couleur','relief','matiere'):
 # --- tête : peau (atlas visage | crâne), bouche et cils dans l'atlas des yeux, avec toutes les formes
 tt='/tmp/t/'+nom; cv2.imwrite(f'{dos}/peau_tete-couleur.png',np.hstack([cv2.imread(f'{tt}-{k}-couleur.png') for k in('visage','crane')])); ru=np.hstack([cv2.imread(f'{tt}-{k}-rugosite.png',0) for k in('visage','crane')]); cv2.imwrite(f'{dos}/peau_tete-matiere.png',np.stack([np.zeros_like(ru),ru,np.full_like(ru,255)],-1))
 VI.tex_oeil('/tmp/t/_o.png',coul=tuple(K['iris']),blanc=tuple(K.get('blanc',(238,232,224)))); o=cv2.imread('/tmp/t/_o.png'); sw=np.zeros_like(o); w=sw.shape[1]//3
-for i,c in enumerate(((104,38,42),(226,218,200),(20,14,16))): sw[:,i*w:(i+1)*w+3]=c[::-1]
+for i,c in enumerate((tuple(K.get('gencive',(104,38,42))),(226,218,200),(20,14,16))): sw[:,i*w:(i+1)*w+3]=c[::-1]
 ma=np.zeros((64,128,3),np.uint8); ma[...,2]=255; ma[...,1]=26; ma[:,64:,1]=80; ma[:,107:,1]=215; cv2.imwrite(f'{dos}/yeux-couleur.png',np.hstack([o,sw])); cv2.imwrite(f'{dos}/yeux-matiere.png',ma)
 base=K.get('base'); VI.R_.update(K.get('formes',{}))
 if K.get('ebreche'): VI.ebrecher(e)

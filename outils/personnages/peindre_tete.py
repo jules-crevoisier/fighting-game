@@ -74,8 +74,10 @@ def peindre(p,face):
         if nom=='ilse' and sg<0: mix(ed(np.abs((x+4.6)+.5*(z-5.6))-.13,.06)*(d<w+.05),C['peau'])  # entaille
     # lèvres
     out=cat(np.r_[P68[48:60],P68[48:49]][:,[0,2]],4); di,_=seg(Q,out); ins=dedans(Q,out); m=ed(np.where(ins,-di,di),.12)*(y<-7.5)
-    mix(m*.8,C['levres']); rug[:]=rug*(1-m)+.34*m
-    inn=cat(np.r_[P68[60:68],P68[60:61]][:,[0,2]],4); dn,_=seg(Q,inn); mix(ed(dn-.05,.06)*.8*(y<-7.5),(52,18,20))
+    mix(m*.8,C['levres'])
+    if nom=='ilse': mix(m*.85*ed(-(z-P68[60:68][:,2].mean()),.25),(222,136,118))   # lèvre du haut claire : sombre, le moteur l'épaissit en trait d'encre
+    rug[:]=rug*(1-m)+.34*m
+    inn=cat(np.r_[P68[60:68],P68[60:61]][:,[0,2]],4); dn,_=seg(Q,inn); mix(ed(dn-.05,.06)*(.8 if nom=='bastien' else .8-.6*ed(-(z-P68[60:68][:,2].mean()),.12))*(y<-7.5),(52,18,20))
     # narines
     for sg in (1,-1): d=np.hypot((x-sg*.75)/.55,(z+.15-P68[33][2]+.05)/.32); mix(ed(d-1,.5)*(y<-9.5)*0.0,(40,16,14))
     if C['taches']:
@@ -98,9 +100,10 @@ def ombre(p,face):   # ombres placées à la main : quelques grandes formes, bor
     x,y,z=p[...,0],p[...,1],p[...,2]; O=np.full(x.shape,.5,np.float32); W=.07; J=P68[0:17]; o=np.argsort(J[:,1]); zj=np.interp(y,J[o,1],J[o,2]); k=np.zeros(x.shape,np.float32); cl=np.zeros(x.shape,np.float32)
     def forme(poly,Q,ou): 
         nonlocal k; P_=cat(np.r_[poly,poly[:1]],5); d,_=seg(Q,P_); k=np.maximum(k,ed(np.where(dedans(Q,P_),-d,d),W)*ou)
-    av=y<-5.; sous=ed(z-(zj-.35),W*2)*ed(-(z-(-11.2-.45*np.abs(x)*(y<0)+.5*np.clip(y,0,9))),W*3); k=np.maximum(k,sous*ed(z-(-3.3-1.45*(y+.2)),W*4)*ed(z-(-2.6),W*4))
+    av=y<-5.; fm=lambda *f,T=.75: T*np.logaddexp.reduce([q/T for q in f])   # coins arrondis : maximum adouci des bords
+    dos=(z+3.3+1.45*(y+.2)+.10*np.clip(z+7,-4,4)**2-.8)/1.76; cou=ed(z-(zj-.35),W*2)*ed(fm(dos,z+2.6,-(z+11.0+.45*np.abs(x)*(y<0)-.5*np.clip(y,0,9)+.05*np.clip(np.abs(x),0,6)**2*(y<0))),W*3); k=np.maximum(k,cou)
     if face:
-        nz=P68[33]; lb=P68[57]
+        nz=P68[33]; lb=P68[57]; bn=1. if nom=='bastien' else .55   # courte chez Ilse : en rage, la lèvre remonte dessus et l'ombre devient une moustache
         for c in(True,False):
             sg=1 if c else -1; Q=np.stack([x*sg,z],-1); cote=av&(x*sg>-.3); up=V0[VI.LID[c][0]][:,[0,2]]*[sg,1]; up=up[np.argsort(up[:,0])]; b=P68[22:27] if P68[22:27][:,0].mean()*sg>0 else P68[17:22]; b=b[:,[0,2]]*[sg,1]; b=b[np.argsort(b[:,0])]
             t=np.linspace(0,1,9); U_=np.stack([np.interp(t,np.linspace(0,1,len(up)),up[:,i]) for i in(0,1)],-1); B_=np.stack([np.interp(t,np.linspace(0,1,len(b)),b[:,i]) for i in(0,1)],-1); h=.42-.20*t**1.4 if nom=='bastien' else .46-.26*t**1.3
@@ -108,7 +111,7 @@ def ombre(p,face):   # ombres placées à la main : quelques grandes formes, bor
             l=1. if c else .55; q0=np.array([[1.0,3.1],[1.25,2.0],[1.75,.75],[2.0,-.15]]); q1=np.array([[1.55,-.35],[1.15,.55],[.85,1.8],[.8,2.9]]); forme(np.r_[q0[:,:]*[1,1],q1+np.array([(1-l)*.35,0])],Q,cote)   # côté du nez
             # sous la pommette : rien ; vu en jeu, une forme dure à cet endroit se lit comme une balafre
             for cx,cz,rx,rz in((4.3,1.0,1.7,.75),): cl=np.maximum(cl,ed(np.hypot((x*sg-cx)/rx,(z-cz+.25*(x*sg-cx))/rz)-1,.12)*cote)
-        Q=np.stack([x,z],-1); forme(np.array([[-1.35,nz[2]-.05],[0,nz[2]-.18],[1.35,nz[2]-.05],[.75,nz[2]-.75],[0,nz[2]-.95],[-.55,nz[2]-.7]]),Q,av); forme(np.array([[-1.5,lb[2]-.12],[0,lb[2]-.22],[1.5,lb[2]-.12],[.8,lb[2]-.75],[-.7,lb[2]-.75]]),Q,av)
+        Q=np.stack([x,z],-1); forme(np.array([[-1.35,nz[2]-.05],[0,nz[2]-.18],[1.35,nz[2]-.05],[.75,nz[2]-.75*bn],[0,nz[2]-.95*bn],[-.55,nz[2]-.7*bn]]),Q,av); forme(np.array([[-1.5,lb[2]-.12],[0,lb[2]-.22],[1.5,lb[2]-.12],[.8,lb[2]-.75],[-.7,lb[2]-.75]]),Q,av)
         jo=sm(z-(zj+.55),0,.25)*(1-sm(z,1.6,2.3))*sm(-y,-1.2,-.4)*sm(np.abs(x),2.6,3.2); O=O+.36*jo; cl=np.maximum(cl,ed(np.abs(x)-(.30-.02*z),.10)*(z>.9)*(z<4.6)*av); O=O+.16*cl
     O=np.clip(O,0,.94); return O*(1-k)+.14*k
 import os
@@ -117,5 +120,5 @@ for mat,u0,f in (('M_Face',0,True),('M_BackHead',1,False)):
     if os.path.exists(c): z=np.load(c); p,cov=z['p'],z['cov']
     else: p,cov=raster(mat,u0); np.savez(c,p=p,cov=cov)
     m=cv2.dilate(cov.astype(np.uint8),np.ones((9,9)))>0; q=p[m]; b=gaussian_filter(rng.normal(size=(T//4,T//4)),T/360); b=cv2.resize(b/b.std(),(T,T)); BR=b[m]
-    ob_=np.full((T,T),.5,np.float32); ob_[m]=ombre(q,f); ij=distance_transform_edt(~cov,return_distances=False,return_indices=True); ob_=ob_[ij[0],ij[1]]; cv2.imwrite(f"{out}/{nom}-{'visage' if f else 'crane'}-ombre.png",(ob_*255+.5).astype(np.uint8)); a,r=peindre(q,f); A=np.zeros((T,T,3),np.float32)+np.array(C['peau'],np.float32); A[m]=a; R=np.full((T,T),.56,np.float32); R[m]=r; k='visage' if f else 'crane'; ij=distance_transform_edt(~cov,return_distances=False,return_indices=True); A=A[ij[0],ij[1]]; R=R[ij[0],ij[1]]
+    ob_=np.full((T,T),.5,np.float32); ob_[m]=ombre(q,f); ij=distance_transform_edt(~cov,return_distances=False,return_indices=True); ob_=ob_[ij[0],ij[1]]; cv2.imwrite(f"{out}/{nom}-{'visage' if f else 'crane'}-ombre.png",(ob_*255+.5).astype(np.uint8)); a,r=peindre(q,f); A=np.zeros((T,T,3),np.float32)+np.array(C['peau'],np.float32); A[m]=a*(1+(.45 if nom=='bastien' else 0)*np.clip((.26-ob_[m])/.10,0,1)*(q[:,2]<-3))[:,None]; R=np.full((T,T),.56,np.float32); R[m]=r; k='visage' if f else 'crane'; ij=distance_transform_edt(~cov,return_distances=False,return_indices=True); A=A[ij[0],ij[1]]; R=R[ij[0],ij[1]]
     cv2.imwrite(f'{out}/{nom}-{k}-couleur.png',np.clip(A,0,255).astype(np.uint8)[...,::-1]); cv2.imwrite(f'{out}/{nom}-{k}-rugosite.png',(R*255).astype(np.uint8))

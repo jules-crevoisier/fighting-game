@@ -99,6 +99,11 @@ impl Affiche {
         let pose = haut(ui) * Affine2::from_translation(vec2(0., -210. * (1. - e)));
         // Écran plus étroit que la maquette : tout suit k. Plus large : les barres restent près du centre, sous les yeux.
         ui.sous(pose, |ui| {
+            // La nuit descend derrière les barres : les lampions et les fenêtres du décor ne se mêlent plus aux noms.
+            let nuit = [-2400., -30., 4800., 230.];
+            for _ in 0..2 {
+                ui.forme(&rect(nuit[0], nuit[1], nuit[2], nuit[3]), &Matiere::fondu_bas(voile(teinte(NOIR), 0.75), nuit))
+            }
             for i in 0..2 {
                 self.vie(ui, i)
             }

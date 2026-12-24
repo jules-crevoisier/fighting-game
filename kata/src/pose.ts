@@ -341,7 +341,9 @@ export function solve(rig: Rig, f: FramePose): Solved {
     set(Ft, footQ)
     const te = rig.idx.get(side + 'Toe_End'), toeLen = te != null ? rig.joints[te].p0.distanceTo(p0(Tb)) / s * 1.25 : .1
     // orteils : à plat tant que le pied est au sol ; quand il se lève, ils se détendent sans jamais passer sous le sol
-    const flat = -Math.max(0, heel - Math.asin(Math.min(1, Math.max(0, leg.ball[1]) / toeLen)) / DEG)
+    // corps renversé : le talon est donné par rapport au bassin, on reprend ici l'inclinaison réelle du pied
+    const talon = f.rel ? Math.asin(Math.max(-1, Math.min(1, -new T.Vector3(0, 0, 1).applyQuaternion(footQ).y))) / DEG : heel
+    const flat = -Math.max(0, talon - Math.asin(Math.min(1, Math.max(0, leg.ball[1]) / toeLen)) / DEG)
     set(Tb, footQ.clone().multiply(rot(AX, leg.toe ?? flat)))
   }
   // Os restants : suivent leur parent

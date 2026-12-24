@@ -12,6 +12,7 @@ import { airsDe } from './airs.ts'
 import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
 import { echappeeDe, subiDe } from './saisie.ts'
+import { rouladeDe } from './roulade.ts'
 
 type V3 = [number, number, number]
 const brut: Pose = {
@@ -1163,3 +1164,6 @@ export const miseAMort: Move = {
     { f: 48, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
+
+// --- Roulade arrière au relevé : voir roulade.ts.
+export const roulade = rouladeDe(garde)

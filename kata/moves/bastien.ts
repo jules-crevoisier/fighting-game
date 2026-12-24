@@ -11,6 +11,7 @@ import { airsDe } from './airs.ts'
 import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
 import { echappeeDe, subiDe } from './saisie.ts'
+import { rouladeDe } from './roulade.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 
 const brut: Pose = {
@@ -1195,3 +1196,6 @@ export const kickTenue: Move = {
     { f: 16, pose: fArme, label: 'armé', ease: 'flow' },
   ],
 }
+
+// --- Roulade arrière au relevé : voir roulade.ts.
+export const roulade = rouladeDe(garde, { ouvre: .11, haut: .17 })

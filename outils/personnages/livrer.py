@@ -47,9 +47,10 @@ for s in('couleur','relief','matiere'):
 # --- tête : peau (atlas visage | crâne), bouche et cils dans l'atlas des yeux, avec toutes les formes
 tt='/tmp/t/'+nom; cv2.imwrite(f'{dos}/peau_tete-couleur.png',np.hstack([cv2.imread(f'{tt}-{k}-couleur.png') for k in('visage','crane')])); ru=np.hstack([cv2.imread(f'{tt}-{k}-rugosite.png',0) for k in('visage','crane')]); cv2.imwrite(f'{dos}/peau_tete-matiere.png',np.stack([np.zeros_like(ru),ru,np.full_like(ru,255)],-1))
 VI.tex_oeil('/tmp/t/_o.png',coul=tuple(K['iris']),blanc=tuple(K.get('blanc',(238,232,224)))); o=cv2.imread('/tmp/t/_o.png'); sw=np.zeros_like(o); w=sw.shape[1]//3
-for i,c in enumerate(((150,62,62),(226,218,200),(20,14,16))): sw[:,i*w:(i+1)*w+3]=c[::-1]
+for i,c in enumerate(((104,38,42),(226,218,200),(20,14,16))): sw[:,i*w:(i+1)*w+3]=c[::-1]
 ma=np.zeros((64,128,3),np.uint8); ma[...,2]=255; ma[...,1]=26; ma[:,64:,1]=80; ma[:,107:,1]=215; cv2.imwrite(f'{dos}/yeux-couleur.png',np.hstack([o,sw])); cv2.imwrite(f'{dos}/yeux-matiere.png',ma)
 base=K.get('base'); VI.R_.update(K.get('formes',{}))
+if K.get('ebreche'): VI.ebrecher(e)
 def total(V):   # sommets : tête+bouche, puis cils
     Q,Fb=VI.cils(V,e['yeux'],e['k'],**K['cils']); r=X(e['V']); return np.r_[r+(X(V)-r)*T['fige'][:,None]+T['cou'],X(Q)],Fb
 V0=VI.pose(e,'calme',base=base); P0,Fc=total(V0); nV=len(V0)
@@ -69,14 +70,14 @@ R=VI.R_; base_ict=dict(machoire='jawOpen',cligne_g='eyeBlink_L',cligne_d='eyeBli
 R['machoire_serree']={'browDown_*':.8,'eyeSquint_*':.5,'mouthPress_*':.8,'noseSneer_*':.35,'cheekSquint_*':.3}
 dispo={k[2:] for k in D.files if k.startswith('E_')}; faits=['calme']
 ks=o.shape_key_add(name='calme')
-for n in['effort','cri','douleur','victoire','cligne','machoire_serree']+list(base_ict):
+for n in['effort','cri','douleur','victoire','cligne','machoire_serree']+list(base_ict)+['garde','rage']:
     if n in base_ict:
         c=base_ict[n]
         if (c[:-1]+'L' if c.endswith('*') else c) not in dispo:
             if c.endswith('*') and c[:-2] in dispo: c=c[:-2]
             else: print('absent',c); continue
         R[n]={c:1.}
-    try: Vn=VI.pose(e,n,base=base) if n in('effort','cri','douleur','victoire') else VI.hors_globe(V0+VI.melange(n)@e['R'].T*(e['g'] if 'g' in e else np.ones(len(V0)))[:,None]*float(e['k']),e['yeux'])
+    try: Vn=VI.pose(e,n,base=base) if n in('effort','cri','douleur','victoire','garde','rage') else VI.hors_globe(V0+VI.melange(n)@e['R'].T*(e['g'] if 'g' in e else np.ones(len(V0)))[:,None]*float(e['k']),e['yeux'])
     except KeyError as z: print('absent',n,z); continue
     P=total(Vn)[0][us]; k=o.shape_key_add(name=n); k.data.foreach_set('co',P.astype(np.float32).ravel()); faits.append(n)
 for q in o.data.shape_keys.key_blocks[1:]: q.value=0.   # Blender 5 crée les formes à 1

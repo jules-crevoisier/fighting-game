@@ -73,11 +73,26 @@ R_={ # recettes d'expression (noms ICT/ARKit ; * = deux côtés)
  'douleur':{'eyeBlink_L':1.,'eyeSquint_L':1.,'cheekSquint_L':1.,'browDown_L':.55,'browDown_R':.10,'eyeBlink_R':.30,'eyeSquint_R':.7,'cheekSquint_R':.4,'browInnerUp_*':1.3,'noseSneer_L':.9,'noseSneer_R':.3,'mouthFrown_*':1.25,'mouthStretch_L':1.1,'mouthStretch_R':.5,'mouthLowerDown_L':.9,'mouthLowerDown_R':.35,'mouthUpperUp_L':.35,'jawOpen':.24,'jawLeft':.7,'mouthLeft':.5},
  'victoire':{'mouthSmile_L':.95,'mouthSmile_R':.75,'jawOpen':.25,'mouthUpperUp_*':.35,'cheekSquint_*':.55,'browOuterUp_*':.45,'browInnerUp_*':.2,'eyeSquint_*':.3},
  'cligne':{'eyeBlink_*':1.0},
+ 'garde':{},'rage':{},   # une recette par personnage, dans persos.json
 }
+def narines():   # ailes du nez écartées et remontées : aucune forme ICT ne le fait
+    d=np.zeros_like(V0)
+    for sg in (1,-1):
+        q=np.flatnonzero((V0[:9409,0]*sg>.6)&(V0[:9409,1]<-9)&(np.abs(V0[:9409,2]+.55)<.9)); a=V0[q[np.argsort(-V0[q,0]*sg*(np.abs(V0[q,0])<1.75))[0]]]
+        w=np.exp(-(((V0[:NS]-a)/[.55,.9,.55])**2).sum(1)); d[:NS]+=w[:,None]*np.array([sg*.30,-.02,.12])
+    return d
+def ebrecher(e,dent=18221):   # coin cassé en biais sur l'incisive latérale du haut, côté droit (celui que la caméra voit en jeu)
+    T=[[i for i in f if i>=0] for f,m in zip(F,MAT) if m=='M_Teeth']; v={dent}; n=0
+    while len(v)!=n:
+        n=len(v)
+        for q in T:
+            if v.intersection(q): v.update(q)
+    v=np.array(sorted(v)); P=V0[v]; u=(P[:,0]-P[:,0].min())/np.ptp(P[:,0]); bas=P[:,2].min(); seuil=bas+1.25-.95*u   # le plus haut vers la canine
+    dz=np.maximum(0,seuil-P[:,2]); d=np.zeros((len(v),3)); d[:,2]=dz; e['V'][v]+=d@e['R'].T*float(e['k']); return v
 def melange(nom):
     d=np.zeros_like(V0)
     for k,v in R_[nom].items():
-        for n in ([k[:-1]+'L',k[:-1]+'R'] if k.endswith('*') else [k]): d+=v*D['E_'+n]
+        for n in ([k[:-1]+'L',k[:-1]+'R'] if k.endswith('*') else [k]): d+=v*(narines() if n=='narines' else D['E_'+n])
     return d
 def hors_globe(V,yeux,marge=1.04):
     for ce in yeux:

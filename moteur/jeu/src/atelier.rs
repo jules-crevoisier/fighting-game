@@ -57,6 +57,7 @@ const REGLE: &[Mot] = &[
     ("vie", "Vie", "", 100., 3000.),
     ("mur", "Demi-longueur de la rue", "En mètres.", 2., 10.),
     ("largeur", "Écart entre deux corps", "En mètres.", 0.2, 1.2),
+    ("aise", "Écart en garde", "Celui que deux corps trop serrés reprennent, en mètres.", 0.2, 1.4),
     ("depart", "Distance de départ", "De chacun au centre, en mètres.", 0.5, 4.),
     ("manches", "Manches à gagner", "", 1., 5.),
     ("duree", "Durée d'une manche", "En secondes.", 10., 180.),

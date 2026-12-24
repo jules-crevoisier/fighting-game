@@ -105,3 +105,38 @@ fn la_bete_mord_au_bout_de_la_serie_simple() {
         assert!(mordu, "{id}")
     }
 }
+#[test]
+fn deux_gardes_serrees_se_redonnent_de_l_air_et_tout_porte_a_cette_distance() {
+    let r = commun::regles();
+    use Bouton::*;
+    let mut rates = vec![];
+    for a in ["ilse", "bastien"] {
+        for b in ["ilse", "bastien"] {
+            for touches in [&[Leger][..], &[Lourd], &[Bas, Leger], &[Bas, Lourd], &[Droite, Lourd], &[Leger, Lourd]] {
+                let mut d = commun::duel(&r, a, b);
+                d.phase = Phase::Combat;
+                (d.c[0].x, d.c[1].x) = (-r.physique.largeur / 2., r.physique.largeur / 2.);
+                for _ in 0..30 {
+                    d.pas([Commande::default(); 2])
+                }
+                let ecart = d.c[1].x - d.c[0].x;
+                assert!((ecart - r.physique.aise).abs() < 0.01, "écart de {ecart}");
+                for _ in 0..20 {
+                    d.pas([Commande::default().avec(Droite), Commande::default()])
+                }
+                let ecart = d.c[1].x - d.c[0].x;
+                assert!((ecart - r.physique.aise).abs() < 0.01, "en marchant sur lui, écart de {ecart}");
+                d.pas([Commande::default(); 2]);
+                let c = touches.iter().fold(Commande::default(), |c, b| c.avec(*b));
+                let porte = (0..40).any(|n| {
+                    d.pas([if n < 3 { c } else { Commande::default() }, Commande::default()]);
+                    d.faits.iter().any(|f| matches!(f, Fait::Impact { par: 0, .. } | Fait::Saisie(0)))
+                });
+                if !porte {
+                    rates.push(format!("{a} contre {b} : {touches:?}"))
+                }
+            }
+        }
+    }
+    assert!(rates.is_empty(), "ne portent pas : {rates:#?}")
+}

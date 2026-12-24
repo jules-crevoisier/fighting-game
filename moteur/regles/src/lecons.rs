@@ -325,7 +325,7 @@ impl Ecole {
                     r
                 }
             }
-            "LA VOLTE" if ecart > d.camps[0].portees[NomCoup::Jab as usize] + 0.1 => r.avec(vers),
+            "LA VOLTE" if ecart > d.camps[0].portees[NomCoup::Jab as usize].max(d.physique.aise) + 0.1 => r.avec(vers),
             "LA VOLTE" if c.etat == Etat::Coup && c.touche => ensemble(r),
             "LA VOLTE" => {
                 if appui {

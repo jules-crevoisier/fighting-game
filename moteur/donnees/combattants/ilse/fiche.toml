@@ -38,5 +38,6 @@ descente = 1.0
 
 # [coups.jab] : ne mettre ici que ce qui change par rapport à regles.toml.
 [coups]
+jab = { avance = 0.30 }           # un pas de plus, pour entrer sous une garde plus longue que la sienne
 hook = { degats = 108 }          # elle porte moins loin que Bastien : ses coups lourds paient mieux
 kick = { degats = 124 }

@@ -308,8 +308,6 @@ physique! {
     prise_portee: f64,
     prise_degats: f64,
     prise_duree: i32,
-    /// Écart des deux corps pendant la saisie, en mètres.
-    prise_ecart: f64,
     /// Images pour s'échapper d'une prise, et images sans prise possible après un coup reçu ou bloqué.
     echappee: i32,
     sauf_prise: i32,
@@ -587,6 +585,8 @@ pub struct Camp {
     pub ecarts: Portees,
     /// Vitesse de déplacement, 1 pour la normale.
     pub allure: f64,
+    /// À quelle distance il tient l'autre dans une prise, en mètres : ses clips de prise sont faits pour elle.
+    pub saisie: f64,
     /// Son bouton d'ombre lance des charges.
     pub charges: bool,
     pub bete: Bete,

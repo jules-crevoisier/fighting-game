@@ -87,6 +87,9 @@ pub enum Poids {
     Normal,
     Lourd,
 }
+fn saisie() -> f64 {
+    0.95
+}
 fn un() -> f64 {
     1.
 }
@@ -124,6 +127,9 @@ pub struct Fiche {
     pub affiche: Affiche,
     #[serde(default = "un")]
     pub allure: f64,
+    /// À quelle distance il tient l'autre dans une prise.
+    #[serde(default = "saisie")]
+    pub saisie: f64,
     /// Son spécial lance des charges explosives (réglées dans `regles.toml`).
     #[serde(default)]
     pub charges: bool,

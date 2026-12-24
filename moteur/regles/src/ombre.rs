@@ -319,16 +319,17 @@ impl Duel {
                 // Tiré au corps à corps ; vers l'arrière, les deux tournent d'abord d'un demi-tour ; puis il est jeté.
                 let jete = crate::lisse(p.echappee as f64, p.prise_duree as f64 - 4., m.t as f64);
                 let pres = (self.c[j].x - m.x).abs();
+                let saisie = self.camps[i].saisie;
                 let ecart = if m.dos && m.t <= DEMI_TOUR {
                     if m.t == DEMI_TOUR / 2 {
                         self.c[i].face = -m.face;
                         self.c[j].face = m.face
                     }
-                    p.prise_ecart * (std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, m.t as f64)).cos().abs()
+                    saisie * (std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, m.t as f64)).cos().abs()
                 } else if m.t < 6 {
-                    pres + (p.prise_ecart - pres) * 0.4
+                    pres + (saisie - pres) * 0.4
                 } else {
-                    p.prise_ecart + 0.53 * jete
+                    saisie + 0.53 * jete
                 };
                 let m = self.c[i];
                 let x = m.x + m.face * ecart;

@@ -129,6 +129,7 @@ const FICHE: &[Mot] = &[
     ("double", "Nom du double", "Quand les deux camps prennent le même.", 0., 0.),
     ("mot", "Présentation", "", 0., 0.),
     ("allure", "Allure", "Vitesse de déplacement : 1 est la normale.", 0.4, 2.),
+    ("saisie", "Écart de prise", "Mètres entre les deux corps quand il tient l'autre.", 0.7, 1.3),
     ("charges", "Charges explosives", "Son spécial en lance une ; le grand spécial passe sur bas + spécial.", 0., 0.),
     ("corps", "Largeur du corps", "En mètres.", 0.1, 1.),
     ("matiere", "Son des coups", "", 0., 0.),

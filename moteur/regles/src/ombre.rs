@@ -324,11 +324,11 @@ impl Duel {
                         self.c[i].face = -m.face;
                         self.c[j].face = m.face
                     }
-                    0.72 * (std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, m.t as f64)).cos().abs()
+                    p.prise_ecart * (std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, m.t as f64)).cos().abs()
                 } else if m.t < 6 {
-                    pres + (0.72 - pres) * 0.4
+                    pres + (p.prise_ecart - pres) * 0.4
                 } else {
-                    0.72 + 0.53 * jete
+                    p.prise_ecart + 0.53 * jete
                 };
                 let m = self.c[i];
                 let x = m.x + m.face * ecart;

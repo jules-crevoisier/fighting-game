@@ -306,6 +306,8 @@ physique! {
     prise_portee: f64,
     prise_degats: f64,
     prise_duree: i32,
+    /// Écart des deux corps pendant la saisie, en mètres.
+    prise_ecart: f64,
     /// Images pour s'échapper d'une prise, et images sans prise possible après un coup reçu ou bloqué.
     echappee: i32,
     sauf_prise: i32,

@@ -1,4 +1,4 @@
-# greffer_formes.py rig.glb ancien_modele.glb nouveau_modele.glb sortie.glb forme[,forme] : ajoute des formes de visage à un rig déjà fait.
+# greffer_formes.py rig.glb ancien_modele.glb nouveau_modele.glb sortie.glb forme[,forme] : ajoute (ou remplace) des formes de visage dans un rig déjà fait.
 # Os, poids, triangles, UV et ordre des sommets restent identiques ; les sommets de repos déplacés entre les deux modèles (dent ébréchée) suivent.
 import sys,json,struct,numpy as np
 from scipy.spatial import cKDTree
@@ -25,7 +25,7 @@ faits=set()
 for m,p,mat in R.prims():
     if not p.get('targets'): continue
     nt=m['extras']['targetNames']; faits.add(id(m)); iz=p['targets'][nt.index('calme')]['POSITION']
-    if mat not in('peau_tete','yeux'): p['targets']+=[{'POSITION':iz} for _ in noms]; continue
+    if mat not in('peau_tete','yeux'): p['targets']+=[{'POSITION':iz} for n in noms if n not in nt]; continue
     pa,pn=pr(A,mat)[1],pr(N,mat)[1]; ma=pr(N,mat)[0]; at=lambda g,q,k:g.lire(q['attributes'][k])
     Pa,Pn,Ua,Un,Nn=at(A,pa,'POSITION'),at(N,pn,'POSITION'),at(A,pa,'TEXCOORD_0'),at(N,pn,'TEXCOORD_0'),at(N,pn,'NORMAL'); assert len(Pa)==len(Pn) and np.abs(Ua-Un).max()<1e-6,'ordre des sommets différent'
     P,U=at(R,p,'POSITION'),at(R,p,'TEXCOORD_0'); d,i=cKDTree(np.c_[Pa+[0,dy,0],Ua*.05]).query(np.c_[P,U*.05]); ok=d<2e-5; i=np.where(ok,i,0)
@@ -34,9 +34,12 @@ for m,p,mat in R.prims():
     t0=nt.index('cri'); e=np.abs(R.lire(p['targets'][t0]['POSITION'])-A.lire(pa['targets'][t0]['POSITION'])[i])[ok].max(); print('  écart sur « cri »',float(e)); assert e<2e-4
     bouge=ok&(np.abs(Pn-Pa).max(1)[i]>1e-6)
     if bouge.any(): R.ecrire(p['attributes']['POSITION'],bouge,(P+(Pn-Pa)[i])[bouge]); R.ecrire(p['attributes']['NORMAL'],bouge,Nn[i][bouge]); print('  sommets de repos déplacés',int(bouge.sum()))
-    for n in noms: p['targets'].append({'POSITION':R.ajouter(np.where(ok[:,None],N.lire(pn['targets'][ma['extras']['targetNames'].index(n)]['POSITION'])[i],0))})
+    for n in noms:
+        M=np.where(ok[:,None],N.lire(pn['targets'][ma['extras']['targetNames'].index(n)]['POSITION'])[i],0)
+        if n in nt: a=p['targets'][nt.index(n)]['POSITION']; R.ecrire(a,slice(None),M); R.j['accessors'][a].update(min=np.float32(M).min(0).tolist(),max=np.float32(M).max(0).tolist())   # déjà greffée : remplacée sur place
+        else: p['targets'].append({'POSITION':R.ajouter(M)})
 for m in R.j['meshes']:
-    if id(m) in faits: m['extras']['targetNames']+=noms; m['weights']=[0]*len(m['extras']['targetNames'])
+    if id(m) in faits: m['extras']['targetNames']+=[n for n in noms if n not in m['extras']['targetNames']]; m['weights']=[0]*len(m['extras']['targetNames'])
 while len(R.b)%4: R.b.append(0)
 R.j['buffers'][0]['byteLength']=len(R.b); J=json.dumps(R.j,separators=(',',':'),ensure_ascii=False).encode(); J+=b' '*(-len(J)%4)
 open(sortie,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(J)+len(R.b))+struct.pack('<I4s',len(J),b'JSON')+J+struct.pack('<I4s',len(R.b),b'BIN\0')+R.b); print('écrit',sortie)

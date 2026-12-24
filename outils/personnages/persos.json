@@ -58,18 +58,18 @@
     "noseSneer_R": 0.15
    },
    "rage": {
-    "mouthSmile_R": 0.95,
-    "mouthSmile_L": 0.25,
-    "mouthUpperUp_R": 0.65,
-    "mouthUpperUp_L": 0.45,
-    "mouthLowerDown_*": 0.95,
-    "mouthStretch_*": 0.45,
-    "jawOpen": 0.04,
-    "cheekSquint_*": 0.6,
-    "eyeSquint_*": 0.15,
-    "eyeWide_*": 0.35,
-    "browDown_*": 1.15,
-    "noseSneer_*": 0.55
+    "mouthSmile_R": 0.8,
+    "mouthSmile_L": 0.3,
+    "mouthUpperUp_R": 0.95,
+    "mouthUpperUp_L": 0.6,
+    "mouthLowerDown_*": 1.3,
+    "mouthStretch_*": 0.7,
+    "jawOpen": 0.34,
+    "cheekSquint_*": 0.7,
+    "eyeSquint_*": 0.1,
+    "eyeWide_*": 0.6,
+    "browDown_*": 1.6,
+    "noseSneer_*": 1.0
    }
   }
  },
@@ -171,18 +171,19 @@
     "eyeWide_*": 0.15
    },
    "rage": {
-    "mouthStretch_*": 1.1,
-    "mouthUpperUp_*": 0.9,
-    "mouthLowerDown_*": 1.3,
-    "mouthFrown_*": 0.3,
-    "jawOpen": 0.05,
-    "browDown_*": 1.25,
-    "browInnerUp_*": -0.2,
-    "noseSneer_*": 1.05,
-    "narines": 1.4,
-    "eyeSquint_*": 0.2,
-    "cheekSquint_*": 0.8,
-    "eyeWide_*": 0.4
+    "mouthStretch_*": 1.0,
+    "mouthUpperUp_*": 1.15,
+    "mouthLowerDown_*": 1.4,
+    "mouthFrown_*": 0.35,
+    "jawOpen": 0.32,
+    "jawForward": 0.4,
+    "browDown_*": 1.7,
+    "browInnerUp_*": -0.35,
+    "noseSneer_*": 1.3,
+    "narines": 1.6,
+    "eyeSquint_*": 0.1,
+    "eyeWide_*": 0.7,
+    "cheekSquint_*": 0.8
    }
   }
  }

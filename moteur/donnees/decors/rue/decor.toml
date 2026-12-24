@@ -1,0 +1,26 @@
+nom = "La rue commerçante"
+pave = "pave.png"        # sol, 18 m sur 9 m
+flaques = "flaques.png"  # eau sur le sol, en blanc
+facade = "facade.png"    # ce que l'eau reflète
+
+# Du plus lointain au plus proche. Tailles en mètres ; bas = hauteur du bord inférieur ; recul = distance derrière les combattants.
+[[plans]]
+image = "fond.png"
+largeur = 30
+hauteur = 15
+bas = -1.5
+recul = 19
+
+[[plans]]
+image = "ruelle.png"
+largeur = 12
+hauteur = 9.8
+bas = -0.82
+recul = 8
+
+[[plans]]
+image = "rue.png"
+largeur = 18
+hauteur = 8
+bas = -0.05
+recul = 4.2

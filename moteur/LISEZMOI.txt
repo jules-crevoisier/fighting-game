@@ -1,0 +1,32 @@
+FANGSHIFT, version PC
+
+Lancer : double-clic sur Fangshift.exe. Garde le dossier « donnees » à côté.
+Windows peut afficher un avertissement, car le jeu n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+
+CLAVIER
+Flèches ou ZQSD : bouger, sauter, se baisser. Reculer : garde.
+J : léger    K : lourd    L : ta bête    Espace ou Maj : dash
+Deux fois en avant, ou dash puis avant : courir. Bas + dash : esquive.
+Bas + J : coup bas. Avant + K : coup plongeant. Bas + K : uppercut, puis haut pour suivre en l'air. J + K : prise.
+
+TA BÊTE
+Six crocs pour les deux bêtes. Plus la tienne en a, plus elle est grande et forte. Chaque croc dépensé passe à l'autre.
+L : elle mord.  Avant + L : son attaque à elle.  Bas + L : elle se couche, L la fait surgir. (gratuit)
+K + L : assaut qui encaisse un coup, ou riposte en garde (1 croc). Frappé : elle te libère (2 crocs).
+Dash quand ton coup touche : repartir aussitôt (1 croc).
+J + L : le SHIFT, elle prend ton corps (3 crocs). J + L encore : mise à mort.
+
+MANETTE
+Stick ou croix : bouger. A : sauter. X : léger. Y ou B : lourd. RB ou RT : ta bête. LB ou LT : dash. Start : pause.
+
+Échap : pause, choix des combattants et du niveau    F3 : mesures de vitesse    F11 : plein écran ou fenêtre
+
+CHANGER LE JEU
+F1 ouvre l'atelier : les coups, les combattants, les règles, l'image et le décor se règlent pendant que le jeu tourne.
+  Les bords colorés de la ligne de temps se tirent à la souris. Laisse la souris sur un nom pour lire son explication.
+  Tout est enregistré à chaque changement. Ctrl+Z défait, Ctrl+Y refait.
+Les mêmes réglages s'ouvrent aussi avec le Bloc-notes, dans le dossier « donnees » : enregistre, et le jeu les prend tout de suite.
+Volumes : donnees/options.toml (ensemble, musique, effets, ambiance). Mixage complet : donnees/son.toml.
+Garde une copie du dossier « donnees » avant de gros changements.
+
+En quittant, le jeu écrit mesures.txt : la vitesse réelle de la partie. En cas de souci, journal.txt dit ce qui s'est passé.

@@ -1,0 +1,9 @@
+[package]
+name = "regles"
+version = "0.1.0"
+edition = "2024"
+description = "Les règles du combat, sans image ni son. Tout ce qui se règle vient de fichiers."
+
+[dependencies]
+serde = { workspace = true }
+toml = { workspace = true }

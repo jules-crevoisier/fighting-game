@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["regles", "moteur", "jeu", "sonotheque"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "vulkan", "dx12", "wgsl"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
+# Pour travailler : presque aussi rapide, bien plus vite compilé.
+[profile.rapide]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

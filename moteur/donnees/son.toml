@@ -1,0 +1,61 @@
+# Mixage du jeu. Relu dès qu'il est enregistré. Volumes : 1 = tel que fabriqué. Décibels : 6 = deux fois.
+pousse = 1.5            # ce qu'on demande au limiteur, en dB : plus haut, plus dense
+
+[volumes]
+impact = 1.6
+mouvement = 0.4
+bete = 0.28             # les bêtes et les cris des combattants
+ambiance = 0.35
+musique = 0.35
+interface = 0.8
+
+[echo]                  # part de chaque famille envoyée dans l'écho du lieu
+impact = 0.10
+mouvement = 0.12
+bete = 0.18
+ambiance = 0.05         # le public et la nuit ont déjà le leur
+musique = 0.0
+interface = 0.0
+
+[baisse]                # de combien un gros impact fait taire chaque famille, en dB ; un cri fait la moitié
+impact = 0.0
+mouvement = 5.0
+bete = 0.0
+ambiance = 8.0
+musique = 8.0
+interface = 0.0
+
+# Coups, gardes et passages d'air selon leur force : les petits font la place des grands
+[forces]
+leger = 0.4
+moyen = 0.6
+
+# Couches jouées avec un impact selon sa force : [son, volume, chance de 0 à 1]
+[compagnons]
+leger = [["poumons", 0.30, 0.25]]
+moyen = [["poumons", 0.50, 0.5], ["os", 0.30, 0.4]]
+lourd = [["os", 0.65, 0.9], ["poumons", 0.60, 0.6], ["mouille", 0.55, 0.7]]
+special = [["os", 0.80, 1.0], ["mouille", 0.70, 1.0], ["poumons", 0.60, 0.5]]
+super = [["os", 1.0, 1.0], ["mouille", 0.90, 1.0], ["poumons", 0.80, 1.0]]
+
+[match]
+danger = 0.28           # part de vie sous laquelle les cordes et la corne entrent dans la musique
+public = 1.0            # ardeur du public : 0 muet, 1 normal, 2 en furie
+calme = 0.25            # musique et lieu quand personne ne frappe : 0.5 = 6 dB plus bas
+froid = 0.45            # musique et lieu avant que les coups aient chauffé la salle, 1 : toujours pleins
+creux = 0.075           # vide juste avant un gros coup, en secondes ; 0 : aucun
+cris = 0.42             # cris des combattants, à côté de leurs bêtes
+silence = 0.2           # durée du silence du SHIFT, en secondes
+
+# Le lieu, tant que le décor n'a pas son propre son.toml
+[lieu]
+eau = [1, 2, 3]         # hauteur d'eau à chaque manche : 1 dalle mouillée, 2 flaques, 3 aux chevilles
+corne = [45, 90]        # secondes entre deux cornes de brume
+[lieu.fonds]            # boucles toujours présentes
+nuit = 1.0
+murmure = 1.0
+
+# La gorge de chaque combattant et de sa bête : ilse ou bastien, murene ou dogue. Absent : muet.
+[voix]
+ilse = { voix = "ilse", bete = "murene" }
+bastien = { voix = "bastien", bete = "dogue" }

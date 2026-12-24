@@ -1,0 +1,209 @@
+# Ce que l'on voit : gestes joués, éclats, caméra, lumière. Aucun de ces réglages ne change l'issue d'un combat.
+
+[camera]
+hauteur = 2.78          # hauteur de rue visible, en mètres, quand les combattants sont proches
+marge = 1.7             # mètres gardés autour d'eux quand ils s'éloignent
+oeil = 1.2              # hauteur de l'oeil
+vitesse = 0.12          # part du chemin faite à chaque image
+vitesse_air = 0.17
+ouverture = 24          # angle vertical, en degrés
+bord = 5.9              # la caméra ne montre jamais plus loin
+
+[lumiere]
+position = [-2.2, 4.2, 5.0]
+ambiance = "#dcdcff"    # teinte des ombres
+sol = "#d89a86"         # lumière renvoyée par le sol
+bord = "#9fe9f2"        # lumière de bord
+force_bord = 0.9
+largeur_bord = 0.006
+contour = 0.0024        # épaisseur du trait, en part de la hauteur d'image
+interieur = 0.5         # part de cette épaisseur pour les traits intérieurs
+ciel = "#22417c"
+
+[course]
+penche = 0.3            # inclinaison du buste ajoutée pendant la course, en radians
+foulee = 12.0           # images de course par mètre
+
+# La charge explosive de l'artificière, et son explosion.
+[charges]
+taille = 0.125          # rayon de la boule, en mètres
+coque = "#ffc21e"
+ombre = "#b4560c"
+fer = "#123a44"
+alerte = "#ff3a2e"      # quand elle va sauter
+feu = ["#fffce6", "#ffe14a", "#ff9a12", "#0b3640"]
+lame = ["#ffab00", "#fff07a"]
+fumee = "#1d4a52"
+poussiere = ["#d6e6de", "#5d9a9c", "#23545c"]
+
+# Formes d'éclat : une lame = [angle, longueur, largeur].
+[lames]
+legere = [[0.05, 1, 0.17], [0.42, 0.72, 0.12], [-0.38, 0.60, 0.10], [2.7, 0.22, 0.09]]
+franche = [[0, 1, 0.13], [0.24, 0.80, 0.11], [-0.28, 0.70, 0.10], [0.58, 0.50, 0.09], [-0.66, 0.38, 0.08], [3.0, 0.20, 0.08]]
+grande = [[0, 1, 0.11], [0.20, 0.86, 0.10], [-0.23, 0.80, 0.10], [0.48, 0.62, 0.09], [-0.52, 0.54, 0.085], [0.92, 0.38, 0.075], [-1.0, 0.33, 0.07], [3.1, 0.24, 0.08]]
+
+# Pour chaque coup :
+#   geste       animation jouée (gestes/<geste>.glb)
+#   ouverture   angle du coude ou du genou à l'impact : 180 = membre droit
+#   bascule     corps basculé pendant un coup aérien, en radians
+#   jambe       direction de la jambe à l'impact [devant, hauteur], si elle est imposée
+#   angle       direction de l'éclat, en radians ; taille en mètres ; attente en images
+#   trace       trace du membre : ouverture en degrés, axe de rotation, part du rayon couverte
+# Le membre qui frappe est écrit dans l'animation. Une fiche de combattant peut tout changer avec [eclats.<coup>].
+[eclats.jab]
+geste = "jab"
+ouverture = 175
+angle = 0.12
+taille = 0.22
+lames = "legere"
+attente = 2
+
+[eclats.cross]
+geste = "cross"
+ouverture = 176
+angle = -0.05
+taille = 0.24
+lames = "legere"
+attente = 2
+
+[eclats.hook]
+geste = "hook"
+ouverture = 140
+angle = 0.75
+taille = 0.5
+lames = "franche"
+attente = 2
+trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
+
+[eclats.kick]
+geste = "kick"
+ouverture = 174
+angle = 0.10
+taille = 0.5
+lames = "franche"
+attente = 2
+trace = { ouverture = 160, axe = [-0.35, 1, 0.42], part = 0.40 }
+
+[eclats.uppercut]
+geste = "uppercut"
+ouverture = 168
+angle = 1.25
+taille = 0.5
+lames = "grande"
+attente = 3
+trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }
+
+[eclats.sweep]
+geste = "sweep"
+ouverture = 174
+angle = 0.5
+taille = 0.5
+lames = "franche"
+attente = 2
+trace = { ouverture = 150, axe = [-0.05, 1, 0.12], part = 0.40 }
+
+[eclats.percee]
+geste = "percee"
+ouverture = 175
+angle = 0.03
+taille = 0.5
+lames = "grande"
+attente = 2
+trace = { ouverture = 120, axe = [-0.08, 1, 0.2], part = 0.40 }
+
+[eclats.super]
+geste = "super"
+ouverture = 174
+angle = 0.05
+taille = 2.4
+lames = "grande"
+attente = 2
+
+[eclats.air_punch]
+geste = "air_punch"
+ouverture = 174
+angle = -0.5
+taille = 0.22
+lames = "legere"
+attente = 2
+
+[eclats.air_kick]
+geste = "air_kick"
+ouverture = 174
+bascule = -0.42
+jambe = [0.92, -0.40]
+angle = -0.4
+taille = 0.5
+lames = "franche"
+attente = 2
+
+[eclats.air_uppercut]
+geste = "air_uppercut"
+ouverture = 170
+bascule = -0.14
+angle = 1.35
+taille = 0.5
+lames = "franche"
+attente = 2
+trace = { ouverture = 190, axe = [0, 0.12, 1], part = 0.42 }
+
+[eclats.air_smash]
+geste = "air_smash"
+ouverture = 175
+bascule = 0.5
+angle = -1.0
+taille = 0.5
+lames = "grande"
+attente = 2
+trace = { ouverture = 130, axe = [0, 0.12, -1], part = 0.42 }
+
+[eclats.petit_bas]
+geste = "petit_bas"
+ouverture = 174
+angle = -0.15
+taille = 0.22
+lames = "legere"
+attente = 2
+
+[eclats.plongeant]
+geste = "plongeant"
+ouverture = 165
+angle = -0.8
+taille = 0.5
+lames = "franche"
+attente = 2
+trace = { ouverture = 130, axe = [0, 0.12, -1], part = 0.42 }
+
+[eclats.assaut]
+geste = "assaut"
+ouverture = 174
+angle = 0.05
+taille = 0.5
+lames = "grande"
+attente = 2
+
+[eclats.riposte]
+geste = "riposte"
+ouverture = 168
+angle = 1.2
+taille = 0.5
+lames = "franche"
+attente = 2
+
+[eclats.contre_leger]
+geste = "contre_leger"
+ouverture = 140
+angle = 0.75
+taille = 0.24
+lames = "franche"
+attente = 2
+trace = { ouverture = 185, axe = [-0.12, 1, 0.40], part = 0.46 }
+
+[eclats.contre_lourd]
+geste = "contre_lourd"
+ouverture = 168
+angle = 1.25
+taille = 0.78
+lames = "grande"
+attente = 3
+trace = { ouverture = 205, axe = [0, 0.12, 1], part = 0.40 }

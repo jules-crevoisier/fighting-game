@@ -1,0 +1,19 @@
+target/
+target-win/
+cache/
+journal.txt
+mesures.txt
+# Modèles, images et sons : ils ne vont jamais dans le dépôt, qui est public. `node outils/exporter.mjs` les recrée, et `cargo run --release -p sonotheque -- donnees/sons` puis `node outils/prises.mjs donnees/sons` pour les sons.
+donnees/combattants/*/gestes/
+donnees/combattants/*/*.glb
+donnees/combattants/*/*.webp
+donnees/decors/*/*.png
+donnees/sons/
+donnees/combattants/*/*.png
+donnees/combattants/*/bete/
+donnees/decors/*/*.glb
+donnees/decors/*/*.exr
+donnees/decors/*/*.hdr
+donnees/musiques/
+donnees/portraits/
+donnees/decors/essai/

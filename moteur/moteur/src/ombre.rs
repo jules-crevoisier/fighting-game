@@ -1,0 +1,254 @@
+//! Les ombres vivantes : sur le mur du fond, le contour de chaque combattant devient celui de sa bête.
+//! Deux silhouettes, leurs distances, puis une encre qui respire et qui coule. Le décor ne lit que le résultat.
+
+use bytemuck::{Pod, Zeroable, bytes_of, cast_slice};
+use glam::{Vec2, Vec4};
+use wgpu::*;
+
+/// Finesse de la carte d'encre : 24 m sur 10,5 m de mur.
+const TAILLE: [u32; 2] = [1536, 672];
+pub const MUR: [f32; 2] = [24., 10.5];
+const SAUTS: [i32; 9] = [256, 128, 64, 32, 16, 8, 4, 2, 1];
+
+/// La bête d'un camp à l'instant dessiné.
+#[derive(Clone, Debug, Default)]
+pub struct VueBete {
+    /// Sa silhouette sur le mur, en triangles.
+    pub tri: Vec<[f32; 2]>,
+    /// Fentes de la tête sur le mur, deux par deux : bouts, puis milieu et demi-largeur.
+    pub plis: Vec<Vec4>,
+    pub sens: f32,
+    pub gueule: Vec2,
+    /// Elle attaque : devant l'autre, cernée de sa couleur là où elles se touchent.
+    pub devant: bool,
+    /// Part de bête dans l'ombre (0 : ombre humaine, 1 : bête entière), agitation de l'encre.
+    pub part: f32,
+    pub agite: f32,
+    /// Oeil sur le mur : place, rayon, éclat.
+    pub oeil: Vec4,
+}
+impl VueBete {
+    /// Porte la bête ailleurs sur le mur : son oeil en `o`, sa taille multipliée par `k`.
+    pub fn placer(&mut self, o: Vec2, k: f32) {
+        let de = self.oeil.truncate().truncate();
+        let va = |q: Vec2| o + (q - de) * k;
+        for q in &mut self.tri {
+            *q = va(Vec2::from(*q)).into()
+        }
+        self.gueule = va(self.gueule);
+        self.oeil = Vec4::new(o.x, o.y, self.oeil.z * k, self.oeil.w)
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Place {
+    mur: Vec4,
+    lampe: Vec4,
+    qui: Vec4,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Pas {
+    saut: i32,
+    temps: f32,
+    metres: f32,
+    v: f32,
+    forme: Vec4,
+    lieu: Vec4,
+    gueules: Vec4,
+}
+/// Sommets d'une silhouette, au plus.
+const SOMMETS: u64 = 24576;
+struct Cote {
+    place: Buffer,
+    sommets: Buffer,
+    lien: BindGroup,
+    n: u32,
+}
+pub struct Ombres {
+    masque: TextureView,
+    pub encre: TextureView,
+    homme: RenderPipeline,
+    bete: RenderPipeline,
+    calculs: [ComputePipeline; 3],
+    cotes: [Cote; 2],
+    pas: Buffer,
+    marche: u32,
+    liens: Vec<BindGroup>,
+}
+
+impl Ombres {
+    pub fn nouvelles(d: &Device) -> Self {
+        let tex = |nom, format, usage| {
+            d.create_texture(&TextureDescriptor {
+                label: Some(nom),
+                size: Extent3d { width: TAILLE[0], height: TAILLE[1], depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format,
+                usage: usage | TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default())
+        };
+        let masque = tex("silhouettes", TextureFormat::Rgba8Unorm, TextureUsages::RENDER_ATTACHMENT);
+        let c: Vec<_> = (0..4).map(|_| tex("bords", TextureFormat::Rgba16Uint, TextureUsages::STORAGE_BINDING)).collect();
+        let encre = tex("encre", TextureFormat::Rgba16Float, TextureUsages::STORAGE_BINDING);
+        let module = |nom, t: &'static str| d.create_shader_module(ShaderModuleDescriptor { label: Some(nom), source: ShaderSource::Wgsl(t.into()) });
+        let (m, k) = (module("ombre", include_str!("shaders/ombre.wgsl")), module("distance", include_str!("shaders/distance.wgsl")));
+        let entree = |binding, visibility, ty| BindGroupLayoutEntry { binding, visibility, ty, count: None };
+        let tampon = |ty| BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
+        let forme = d.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("silhouette"),
+            entries: &[entree(0, ShaderStages::VERTEX, tampon(BufferBindingType::Uniform))],
+        });
+        let plan = d.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&forme)], immediate_size: 0 });
+        let max = BlendComponent { src_factor: BlendFactor::One, dst_factor: BlendFactor::One, operation: BlendOperation::Max };
+        let faire = |nom, tampons: &[Option<VertexBufferLayout>]| {
+            d.create_render_pipeline(&RenderPipelineDescriptor {
+                label: Some(nom),
+                layout: Some(&plan),
+                vertex: VertexState { module: &m, entry_point: Some(nom), compilation_options: Default::default(), buffers: tampons },
+                primitive: PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(FragmentState {
+                    module: &m,
+                    entry_point: Some("encre"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(ColorTargetState { format: TextureFormat::Rgba8Unorm, blend: Some(BlendState { color: max, alpha: max }), write_mask: ColorWrites::ALL })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pose = vertex_attr_array![0 => Float32x3];
+        let nue = vertex_attr_array![0 => Float32x2];
+        let homme = faire("homme", &[Some(VertexBufferLayout { array_stride: 24, step_mode: VertexStepMode::Vertex, attributes: &pose })]);
+        let bete = faire("bete", &[Some(VertexBufferLayout { array_stride: 8, step_mode: VertexStepMode::Vertex, attributes: &nue })]);
+
+        let lue = |s| BindingType::Texture { sample_type: s, view_dimension: TextureViewDimension::D2, multisampled: false };
+        let ecrite = |f| BindingType::StorageTexture { access: StorageTextureAccess::WriteOnly, format: f, view_dimension: TextureViewDimension::D2 };
+        let entiers = TextureFormat::Rgba16Uint;
+        let calcul = d.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("distance"),
+            entries: &[
+                entree(
+                    0,
+                    ShaderStages::COMPUTE,
+                    BindingType::Buffer { ty: BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: BufferSize::new(size_of::<Pas>() as u64) },
+                ),
+                entree(1, ShaderStages::COMPUTE, lue(TextureSampleType::Float { filterable: false })),
+                entree(2, ShaderStages::COMPUTE, lue(TextureSampleType::Uint)),
+                entree(3, ShaderStages::COMPUTE, lue(TextureSampleType::Uint)),
+                entree(4, ShaderStages::COMPUTE, ecrite(entiers)),
+                entree(5, ShaderStages::COMPUTE, ecrite(entiers)),
+                entree(6, ShaderStages::COMPUTE, ecrite(TextureFormat::Rgba16Float)),
+            ],
+        });
+        let plan = d.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&calcul)], immediate_size: 0 });
+        let calculs = ["bords", "sauter", "couler"].map(|nom| {
+            d.create_compute_pipeline(&ComputePipelineDescriptor {
+                label: Some(nom),
+                layout: Some(&plan),
+                module: &k,
+                entry_point: Some(nom),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        });
+        let marche = d.limits().min_uniform_buffer_offset_alignment.max(size_of::<Pas>() as u32);
+        let vide = |nom, taille, u| d.create_buffer(&BufferDescriptor { label: Some(nom), size: taille, usage: u | BufferUsages::COPY_DST, mapped_at_creation: false });
+        let pas = vide("pas", marche as u64 * (SAUTS.len() as u64 + 1), BufferUsages::UNIFORM);
+        let t = |v| BindingResource::TextureView(v);
+        // Le premier calcul écrit dans la paire 0 ; chaque saut va d'une paire à l'autre.
+        let liens = [0, 1]
+            .map(|i| {
+                let (l, e) = (&c[2 * (1 - i)..], &c[2 * i..]);
+                let ress = [
+                    BindingResource::Buffer(BufferBinding { buffer: &pas, offset: 0, size: BufferSize::new(size_of::<Pas>() as u64) }),
+                    t(&masque),
+                    t(&l[0]),
+                    t(&l[1]),
+                    t(&e[0]),
+                    t(&e[1]),
+                    t(&encre),
+                ];
+                let entries: Vec<_> = ress.into_iter().enumerate().map(|(i, resource)| BindGroupEntry { binding: i as u32, resource }).collect();
+                d.create_bind_group(&BindGroupDescriptor { label: None, layout: &calcul, entries: &entries })
+            })
+            .into();
+        let cotes = [0, 1].map(|_| {
+            let place = vide("place de la bête", size_of::<Place>() as u64, BufferUsages::UNIFORM);
+            let sommets = vide("silhouette", SOMMETS * 8, BufferUsages::VERTEX);
+            let lien = d.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &forme,
+                entries: &[BindGroupEntry { binding: 0, resource: place.as_entire_binding() }],
+            });
+            Cote { place, sommets, lien, n: 0 }
+        });
+        Ombres { masque, encre, homme, bete, calculs, cotes, pas, marche, liens }
+    }
+    /// `origine` : bas gauche de la carte sur le mur ; `lampe` : sa place, puis z du mur.
+    pub fn ecrire(&mut self, q: &Queue, origine: [f32; 2], lampe: Vec4, temps: f32, l: &[VueBete; 2]) {
+        let mur = Vec4::new(origine[0], origine[1], MUR[0], MUR[1]);
+        for (i, (c, v)) in self.cotes.iter_mut().zip(l).enumerate() {
+            q.write_buffer(&c.place, 0, bytes_of(&Place { mur, lampe, qui: Vec4::new(i as f32, 0., 0., 0.) }));
+            c.n = v.tri.len().min(SOMMETS as usize) as u32 / 3 * 3;
+            q.write_buffer(&c.sommets, 0, cast_slice(&v.tri[..c.n as usize]))
+        }
+        let part = |i: usize| if self.cotes[i].n > 0 { l[i].part } else { 0. };
+        for (i, saut) in SAUTS.iter().chain(&[0]).enumerate() {
+            let p = Pas {
+                saut: *saut,
+                temps,
+                metres: MUR[0] / TAILLE[0] as f32,
+                v: 0.,
+                forme: Vec4::new(part(0), part(1), l[0].agite, l[1].agite),
+                lieu: Vec4::new(origine[0], origine[1], 0., 0.),
+                gueules: Vec4::new(l[0].gueule.x, l[0].gueule.y, l[1].gueule.x, l[1].gueule.y),
+            };
+            q.write_buffer(&self.pas, i as u64 * self.marche as u64, bytes_of(&p))
+        }
+    }
+    /// `corps` : pose le corps d'un camp et le dessine avec le tampon déjà déformé.
+    pub fn dessiner(&self, e: &mut CommandEncoder, corps: impl Fn(&mut RenderPass, usize)) {
+        {
+            let mut p = e.begin_render_pass(&RenderPassDescriptor {
+                label: Some("silhouettes"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &self.masque,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Store },
+                })],
+                ..Default::default()
+            });
+            for (i, c) in self.cotes.iter().enumerate() {
+                p.set_bind_group(0, &c.lien, &[]);
+                p.set_pipeline(&self.homme);
+                corps(&mut p, i);
+                if c.n > 0 {
+                    p.set_pipeline(&self.bete);
+                    p.set_vertex_buffer(0, c.sommets.slice(..));
+                    p.draw(0..c.n, 0..1)
+                }
+            }
+        }
+        let mut p = e.begin_compute_pass(&ComputePassDescriptor { label: Some("encre"), ..Default::default() });
+        let [w, h] = TAILLE.map(|v| v.div_ceil(8));
+        p.set_pipeline(&self.calculs[0]);
+        p.set_bind_group(0, &self.liens[0], &[0]);
+        p.dispatch_workgroups(w, h, 1);
+        p.set_pipeline(&self.calculs[1]);
+        for i in 0..SAUTS.len() {
+            p.set_bind_group(0, &self.liens[(i + 1) % 2], &[i as u32 * self.marche]);
+            p.dispatch_workgroups(w, h, 1)
+        }
+        p.set_pipeline(&self.calculs[2]);
+        p.set_bind_group(0, &self.liens[(SAUTS.len() + 1) % 2], &[SAUTS.len() as u32 * self.marche]);
+        p.dispatch_workgroups(w, h, 1)
+    }
+}

@@ -1,0 +1,6 @@
+# Version Windows faite depuis Linux : tout est dans l'exécutable, aucun fichier .dll à livrer.
+[env]
+CXXSTDLIB_STATIC_x86_64_pc_windows_gnu = "1"
+
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-L", "native=/usr/lib/gcc/x86_64-w64-mingw32/13-win32"]

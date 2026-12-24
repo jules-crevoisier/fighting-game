@@ -1,0 +1,287 @@
+# L'Écluse. Unités : mètres, secondes, lumière linéaire. « force » d'une lampe : couleur x lumière = couleur x force / distance² sur une face tournée vers elle (déjà divisé par pi), comme dans les cartes cuites.
+nom = "L'Écluse"
+cadre = 3.15
+
+[lampe]            # projecteur de chantier, au ras de la dalle, hors champ
+position = [0.0, 0.5, 4.5]
+vise = [0.0, 1.7, -7.0]
+couleur = [1.0, 0.56, 0.24]
+force = 106.0
+angle = 100.0      # ouverture totale, en degrés
+fondu = 0.8        # part du cône où la lumière tombe vers le bord
+rayon = 0.035
+
+[[lampes]]         # contre-jour froid de la lune, pour détourer les corps
+position = [2.5, 8.0, -10.0]
+couleur = [0.30, 0.62, 1.0]
+force = 260.0
+portee = 40.0
+
+[[lampes]]         # lampions, à gauche puis à droite
+position = [-5.5, 5.0, -5.0]
+couleur = [1.0, 0.45, 0.14]
+force = 5.0
+portee = 14.0
+[[lampes]]
+position = [5.5, 5.0, -5.0]
+couleur = [1.0, 0.45, 0.14]
+force = 5.0
+portee = 14.0
+
+[brume]
+couleur = [0.018, 0.060, 0.170]
+densite = 0.010
+hauteur = 2.2
+
+[image]
+exposition = 1.35
+contraste = 1.35
+saturation = 1.2
+
+[sol]
+rect = [-9.0, -7.2, 9.0, 6.5]
+
+[eau]
+niveau = -0.05     # sous la dalle : seules les flaques brillent
+couleur = [0.01, 0.045, 0.12]
+
+jets = [0.0, 0.0]  # filets aux joints, nappe du bas
+
+[phare]
+position = [14.5, 8.2, -34.0]
+periode = 25.0
+balayage = [-0.9, 0.9]
+couleur = [0.95, 0.93, 0.80]
+force = 900.0
+angle = 6.5
+
+[round.2]
+eau = { niveau = 0.015, jets = [0.6, 0.0] }
+[round.3]
+eau = { niveau = 0.11, jets = [0.85, 1.0] }
+image = { exposition = 1.4 }
+
+[[reactions]]
+noeud = "reac_bouee"
+quand = "chute"
+duree = 0.43
+[[reactions]]
+noeud = "reac_bouee"
+quand = "lourd"
+duree = 0.43
+[[reactions]]
+noeud = "reac_bouee"
+quand = "ko"
+duree = 0.43
+[[reactions]]
+noeud = "reac_seau"
+quand = "chute"
+duree = 0.53
+[[reactions]]
+noeud = "reac_seau"
+quand = "lourd"
+duree = 0.53
+[[reactions]]
+noeud = "reac_seau"
+quand = "ko"
+duree = 0.53
+[[reactions]]
+noeud = "reac_caisse"
+quand = "chute"
+duree = 0.30
+[[reactions]]
+noeud = "reac_caisse"
+quand = "lourd"
+duree = 0.30
+[[reactions]]
+noeud = "reac_caisse"
+quand = "ko"
+duree = 0.30
+[[reactions]]
+noeud = "reac_cageot"
+quand = "chute"
+duree = 0.60
+[[reactions]]
+noeud = "reac_cageot"
+quand = "lourd"
+duree = 0.60
+[[reactions]]
+noeud = "reac_cageot"
+quand = "ko"
+duree = 0.60
+[[reactions]]
+noeud = "reac_panier"
+quand = "chute"
+duree = 0.57
+[[reactions]]
+noeud = "reac_panier"
+quand = "lourd"
+duree = 0.57
+[[reactions]]
+noeud = "reac_panier"
+quand = "ko"
+duree = 0.57
+[[round.3.reactions]]
+noeud = "reac_bouee"
+quand = "chute"
+duree = 0.43
+[[round.3.reactions]]
+noeud = "reac_bouee"
+quand = "lourd"
+duree = 0.43
+[[round.3.reactions]]
+noeud = "reac_bouee"
+quand = "ko"
+duree = 0.43
+[[round.3.reactions]]
+noeud = "reac_seau"
+quand = "chute"
+duree = 0.53
+[[round.3.reactions]]
+noeud = "reac_seau"
+quand = "lourd"
+duree = 0.53
+[[round.3.reactions]]
+noeud = "reac_seau"
+quand = "ko"
+duree = 0.53
+[[round.3.reactions]]
+noeud = "reac_caisse"
+quand = "chute"
+duree = 0.30
+[[round.3.reactions]]
+noeud = "reac_caisse"
+quand = "lourd"
+duree = 0.30
+[[round.3.reactions]]
+noeud = "reac_caisse"
+quand = "ko"
+duree = 0.30
+[[round.3.reactions]]
+noeud = "reac_cageot"
+quand = "chute"
+duree = 0.60
+[[round.3.reactions]]
+noeud = "reac_cageot"
+quand = "lourd"
+duree = 0.60
+[[round.3.reactions]]
+noeud = "reac_cageot"
+quand = "ko"
+duree = 0.60
+[[round.3.reactions]]
+noeud = "reac_panier"
+quand = "chute"
+duree = 0.57
+[[round.3.reactions]]
+noeud = "reac_panier"
+quand = "lourd"
+duree = 0.57
+[[round.3.reactions]]
+noeud = "reac_panier"
+quand = "ko"
+duree = 0.57
+[[round.3.reactions]]
+noeud = "reac_porte_0"
+quand = "portegauche"
+duree = 4.00
+[[round.3.reactions]]
+noeud = "reac_porte_1"
+quand = "portegauche"
+duree = 4.00
+[[round.3.reactions]]
+noeud = "reac_porte_4"
+quand = "portedroite"
+duree = 4.00
+[[round.3.reactions]]
+noeud = "reac_porte_5"
+quand = "portedroite"
+duree = 4.00
+[foule.1]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.2]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.3]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.4]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.5]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.6]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.7]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.8]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.9]
+calme = [0, 44]
+choc = [44, 89]
+joie = [89, 219]
+[foule.10]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.11]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.12]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.13]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.14]
+calme = [0, 38]
+choc = [38, 83]
+joie = [83, 213]
+[foule.15]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.16]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.17]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.18]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.19]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.20]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.21]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]
+[foule.22]
+calme = [0, 138]
+choc = [138, 183]
+joie = [183, 313]

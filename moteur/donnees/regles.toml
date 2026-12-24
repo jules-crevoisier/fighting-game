@@ -5,7 +5,8 @@
 [physique]
 vie = 1200
 mur = 4.7              # demi-longueur de la rue
-largeur = 0.62         # écart minimal entre deux corps debout
+largeur = 0.62         # écart minimal entre deux corps debout, quand un coup part ou touche
+aise = 0.90            # écart qu'ils reprennent d'eux-mêmes en garde, sans que les poings entrent dans l'autre
 depart = 1.05          # distance de chacun au centre au début d'une manche
 manches = 2            # manches à gagner
 duree = 60             # secondes par manche

@@ -1759,7 +1759,7 @@ impl Scene {
             let y = if d.sol || !d.envol { d.y } else { d.y.max(0.) };
             a.pose.caler(x, y, face, angle);
             if c.etat == Etat::Tenu {
-                a.pose.racine.p.z += 0.72 * tour.sin()
+                a.pose.racine.p.z += self.duel.physique.prise_ecart as f32 * tour.sin()
             }
             // La vague de la porte rompue pousse le corps du perdant d'une main, puis le berce.
             if i == self.perdant && vague.1 > 0. {

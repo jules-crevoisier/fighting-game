@@ -379,6 +379,9 @@ pub struct Duel {
     pub(crate) m: [Memoire; 2],
 }
 
+/// Mètres repris à chaque image quand deux corps en garde se serrent trop.
+const DOUCEUR: f64 = 0.04;
+
 impl Duel {
     pub fn nouveau(regles: &Regles, camps: [Camp; 2], entrainement: bool) -> Self {
         let physique = regles.physique;
@@ -1571,7 +1574,15 @@ impl Duel {
         }
         let d = b.x - a.x;
         let s = if d == 0. { a.face } else { signe(d) };
-        let e = self.physique.largeur - d.abs();
+        // En garde, ils s'écartent en douceur ; un coup, lui, a le droit d'entrer.
+        let calme = |c: &Combattant| matches!(c.etat, Etat::Libre | Etat::Accroupi) && c.y <= 0.;
+        let p = self.physique;
+        let mut e = p.largeur - d.abs();
+        if calme(&a) && calme(&b) {
+            // Qui marche vers l'autre le pousse : ses pas sont rendus en entier.
+            let pas = [&a, &b].iter().filter(|c| c.marche > 0.).count() as f64 * p.marche * D * 1.5;
+            e = e.max((p.aise - d.abs()).min(DOUCEUR + pas))
+        }
         if e <= 0. {
             return;
         }

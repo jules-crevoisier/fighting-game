@@ -225,6 +225,8 @@ physique! {
     mur: f64,
     /// Écart minimal entre deux corps debout.
     largeur: f64,
+    /// Écart que deux corps reprennent d'eux-mêmes quand personne ne frappe : les gardes ne se traversent pas.
+    aise: f64,
     depart: f64,
     manches: i32,
     /// Durée d'une manche, en secondes.

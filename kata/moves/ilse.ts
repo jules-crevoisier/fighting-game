@@ -19,7 +19,7 @@ const brut: Pose = {
   chest: { twist: -7, bend: 3, lean: 5 },
   head: { yaw: -4, pitch: 9, roll: 6 },
   armL: { space: 'world', hand: [.2, .96, .36], elbow: [.6, -.5, -.5], palm: [-.8, -.4, -.4], clav: [0, -2], fingers: HAND.relaxed },
-  armR: { space: 'world', hand: [-.17, 1.22, .1], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
+  armR: { space: 'world', hand: [-.21, 1.27, .125], elbow: [-.5, -1, -.3], palm: [.8, -.1, .6], clav: [3, 0], fingers: HAND.fist },
   legL: { ball: [.14, 0, .46], yaw: -8, heel: 0 },
   legR: { ball: [-.2, 0, -.46], yaw: -64, heel: 18 },
 }

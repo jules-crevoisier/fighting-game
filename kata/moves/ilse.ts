@@ -1011,6 +1011,29 @@ export const priseTient: Move = {
   ],
 }
 export const priseSubi = subiDe(brut, tHaut)
+// Prise dans le dos : mêmes poses, tenues pendant le demi-tour que donne le moteur (14 images) ; il piétine pour
+// tourner avec l'autre, puis jette plus tard. Clés : « retourné » (fin du demi-tour), « jette ».
+const leve = (p: Pose, c: 'legL' | 'legR'): Pose => ({ ...p, [c]: { ...p[c], ball: [p[c].ball[0], p[c].ball[1] + .06, p[c].ball[2]] } })
+export const priseDos: Move = {
+  name: 'prise_dos', free: ['legL', 'legR'],
+  visage: [{ nom: 'effort', de: 0, a: 19 }, { nom: 'cri', de: 19, a: 28 }],
+  keys: [
+    { f: 0, pose: pSaisie, label: 'saisie' },
+    { f: 3, pose: ptAgrippe, label: 'agrippe', ease: 'sine' },
+    { f: 6, pose: leve(ptTire, 'legL'), label: 'tourne', ease: 'sine' },
+    { f: 9, pose: ptTire, label: 'tire', ease: 'sine' },
+    { f: 12, pose: leve(ptTire, 'legR'), label: 'tourne encore', ease: 'sine' },
+    { f: 14, pose: ptTire, label: 'retourné', ease: 'sine' },
+    { f: 17, pose: ptEnroule, label: 'se ramasse', ease: 'sine' },
+    { f: 21, pose: ptJette, label: 'jette', ease: 'sine' },
+    { f: 24, pose: ptSuit, label: 'accompagne', ease: 'out' },
+    { f: 27, pose: ptSuit, label: 'tenue' },
+    { f: 31, pose: ptRedresse, label: 'se redresse', ease: 'sine' },
+    { f: 34, pose: garde, label: 'garde', ease: 'sine' },
+  ],
+}
+export const priseDosSubi = subiDe(brut, tHaut, { dos: true })
+
 export const echappee = echappeeDe(brut)
 
 // --- Gestes de l'ombre. Pieds plantés, tout est dans le buste et les bras : le moteur dessine la bête autour.

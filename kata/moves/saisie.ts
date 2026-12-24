@@ -15,7 +15,7 @@ import type { Move } from '../src/motion.ts'
 import { couche, posesKo } from './projection.ts'
 
 type V3 = [number, number, number]
-export type Tenu = { plie?: number, tire?: number, bas?: number, recul?: number, haut?: number, debat?: number, vrille?: number, mains?: [V3, V3], ecarte?: number, avance?: number, suit?: number, uneMain?: boolean, sol?: Pose, couche?: Pose }
+export type Tenu = { plie?: number, tire?: number, bas?: number, recul?: number, haut?: number, debat?: number, vrille?: number, mains?: [V3, V3], ecarte?: number, avance?: number, suit?: number, uneMain?: boolean, dos?: boolean, sol?: Pose, couche?: Pose }
 
 export const PRISE = { pres: .95, loin: 1.48 }
 /** Écart entre les deux corps à l'image t de la prise (mètres), tel que le moteur le tient. */
@@ -91,7 +91,8 @@ export function subiDe(brut: Pose, touche: Pose, o: Tenu = {}): Move {
   const { plie = 30, tire = .07, bas = .08, recul = 0, haut = 0, debat = 5, vrille: v0 = -6, ecarte = .25, avance = 0, suit = .14 } = o
   const G = brut.pelvis, [mg, md] = o.mains ?? [[.2, 1.22, .3], [-.27, 1.2, .14]] as [V3, V3]
   // tenu : le buste va au point de prise, les mains agrippent les avant-bras de l'autre, juste devant ce point
-  const pris = (k: number, t: number, vrille = 0): Pose => {
+  const pris = (k: number, t: number, vrille = 0, leve?: 'L' | 'R'): Pose => {
+    const pas = (j: Pose['legL'], c: 'L' | 'R') => leve === c ? { ...j, ball: [j.ball[0], j.ball[1] + .06, j.ball[2]] as V3 } : j
     const g = vuDuTenu(t)
     const p = poserBuste(vary(brut, {
       pelvis: { pos: [G.pos[0], G.pos[1] - bas * k, G.pos[2] + tire * k], yaw: G.yaw * (1 - .9 * k) + vrille, pitch: G.pitch + 12 * k, roll: 0 },
@@ -99,9 +100,28 @@ export function subiDe(brut: Pose, touche: Pose, o: Tenu = {}): Move {
       head: { yaw: brut.head.yaw + vrille, pitch: brut.head.pitch + 10 * k, roll: brut.head.roll },
       armL: { space: 'world', hand: [mg[0], mg[1] - .14 * k, mg[2] + tire * k], elbow: [.7, -.6, -.3], palm: [-.6, -.5, .6], clav: [4, 6], fingers: HAND.open },
       armR: { space: 'world', hand: [md[0], md[1] - .14 * k, md[2] + tire * k], elbow: [-.7, -.7, -.1], palm: [.6, -.5, .6], clav: [4, 6], fingers: HAND.open },
-      legL: { ...brut.legL, heel: 10 * k }, legR: { ...brut.legR, ball: [brut.legR.ball[0], brut.legR.ball[1], brut.legR.ball[2] + suit * k], heel: (brut.legR.heel ?? 0) + 20 * k },
+      legL: pas({ ...brut.legL, heel: 10 * k }, 'L'), legR: pas({ ...brut.legR, ball: [brut.legR.ball[0], brut.legR.ball[1], brut.legR.ball[2] + suit * k], heel: (brut.legR.heel ?? 0) + 20 * k }, 'R'),
     }), g)
     return attach(viser(p, { L: [g[0] + ecarte, g[1] - .14, g[2] + avance], ...(o.uneMain ? {} : { R: [g[0] - ecarte + .04, g[1] - .16, g[2] + avance * .3] as V3 }) }), 'chest')
+  }
+  // Prise dans le dos : le moteur fait tourner les deux corps d'un demi-tour pendant les 14 premières images ; le corps
+  // tenu reste agrippé et piétine pour suivre, puis il est jeté plus tard (image 21) et touche le sol à la même image 34.
+  if (o.dos) return {
+    name: 'prise_dos_subi', react: true, porte: true, free: ['legL', 'legR'],
+    visage: [{ nom: 'effort', de: 2, a: 18 }, { nom: 'douleur', de: 18, a: 32 }],
+    keys: [
+      { f: 0, pose: attach(brut, 'chest'), label: 'garde' },
+      { f: 3, pose: pris(.6, 3), label: 'saisi', ease: 'out', shift: { head: 1 } },
+      { f: 6, pose: pris(1, 5, v0, 'R'), label: 'tourne', ease: 'sine' },
+      { f: 9, pose: pris(1, 5, v0), label: 'tenu', ease: 'sine' },
+      { f: 12, pose: pris(1, 5, v0, 'L'), label: 'tourne encore', ease: 'sine' },
+      { f: 14, pose: pris(1, 5, v0), label: 'retourné', ease: 'sine' },
+      { f: 17, pose: pris(.9, 10, debat), label: 'se débat', ease: 'sine' },
+      { f: 21, pose: touche, label: 'jeté', ease: 'sine', shift: { armL: 1, armR: 2 } },
+      { f: 26, pose: posesKo.genou(recul, haut), label: 'genou', ease: 'sine', shift: { armL: 2, armR: 3, head: 1 } },
+      { f: 31, pose: o.sol ?? posesKo.sol, label: 'sol', ease: { pelvis: 'in', chest: 'in', head: 'in', armL: 'sine', armR: 'sine', legL: 'sine', legR: 'sine' }, shift: { armL: 2, armR: 3 } },
+      { f: 34, pose: o.couche ?? couche, label: 'couché', ease: 'out' },
+    ],
   }
   return {
     name: 'prise_subi', react: true, porte: true, free: ['legL', 'legR'],

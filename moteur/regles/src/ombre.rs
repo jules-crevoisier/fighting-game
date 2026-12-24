@@ -316,26 +316,35 @@ impl Duel {
                 self.echapper(i)
             }
             Etat::Tient => {
-                // Tiré au corps à corps ; vers l'arrière, les deux tournent d'abord d'un demi-tour ; puis il est jeté.
-                let jete = crate::lisse(p.echappee as f64, p.prise_duree as f64 - 4., m.t as f64);
-                let pres = (self.c[j].x - m.x).abs();
+                // Tiré à bout de bras, puis jeté. Vers l'arrière, les deux tournent d'abord d'un demi-tour autour de leur milieu.
+                let (debut, fin) = if m.dos { (DEMI_TOUR + 4, p.prise_duree - 2) } else { (p.echappee, p.prise_duree - 4) };
+                let jete = 0.53 * crate::lisse(debut as f64, fin as f64, m.t as f64);
                 let saisie = self.camps[i].saisie;
-                let ecart = if m.dos && m.t <= DEMI_TOUR {
-                    if m.t == DEMI_TOUR / 2 {
-                        self.c[i].face = -m.face;
-                        self.c[j].face = m.face
-                    }
-                    saisie * (std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, m.t as f64)).cos().abs()
-                } else if m.t < 6 {
+                let angle = |t: i32| if m.dos { std::f64::consts::PI * crate::lisse(0., DEMI_TOUR as f64, t as f64) } else { 0. };
+                let (avant, ici) = (angle(m.t - 1).cos().abs(), angle(m.t).cos().abs());
+                let pres = (self.c[j].x - m.x).abs();
+                let bras = if m.t < 6 {
+                    let pres = pres / avant;
                     pres + (saisie - pres) * 0.4
                 } else {
-                    saisie + 0.53 * jete
+                    saisie + jete
                 };
+                if m.dos && m.t == DEMI_TOUR / 2 {
+                    self.c[i].face = -m.face;
+                    self.c[j].face = m.face
+                }
                 let m = self.c[i];
-                let x = m.x + m.face * ecart;
+                if m.dos && m.t <= DEMI_TOUR {
+                    let milieu = (m.x + self.c[j].x) / 2.;
+                    self.c[i].x = milieu - m.face * bras * ici / 2.
+                }
+                let x = self.c[i].x + m.face * bras * ici;
                 self.c[j].x = x.clamp(-p.mur, p.mur);
                 // Contre le bord, c'est celui qui tient qui cède la place.
                 self.c[i].x += self.c[j].x - x;
+                let bord = self.c[i].x.clamp(-p.mur, p.mur) - self.c[i].x;
+                self.c[i].x += bord;
+                self.c[j].x += bord;
                 if m.t < p.prise_duree {
                     return;
                 }

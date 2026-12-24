@@ -72,10 +72,10 @@ pub struct Personnage {
 }
 /// Images d'attente coupées au début d'une entrée.
 const ATTENTE: i32 = 26;
-const OBLIGES: [&str; 34] = [
+const OBLIGES: [&str; 36] = [
     "garde", "walk", "run", "back", "crouch_in", "crouch", "crouch_out", "guard", "low_guard", "block", "block_low", "hit_low", "dash", "backdash",
     "jump", "air_dash", "air_hit", "double_jump", "launch", "rise", "ko", "win", "hit_haut", "hit_ventre", "esquive", "intro",
-    "prise", "prise_tient", "prise_subi", "echappee",
+    "prise", "prise_tient", "prise_subi", "prise_dos", "prise_dos_subi", "echappee",
     "rupture", "volte", "shift", "ordre",
 ];
 /// Le spécial à charges : lancer, lancer en l'air, déclencher.
@@ -1208,8 +1208,8 @@ impl Scene {
             Etat::Ko => b("ko", p.fin_ko, 2),
             Etat::Esquive => b("esquive", t.min(24.), 2),
             Etat::Prise => b("prise", t.min(32.), 2),
-            Etat::Tient => b("prise_tient", t.min(34.), 2),
-            Etat::Tenu => b("prise_subi", t.min(34.), 2),
+            Etat::Tient => b(if c.dos { "prise_dos" } else { "prise_tient" }, t.min(34.), 2),
+            Etat::Tenu => b(if self.duel.c[1 - i].dos { "prise_dos_subi" } else { "prise_subi" }, t.min(34.), 2),
             Etat::Echappe => b("echappee", t.min(18.), 2),
             Etat::Rupture => b("rupture", (t - 1.).clamp(0., 24.), 2),
             Etat::Permute => Demande { sol: y <= 0., ..b("volte", t.min(12.), 0) },
@@ -1737,13 +1737,12 @@ impl Scene {
             } else {
                 80.
             };
-            // Prise vers l'arrière : ils tournent d'un demi-tour l'un autour de l'autre, celui qui est tenu passe devant.
-            let tour = match c.etat {
-                Etat::Tient if c.dos => lisse(0., DEMI_TOUR as f32, c.t as f32),
-                Etat::Tenu if self.duel.c[1 - i].dos => lisse(0., DEMI_TOUR as f32, c.t as f32),
-                _ => 0.,
-            } * std::f32::consts::PI;
-            let angle = angle + if c.etat == Etat::Tenu { 100. } else { -80. } * tour.sin();
+            // Prise vers l'arrière : ils tournent d'un demi-tour autour de leur milieu, celui qui est tenu passe devant.
+            // `quart` va de 0 à 1 jusqu'au profil, où les règles les retournent, puis revient.
+            let (tient, sens) = if c.etat == Etat::Tenu { (1 - i, 1.) } else { (i, -1.) };
+            let tour = if matches!(c.etat, Etat::Tient | Etat::Tenu) && self.duel.c[tient].dos { lisse(0., DEMI_TOUR as f32, c.t as f32) } else { 0. };
+            let quart = 1. - (1. - 2. * tour).abs();
+            let angle = angle + if sens > 0. { 100. } else { -80. } * quart;
             let mut x = c.x as f32;
             // Pendant l'arrêt, le corps touché vibre et glisse un peu sous le coup.
             if let Some(h) = &self.choc
@@ -1758,9 +1757,7 @@ impl Scene {
             }
             let y = if d.sol || !d.envol { d.y } else { d.y.max(0.) };
             a.pose.caler(x, y, face, angle);
-            if c.etat == Etat::Tenu {
-                a.pose.racine.p.z += 0.72 * tour.sin()
-            }
+            a.pose.racine.p.z += sens * 0.5 * self.duel.camps[tient].saisie as f32 * (tour * std::f32::consts::PI).sin();
             // La vague de la porte rompue pousse le corps du perdant d'une main, puis le berce.
             if i == self.perdant && vague.1 > 0. {
                 let (o, u) = (Vec3::new(x, 0., 0.) - vague.0, vague.1);

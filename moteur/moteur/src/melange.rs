@@ -31,6 +31,7 @@ pub struct Note {
     pub gain: [f32; 4],
     pub pas: f64,
     /// En secondes.
+    /// Négatif : le son est pris en route, quand le geste est plus court que lui.
     pub retard: f64,
     pub voie: Option<usize>,
     pub bus: Bus,
@@ -74,6 +75,8 @@ struct Voie {
     n: Note,
     pos: f64,
     baisse: f32,
+    /// Un son pris en route entre en 3 ms, sans claquer.
+    monte: f32,
     tait: bool,
 }
 struct Place {
@@ -327,7 +330,8 @@ impl Melange {
                         self.voies.swap_remove(i);
                     }
                     let pas = n.pas * SR / self.sr;
-                    self.voies.push(Voie { pos: -n.retard * self.sr, n: Note { pas, ..n }, baisse: 1., tait: false })
+                    let pos = -n.retard * if n.retard < 0. { SR } else { self.sr };
+                    self.voies.push(Voie { pos, n: Note { pas, ..n }, baisse: 1., monte: if n.retard < 0. { 0. } else { 1. }, tait: false })
                 }
                 Ordre::Taire(i) => self.voies.iter_mut().filter(|v| v.n.voie == Some(i)).for_each(|v| v.tait = true),
                 Ordre::ToutTaire => self.voies.iter_mut().for_each(|v| v.tait = true),
@@ -363,7 +367,7 @@ impl Melange {
         let mut bus = [[[0f32; 2]; BLOC]; BUS];
         let mut hors = [[0f32; 2]; BLOC];
         let fige = self.coupe > 0 && self.monde <= 0.;
-        let fin = 1. / (0.03 * self.sr) as f32;
+        let (fin, entre) = (1. / (0.03 * self.sr) as f32, 1. / (0.003 * self.sr) as f32);
         self.voies.retain_mut(|v| {
             if fige && !v.n.dehors {
                 return true;
@@ -381,8 +385,10 @@ impl Melange {
                         return false;
                     }
                     let ([g, d], k) = (lire(&v.n.son, v.pos, false), v.n.gain);
-                    o[0] += (g * k[0] + d * k[1]) * v.baisse;
-                    o[1] += (g * k[2] + d * k[3]) * v.baisse;
+                    let n = v.baisse * v.monte;
+                    o[0] += (g * k[0] + d * k[1]) * n;
+                    o[1] += (g * k[2] + d * k[3]) * n;
+                    v.monte = (v.monte + entre).min(1.);
                     v.pos += v.n.pas
                 } else {
                     v.pos = if v.pos + 1. >= 0. { 0. } else { v.pos + 1. }
@@ -605,6 +611,19 @@ mod essais {
         let _ = tx.push(note(vec![[20000, 0]; 480], Bus::Impact));
         let o = tirer(&mut m, 96000);
         assert!(o[900] < avant * 0.5 && (o[95000] - avant).abs() < 0.005, "{avant} {} {}", o[900], o[95000])
+    }
+    /// Un son plus long que l'élan est pris en route : son sommet tombe quand même à l'heure, et il n'entre pas d'un coup.
+    #[test]
+    fn pris_en_route() {
+        let (mut tx, mut m) = monter(PLAT);
+        let mut s = vec![[3000; 2]; 9600];
+        s[4800] = [20000; 2];
+        let Ordre::Jouer(n) = note(s, Bus::Mouvement) else { unreachable!() };
+        let _ = tx.push(Ordre::Jouer(Note { retard: -0.05, ..n }));
+        let o = tirer(&mut m, 4800);
+        let sommet = (0..o.len()).max_by(|&a, &b| o[a].total_cmp(&o[b])).unwrap();
+        assert!((2400..=2400 + AVANCE + DEMI).contains(&sommet), "{sommet}");
+        assert!(o.windows(2).take(1000).all(|v| (v[1] - v[0]).abs() < 0.005))
     }
     /// Le vide avant un gros coup touche la musique, jamais le coup.
     #[test]

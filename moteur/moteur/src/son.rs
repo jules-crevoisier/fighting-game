@@ -4,7 +4,7 @@
 use crate::melange::{BUS, Bus, Echantillon, GROUPES, Melange, Mixage, Note, Ordre, PLACES, SR, Salle};
 use crate::scene::Bruit;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use regles::{Duel, Fait, NomCoup, NomOrdre, Phase};
+use regles::{Duel, Etat, Fait, NomCoup, NomOrdre, Phase};
 use rtrb::{Producer, RingBuffer};
 use serde::Deserialize;
 use std::collections::{HashMap, VecDeque};
@@ -306,6 +306,9 @@ pub struct Son {
     gueule: [f32; 2],
     /// Dernier échange de coups.
     echange: f32,
+    /// Image du geste de prise déjà entendue, par camp, et instant où le corps jeté a touché le sol.
+    empoigne: [i32; 2],
+    tombe: f32,
     corne: f32,
 }
 impl Son {
@@ -352,6 +355,8 @@ impl Son {
             betes: Default::default(),
             gueule: [0.; 2],
             echange: -9.,
+            empoigne: [-1; 2],
+            tombe: -9.,
             corne: 20.,
         };
         s.relire(decor);
@@ -442,6 +447,8 @@ impl Son {
         match b {
             Bruit::Taire(i) => self.envoyer(Ordre::Taire(i)),
             Bruit::Jouer { nom, .. } if nom == "shift" => self.shift(),
+            // Jeté par une prise, il est déjà tombé.
+            Bruit::Jouer { nom, .. } if nom == "chute" && self.temps - self.tombe < 0.2 => {}
             Bruit::Jouer { nom, vol, cote, ton, retard, voie } => {
                 let f = if ["coup-", "garde-", "souffle-"].iter().any(|t| nom.starts_with(t)) { nom.rsplit_once('-').map(|(_, f)| f) } else { None };
                 let k = f.and_then(|f| self.r.forces.get(f)).copied().unwrap_or(1.);
@@ -693,8 +700,40 @@ impl Son {
         // Un coup léger sur trois seulement arrache un cri.
         self.dire(i, if fort { "grosse-douleur" } else { "douleur" }, fort, if fort { c } else { c / 3. }, 0.35, 0.03, cote)
     }
+    /// La prise n'a pas d'élan ni d'impact dans les règles : ses sons suivent les images de ses gestes (prise, prise_tient, prise_dos et leurs subis).
+    fn empoigner(&mut self, d: &Duel, i: usize, cote: [f32; 2]) {
+        let (c, j) = (&d.c[i], 1 - i);
+        let vu = std::mem::replace(&mut self.empoigne[i], if matches!(c.etat, Etat::Prise | Etat::Tient) { c.t } else { -1 });
+        if vu == c.t {
+            return;
+        }
+        if c.etat == Etat::Prise && c.t == 1 {
+            // Les bras s'ouvrent et se referment : seule trace d'une prise ratée.
+            self.note("souffle-toile-moyen", 0.6, cote[i], 1., (d.physique.prise - 1) as f32 / 60. - 0.10, Some(i))
+        }
+        if c.etat != Etat::Tient {
+            return;
+        }
+        let [jete, genou, sol] = if c.dos { [21, 26, 31] } else { [14, 21, 28] };
+        let eau = self.eau();
+        if c.t == jete - 3 {
+            self.retenir(d, i, d.physique.prise_degats, (d.physique.prise_duree - c.t) as f32 / 60.);
+            self.dire(i, "gros-effort", true, 1., 0.3, 0., cote[i]);
+            self.note("souffle-toile-lourd", 0.8, cote[i], 1., 3. / 60. - 0.15, None)
+        } else if c.t == genou {
+            self.note("reception", 0.8, cote[j], 0.95, 0., None);
+            self.note(&format!("eclabousse-{eau}"), 1., cote[j], 1., 0., None)
+        } else if c.t == sol {
+            // Le corps est au sol ici ; les règles ne l'y comptent qu'à la fin de la prise.
+            self.entendre("chute", cote[j]);
+            self.tombe = self.temps
+        }
+    }
     fn gorges(&mut self, d: &Duel) {
         let cote = d.c.each_ref().map(|c| (c.x / 6.) as f32);
+        for i in 0..2 {
+            self.empoigner(d, i, cote)
+        }
         for f in &d.faits {
             match *f {
                 // L'effort sort juste avant l'impact, comme l'air du corps.
@@ -702,6 +741,10 @@ impl Son {
                     let k = &d.camps[par].coups[coup];
                     self.retenir(d, par, k.degats, (k.debut - d.c[par].t) as f32 / 60.);
                     let avant = ((k.debut - d.c[par].t) as f32 / 60. - 0.06).max(0.);
+                    if coup == NomCoup::Sweep {
+                        // La jambe rase le sol : elle ouvre l'eau juste avant de faucher.
+                        self.note(&format!("eclabousse-{}", self.eau()), 1.2, cote[par], 0.92, avant, None)
+                    }
                     let (g, fort, chance) = if coup == NomCoup::Super {
                         ("grand-coup", true, 1.)
                     } else if k.fort >= 0.7 || coup == NomCoup::Percee {
@@ -753,7 +796,12 @@ impl Son {
                 Fait::Croc { vers, combien, paye } if combien >= 0.99 => self.note("croc-ferme", 0.7, cote[vers], 1., if paye { 40. / 60. } else { 0.04 }, None),
                 Fait::GardeJuste(i) => self.entendre("parade", cote[i]),
                 Fait::Saisie(i) => self.entendre("saisie", cote[i]),
-                Fait::Echappee => self.note("reprise", 1., 0., 1., 0., None),
+                // Les mains sont arrachées, puis les deux reculent.
+                Fait::Echappee => {
+                    let c = (cote[0] + cote[1]) / 2.;
+                    self.note("garde-toile-lourde", 0.7, c, 1., 0., None);
+                    self.note("reprise", 1., c, 1., 0.05, None)
+                }
                 Fait::GardeBrisee(i) => {
                     self.note("garde-metal-lourde", 1., cote[i], 0.8, 0., None);
                     self.crier("foule-ouh", 0.8, 0.2)

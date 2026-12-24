@@ -1437,7 +1437,7 @@ impl Scene {
             Matiere::Metal => "metal",
         }
     }
-    /// L'air siffle juste avant l'instant de l'impact, quel que soit l'élan du coup.
+    /// L'air siffle juste avant l'instant de l'impact ; un élan plus court que le sifflement le prend en route.
     fn son_elan(&mut self, i: usize, n: NomCoup, fort: f64, debut: i32, cote: f32) {
         self.bruits.push(Bruit::Taire(i));
         let m = self.matiere(i);
@@ -1447,7 +1447,7 @@ impl Scene {
         // Le grand spécial passe par sa montée.
         if n != NomCoup::Super {
             let (e, passage) = if n == NomCoup::Percee { ("special", 0.21) } else { force(fort, [("leger", 0.065), ("moyen", 0.10), ("lourd", 0.15)]) };
-            self.jouer(format!("souffle-{m}-{e}"), 1., cote, 1., (debut as f32 / 60. - passage - 0.012).max(0.), Some(i))
+            self.jouer(format!("souffle-{m}-{e}"), 1., cote, 1., debut as f32 / 60. - passage - 0.012, Some(i))
         }
     }
     fn impact(&mut self, par: usize, coup: NomCoup, bloque: bool, ko: bool, g: u32) {

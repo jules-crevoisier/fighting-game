@@ -1,6 +1,7 @@
 //! Filme le jeu du titre au bilan, sans fenêtre, avec les vrais écrans et un vrai combat entre deux ordinateurs.
 //! `cargo run --profile rapide -p fangshift --example parcours -- film.mp4 [largeur hauteur] [dossier de corps détourés]`
 //! COURT=1 : du titre au K.O. de la troisième manche en une quarantaine de secondes, avec un SHIFT, sans passer par les options. Le son du jeu est à côté, en .wav.
+//! Le son est aussi posé sur le film, sous -1 dB une fois compressé. SON=1 : ne refait que ce son, sur un film déjà tourné par la même version du jeu.
 #![allow(dead_code)]
 #[path = "../src/barres.rs"]
 mod barres;
@@ -84,6 +85,29 @@ fn ecrire_wav(nom: &str, o: &[i16]) {
     std::fs::write(nom, w).unwrap()
 }
 
+/// Pose le son sur l'image. La compression AAC invente des crêtes que le jeu n'a pas : le son est baissé jusqu'à ce que
+/// le film fini, décodé, tienne sous -1 dB comme le jeu. Ces réglages d'AAC en inventent 2 dB de moins que ceux d'origine.
+fn sonoriser(film: &str, wav: &str) {
+    let ff = |a: &[&str]| {
+        let o = std::process::Command::new("ffmpeg").args(["-nostdin", "-hide_banner", "-y"]).args(a).output().unwrap();
+        let dit = String::from_utf8_lossy(&o.stderr).into_owned();
+        assert!(o.status.success(), "{dit}");
+        dit
+    };
+    let (tmp, mut gain) = (format!("{film}.son.mp4"), 0f32);
+    for _ in 0..8 {
+        ff(&["-i", film, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", &format!("volume={gain}dB"), "-c:a", "aac", "-b:a", "320k", "-aac_coder", "fast", "-aac_pns", "0", "-aac_tns", "0", "-aac_is", "0", "-movflags", "+faststart", &tmp]);
+        let dit = ff(&["-i", &tmp, "-map", "0:a", "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"]);
+        let crete: f32 = dit.rsplit_once("Peak:").and_then(|(_, r)| r.split_whitespace().next()?.parse().ok()).expect("crête du film");
+        println!("son du film : gain {gain:.1} dB, crête {crete:.1} dB");
+        if crete <= -1. {
+            break;
+        }
+        gain -= crete + 1.1
+    }
+    std::fs::rename(tmp, film).unwrap()
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (w, h) = (a.get(2).map_or(1280, |v| v.parse().unwrap()), a.get(3).map_or(720, |v| v.parse().unwrap()));
@@ -160,8 +184,11 @@ fn main() {
     };
     let vide = texture(1, 1, U::TEXTURE_BINDING);
 
+    // SON=1 : refait seulement le son d'un film déjà tourné avec les mêmes réglages, en quelques secondes.
+    let son_seul = std::env::var("SON").is_ok();
+    let film = if son_seul { "/dev/null" } else { a[1].as_str() };
     let mut ffmpeg = std::process::Command::new("ffmpeg")
-        .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-r", "30", "-s", &format!("{w}x{h}"), "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", &a[1]])
+        .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-r", "30", "-s", &format!("{w}x{h}"), "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-f", "mp4", film])
         .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
@@ -399,6 +426,17 @@ fn main() {
             melange.remplir(&mut bloc, 2, |v| (v * 32767.) as i16);
             entendu.extend_from_slice(&bloc);
         }
+        image_ += 1;
+        if touches.is_empty() {
+            reste -= 1
+        }
+        let dernier = reste == 0 || image_ > 2400;
+        if son_seul {
+            if dernier {
+                break;
+            }
+            continue;
+        }
         let mut ui = r.ui.liste();
         ui.vider([w, h]);
         regler_ui(&mut ui, &s.reglages);
@@ -444,17 +482,15 @@ fn main() {
             }
         }
         tampon.unmap();
-        image_ += 1;
         if image_ % 10 == 0 { eprintln!("{image_} {nom} {:?}", debut.elapsed()) }
-        if touches.is_empty() {
-            reste -= 1
-        }
-        if reste == 0 || image_ > 2400 {
+        if dernier {
             break;
         }
     }
     drop(ffmpeg.stdin.take());
-    ffmpeg.wait().unwrap();
-    ecrire_wav(&format!("{}.wav", a[1].trim_end_matches(".mp4")), &entendu);
+    let _ = ffmpeg.wait();
+    let wav = format!("{}.wav", a[1].trim_end_matches(".mp4"));
+    ecrire_wav(&wav, &entendu);
+    sonoriser(&a[1], &wav);
     println!("{image_} images")
 }

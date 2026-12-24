@@ -10,7 +10,7 @@ import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
 import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
-import { echappeeDe, subiDe } from './saisie.ts'
+import { agripper, echappeeDe, subiDe } from './saisie.ts'
 import { rouladeDe } from './roulade.ts'
 import { couche, ko as chuteKo, projection } from './projection.ts'
 
@@ -970,18 +970,20 @@ export const prise: Move = {
     { f: 32, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
-const ptTire = attach(vary(brut, {
-  pelvis: { pos: [-.02, .8, .04], yaw: -40, pitch: 12, roll: 0 }, chest: { twist: -2, bend: 22, lean: 0 },
+const ptTire0 = vary(brut, {
+  pelvis: { pos: [-.02, .8, 0], yaw: -22, pitch: 8, roll: 0 }, chest: { twist: 6, bend: 14, lean: 0 },
   head: { yaw: 0, pitch: 10, roll: 0 },
   ...pGants([.1, 1.26, .58], [-.26, 1.24, .42]),
   legR: { ...brut.legR, heel: 18 },
-}), 'chest')
-const ptTasse = attach(vary(brut, {
-  pelvis: { pos: [-.03, .75, -.01], yaw: -52, pitch: 13, roll: 0 }, chest: { twist: -9, bend: 25, lean: 0 },
+})
+const ptAgrippe = attach(agripper(ptTire0, 3, { large: .18, retrait: .35, ecart: 1.05, seule: true }), 'chest')
+const ptTire = attach(agripper(ptTire0, 5, { large: .18, retrait: .35, ecart: 1.05, seule: true }), 'chest')
+const ptTasse = attach(agripper(vary(brut, {
+  pelvis: { pos: [-.03, .75, -.03], yaw: -24, pitch: 9, roll: 0 }, chest: { twist: 6, bend: 18, lean: 0 },
   head: { yaw: -6, pitch: 12, roll: 0 },
   ...pGants([.1, 1.16, .52], [-.28, 1.14, .34]),
   legR: { ...brut.legR, heel: 6 },
-}), 'chest')
+}), 9, { large: .18, retrait: .35, ecart: 1.05, seule: true }), 'chest')
 const ptPousse = attach(vary(brut, {
   pelvis: { pos: [0, .78, .2], yaw: -22, pitch: 16, roll: 0 }, chest: { twist: 10, bend: 19, lean: 0 },
   head: { yaw: 8, pitch: 2, roll: 0 },
@@ -1004,7 +1006,8 @@ export const priseTient: Move = {
   visage: [{ nom: 'effort', de: 0, a: 12 }, { nom: 'cri', de: 12, a: 22 }],
   keys: [
     { f: 0, pose: pSaisie, label: 'saisie' },
-    { f: 5, pose: ptTire, label: 'tire', ease: 'out' },
+    { f: 3, pose: ptAgrippe, label: 'agrippe', ease: 'sine' },
+    { f: 5, pose: ptTire, label: 'tire', ease: 'sine' },
     { f: 9, pose: ptTasse, label: 'se tasse', ease: 'sine' },
     { f: 14, pose: ptPousse, label: 'jette', ease: 'sine' },
     { f: 18, pose: ptSuit, label: 'accompagne', ease: 'out' },
@@ -1013,7 +1016,7 @@ export const priseTient: Move = {
     { f: 34, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
-export const priseSubi = subiDe(brut, tHaut, { mains: [[.25, 1.22, .34], [-.36, 1.18, .22]], debat: 2, plie: 22, vrille: -2 })
+export const priseSubi = subiDe(brut, tHaut, { mains: [[.25, 1.22, .34], [-.36, 1.18, .22]], debat: 2, plie: 26, vrille: -2, ecarte: .3, uneMain: true })
 export const echappee = echappeeDe(brut)
 
 // --- Gestes de l'ombre. Pieds plantés, tout est dans le dos et les épaules : le moteur dessine la bête autour.

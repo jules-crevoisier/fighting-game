@@ -11,7 +11,7 @@ import { courseDe } from './course.ts'
 import { airsDe } from './airs.ts'
 import { dashDe } from './elan.ts'
 import { reactionsDe } from './reactions.ts'
-import { echappeeDe, subiDe } from './saisie.ts'
+import { agripper, echappeeDe, subiDe } from './saisie.ts'
 import { rouladeDe } from './roulade.ts'
 
 type V3 = [number, number, number]
@@ -964,18 +964,20 @@ export const prise: Move = {
     { f: 32, pose: garde, label: 'garde', ease: 'sine' },
   ],
 }
-const ptTire = attach(vary(brut, {
-  pelvis: { pos: [-.03, .8, .02], yaw: -50, pitch: 10, roll: 0 }, chest: { twist: -12, bend: 16, lean: 2 },
+const ptTire0 = vary(brut, {
+  pelvis: { pos: [-.03, .8, .1], yaw: -26, pitch: 10, roll: 0 }, chest: { twist: 4, bend: 16, lean: 2 },
   head: { yaw: -4, pitch: 6, roll: 0 },
   ...pMains([[.12, 1.22, .52], [-.26, 1.22, .4]], HAND.fist),
   legR: { ...brut.legR, heel: 20 },
-}), 'chest')
-const ptEnroule = attach(vary(brut, {
-  pelvis: { pos: [-.04, .77, -.02], yaw: -58, pitch: 12, roll: 0 }, chest: { twist: -14, bend: 20, lean: 4 },
+})
+const ptAgrippe = attach(agripper(ptTire0, 3), 'chest')
+const ptTire = attach(agripper(ptTire0, 5), 'chest')
+const ptEnroule = attach(agripper(vary(brut, {
+  pelvis: { pos: [-.04, .77, .06], yaw: -38, pitch: 12, roll: 0 }, chest: { twist: -4, bend: 20, lean: 4 },
   head: { yaw: -16, pitch: 8, roll: 0 },
   ...pMains([[.06, 1.06, .48], [-.3, 1.08, .34]], HAND.fist),
   legR: { ...brut.legR, heel: 8 },
-}), 'chest')
+}), 9), 'chest')
 const ptJette = attach(vary(brut, {
   pelvis: { pos: [0, .72, .16], yaw: -14, pitch: 24, roll: 0 }, chest: { twist: 22, bend: 26, lean: 0 },
   head: { yaw: 16, pitch: -10, roll: 0 },
@@ -998,7 +1000,8 @@ export const priseTient: Move = {
   visage: [{ nom: 'effort', de: 0, a: 12 }, { nom: 'cri', de: 12, a: 22 }],
   keys: [
     { f: 0, pose: pSaisie, label: 'saisie' },
-    { f: 5, pose: ptTire, label: 'tire', ease: 'out' },
+    { f: 3, pose: ptAgrippe, label: 'agrippe', ease: 'sine' },
+    { f: 5, pose: ptTire, label: 'tire', ease: 'sine' },
     { f: 9, pose: ptEnroule, label: 's\'enroule', ease: 'sine' },
     { f: 14, pose: ptJette, label: 'jette', ease: 'sine' },
     { f: 18, pose: ptSuit, label: 'accompagne', ease: 'out' },

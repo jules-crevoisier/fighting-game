@@ -4,6 +4,7 @@ double = "RIVAL"
 mot = "Il encaisse, avance, écrase."
 bete = "dogue"
 allure = 0.88
+saisie = 1.05
 corps = 0.33
 matiere = "gant"
 poids = "normal"

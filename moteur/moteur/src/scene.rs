@@ -218,7 +218,7 @@ impl Acteur {
     /// Les règles de ce camp face à `b` : ses coups, et ce que ses gestes atteignent sur ce corps.
     fn camp(&mut self, b: &Personnage) -> Camp {
         let (portees, ecarts) = (self.portees(b), self.ecarts(b));
-        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, charges: self.p.fiche.charges, bete: self.p.ordres }
+        Camp { coups: self.p.table.clone(), portees, ecarts, allure: self.p.fiche.allure, saisie: self.p.fiche.saisie, charges: self.p.fiche.charges, bete: self.p.ordres }
     }
     /// De combien il vole plus bas que l'autre pour que chaque coup aérien touche juste.
     fn ecarts(&mut self, b: &Personnage) -> Portees {

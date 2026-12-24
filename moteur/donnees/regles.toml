@@ -69,7 +69,6 @@ prise_ratee = 24
 prise_portee = 1.05
 prise_degats = 120
 prise_duree = 34
-prise_ecart = 0.72     # mètres entre les deux corps pendant la saisie ; les clips de prise sont faits pour cet écart
 echappee = 10          # images pour s'échapper avec les mêmes boutons
 sauf_prise = 6         # images sans prise possible après un coup reçu ou bloqué
 roulade = 1.1          # mètres roulés en se relevant avec une direction tenue

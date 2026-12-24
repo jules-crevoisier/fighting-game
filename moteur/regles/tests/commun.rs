@@ -23,6 +23,7 @@ pub fn camp(r: &Regles, id: &str, contre: &str) -> Camp {
         ecarts: lire("ecarts"),
         charges: false,
         bete: r.bete(f.get("bete").and_then(|v| v.as_str()).unwrap_or("")).unwrap(),
+        saisie: f.get("saisie").map_or(0.95, |v| v.as_float().unwrap()),
         allure: f.get("allure").map_or(1., |v| v.as_float().unwrap()),
     }
 }

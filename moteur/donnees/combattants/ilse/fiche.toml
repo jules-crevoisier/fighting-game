@@ -5,6 +5,7 @@ double = "RIVALE"              # son nom avec l'autre tenue
 mot = "Elle s’enroule, tire et mord de loin."
 bete = "murene"                # son ombre, réglée dans regles.toml
 allure = 1.06                  # vitesse de déplacement
+saisie = 0.95                  # mètres entre les deux corps quand elle tient l'autre ; ses clips de prise sont faits pour
 corps = 0.33                   # demi-largeur du corps, en mètres
 matiere = "toile"              # ce qui frappe à l'oreille : poing, gant, toile, glace, metal
 poids = "normal"               # poids des pas : vif, normal, lourd

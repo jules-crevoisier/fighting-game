@@ -1894,6 +1894,10 @@ impl Scene {
             r.shift = self.a[i].p.fiche.couleurs.lueur.0.extend(if (0. ..30.).contains(&a) { 1. + i as f32 } else { 0. });
             r.corps[i].possede = lisse(22., 46., a)
         }
+        // Le vainqueur retrouve ses couleurs pour le portrait de la fin.
+        if let Some(g) = self.duel.gagnant && matches!(self.duel.phase, Phase::Victoire | Phase::Fini) {
+            r.corps[g].possede *= if self.duel.phase == Phase::Fini { 0. } else { lisse(34., 6., self.duel.age as f32) }
+        }
 
         // ── Caméra ──
         let k = self.regles.camera;
@@ -1908,7 +1912,9 @@ impl Scene {
         if monte > 0.6 {
             let e = lisse(0.6, 1.5, monte);
             let t = monte + 2.6;
-            let h = but[2].max(t - (bas - 0.75).max(-0.32)).min(6.4);
+            // Celui qui reste au sol garde sa taille : on recule peu, le haut du décor sort du cadre.
+            let loin = 4.3 + 0.5 * (monte - 2.2).clamp(0., 1.5);
+            let h = but[2].max(t - (bas - 0.75).max(-0.32)).min(loin.max(but[2]));
             // Au-delà, c'est le plus haut qui sort du cadre, jamais les pieds de celui qui reste au sol.
             but[1] = mix(but[1], (t - h / 2.).min(bas - 0.45 + h / 2.), e);
             but[2] = mix(but[2], h, e)

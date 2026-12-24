@@ -244,7 +244,9 @@ fn peindre_en_volume(e: Trajet, g0: vec3f, n0: vec3f, masse: vec3f, vi: f32) -> 
     if C.autre.z > 0. {
         let q = e.w * vec3f(5., 3.2, 5.); let b = fb(vec2f(q.x + q.z, q.y - V.mur_t.y * 1.3)) * .7 + (1. - e.w.y / 2.1) * .3; let s = C.autre.z * 1.15 - b;
         let ras = pow(1. - max(dot(g, v), 0.), 2.5);
-        c = mix(c, vec3f(.003, .005, .008) + C.bord.rgb * (pow(ras, 1.8) * .9 + .012 * net(.55, dot(n, l), .04) + .10 * net(.97, max(dot(n, h), 0.), .01)), smoothstep(-.02, .02, s));
+        // Le dessin reste sous l'encre : les parties au jour s'allument en deux tons, le visage plus fort que le reste.
+        let w = dot(c, vec3f(.3, .6, .1)); let dessin = mix(.07, .20, vi) * net(.10, w, .02) + mix(.13, .42, vi) * net(.30, w, .03);
+        c = mix(c, vec3f(.003, .005, .008) + C.bord.rgb * (min(pow(ras, 1.5) * 1.8, 1.1) + dessin + .24 * net(.97, max(dot(n, h), 0.), .01)), smoothstep(-.02, .02, s));
         c += C.bord.rgb * 2.2 * smoothstep(.05, .0, abs(s)) * step(C.autre.z, .99);
     }
     c = mix(c, vec3f(.939, .905, .838), C.etat.y);

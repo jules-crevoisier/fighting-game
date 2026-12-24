@@ -380,10 +380,17 @@ pub struct Image {
     pub perdant: usize,
 }
 
+/// Image des gestes de prise (prise_subi, prise_dos_subi) où le corps touche le sol.
+pub fn chute_de_prise(dos: bool) -> i32 {
+    if dos { 31 } else { 28 }
+}
+
 pub struct Scene {
     pub duel: Duel,
     /// Images de la dernière chute, du dernier gros coup et du dernier K.O.
     chocs: [f32; 5],
+    /// Image où un corps jeté par une prise a touché le sol.
+    jete: [i32; 2],
     perdant: usize,
     /// Vrai dans un lieu dont la porte peut lâcher.
     fragile: bool,
@@ -589,6 +596,7 @@ impl Scene {
             a,
             n: 0,
             chocs: [-1e6; 5],
+            jete: [-99; 2],
             perdant: 0,
             fragile: Self::fragile(d),
             fx: Vec::with_capacity(64),
@@ -1223,7 +1231,16 @@ impl Scene {
     /// Traduit ce qui vient d'arriver en éclats, traces, poussière et sons.
     fn reagir(&mut self) {
         let faits = std::mem::take(&mut self.duel.faits);
-        for f in &faits {
+        // Le geste d'une prise pose le corps au sol un peu avant que les règles ne l'y comptent.
+        let sol = |i: usize| {
+            let c = self.duel.c[1 - i];
+            c.etat == Etat::Tient && c.t == chute_de_prise(c.dos) && self.n - self.jete[i] > 12
+        };
+        let tombe = [0, 1].into_iter().find(|&i| sol(i));
+        if let Some(i) = tombe {
+            self.jete[i] = self.n
+        }
+        for f in faits.iter().chain(tombe.map(Fait::Chute).iter()) {
             self.graine += 1;
             let g = self.graine;
             let gf = g as f32;
@@ -1392,8 +1409,10 @@ impl Scene {
                             self.effet(Genre::gerbe(v(x + 0.2 * s, y + 0.9, 0.1), e, 30, v(-s, 0.4, 0.), 4., g, 1.), 0, 70);
                             self.trauma = self.trauma.max(0.05)
                         }
+                        // Jeté : le son suit déjà le geste (son.rs), et la poussière ne monte qu'une fois.
+                        Fait::Chute(_) if self.n - self.jete[i] <= 12 && tombe != Some(i) => nom = "chute",
                         Fait::Chute(_) => {
-                            nom = "chute";
+                            nom = if tombe == Some(i) { "" } else { "chute" };
                             self.chocs[0] = self.n as f32;
                             self.effet(Genre::bouffee(v(x, 0., 0.2), 9, 0.34, g, 34., 1.5), 0, 70);
                             self.effet(Genre::Biseau { p: v(x - 0.5 * face, 0., 0.25), sens: 1., long: 1.7, graine: gf, vie: 22. }, 0, 70);

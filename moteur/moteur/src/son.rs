@@ -2,7 +2,7 @@
 //! Le mélange lui-même se fait dans `melange.rs`, sur le fil de la carte son.
 
 use crate::melange::{BUS, Bus, Echantillon, GROUPES, Melange, Mixage, Note, Ordre, PLACES, SR, Salle};
-use crate::scene::Bruit;
+use crate::scene::{Bruit, chute_de_prise};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use regles::{Duel, Etat, Fait, NomCoup, NomOrdre, Phase};
 use rtrb::{Producer, RingBuffer};
@@ -714,7 +714,7 @@ impl Son {
         if c.etat != Etat::Tient {
             return;
         }
-        let [jete, genou, sol] = if c.dos { [21, 26, 31] } else { [14, 21, 28] };
+        let ([jete, genou], sol) = (if c.dos { [21, 26] } else { [14, 21] }, chute_de_prise(c.dos));
         let eau = self.eau();
         if c.t == jete - 3 {
             self.retenir(d, i, d.physique.prise_degats, (d.physique.prise_duree - c.t) as f32 / 60.);

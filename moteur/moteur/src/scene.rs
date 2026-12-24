@@ -751,11 +751,18 @@ impl Scene {
             let cligne = if cycle < 8 && douleur + cri < 0.1 { 1. - (cycle as f32 - 3.).abs() / 4. } else { 0. };
             let vise = ((b.y - c.y) as f32 / ((b.x - c.x).abs() as f32 + 0.6)).clamp(-1., 1.);
             let respire = 0.5 + 0.5 * (self.n as f32 * 0.07 + i as f32 * 2.).sin();
+            let libre = 1. - effort.max(cri).max(douleur).max(victoire);
+            // La garde se crispe à mesure que la vie baisse : la rage commence sous 45 %, elle est entière à 20 %.
+            let rage = 1. - lisse(0.20, 0.45, (c.vie / self.duel.physique.vie) as f32);
+            // Des dents serrées ne s'ouvrent pas pour respirer.
+            let souffle = if libre > 0.5 && noms.iter().any(|n| n == "garde") { 0. } else { 0.05 * respire };
             let v = &mut self.visages[i];
             v.avant = v.ici;
             for (k, nom) in noms.iter().enumerate().take(MORPHS) {
                 let but: f32 = match nom.as_str() {
-                    "calme" => 1. - effort.max(cri).max(douleur).max(victoire),
+                    "calme" => libre,
+                    "garde" => libre * (1. - rage),
+                    "rage" => libre * rage * (0.9 + 0.1 * respire),
                     "effort" => effort,
                     "cri" => cri,
                     "douleur" => douleur,
@@ -763,7 +770,7 @@ impl Scene {
                     "cligne" => cligne,
                     "haut" | "regard_haut" => vise.max(0.),
                     "bas" | "regard_bas" => (-vise).max(0.),
-                    "machoire" => 0.05 * respire + 0.25 * effort,
+                    "machoire" => souffle + 0.25 * effort,
                     _ => 0.,
                 };
                 let vite = if nom.starts_with("cligne") || douleur > 0. { 0.8 } else { 0.28 };
